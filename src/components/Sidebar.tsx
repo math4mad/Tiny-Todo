@@ -1,0 +1,484 @@
+import { useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import * as ContextMenu from '@radix-ui/react-context-menu'
+import {
+  Archive,
+  BookOpen,
+  CalendarDays,
+  ChevronRight,
+  Cloud,
+  CloudOff,
+  Hash,
+  Inbox,
+  Layers,
+  Loader2,
+  Plus,
+  Settings2,
+  RefreshCw,
+  Sun,
+  Trash2,
+  Pencil,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { libraryActions } from '@/store/librarySlice'
+import { uiActions, type ViewKind } from '@/store/uiSlice'
+import { selectAreas, selectCounts, selectProjects, selectTags, selectView } from '@/store/selectors'
+import { syncNow } from '@/lib/sync'
+import { Button } from './ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu'
+import { LibraryItemDialog, type LibraryItemKind } from './LibraryItemDialog'
+import { Kbd } from './bits'
+
+const PRIMARY: { kind: ViewKind; label: string; icon: typeof Inbox; key: string }[] = [
+  { kind: 'inbox', label: 'Inbox', icon: Inbox, key: '1' },
+  { kind: 'today', label: 'Today', icon: Sun, key: '2' },
+  { kind: 'upcoming', label: 'Upcoming', icon: CalendarDays, key: '3' },
+  { kind: 'anytime', label: 'Anytime', icon: Layers, key: '4' },
+  { kind: 'someday', label: 'Someday', icon: Archive, key: '5' },
+  { kind: 'logbook', label: 'Logbook', icon: BookOpen, key: '6' },
+]
+
+function NavButton({
+  active,
+  label,
+  count,
+  danger,
+  icon: Icon,
+  trailing,
+  onClick,
+  indent = false,
+  dotColor,
+}: {
+  active: boolean
+  label: string
+  count?: number
+  danger?: boolean
+  icon?: typeof Inbox
+  trailing?: React.ReactNode
+  onClick: () => void
+  indent?: boolean
+  dotColor?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'group relative flex h-[29px] w-full items-center gap-2 rounded-[7px] px-2 text-left text-[13px] transition-colors duration-150',
+        active ? 'text-fg' : 'text-soft hover:bg-hover hover:text-fg',
+        indent && 'pl-7',
+      )}
+    >
+      {active ? (
+        <motion.span
+          layoutId="sidebar-active"
+          className="absolute inset-0 rounded-[7px] bg-accent-soft"
+          transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+        />
+      ) : null}
+      <span className="relative flex items-center gap-2 truncate">
+        {dotColor ? (
+          <span className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: dotColor }} />
+        ) : Icon ? (
+          <Icon className={cn('size-4 shrink-0', active ? 'text-accent' : 'text-muted group-hover:text-soft')} />
+        ) : null}
+        <span className="truncate">{label}</span>
+      </span>
+      <span className="relative ml-auto flex items-center gap-1.5">
+        {trailing}
+        {count ? (
+          <span
+            className={cn(
+              'min-w-[15px] text-right text-[11px] tabular-nums',
+              danger ? 'font-semibold text-danger' : 'text-muted',
+            )}
+          >
+            {count}
+          </span>
+        ) : null}
+      </span>
+    </button>
+  )
+}
+
+function SectionHeader({ title, onAdd }: { title: string; onAdd?: () => void }) {
+  return (
+    <div className="mb-1 flex h-6 items-center justify-between px-2">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted/90">{title}</span>
+      {onAdd ? (
+        <button
+          type="button"
+          onClick={onAdd}
+          className="rounded p-0.5 text-muted opacity-0 transition-all hover:bg-hover hover:text-fg group-hover/section:opacity-100"
+          aria-label={`Add ${title}`}
+        >
+          <Plus className="size-3.5" />
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+function SyncFooter() {
+  const sync = useAppSelector((state) => state.sync)
+  const dispatch = useAppDispatch()
+  const Icon = sync.status === 'error' ? CloudOff : sync.status === 'saving' ? Loader2 : Cloud
+  const label =
+    sync.status === 'booting'
+      ? 'Waking up…'
+      : sync.status === 'saving'
+        ? 'Saving…'
+        : sync.mode === 'icloud'
+          ? 'iCloud Drive'
+          : sync.mode === 'local'
+            ? 'On this Mac'
+            : 'Browser storage'
+
+  return (
+    <div className="flex items-center gap-1 px-2 pb-2">
+      <button
+        type="button"
+        onClick={() => dispatch(uiActions.setSettingsOpen(true))}
+        className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 text-[11px] text-muted transition-colors hover:bg-hover hover:text-fg"
+        title={sync.error ?? sync.path ?? label}
+      >
+        <Icon className={cn('size-3.5 shrink-0', sync.status === 'saving' && 'animate-spin', sync.status === 'error' && 'text-danger')} />
+        <span className="truncate">{label}</span>
+                <span
+                  className={cn(
+                    'ml-auto size-1.5 shrink-0 rounded-full',
+                    sync.status === 'error' ? 'bg-danger' : sync.status === 'saving' ? 'bg-[#ff9f0a]' : 'bg-[#30d158]',
+                  )}
+                />
+      </button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="text-muted"
+        onClick={() => void syncNow()}
+        title="Sync now"
+      >
+        <RefreshCw className="size-3.5" />
+      </Button>
+    </div>
+  )
+}
+
+export function Sidebar() {
+  const dispatch = useAppDispatch()
+  const view = useAppSelector(selectView)
+  const counts = useAppSelector(selectCounts)
+  const areas = useAppSelector(selectAreas)
+  const projects = useAppSelector(selectProjects)
+  const tags = useAppSelector(selectTags)
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  const [dialog, setDialog] = useState<{ kind: LibraryItemKind; editingId: string | null } | null>(null)
+
+  const active = (kind: ViewKind, id?: string) => view.kind === kind && view.id === id
+
+  return (
+    <aside className="flex w-[252px] shrink-0 flex-col bg-sidebar">
+      <div data-tiny-drag className="h-[42px] shrink-0" />
+
+      <div data-tiny-drag className="flex items-center gap-2 px-3 pb-3">
+        <div className="flex size-[26px] items-center justify-center rounded-[7px] bg-gradient-to-br from-[#8a7dff] to-[#5a49f5] text-white shadow-sm">
+          <svg viewBox="0 0 20 20" className="size-[15px]" fill="none">
+            <path d="M4.5 10.4 8 13.9 15.6 6.3" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+        <span className="text-[14px] font-semibold tracking-tight">Todo</span>
+        <button
+          type="button"
+          onClick={() => dispatch(uiActions.setPaletteOpen(true))}
+          className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-1 text-muted transition-colors hover:bg-hover hover:text-fg"
+          title="Command palette"
+        >
+          <Kbd>⌘K</Kbd>
+        </button>
+      </div>
+
+      <nav className="px-2">
+        {PRIMARY.map((item) => (
+          <NavButton
+            key={item.kind}
+            active={active(item.kind)}
+            label={item.label}
+            icon={item.icon}
+            danger={item.kind === 'today' && counts.overdue > 0}
+            count={
+              item.kind === 'inbox'
+                ? counts.inbox
+                : item.kind === 'today'
+                  ? counts.today
+                  : item.kind === 'upcoming'
+                    ? counts.upcoming
+                    : item.kind === 'anytime'
+                      ? counts.anytime
+                      : item.kind === 'someday'
+                        ? counts.someday
+                        : undefined
+            }
+            onClick={() => dispatch(uiActions.setView({ kind: item.kind }))}
+          />
+        ))}
+      </nav>
+
+      <div className="mx-3 my-3 h-px bg-line" />
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="group/section">
+          <SectionHeader title="Areas" onAdd={() => setDialog({ kind: 'area', editingId: null })} />
+          <div className="space-y-px">
+            {areas.map((area) => {
+              const areaProjects = projects.filter((project) => project.areaId === area.id)
+              const isCollapsed = collapsed[area.id] ?? false
+              return (
+                <div key={area.id}>
+                  <ContextMenu.Root>
+                    <ContextMenu.Trigger asChild>
+                      <div className="group/area relative">
+                        <NavButton
+                          active={active('area', area.id)}
+                          label={area.title}
+                          count={counts.areas[area.id]}
+                          onClick={() => dispatch(uiActions.setView({ kind: 'area', id: area.id }))}
+                          trailing={
+                            <span
+                              role="button"
+                              tabIndex={-1}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                setCollapsed((state) => ({ ...state, [area.id]: !isCollapsed }))
+                              }}
+                              className="rounded p-0.5 text-muted opacity-0 transition-opacity hover:text-fg group-hover/area:opacity-100"
+                              aria-label={isCollapsed ? 'Expand area' : 'Collapse area'}
+                            >
+                              <ChevronRight className={cn('size-3 transition-transform duration-200', !isCollapsed && 'rotate-90')} />
+                            </span>
+                          }
+                        />
+                      </div>
+                    </ContextMenu.Trigger>
+                    <ContextMenu.Portal>
+                      <ContextMenu.Content className="z-50 min-w-[180px] rounded-xl border border-line bg-panel/95 p-1 text-fg shadow-xl backdrop-blur-xl">
+                        <ContextMenu.Item
+                          className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+                          onSelect={() => setDialog({ kind: 'area', editingId: area.id })}
+                        >
+                          <Pencil className="size-3.5 text-muted" /> Edit area…
+                        </ContextMenu.Item>
+                        <ContextMenu.Item
+                          className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
+                          onSelect={() => dispatch(libraryActions.areaDeleted(area.id))}
+                        >
+                          <Trash2 className="size-3.5" /> Delete area
+                        </ContextMenu.Item>
+                      </ContextMenu.Content>
+                    </ContextMenu.Portal>
+                  </ContextMenu.Root>
+                  <AnimatePresence initial={false}>
+                    {!isCollapsed ? (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: [0.25, 0.1, 0.25, 1] }}
+                        className="overflow-hidden"
+                      >
+                        {areaProjects.map((project) => (
+                          <ContextMenu.Root key={project.id}>
+                            <ContextMenu.Trigger asChild>
+                              <div>
+                                <NavButton
+                                  active={active('project', project.id)}
+                                  label={project.title}
+                                  count={counts.projects[project.id]}
+                                  dotColor={project.color}
+                                  indent
+                                  onClick={() => dispatch(uiActions.setView({ kind: 'project', id: project.id }))}
+                                />
+                              </div>
+                            </ContextMenu.Trigger>
+                            <ContextMenu.Portal>
+                              <ContextMenu.Content className="z-50 min-w-[180px] rounded-xl border border-line bg-panel/95 p-1 text-fg shadow-xl backdrop-blur-xl">
+                                <ContextMenu.Item
+                                  className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+                                  onSelect={() => setDialog({ kind: 'project', editingId: project.id })}
+                                >
+                                  <Pencil className="size-3.5 text-muted" /> Edit project…
+                                </ContextMenu.Item>
+                                <ContextMenu.Item
+                                  className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
+                                  onSelect={() => dispatch(libraryActions.projectDeleted(project.id))}
+                                >
+                                  <Trash2 className="size-3.5" /> Delete project
+                                </ContextMenu.Item>
+                              </ContextMenu.Content>
+                            </ContextMenu.Portal>
+                          </ContextMenu.Root>
+                        ))}
+                        {areaProjects.length === 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setDialog({ kind: 'project', editingId: null })}
+                            className="ml-7 flex h-[26px] items-center gap-1 rounded-md px-2 text-[12px] text-muted/70 transition-colors hover:text-fg"
+                          >
+                            <Plus className="size-3" /> Project
+                          </button>
+                        ) : null}
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="group/section mt-4">
+          <SectionHeader title="Projects" onAdd={() => setDialog({ kind: 'project', editingId: null })} />
+          <div className="space-y-px">
+            {projects
+              .filter((project) => !project.areaId)
+              .map((project) => (
+                <ContextMenu.Root key={project.id}>
+                  <ContextMenu.Trigger asChild>
+                    <div>
+                      <NavButton
+                        active={active('project', project.id)}
+                        label={project.title}
+                        count={counts.projects[project.id]}
+                        dotColor={project.color}
+                        onClick={() => dispatch(uiActions.setView({ kind: 'project', id: project.id }))}
+                      />
+                    </div>
+                  </ContextMenu.Trigger>
+                  <ContextMenu.Portal>
+                    <ContextMenu.Content className="z-50 min-w-[180px] rounded-xl border border-line bg-panel/95 p-1 text-fg shadow-xl backdrop-blur-xl">
+                      <ContextMenu.Item
+                        className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+                        onSelect={() => setDialog({ kind: 'project', editingId: project.id })}
+                      >
+                        <Pencil className="size-3.5 text-muted" /> Edit project…
+                      </ContextMenu.Item>
+                      <ContextMenu.Item
+                        className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
+                        onSelect={() => dispatch(libraryActions.projectDeleted(project.id))}
+                      >
+                        <Trash2 className="size-3.5" /> Delete project
+                      </ContextMenu.Item>
+                    </ContextMenu.Content>
+                  </ContextMenu.Portal>
+                </ContextMenu.Root>
+              ))}
+            {projects.filter((project) => !project.areaId).length === 0 ? (
+              <button
+                type="button"
+                onClick={() => setDialog({ kind: 'project', editingId: null })}
+                className="flex h-[26px] items-center gap-1 rounded-md px-2 text-[12px] text-muted/70 transition-colors hover:text-fg"
+              >
+                <Plus className="size-3" /> New project
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="group/section mt-4">
+          <SectionHeader title="Tags" onAdd={() => setDialog({ kind: 'tag', editingId: null })} />
+          <div className="space-y-px">
+            {tags.map((tag) => (
+              <ContextMenu.Root key={tag.id}>
+                <ContextMenu.Trigger asChild>
+                  <div>
+                    <NavButton
+                      active={active('tag', tag.id)}
+                      label={tag.title}
+                      icon={Hash}
+                      dotColor={tag.color}
+                      count={counts.tags[tag.id]}
+                      onClick={() => dispatch(uiActions.setView({ kind: 'tag', id: tag.id }))}
+                    />
+                  </div>
+                </ContextMenu.Trigger>
+                <ContextMenu.Portal>
+                  <ContextMenu.Content className="z-50 min-w-[180px] rounded-xl border border-line bg-panel/95 p-1 text-fg shadow-xl backdrop-blur-xl">
+                    <ContextMenu.Item
+                      className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+                      onSelect={() => setDialog({ kind: 'tag', editingId: tag.id })}
+                    >
+                      <Pencil className="size-3.5 text-muted" /> Edit tag…
+                    </ContextMenu.Item>
+                    <ContextMenu.Item
+                      className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
+                      onSelect={() => dispatch(libraryActions.tagDeleted(tag.id))}
+                    >
+                      <Trash2 className="size-3.5" /> Delete tag
+                    </ContextMenu.Item>
+                  </ContextMenu.Content>
+                </ContextMenu.Portal>
+              </ContextMenu.Root>
+            ))}
+            {tags.length === 0 ? (
+              <button
+                type="button"
+                onClick={() => setDialog({ kind: 'tag', editingId: null })}
+                className="flex h-[26px] items-center gap-1 rounded-md px-2 text-[12px] text-muted/70 transition-colors hover:text-fg"
+              >
+                <Plus className="size-3" /> New tag
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t border-line pt-1.5">
+        <div className="flex items-center gap-1 px-2 pb-1">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="flex-1 justify-start gap-2 text-muted">
+                <Plus className="size-3.5" />
+                New
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" side="top">
+              <DropdownMenuItem onSelect={() => setDialog({ kind: 'project', editingId: null })}>
+                New Project
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setDialog({ kind: 'area', editingId: null })}>
+                New Area
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setDialog({ kind: 'tag', editingId: null })}>
+                New Tag
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted"
+            onClick={() => dispatch(uiActions.setSettingsOpen(true))}
+            title="Settings"
+          >
+            <Settings2 className="size-4" />
+          </Button>
+        </div>
+        <SyncFooter />
+      </div>
+
+      <LibraryItemDialog
+        open={dialog !== null}
+        onOpenChange={(open) => !open && setDialog(null)}
+        kind={dialog?.kind ?? 'project'}
+        editingId={dialog?.editingId ?? null}
+      />
+    </aside>
+  )
+}

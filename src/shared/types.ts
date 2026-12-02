@@ -1,0 +1,135 @@
+/**
+ * Data model shared by the page and the backend.
+ *
+ * Everything is plain JSON so the whole library can live in a single file in
+ * iCloud Drive and merge item-by-item across devices (last write wins, per
+ * entity, by `updatedAt`).
+ */
+
+export const LIBRARY_VERSION = 1
+
+export type Id = string
+
+export type TaskStatus = 'open' | 'completed' | 'canceled'
+
+/** `'someday'`, a local `YYYY-MM-DD` day, or null (= anytime / inbox). */
+export type When = 'someday' | string | null
+
+export type Priority = 0 | 1 | 2 | 3
+
+export type RepeatFreq = 'daily' | 'weekly' | 'monthly' | 'yearly'
+
+export interface RepeatRule {
+  freq: RepeatFreq
+  interval: number
+}
+
+export interface ChecklistItem {
+  id: Id
+  title: string
+  done: boolean
+}
+
+export interface Task {
+  id: Id
+  title: string
+  notes: string
+  status: TaskStatus
+  /** null = Inbox */
+  projectId: Id | null
+  tagIds: Id[]
+  /** scheduled bucket: a day key, 'someday', or null */
+  when: When
+  /** hard due date, a day key */
+  deadline: string | null
+  priority: Priority
+  checklist: ChecklistItem[]
+  repeat: RepeatRule | null
+  /** manual ordering inside a list */
+  order: number
+  createdAt: string
+  updatedAt: string
+  completedAt: string | null
+  /** tombstones keep deletions in sync across devices */
+  deletedAt: string | null
+}
+
+export interface Project {
+  id: Id
+  title: string
+  notes: string
+  areaId: Id | null
+  color: string
+  icon: string
+  order: number
+  createdAt: string
+  updatedAt: string
+  completedAt: string | null
+  deletedAt: string | null
+}
+
+export interface Area {
+  id: Id
+  title: string
+  color: string
+  order: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface Tag {
+  id: Id
+  title: string
+  color: string
+  order: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface Library {
+  version: number
+  tasks: Task[]
+  projects: Project[]
+  areas: Area[]
+  tags: Tag[]
+  updatedAt: string
+}
+
+export const PROJECT_COLORS = [
+  '#6d5efc',
+  '#0a84ff',
+  '#30b0c7',
+  '#30d158',
+  '#ff9f0a',
+  '#ff453a',
+  '#ff375f',
+  '#bf5af2',
+] as const
+
+export const PRIORITY_COLORS: Record<Priority, string> = {
+  0: 'transparent',
+  1: '#0a84ff',
+  2: '#ff9f0a',
+  3: '#ff453a',
+}
+
+export function createId(prefix = 'id'): Id {
+  const random =
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID().replaceAll('-', '').slice(0, 12)
+      : Math.random().toString(36).slice(2, 14)
+  return `${prefix}_${random}`
+}
+
+export function emptyLibrary(): Library {
+  return {
+    version: LIBRARY_VERSION,
+    tasks: [],
+    projects: [],
+    areas: [],
+    tags: [],
+    updatedAt: new Date().toISOString(),
+  }
+}

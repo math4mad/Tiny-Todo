@@ -1,0 +1,205 @@
+import {
+  LIBRARY_VERSION,
+  type Area,
+  type Library,
+  type Priority,
+  type Project,
+  type Tag,
+  type Task,
+} from './types'
+
+const TOMBSTONE_TTL_DAYS = 60
+
+type AnyRecord = Record<string, unknown>
+
+function str(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback
+}
+
+function nullableStr(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+function num(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+function boolean(value: unknown, fallback = false): boolean {
+  return typeof value === 'boolean' ? value : fallback
+}
+
+function idArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+}
+
+function isoOrNow(value: unknown): string {
+  if (typeof value === 'string' && !Number.isNaN(Date.parse(value))) return value
+  return new Date().toISOString()
+}
+
+function isRecord(value: unknown): value is AnyRecord {
+  return typeof value === 'object' && value !== null
+}
+
+export function normalizeTask(raw: AnyRecord): Task {
+  const checklist = Array.isArray(raw.checklist)
+    ? raw.checklist.filter(isRecord).map((item, index) => ({
+        id: str(item.id, `check_${index}`),
+        title: str(item.title),
+        done: boolean(item.done),
+      }))
+    : []
+
+  const repeat = isRecord(raw.repeat)
+    ? {
+        freq: (['daily', 'weekly', 'monthly', 'yearly'] as const).includes(
+          raw.repeat.freq as never,
+        )
+          ? (raw.repeat.freq as 'daily' | 'weekly' | 'monthly' | 'yearly')
+          : 'weekly',
+        interval: Math.max(1, num(raw.repeat.interval, 1)),
+      }
+    : null
+
+  return {
+    id: str(raw.id),
+    title: str(raw.title, 'Untitled'),
+    notes: str(raw.notes),
+    status: raw.status === 'completed' || raw.status === 'canceled' ? raw.status : 'open',
+    projectId: nullableStr(raw.projectId),
+    tagIds: idArray(raw.tagIds),
+    when: raw.when === 'someday' || typeof raw.when === 'string' ? (raw.when as string) : null,
+    deadline: nullableStr(raw.deadline),
+    priority: [0, 1, 2, 3].includes(num(raw.priority)) ? (num(raw.priority) as Priority) : 0,
+    checklist,
+    repeat,
+    order: num(raw.order),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    completedAt: nullableStr(raw.completedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
+export function normalizeProject(raw: AnyRecord, index = 0): Project {
+  return {
+    id: str(raw.id),
+    title: str(raw.title, 'Untitled project'),
+    notes: str(raw.notes),
+    areaId: nullableStr(raw.areaId),
+    color: str(raw.color, '#6d5efc'),
+    icon: str(raw.icon, 'list'),
+    order: num(raw.order, index),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    completedAt: nullableStr(raw.completedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
+export function normalizeArea(raw: AnyRecord, index = 0): Area {
+  return {
+    id: str(raw.id),
+    title: str(raw.title, 'Untitled area'),
+    color: str(raw.color, '#8e8e93'),
+    order: num(raw.order, index),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
+export function normalizeTag(raw: AnyRecord, index = 0): Tag {
+  return {
+    id: str(raw.id),
+    title: str(raw.title, 'tag'),
+    color: str(raw.color, '#30b0c7'),
+    order: num(raw.order, index),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
+/** Coerce anything that came off disk (or a stale file) into a valid library. */
+export function normalizeLibrary(raw: unknown): Library {
+  if (!isRecord(raw)) {
+    return { version: LIBRARY_VERSION, tasks: [], projects: [], areas: [], tags: [], updatedAt: new Date(0).toISOString() }
+  }
+
+  const tasks = Array.isArray(raw.tasks)
+    ? raw.tasks.filter(isRecord).map(normalizeTask).filter((task) => task.id.length > 0)
+    : []
+  const projects = Array.isArray(raw.projects)
+    ? raw.projects
+        .filter(isRecord)
+        .map((project, index) => normalizeProject(project, index))
+        .filter((project) => project.id.length > 0)
+    : []
+  const areas = Array.isArray(raw.areas)
+    ? raw.areas
+        .filter(isRecord)
+        .map((area, index) => normalizeArea(area, index))
+        .filter((area) => area.id.length > 0)
+    : []
+  const tags = Array.isArray(raw.tags)
+    ? raw.tags
+        .filter(isRecord)
+        .map((tag, index) => normalizeTag(tag, index))
+        .filter((tag) => tag.id.length > 0)
+    : []
+
+  return {
+    version: LIBRARY_VERSION,
+    tasks: pruneTombstones(tasks),
+    projects: pruneTombstones(projects),
+    areas: pruneTombstones(areas),
+    tags: pruneTombstones(tags),
+    updatedAt: isoOrNow(raw.updatedAt),
+  }
+}
+
+function pruneTombstones<T extends { deletedAt: string | null }>(items: T[]): T[] {
+  const cutoff = Date.now() - TOMBSTONE_TTL_DAYS * 86_400_000
+  return items.filter((item) => !item.deletedAt || Date.parse(item.deletedAt) > cutoff)
+}
+
+function newer<T extends { updatedAt: string }>(a: T, b: T): T {
+  const aTime = Date.parse(a.updatedAt)
+  const bTime = Date.parse(b.updatedAt)
+  if (Number.isNaN(aTime)) return b
+  if (Number.isNaN(bTime)) return a
+  return bTime > aTime ? b : a
+}
+
+function mergeList<T extends { id: string; updatedAt: string }>(base: T[], incoming: T[]): T[] {
+  const byId = new Map<string, T>()
+  for (const item of base) byId.set(item.id, item)
+  for (const item of incoming) {
+    const existing = byId.get(item.id)
+    byId.set(item.id, existing ? newer(existing, item) : item)
+  }
+  return [...byId.values()]
+}
+
+/**
+ * Item-level last-write-wins merge. Used in the page when iCloud hands us a
+ * file written elsewhere, and in the backend before every save so a write
+ * can never silently drop tasks another device added.
+ */
+export function mergeLibraries(base: Library, incoming: Library): Library {
+  const a = normalizeLibrary(base)
+  const b = normalizeLibrary(incoming)
+
+  const updatedA = Date.parse(a.updatedAt) || 0
+  const updatedB = Date.parse(b.updatedAt) || 0
+
+  return normalizeLibrary({
+    version: LIBRARY_VERSION,
+    tasks: mergeList(a.tasks, b.tasks),
+    projects: mergeList(a.projects, b.projects),
+    areas: mergeList(a.areas, b.areas),
+    tags: mergeList(a.tags, b.tags),
+    updatedAt: new Date(Math.max(updatedA, updatedB)).toISOString(),
+  })
+}

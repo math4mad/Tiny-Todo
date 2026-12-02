@@ -1,0 +1,185 @@
+/**
+ * Sync orchestration: load once, then persist the store to iCloud Drive
+ * (through the backend) on a debounce, and merge in anything another device
+ * wrote while we were open.
+ */
+import { store } from '@/store'
+import { libraryActions } from '@/store/librarySlice'
+import { syncActions } from '@/store/syncSlice'
+import { selectCounts, selectLibrary } from '@/store/selectors'
+import type { Library } from '@/shared/types'
+import { emptyLibrary } from '@/shared/types'
+import { mergeLibraries, normalizeLibrary } from '@/shared/library'
+import { call, isDesktop, on, type LoadResult, type SaveResult } from './bridge'
+
+const SAVE_DEBOUNCE = 450
+
+let lastSerialized = ''
+let saveTimer: ReturnType<typeof setTimeout> | null = null
+let saving = false
+let pendingSave = false
+let suppressSubscription = false
+let started = false
+
+function applyRemote(
+  library: Library,
+  mode: 'icloud' | 'local' | 'browser',
+  path: string | null,
+  initial = false,
+) {
+  suppressSubscription = true
+  store.dispatch(libraryActions.remoteMerged(library))
+  store.dispatch(syncActions.remoteApplied({ mode, path, initial }))
+  suppressSubscription = false
+}
+
+function pushSummary() {
+  if (!isDesktop) return
+  const counts = selectCounts(store.getState())
+  void call('summary', {
+    today: counts.today,
+    overdue: counts.overdue,
+    inbox: counts.inbox,
+  }).catch(() => {})
+}
+
+function scheduleSave() {
+  if (saveTimer) clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    saveTimer = null
+    void flush()
+  }, SAVE_DEBOUNCE)
+}
+
+async function flush() {
+  if (saving) {
+    pendingSave = true
+    return
+  }
+  saving = true
+  store.dispatch(syncActions.syncStarted())
+  try {
+    const library = selectLibrary(store.getState())
+    const localSerialized = JSON.stringify(library)
+    const result = await call<SaveResult>('save', { library })
+    if (!result) {
+      store.dispatch(syncActions.syncIdle())
+      return
+    }
+
+    const merged = normalizeLibrary(result.library)
+    const mergedSerialized = JSON.stringify(merged)
+    if (mergedSerialized !== localSerialized) {
+      applyRemote(merged, result.mode, result.path)
+    }
+    lastSerialized = mergedSerialized
+    store.dispatch(
+      syncActions.syncSucceeded({
+        mode: result.mode,
+        path: result.path,
+        savedAt: result.savedAt,
+      }),
+    )
+    pushSummary()
+  } catch (error) {
+    lastSerialized = ''
+    store.dispatch(syncActions.syncFailed(error instanceof Error ? error.message : String(error)))
+  } finally {
+    saving = false
+    if (pendingSave) {
+      pendingSave = false
+      scheduleSave()
+    }
+  }
+}
+
+async function handleRemote(payload: unknown) {
+  const data = payload as { library?: Library; mode?: 'icloud' | 'local' | 'browser'; path?: string | null }
+  if (!data?.library) return
+  const remote = normalizeLibrary(data.library)
+  const local = selectLibrary(store.getState())
+  const merged = mergeLibraries(local, remote)
+  const remoteSerialized = JSON.stringify(remote)
+  const mergedSerialized = JSON.stringify(merged)
+
+  applyRemote(merged, data.mode ?? 'icloud', data.path ?? null)
+
+  if (mergedSerialized !== remoteSerialized) {
+    // Local edits were newer than what landed on disk — write the merged
+    // result back so the other device sees them too.
+    lastSerialized = remoteSerialized
+    scheduleSave()
+  } else {
+    lastSerialized = mergedSerialized
+  }
+  pushSummary()
+}
+
+export async function startSync() {
+  if (started) return
+  started = true
+
+  try {
+    const result = await call<LoadResult | null>('load')
+    if (result?.library) {
+      const library = normalizeLibrary(result.library)
+      applyRemote(library, result.mode, result.path, true)
+      lastSerialized = JSON.stringify(selectLibrary(store.getState()))
+      store.dispatch(
+        syncActions.syncSucceeded({
+          mode: result.mode,
+          path: result.path,
+          savedAt: new Date().toISOString(),
+        }),
+      )
+    } else {
+      const library = emptyLibrary()
+      suppressSubscription = true
+      store.dispatch(libraryActions.hydrate(library))
+      suppressSubscription = false
+      lastSerialized = JSON.stringify(selectLibrary(store.getState()))
+      if (result) {
+        store.dispatch(
+          syncActions.remoteApplied({ mode: result.mode, path: result.path, initial: true }),
+        )
+      }
+      store.dispatch(syncActions.syncIdle())
+    }
+  } catch (error) {
+    store.dispatch(syncActions.syncFailed(error instanceof Error ? error.message : String(error)))
+    suppressSubscription = true
+    store.dispatch(libraryActions.hydrate(emptyLibrary()))
+    suppressSubscription = false
+    lastSerialized = JSON.stringify(selectLibrary(store.getState()))
+  }
+
+  store.subscribe(() => {
+    if (suppressSubscription) return
+    const serialized = JSON.stringify(selectLibrary(store.getState()))
+    if (serialized === lastSerialized) return
+    lastSerialized = serialized
+    scheduleSave()
+    pushSummary()
+  })
+
+  on('sync:remote', (data) => {
+    void handleRemote(data)
+  })
+
+  pushSummary()
+}
+
+export async function syncNow() {
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
+  await flush()
+  if (!isDesktop) return
+  try {
+    const result = await call<LoadResult>('pull')
+    if (result?.library) await handleRemote(result)
+  } catch {
+    // pull is best-effort; the file watcher covers real changes
+  }
+}

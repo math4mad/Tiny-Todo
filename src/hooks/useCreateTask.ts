@@ -1,0 +1,58 @@
+import { useCallback } from 'react'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { libraryActions } from '@/store/librarySlice'
+import { selectProjects, selectTags, selectView } from '@/store/selectors'
+import type { Task, When } from '@/shared/types'
+import { dayKey } from '@/shared/dates'
+import { makeTag, makeTask, parseQuickAdd } from '@/lib/tasks'
+
+export function useCreateTask() {
+  const dispatch = useAppDispatch()
+  const projects = useAppSelector(selectProjects)
+  const tags = useAppSelector(selectTags)
+  const view = useAppSelector(selectView)
+
+  return useCallback(
+    (input: string, overrides: Partial<Task> = {}) => {
+      const defaults: { defaultProjectId: string | null; defaultWhen: When } = {
+        defaultProjectId:
+          view.kind === 'project'
+            ? (view.id ?? null)
+            : view.kind === 'area'
+              ? (projects.find((project) => project.areaId === view.id)?.id ?? null)
+              : null,
+        defaultWhen:
+          view.kind === 'today'
+            ? dayKey()
+            : view.kind === 'upcoming'
+              ? dayKey(new Date(Date.now() + 86_400_000))
+              : view.kind === 'someday'
+                ? 'someday'
+                : null,
+      }
+
+      const parsed = parseQuickAdd(input, { projects, tags, ...defaults })
+
+      const newTagIds = parsed.newTags.map((title) => {
+        const tag = makeTag({ title })
+        dispatch(libraryActions.tagCreated(tag))
+        return tag.id
+      })
+
+      const viewTagIds = view.kind === 'tag' && view.id ? [view.id] : []
+      const tagIds = [...new Set([...viewTagIds, ...parsed.tagIds, ...newTagIds])]
+
+      const task = makeTask({
+        title: parsed.title || 'New to-do',
+        projectId: parsed.projectId,
+        when: parsed.when,
+        priority: parsed.priority,
+        ...overrides,
+        tagIds: overrides.tagIds ?? tagIds,
+      })
+      dispatch(libraryActions.taskCreated(task))
+      return task
+    },
+    [dispatch, projects, tags, view],
+  )
+}

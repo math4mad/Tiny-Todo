@@ -1,0 +1,322 @@
+import { createSelector } from '@reduxjs/toolkit'
+import type { RootState } from './index'
+import {
+  areasAdapter,
+  projectsAdapter,
+  tagsAdapter,
+  tasksAdapter,
+} from './librarySlice'
+import type { Area, Library, Project, Tag, Task } from '@/shared/types'
+import type { View } from './uiSlice'
+import { dayKey, formatDay, formatLongDay } from '@/shared/dates'
+
+const taskSelectors = tasksAdapter.getSelectors()
+const projectSelectors = projectsAdapter.getSelectors()
+const areaSelectors = areasAdapter.getSelectors()
+const tagSelectors = tagsAdapter.getSelectors()
+
+export const selectAllTasks = (state: RootState): Task[] =>
+  taskSelectors.selectAll(state.library.tasks)
+export const selectAllProjects = (state: RootState): Project[] =>
+  projectSelectors.selectAll(state.library.projects)
+export const selectAllAreas = (state: RootState): Area[] =>
+  areaSelectors.selectAll(state.library.areas)
+export const selectAllTags = (state: RootState): Tag[] =>
+  tagSelectors.selectAll(state.library.tags)
+
+export const selectTasks = createSelector([selectAllTasks], (tasks) =>
+  tasks.filter((task) => !task.deletedAt),
+)
+export const selectProjects = createSelector([selectAllProjects], (projects) =>
+  projects.filter((project) => !project.deletedAt),
+)
+export const selectAreas = createSelector([selectAllAreas], (areas) =>
+  areas.filter((area) => !area.deletedAt),
+)
+export const selectTags = createSelector([selectAllTags], (tags) =>
+  tags.filter((tag) => !tag.deletedAt),
+)
+
+export const selectTaskById = (state: RootState, id: string | null): Task | null =>
+  id ? (state.library.tasks.entities[id] ?? null) : null
+
+export const selectProjectById = (state: RootState, id: string | null): Project | null =>
+  id ? (state.library.projects.entities[id] ?? null) : null
+
+export const selectAreaById = (state: RootState, id: string | null): Area | null =>
+  id ? (state.library.areas.entities[id] ?? null) : null
+
+export const selectTagById = (state: RootState, id: string | null): Tag | null =>
+  id ? (state.library.tags.entities[id] ?? null) : null
+
+export const selectView = (state: RootState) => state.ui.view
+export const selectSearchQuery = (state: RootState) => state.ui.searchQuery
+
+export const selectLibrary = createSelector(
+  [selectAllTasks, selectAllProjects, selectAllAreas, selectAllTags, (state: RootState) => state.library.updatedAt],
+  (tasks, projects, areas, tags, updatedAt): Library => ({
+    version: 1,
+    tasks,
+    projects,
+    areas,
+    tags,
+    updatedAt,
+  }),
+)
+
+export const isOpenTask = (task: Task) => task.status === 'open' && !task.deletedAt
+
+export function taskIsToday(task: Task): boolean {
+  const today = dayKey()
+  if (task.status !== 'open' || task.deletedAt) return false
+  if (task.when === 'someday') return false
+  if (typeof task.when === 'string' && task.when <= today) return true
+  return Boolean(task.deadline && task.deadline <= today)
+}
+
+export interface TaskGroup {
+  key: string
+  label: string
+  sublabel?: string
+  accent?: string
+  tasks: Task[]
+}
+
+function flat(tasks: Task[]): TaskGroup[] {
+  return tasks.length ? [{ key: 'all', label: '', tasks }] : []
+}
+
+export function sortByOrder(tasks: Task[]): Task[] {
+  return [...tasks].sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt))
+}
+
+export function sortByDeadline(tasks: Task[]): Task[] {
+  return [...tasks].sort((a, b) => {
+    const aKey = a.deadline ?? a.when ?? '9999-12-31'
+    const bKey = b.deadline ?? b.when ?? '9999-12-31'
+    return aKey.localeCompare(bKey) || a.order - b.order
+  })
+}
+
+const groupByDay = (tasks: Task[], keyOf: (task: Task) => string): TaskGroup[] => {
+  const buckets = new Map<string, Task[]>()
+  for (const task of tasks) {
+    const key = keyOf(task)
+    const bucket = buckets.get(key)
+    if (bucket) bucket.push(task)
+    else buckets.set(key, [task])
+  }
+  return [...buckets.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, items]) => ({
+      key,
+      label: formatLongDay(key),
+      sublabel: formatDay(key) === formatLongDay(key) ? undefined : formatDay(key),
+      tasks: items,
+    }))
+}
+
+export const selectViewGroups = createSelector(
+  [selectTasks, selectProjects, selectView, selectSearchQuery],
+  (tasks, projects, view, query): TaskGroup[] =>
+    buildGroups(tasks, projects, view, query).filter((group) => group.tasks.length > 0),
+)
+
+function buildGroups(tasks: Task[], projects: Project[], view: View, query: string): TaskGroup[] {
+  {
+    const clean = query.trim().toLowerCase()
+    if (clean) {
+      const results = tasks.filter(
+        (task) =>
+          task.title.toLowerCase().includes(clean) ||
+          task.notes.toLowerCase().includes(clean) ||
+          task.checklist.some((item) => item.title.toLowerCase().includes(clean)),
+      )
+      const open = results.filter(isOpenTask)
+      const done = results.filter((task) => !isOpenTask(task))
+      return [...flat(sortByOrder(open)), ...(done.length ? [{ key: 'done', label: 'Completed', tasks: sortByOrder(done) }] : [])]
+    }
+
+    const open = tasks.filter(isOpenTask)
+
+    switch (view.kind) {
+      case 'inbox': {
+        return flat(sortByOrder(open.filter((task) => !task.projectId && !task.when)))
+      }
+      case 'today': {
+        const today = dayKey()
+        const due = open.filter((task) => taskIsToday(task))
+        const overdue = due.filter(
+          (task) =>
+            (typeof task.when === 'string' && task.when < today) ||
+            Boolean(task.deadline && task.deadline < today),
+        )
+        const current = due.filter((task) => !overdue.includes(task))
+        const groups: TaskGroup[] = []
+        if (overdue.length) groups.push({ key: 'overdue', label: 'Overdue', tasks: sortByDeadline(overdue) })
+        groups.push({ key: 'today', label: formatLongDay(today), tasks: sortByDeadline(current) })
+        return groups
+      }
+      case 'upcoming': {
+        const today = dayKey()
+        const upcoming = open.filter(
+          (task) => typeof task.when === 'string' && task.when > today && task.when !== 'someday',
+        )
+        return groupByDay(upcoming, (task) => task.when as string).map((group) => ({
+          ...group,
+          label: formatLongDay(group.key),
+        }))
+      }
+      case 'anytime': {
+        const anytime = open.filter((task) => !task.when && task.projectId)
+        const buckets = new Map<string, Task[]>()
+        for (const task of anytime) {
+          const project = projects.find((item) => item.id === task.projectId)
+          const key = project?.title ?? 'Other'
+          const bucket = buckets.get(key)
+          if (bucket) bucket.push(task)
+          else buckets.set(key, [task])
+        }
+        return [...buckets.entries()]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([key, items]) => ({ key, label: key, tasks: sortByOrder(items) }))
+      }
+      case 'someday': {
+        return flat(sortByOrder(open.filter((task) => task.when === 'someday')))
+      }
+      case 'logbook': {
+        const done = tasks
+          .filter((task) => task.status !== 'open')
+          .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
+        const groups = new Map<string, Task[]>()
+        for (const task of done) {
+          const key = task.completedAt ? task.completedAt.slice(0, 10) : 'unknown'
+          const bucket = groups.get(key)
+          if (bucket) bucket.push(task)
+          else groups.set(key, [task])
+        }
+        return [...groups.entries()].map(([key, items]) => ({
+          key,
+          label: formatLongDay(key),
+          tasks: items,
+        }))
+      }
+      case 'project': {
+        const tasksInProject = open.filter((task) => task.projectId === view.id)
+        return flat(sortByOrder(tasksInProject))
+      }
+      case 'area': {
+        const projectIds = new Set(projects.filter((project) => project.areaId === view.id).map((p) => p.id))
+        const tasksInArea = open.filter((task) => task.projectId && projectIds.has(task.projectId))
+        return [...projectIds]
+          .map((id) => ({
+            key: id,
+            label: projects.find((project) => project.id === id)?.title ?? '',
+            tasks: sortByOrder(tasksInArea.filter((task) => task.projectId === id)),
+          }))
+          .filter((group) => group.tasks.length > 0)
+      }
+      case 'tag': {
+        const tagged = open.filter((task) => task.tagIds.includes(view.id ?? ''))
+        return flat(sortByOrder(tagged))
+      }
+      default:
+        return []
+    }
+  }
+}
+
+export interface Counts {
+  inbox: number
+  today: number
+  upcoming: number
+  anytime: number
+  someday: number
+  logbook: number
+  projects: Record<string, number>
+  areas: Record<string, number>
+  tags: Record<string, number>
+  overdue: number
+}
+
+export const selectCounts = createSelector([selectTasks, selectProjects], (tasks, projects): Counts => {
+  const counts: Counts = {
+    inbox: 0,
+    today: 0,
+    upcoming: 0,
+    anytime: 0,
+    someday: 0,
+    logbook: 0,
+    projects: {},
+    areas: {},
+    tags: {},
+    overdue: 0,
+  }
+  const todayKey = dayKey()
+
+  for (const task of tasks) {
+    const open = isOpenTask(task)
+    if (!open) {
+      if (task.status !== 'open') counts.logbook += 1
+      continue
+    }
+    if (task.when === 'someday') counts.someday += 1
+    else if (taskIsToday(task)) {
+      counts.today += 1
+      if (
+        (typeof task.when === 'string' && task.when < todayKey) ||
+        (task.deadline && task.deadline < todayKey)
+      ) {
+        counts.overdue += 1
+      }
+    } else if (typeof task.when === 'string' && task.when > todayKey) counts.upcoming += 1
+    else if (!task.projectId) counts.inbox += 1
+    else counts.anytime += 1
+
+    if (task.projectId) counts.projects[task.projectId] = (counts.projects[task.projectId] ?? 0) + 1
+    for (const tagId of task.tagIds) counts.tags[tagId] = (counts.tags[tagId] ?? 0) + 1
+  }
+
+  for (const project of projects) {
+    if (project.areaId) {
+      counts.areas[project.areaId] =
+        (counts.areas[project.areaId] ?? 0) + (counts.projects[project.id] ?? 0)
+    }
+  }
+
+  return counts
+})
+
+export const selectViewTitle = createSelector(
+  [selectView, selectProjects, selectAreas, selectTags],
+  (view, projects, areas, tags) => {
+    switch (view.kind) {
+      case 'inbox':
+        return 'Inbox'
+      case 'today':
+        return 'Today'
+      case 'upcoming':
+        return 'Upcoming'
+      case 'anytime':
+        return 'Anytime'
+      case 'someday':
+        return 'Someday'
+      case 'logbook':
+        return 'Logbook'
+      case 'project':
+        return projects.find((project) => project.id === view.id)?.title ?? 'Project'
+      case 'area':
+        return areas.find((area) => area.id === view.id)?.title ?? 'Area'
+      case 'tag':
+        return `#${tags.find((tag) => tag.id === view.id)?.title ?? 'tag'}`
+      default:
+        return 'Todo'
+    }
+  },
+)
+
+export const selectTagMap = createSelector([selectTags], (tags) => {
+  const map = new Map<string, Tag>()
+  for (const tag of tags) map.set(tag.id, tag)
+  return map
+})

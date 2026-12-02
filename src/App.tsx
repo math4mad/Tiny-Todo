@@ -1,0 +1,190 @@
+import { useEffect, useState } from 'react'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { uiActions } from '@/store/uiSlice'
+import { Sidebar } from '@/components/Sidebar'
+import { Header } from '@/components/Header'
+import { TaskList } from '@/components/TaskList'
+import { TaskDetail } from '@/components/TaskDetail'
+import { CommandPalette } from '@/components/CommandPalette'
+import { SettingsDialog } from '@/components/SettingsDialog'
+import { Toast } from '@/components/Toast'
+import { LibraryItemDialog } from '@/components/LibraryItemDialog'
+import { focusQuickAdd } from '@/components/QuickAdd'
+import { startSync, syncNow } from '@/lib/sync'
+import { isDesktop, on } from '@/lib/bridge'
+
+const VIEW_KEYS = ['inbox', 'today', 'upcoming', 'anytime', 'someday', 'logbook'] as const
+
+export default function App() {
+  const dispatch = useAppDispatch()
+  const theme = useAppSelector((state) => state.ui.theme)
+  const [themeReady, setThemeReady] = useState(false)
+  const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
+  const detailOpen = useAppSelector((state) => state.ui.detailOpen)
+  const [newProjectOpen, setNewProjectOpen] = useState(false)
+
+  useEffect(() => {
+    void startSync()
+  }, [])
+
+  // Restore the saved appearance preference once.
+  useEffect(() => {
+    const apply = (value: unknown) => {
+      if (value === 'light' || value === 'dark' || value === 'system') {
+        dispatch(uiActions.setTheme(value))
+      }
+      setThemeReady(true)
+    }
+    if (isDesktop) {
+      void tiny.store.get('theme').then(apply)
+    } else {
+      apply(localStorage.getItem('todo.theme'))
+    }
+  }, [dispatch])
+
+  // Apply light / dark / system — no persistence here.
+  useEffect(() => {
+    const root = document.documentElement
+    const apply = (dark: boolean) => {
+      root.classList.toggle('dark', dark)
+      root.style.colorScheme = dark ? 'dark' : 'light'
+      dispatch(uiActions.setDark(dark))
+    }
+
+    if (theme === 'light' || theme === 'dark') {
+      apply(theme === 'dark')
+      return
+    }
+
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    apply(media.matches)
+
+    if (isDesktop) {
+      let disposed = false
+      void tiny.theme.get().then((result) => {
+        if (!disposed && result) apply(result.dark)
+      })
+      return tiny.theme.on((dark) => apply(dark))
+    }
+
+    const handler = (event: MediaQueryListEvent) => apply(event.matches)
+    media.addEventListener('change', handler)
+    return () => media.removeEventListener('change', handler)
+  }, [theme, dispatch])
+
+  // Persist only after the saved preference has been read.
+  useEffect(() => {
+    if (!themeReady) return
+    if (isDesktop) void tiny.store.set('theme', theme)
+    else localStorage.setItem('todo.theme', theme)
+  }, [theme, themeReady])
+
+  // Native menu bar / tray actions.
+  useEffect(() => {
+    return on('menu:action', (payload) => {
+      const id = (payload as { id?: string })?.id
+      if (!id) return
+      switch (id) {
+        case 'new-task':
+          focusQuickAdd()
+          break
+        case 'new-project':
+          setNewProjectOpen(true)
+          break
+        case 'sync':
+          void syncNow()
+          break
+        case 'settings':
+          dispatch(uiActions.setSettingsOpen(true))
+          break
+        case 'focus-search':
+          document.getElementById('todo-search')?.focus()
+          break
+        case 'toggle-detail':
+          dispatch(uiActions.setDetailOpen(!detailOpen))
+          break
+        default: {
+          const match = /^view:(inbox|today|upcoming|anytime|someday|logbook)$/.exec(id)
+          if (match) {
+            dispatch(uiActions.setView({ kind: match[1] as (typeof VIEW_KEYS)[number] }))
+          }
+        }
+      }
+    })
+  }, [dispatch, detailOpen])
+
+  useEffect(() => {
+    const createProject = () => setNewProjectOpen(true)
+    window.addEventListener('todo:new-project', createProject)
+    return () => window.removeEventListener('todo:new-project', createProject)
+  }, [])
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      const meta = event.metaKey || event.ctrlKey
+      const target = event.target as HTMLElement | null
+      const typing = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA'
+
+      if (!meta) {
+        if (event.key === 'Escape' && selectedId && !typing) {
+          dispatch(uiActions.selectTask(null))
+        }
+        return
+      }
+
+      const key = event.key.toLowerCase()
+      if (key === 'n' && !event.shiftKey) {
+        event.preventDefault()
+        focusQuickAdd()
+      } else if (key === 'k') {
+        event.preventDefault()
+        dispatch(uiActions.setPaletteOpen(true))
+      } else if (key === ',') {
+        event.preventDefault()
+        dispatch(uiActions.setSettingsOpen(true))
+      } else if (key === 'f') {
+        event.preventDefault()
+        document.getElementById('todo-search')?.focus()
+      } else if (key === 'r' && event.shiftKey) {
+        event.preventDefault()
+        void syncNow()
+      } else if (key === 'd' && event.shiftKey) {
+        event.preventDefault()
+        if (selectedId) dispatch(uiActions.setDetailOpen(!detailOpen))
+      } else if (key === 'n' && event.shiftKey) {
+        event.preventDefault()
+        setNewProjectOpen(true)
+      } else if (['1', '2', '3', '4', '5', '6'].includes(key)) {
+        event.preventDefault()
+        dispatch(uiActions.setView({ kind: VIEW_KEYS[Number(key) - 1] }))
+      }
+    }
+
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [dispatch, selectedId, detailOpen])
+
+  return (
+    <div className="flex h-full w-full overflow-hidden bg-bg text-fg">
+      <Sidebar />
+      <main className="flex min-w-0 flex-1 flex-col bg-bg">
+        <Header />
+        <div className="flex min-h-0 flex-1">
+          <TaskList />
+          <TaskDetail />
+        </div>
+      </main>
+
+      <CommandPalette />
+      <SettingsDialog />
+      <LibraryItemDialog
+        open={newProjectOpen}
+        onOpenChange={setNewProjectOpen}
+        kind="project"
+        editingId={null}
+      />
+      <Toast />
+    </div>
+  )
+}

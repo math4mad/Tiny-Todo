@@ -1,0 +1,595 @@
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import {
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Copy,
+  Flag,
+  Plus,
+  Repeat2,
+  Tag as TagIcon,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { libraryActions } from '@/store/librarySlice'
+import { uiActions } from '@/store/uiSlice'
+import {
+  selectProjects,
+  selectTags,
+  selectTaskById,
+} from '@/store/selectors'
+import {
+  PRIORITY_COLORS,
+  type Priority,
+  type RepeatFreq,
+  type Task,
+} from '@/shared/types'
+import { dayKey, formatDay, formatDateTime } from '@/shared/dates'
+import { makeTag, makeTask } from '@/lib/tasks'
+import { TodoCheckbox, PriorityFlag, TagChip } from './bits'
+import { Button } from './ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
+import { Textarea } from './ui/input'
+
+function Pill({
+  children,
+  active,
+  onClick,
+  className,
+}: {
+  children: React.ReactNode
+  active?: boolean
+  onClick?: () => void
+  className?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'inline-flex h-[26px] items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors',
+        active
+          ? 'border-accent/30 bg-accent-soft text-accent'
+          : 'border-line bg-panel text-soft hover:border-line-strong hover:bg-hover',
+        className,
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+function DatePicker({
+  value,
+  onChange,
+  label,
+  allowSomeday = false,
+  tone,
+}: {
+  value: string | null
+  onChange: (value: string | null) => void
+  label: string
+  allowSomeday?: boolean
+  tone?: 'danger'
+}) {
+  const [open, setOpen] = useState(false)
+  const isSomeday = value === 'someday'
+  const quick = [
+    { label: 'Today', value: dayKey() },
+    { label: 'Tomorrow', value: dayKey(new Date(Date.now() + 86_400_000)) },
+    { label: 'In a week', value: dayKey(new Date(Date.now() + 7 * 86_400_000)) },
+  ]
+
+  const choose = (next: string | null) => {
+    onChange(next)
+    setOpen(false)
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Pill active={Boolean(value)} className={cn(value && tone === 'danger' && 'border-danger/30 bg-danger/10 text-danger')}>
+          <CalendarDays className="size-3.5" />
+          {value ? (isSomeday ? 'Someday' : formatDay(value)) : label}
+          <ChevronDown className="size-3 opacity-60" />
+        </Pill>
+      </PopoverTrigger>
+      <PopoverContent className="w-[232px] p-1.5">
+        {quick.map((option) => (
+          <button
+            key={option.label}
+            type="button"
+            onClick={() => choose(option.value)}
+            className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-hover"
+          >
+            {option.label}
+            <span className="text-[11px] text-muted">{formatDay(option.value)}</span>
+          </button>
+        ))}
+        {allowSomeday ? (
+          <button
+            type="button"
+            onClick={() => choose('someday')}
+            className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-hover"
+          >
+            Someday
+          </button>
+        ) : null}
+        <div className="my-1 h-px bg-line" />
+        <div className="px-1.5 py-1">
+          <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-muted">Pick a date</div>
+          <input
+            type="date"
+            value={value && value !== 'someday' ? value : ''}
+            onChange={(event) => choose(event.target.value || null)}
+            className="h-7 w-full rounded-md border border-line bg-panel px-2 text-[12px] text-fg outline-none focus:border-accent/60"
+          />
+        </div>
+        {value ? (
+          <>
+            <div className="my-1 h-px bg-line" />
+            <button
+              type="button"
+              onClick={() => choose(null)}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] text-danger transition-colors hover:bg-danger/10"
+            >
+              <X className="size-3.5" /> Clear
+            </button>
+          </>
+        ) : null}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function PriorityPicker({ value, onChange }: { value: Priority; onChange: (value: Priority) => void }) {
+  const [open, setOpen] = useState(false)
+  const options: { label: string; value: Priority }[] = [
+    { label: 'No priority', value: 0 },
+    { label: 'Low', value: 1 },
+    { label: 'Medium', value: 2 },
+    { label: 'High', value: 3 },
+  ]
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Pill active={value > 0}>
+          <PriorityFlag value={value} />
+          {value === 0 ? 'Priority' : value === 1 ? 'Low' : value === 2 ? 'Medium' : 'High'}
+          <ChevronDown className="size-3 opacity-60" />
+        </Pill>
+      </PopoverTrigger>
+      <PopoverContent className="w-[180px] p-1.5">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => {
+              onChange(option.value)
+              setOpen(false)
+            }}
+            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-hover"
+          >
+            <Flag
+              className="size-3.5"
+              style={
+                option.value === 0
+                  ? { color: 'var(--muted)' }
+                  : { color: PRIORITY_COLORS[option.value], fill: PRIORITY_COLORS[option.value] }
+              }
+            />
+            {option.label}
+            {option.value === value ? <Check className="ml-auto size-3.5 text-accent" /> : null}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+const REPEAT_OPTIONS: { label: string; value: RepeatFreq | null }[] = [
+  { label: 'Never', value: null },
+  { label: 'Every day', value: 'daily' },
+  { label: 'Every week', value: 'weekly' },
+  { label: 'Every month', value: 'monthly' },
+  { label: 'Every year', value: 'yearly' },
+]
+
+function RepeatPicker({ task }: { task: Task }) {
+  const dispatch = useAppDispatch()
+  const [open, setOpen] = useState(false)
+  const current = task.repeat?.freq ?? null
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Pill active={current !== null}>
+          <Repeat2 className="size-3.5" />
+          {current === null ? 'Repeat' : current === 'daily' ? 'Daily' : current === 'weekly' ? 'Weekly' : current === 'monthly' ? 'Monthly' : 'Yearly'}
+          <ChevronDown className="size-3 opacity-60" />
+        </Pill>
+      </PopoverTrigger>
+      <PopoverContent className="w-[170px] p-1.5">
+        {REPEAT_OPTIONS.map((option) => (
+          <button
+            key={option.label}
+            type="button"
+            onClick={() => {
+              dispatch(
+                libraryActions.taskUpdated({
+                  id: task.id,
+                  patch: { repeat: option.value ? { freq: option.value, interval: 1 } : null },
+                }),
+              )
+              setOpen(false)
+            }}
+            className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-hover"
+          >
+            {option.label}
+            {current === option.value ? <Check className="size-3.5 text-accent" /> : null}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function TagPicker({ task }: { task: Task }) {
+  const dispatch = useAppDispatch()
+  const tags = useAppSelector(selectTags)
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState('')
+
+  const toggle = (tagId: string) => {
+    const next = task.tagIds.includes(tagId)
+      ? task.tagIds.filter((id) => id !== tagId)
+      : [...task.tagIds, tagId]
+    dispatch(libraryActions.taskUpdated({ id: task.id, patch: { tagIds: next } }))
+  }
+
+  const create = () => {
+    const title = draft.trim()
+    if (!title) return
+    const tag = makeTag({ title })
+    dispatch(libraryActions.tagCreated(tag))
+    dispatch(libraryActions.taskUpdated({ id: task.id, patch: { tagIds: [...task.tagIds, tag.id] } }))
+    setDraft('')
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Pill active={task.tagIds.length > 0}>
+          <TagIcon className="size-3.5" />
+          {task.tagIds.length > 0 ? `${task.tagIds.length} tag${task.tagIds.length === 1 ? '' : 's'}` : 'Tags'}
+          <ChevronDown className="size-3 opacity-60" />
+        </Pill>
+      </PopoverTrigger>
+      <PopoverContent className="w-[210px] p-1.5">
+        <div className="max-h-52 overflow-y-auto">
+          {tags.map((tag) => (
+            <button
+              key={tag.id}
+              type="button"
+              onClick={() => toggle(tag.id)}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-hover"
+            >
+              <span className="size-2 rounded-full" style={{ backgroundColor: tag.color }} />
+              {tag.title}
+              {task.tagIds.includes(tag.id) ? <Check className="ml-auto size-3.5 text-accent" /> : null}
+            </button>
+          ))}
+          {tags.length === 0 ? <div className="px-2 py-2 text-[12px] text-muted">No tags yet.</div> : null}
+        </div>
+        <div className="mt-1 flex items-center gap-1 border-t border-line pt-1.5">
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                create()
+              }
+            }}
+            placeholder="New tag…"
+            className="h-7 min-w-0 flex-1 rounded-md px-2 text-[12px] outline-none placeholder:text-muted/70"
+          />
+          <Button variant="ghost" size="icon-sm" onClick={create} disabled={!draft.trim()}>
+            <Plus className="size-3.5" />
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function Checklist({ task }: { task: Task }) {
+  const dispatch = useAppDispatch()
+  const [draft, setDraft] = useState('')
+  const done = task.checklist.filter((item) => item.done).length
+  const pct = task.checklist.length === 0 ? 0 : (done / task.checklist.length) * 100
+
+  const update = (items: Task['checklist']) => {
+    dispatch(libraryActions.taskUpdated({ id: task.id, patch: { checklist: items } }))
+  }
+
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+          Checklist
+          {task.checklist.length > 0 ? (
+            <span className="text-[10.5px] font-medium normal-case tracking-normal text-muted/80">
+              {done}/{task.checklist.length}
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {task.checklist.length > 0 ? (
+        <div className="mb-2.5 h-[3px] overflow-hidden rounded-full bg-line">
+          <motion.div
+            className="h-full rounded-full bg-accent"
+            animate={{ width: `${pct}%` }}
+            transition={{ type: 'spring', stiffness: 220, damping: 28 }}
+          />
+        </div>
+      ) : null}
+
+      <div className="space-y-0.5">
+        {task.checklist.map((item) => (
+          <div key={item.id} className="group flex items-center gap-2 rounded-md px-1 py-[3px]">
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={item.done}
+              onClick={() =>
+                update(task.checklist.map((entry) => (entry.id === item.id ? { ...entry, done: !entry.done } : entry)))
+              }
+              className={cn(
+                'flex size-[15px] shrink-0 items-center justify-center rounded-full border transition-colors',
+                item.done ? 'border-accent bg-accent text-white' : 'border-line-strong hover:border-accent',
+              )}
+            >
+              {item.done ? <Check className="size-2.5" strokeWidth={3.5} /> : null}
+            </button>
+            <input
+              value={item.title}
+              onChange={(event) =>
+                update(
+                  task.checklist.map((entry) =>
+                    entry.id === item.id ? { ...entry, title: event.target.value } : entry,
+                  ),
+                )
+              }
+              className={cn(
+                'h-6 min-w-0 flex-1 bg-transparent text-[12.5px] outline-none',
+                item.done && 'text-muted line-through',
+              )}
+            />
+            <button
+              type="button"
+              onClick={() => update(task.checklist.filter((entry) => entry.id !== item.id))}
+              className="rounded p-0.5 text-muted opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
+              aria-label="Remove checklist item"
+            >
+              <X className="size-3" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-1 flex items-center gap-2 rounded-md px-1">
+        <Plus className="size-3.5 text-muted/70" />
+        <input
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && draft.trim()) {
+              event.preventDefault()
+              update([
+                ...task.checklist,
+                { id: `check_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title: draft.trim(), done: false },
+              ])
+              setDraft('')
+            }
+          }}
+          placeholder="Add a checklist item"
+          className="h-6 min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-muted/60"
+        />
+      </div>
+    </div>
+  )
+}
+
+export function TaskDetail() {
+  const dispatch = useAppDispatch()
+  const taskId = useAppSelector((state) => state.ui.selectedTaskId)
+  const detailOpen = useAppSelector((state) => state.ui.detailOpen)
+  const task = useAppSelector((state) => selectTaskById(state, taskId))
+  const projects = useAppSelector(selectProjects)
+  const tags = useAppSelector(selectTags)
+  const titleRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const element = titleRef.current
+    if (!element) return
+    element.style.height = '0px'
+    element.style.height = `${element.scrollHeight}px`
+  }, [task?.id, task?.title])
+
+  const patch = (changes: Partial<Task>) => {
+    if (!task) return
+    dispatch(libraryActions.taskUpdated({ id: task.id, patch: changes }))
+  }
+
+  const duplicate = () => {
+    if (!task) return
+    const copy = makeTask({
+      title: `${task.title} copy`,
+      notes: task.notes,
+      projectId: task.projectId,
+      tagIds: task.tagIds,
+      when: task.when,
+      deadline: task.deadline,
+      priority: task.priority,
+      checklist: task.checklist.map((item) => ({ ...item, id: `check_${Math.random().toString(36).slice(2, 10)}`, done: false })),
+      repeat: task.repeat,
+    })
+    dispatch(libraryActions.taskCreated(copy))
+    dispatch(uiActions.selectTask(copy.id))
+  }
+
+  const remove = () => {
+    if (!task) return
+    dispatch(libraryActions.taskDeleted(task.id))
+    dispatch(uiActions.showToast({ message: `Deleted “${task.title}”`, taskId: task.id }))
+    dispatch(uiActions.selectTask(null))
+  }
+
+  return (
+    <AnimatePresence initial={false}>
+      {detailOpen && task ? (
+        <motion.aside
+          key="detail"
+          initial={{ width: 0, opacity: 0 }}
+          animate={{ width: 352, opacity: 1 }}
+          exit={{ width: 0, opacity: 0 }}
+          transition={{ duration: 0.24, ease: [0.25, 0.1, 0.25, 1] }}
+          className="relative shrink-0 overflow-hidden border-l border-line bg-panel/50"
+        >
+          <div className="flex h-full w-[352px] flex-col">
+            <div className="flex h-[54px] shrink-0 items-center gap-2 border-b border-line px-4">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">To-do</span>
+              <div className="ml-auto flex items-center gap-1">
+                <Button variant="ghost" size="icon-sm" className="text-muted" onClick={duplicate} title="Duplicate">
+                  <Copy className="size-3.5" />
+                </Button>
+                <Button variant="ghost" size="icon-sm" className="text-muted" onClick={remove} title="Delete">
+                  <Trash2 className="size-3.5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-muted"
+                  onClick={() => dispatch(uiActions.setDetailOpen(false))}
+                  title="Close details"
+                >
+                  <X className="size-4" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-10 pt-4">
+              <div className="flex items-start gap-2.5">
+                <TodoCheckbox
+                  checked={task.status !== 'open'}
+                  priority={task.priority}
+                  onToggle={() => dispatch(libraryActions.taskCompletionToggled(task.id))}
+                  className="mt-[3px]"
+                />
+                <textarea
+                  ref={titleRef}
+                  value={task.title}
+                  rows={1}
+                  onChange={(event) => patch({ title: event.target.value })}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      event.currentTarget.blur()
+                    }
+                  }}
+                  className={cn(
+                    'min-h-[24px] w-full resize-none bg-transparent text-[15px] font-semibold leading-[22px] tracking-[-0.01em] outline-none',
+                    task.status !== 'open' && 'text-muted line-through',
+                  )}
+                />
+              </div>
+
+              <div className="mt-3.5 flex flex-wrap gap-1.5">
+                <DatePicker
+                  value={task.when}
+                  onChange={(value) => patch({ when: value })}
+                  label="When"
+                  allowSomeday
+                />
+                <DatePicker
+                  value={task.deadline}
+                  onChange={(value) => patch({ deadline: value })}
+                  label="Deadline"
+                  tone="danger"
+                />
+                <RepeatPicker task={task} />
+                <PriorityPicker value={task.priority} onChange={(value) => patch({ priority: value })} />
+                <TagPicker task={task} />
+              </div>
+
+              <div className="mt-4 space-y-1.5">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Project</div>
+                <Select
+                  value={task.projectId ?? 'none'}
+                  onValueChange={(value) => patch({ projectId: value === 'none' ? null : value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Inbox</SelectItem>
+                    {projects.map((project) => (
+                      <SelectItem key={project.id} value={project.id}>
+                        <span className="flex items-center gap-2">
+                          <span className="size-2 rounded-full" style={{ backgroundColor: project.color }} />
+                          {project.title}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {task.tagIds.length > 0 ? (
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {task.tagIds.map((tagId) => {
+                    const tag = tags.find((item) => item.id === tagId)
+                    if (!tag) return null
+                    return (
+                      <TagChip
+                        key={tag.id}
+                        tag={tag}
+                        onRemove={() => patch({ tagIds: task.tagIds.filter((id) => id !== tag.id) })}
+                      />
+                    )
+                  })}
+                </div>
+              ) : null}
+
+              <div className="mt-5">
+                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Notes</div>
+                <Textarea
+                  value={task.notes}
+                  onChange={(event) => patch({ notes: event.target.value })}
+                  placeholder="Add notes…"
+                  rows={4}
+                  className="border-transparent bg-hover/40 focus:bg-panel"
+                />
+              </div>
+
+              <div className="mt-5 border-t border-line pt-4">
+                <Checklist task={task} />
+              </div>
+
+              <div className="mt-6 space-y-1 border-t border-line pt-3 text-[10.5px] text-muted/80">
+                <div>Created {formatDateTime(task.createdAt)}</div>
+                <div>Updated {formatDateTime(task.updatedAt)}</div>
+                {task.completedAt ? <div>Completed {formatDateTime(task.completedAt)}</div> : null}
+              </div>
+            </div>
+          </div>
+        </motion.aside>
+      ) : null}
+    </AnimatePresence>
+  )
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://tinyjs.app/schema/tinyjs.schema.json",
+  "name": "todo",
+  "title": "Todo",
+  "size": "1180x760",
+  "id": "com.todo.desktop",
+  "version": "0.1.0",
+  "backend": "backend/main.ts",
+  "rememberWindows": true,
+  "contextMenu": false,
+  "chrome": {
+    "frame": false,
+    "windowControlsPos": { "x": 18, "y": 18 }
+  },
+  "frontend": {
+    "build": "npm run build",
+    "dist": "dist",
+    "dev": "npm run dev",
+    "devUrl": "http://127.0.0.1:5173"
+  }
+}
