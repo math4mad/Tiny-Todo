@@ -1,4 +1,4 @@
-import { Plus, MoreHorizontal, PanelRight, Search, RefreshCw, Settings2, Trash2 } from 'lucide-react'
+import { Plus, MoreHorizontal, PanelRight, Search, RefreshCw, Settings2, Trash2, Columns3, List } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
 import { selectCounts, selectProjectById, selectSearchQuery, selectView, selectViewTitle } from '@/store/selectors'
@@ -41,6 +41,8 @@ export function Header() {
     subtitle = tn('header.parked', counts.someday)
   } else if (view.kind === 'logbook') {
     subtitle = tn('header.completed', counts.logbook)
+  } else if (view.kind === 'kanban') {
+    subtitle = tn('header.cards', counts.open)
   } else if (view.kind === 'project') {
     subtitle = project?.notes || tn('header.todos', counts.projects[view.id ?? ''] ?? 0)
   } else if (view.kind === 'area') {
@@ -74,6 +76,18 @@ export function Header() {
 
         <Button variant="ghost" size="icon-sm" className="text-muted" onClick={focusQuickAdd} title={t('header.newTodo')}>
           <Plus className="size-4" />
+        </Button>
+
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className={view.kind === 'kanban' ? 'text-accent' : 'text-muted'}
+          onClick={() =>
+            dispatch(uiActions.setView({ kind: view.kind === 'kanban' ? 'today' : 'kanban' }))
+          }
+          title={view.kind === 'kanban' ? t('header.listView') : t('header.boardView')}
+        >
+          {view.kind === 'kanban' ? <List className="size-4" /> : <Columns3 className="size-4" />}
         </Button>
 
         <Button

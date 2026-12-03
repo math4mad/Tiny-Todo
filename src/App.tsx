@@ -4,6 +4,7 @@ import { uiActions } from '@/store/uiSlice'
 import { Sidebar } from '@/components/Sidebar'
 import { Header } from '@/components/Header'
 import { TaskList } from '@/components/TaskList'
+import { Dock } from '@/components/Dock'
 import { TaskDetail } from '@/components/TaskDetail'
 import { CommandPalette } from '@/components/CommandPalette'
 import { SettingsDialog } from '@/components/SettingsDialog'
@@ -14,7 +15,7 @@ import { startSync, syncNow } from '@/lib/sync'
 import { call, isDesktop, on } from '@/lib/bridge'
 import { detectLang } from '@/i18n/translations'
 
-const VIEW_KEYS = ['inbox', 'today', 'upcoming', 'anytime', 'someday', 'logbook'] as const
+const VIEW_KEYS = ['inbox', 'today', 'upcoming', 'anytime', 'someday', 'logbook', 'kanban'] as const
 
 export default function App() {
   const dispatch = useAppDispatch()
@@ -158,7 +159,7 @@ export default function App() {
           dispatch(uiActions.setDetailOpen(!detailOpen))
           break
         default: {
-          const match = /^view:(inbox|today|upcoming|anytime|someday|logbook)$/.exec(id)
+          const match = /^view:(inbox|today|upcoming|anytime|someday|logbook|kanban)$/.exec(id)
           if (match) {
             dispatch(uiActions.setView({ kind: match[1] as (typeof VIEW_KEYS)[number] }))
           }
@@ -212,7 +213,7 @@ export default function App() {
       } else if (key === 'n' && event.shiftKey) {
         event.preventDefault()
         setNewProjectOpen(true)
-      } else if (['1', '2', '3', '4', '5', '6'].includes(key)) {
+      } else if (['1', '2', '3', '4', '5', '6', '7'].includes(key)) {
         event.preventDefault()
         dispatch(uiActions.setView({ kind: VIEW_KEYS[Number(key) - 1] }))
       }
@@ -225,14 +226,15 @@ export default function App() {
   }, [dispatch, selectedId, detailOpen])
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-bg text-fg">
+    <div className="relative flex h-full w-full overflow-hidden bg-bg text-fg">
       <Sidebar />
-      <main className="flex min-w-0 flex-1 flex-col bg-bg">
+      <main className="relative flex min-w-0 flex-1 flex-col bg-bg">
         <Header />
         <div className="flex min-h-0 flex-1">
           <TaskList />
           <TaskDetail />
         </div>
+        <Dock />
       </main>
 
       <CommandPalette />

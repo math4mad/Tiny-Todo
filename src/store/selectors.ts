@@ -6,7 +6,7 @@ import {
   tagsAdapter,
   tasksAdapter,
 } from './librarySlice'
-import type { Area, Library, Project, Tag, Task } from '@/shared/types'
+import type { Area, KanbanStage, Library, Project, Tag, Task } from '@/shared/types'
 import type { View } from './uiSlice'
 import { dayKey, formatDay, formatLongDay } from '@/shared/dates'
 import { translate, type Lang } from '@/i18n/translations'
@@ -155,7 +155,7 @@ function buildGroups(
 
     switch (view.kind) {
       case 'inbox': {
-        return flat(sortByOrder(open.filter((task) => !task.projectId && !task.when)))
+        return flat(sortByOrder(open.filter((task) => task.stage === 'inbox')))
       }
       case 'today': {
         const today = dayKey()
@@ -245,6 +245,30 @@ function buildGroups(
   }
 }
 
+export interface KanbanColumn {
+  stage: KanbanStage
+  tasks: Task[]
+}
+
+export const selectKanbanColumns = createSelector(
+  [selectTasks, selectSearchQuery],
+  (tasks, query): KanbanColumn[] => {
+    const clean = query.trim().toLowerCase()
+    const visible = clean
+      ? tasks.filter(
+          (task) =>
+            task.title.toLowerCase().includes(clean) ||
+            task.notes.toLowerCase().includes(clean) ||
+            task.checklist.some((item) => item.title.toLowerCase().includes(clean)),
+        )
+      : tasks
+    return (['inbox', 'todo', 'doing', 'done'] as KanbanStage[]).map((stage) => ({
+      stage,
+      tasks: sortByOrder(visible.filter((task) => task.stage === stage)),
+    }))
+  },
+)
+
 export interface Counts {
   inbox: number
   today: number
@@ -252,6 +276,7 @@ export interface Counts {
   anytime: number
   someday: number
   logbook: number
+  open: number
   projects: Record<string, number>
   areas: Record<string, number>
   tags: Record<string, number>
@@ -266,6 +291,7 @@ export const selectCounts = createSelector([selectTasks, selectProjects], (tasks
     anytime: 0,
     someday: 0,
     logbook: 0,
+    open: 0,
     projects: {},
     areas: {},
     tags: {},
@@ -279,6 +305,7 @@ export const selectCounts = createSelector([selectTasks, selectProjects], (tasks
       if (task.status !== 'open') counts.logbook += 1
       continue
     }
+    counts.open += 1
     if (task.when === 'someday') counts.someday += 1
     else if (taskIsToday(task)) {
       counts.today += 1
@@ -289,7 +316,7 @@ export const selectCounts = createSelector([selectTasks, selectProjects], (tasks
         counts.overdue += 1
       }
     } else if (typeof task.when === 'string' && task.when > todayKey) counts.upcoming += 1
-    else if (!task.projectId) counts.inbox += 1
+    else if (task.stage === 'inbox') counts.inbox += 1
     else counts.anytime += 1
 
     if (task.projectId) counts.projects[task.projectId] = (counts.projects[task.projectId] ?? 0) + 1
@@ -316,6 +343,7 @@ export const selectViewTitle = createSelector(
       case 'anytime':
       case 'someday':
       case 'logbook':
+      case 'kanban':
         return translate(lang, `view.${view.kind}`)
       case 'project':
         return projects.find((project) => project.id === view.id)?.title ?? translate(lang, 'view.project')

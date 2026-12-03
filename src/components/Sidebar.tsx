@@ -13,6 +13,7 @@ import {
   Layers,
   Loader2,
   Plus,
+  Columns3,
   Settings2,
   RefreshCw,
   Sun,
@@ -44,6 +45,7 @@ const PRIMARY: { kind: ViewKind; icon: typeof Inbox; key: string }[] = [
   { kind: 'anytime', icon: Layers, key: '4' },
   { kind: 'someday', icon: Archive, key: '5' },
   { kind: 'logbook', icon: BookOpen, key: '6' },
+  { kind: 'kanban', icon: Columns3, key: '7' },
 ]
 
 function NavButton({
@@ -226,7 +228,9 @@ export function Sidebar() {
                       ? counts.anytime
                       : item.kind === 'someday'
                         ? counts.someday
-                        : undefined
+                        : item.kind === 'kanban'
+                          ? counts.open
+                          : undefined
             }
             onClick={() => dispatch(uiActions.setView({ kind: item.kind }))}
           />

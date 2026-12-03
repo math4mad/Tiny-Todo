@@ -2,6 +2,7 @@ import { createEntityAdapter, createSlice, type EntityState, type PayloadAction 
 import {
   createId,
   type Area,
+  type KanbanStage,
   type Library,
   type Project,
   type Tag,
@@ -99,6 +100,7 @@ function nextOccurrence(task: Task): Task | null {
     when: nextWhen,
     deadline: nextDeadline,
     status: 'open',
+    stage: 'todo',
     completedAt: null,
     checklist: task.checklist.map((item) => ({ ...item, done: false })),
     createdAt: stamp,
@@ -124,7 +126,15 @@ const librarySlice = createSlice({
     },
     taskUpdated(state, action: PayloadAction<{ id: string; patch: Partial<Task> }>) {
       const { id, patch } = action.payload
-      const changes = { ...patch, updatedAt: nowIso() }
+      const current = state.tasks.entities[id]
+      const changes: Partial<Task> = { ...patch, updatedAt: nowIso() }
+      // Scheduling or filing a card means it has left the Inbox column.
+      if (
+        current?.stage === 'inbox' &&
+        ((patch.when !== undefined && patch.when !== null) || patch.projectId)
+      ) {
+        changes.stage = 'todo'
+      }
       tasksAdapter.updateOne(state.tasks, { id, changes })
       touch(state)
     },
@@ -135,14 +145,14 @@ const librarySlice = createSlice({
         const stamp = nowIso()
         tasksAdapter.updateOne(state.tasks, {
           id: task.id,
-          changes: { status: 'completed', completedAt: stamp, updatedAt: stamp },
+          changes: { status: 'completed', stage: 'done', completedAt: stamp, updatedAt: stamp },
         })
         const next = nextOccurrence(task)
         if (next) tasksAdapter.addOne(state.tasks, next)
       } else {
         tasksAdapter.updateOne(state.tasks, {
           id: task.id,
-          changes: { status: 'open', completedAt: null, updatedAt: nowIso() },
+          changes: { status: 'open', stage: 'todo', completedAt: null, updatedAt: nowIso() },
         })
       }
       touch(state)
@@ -168,6 +178,26 @@ const librarySlice = createSlice({
         id,
         changes: { order, updatedAt: nowIso(), ...(projectId !== undefined ? { projectId } : {}) },
       })
+      touch(state)
+    },
+    taskStageChanged(state, action: PayloadAction<{ id: string; stage: KanbanStage }>) {
+      const task = state.tasks.entities[action.payload.id]
+      if (!task) return
+      const { stage } = action.payload
+      const stamp = nowIso()
+      const changes: Partial<Task> = { stage, updatedAt: stamp }
+      if (stage === 'done') {
+        changes.status = 'completed'
+        changes.completedAt = task.completedAt ?? stamp
+      } else {
+        changes.status = 'open'
+        changes.completedAt = null
+        if (stage === 'inbox') {
+          changes.projectId = null
+          changes.when = null
+        }
+      }
+      tasksAdapter.updateOne(state.tasks, { id: task.id, changes })
       touch(state)
     },
 

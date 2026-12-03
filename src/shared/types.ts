@@ -12,6 +12,20 @@ export type Id = string
 
 export type TaskStatus = 'open' | 'completed' | 'canceled'
 
+/** Kanban column a task lives in. `done` mirrors `status === 'completed'`. */
+export type KanbanStage = 'inbox' | 'todo' | 'doing' | 'done'
+
+export const KANBAN_STAGES: KanbanStage[] = ['inbox', 'todo', 'doing', 'done']
+
+/** Reserved shortcut kinds for the Stage 2 dock (not persisted yet). */
+export type ShortcutKind = 'url' | 'folder' | 'book'
+
+export interface ShortcutSlot {
+  kind: ShortcutKind
+  /** Where the shortcut points: a URL, a folder path, or a book path. */
+  target: string
+}
+
 /** `'someday'`, a local `YYYY-MM-DD` day, or null (= anytime / inbox). */
 export type When = 'someday' | string | null
 
@@ -35,6 +49,8 @@ export interface Task {
   title: string
   notes: string
   status: TaskStatus
+  /** kanban column; derived from status/project/date for older libraries */
+  stage: KanbanStage
   /** null = Inbox */
   projectId: Id | null
   tagIds: Id[]

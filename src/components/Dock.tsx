@@ -1,0 +1,95 @@
+import { BookOpen, Columns3, Folder, LayoutGrid, Link2, type LucideIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { uiActions } from '@/store/uiSlice'
+import { selectView } from '@/store/selectors'
+import { useT } from '@/i18n'
+
+interface DockItem {
+  id: string
+  label: string
+  icon: LucideIcon
+  active?: boolean
+  reserved?: boolean
+  onClick: () => void
+}
+
+/** Floating app dock. Stage 2 wires the board; shortcut slots are reserved. */
+export function Dock() {
+  const dispatch = useAppDispatch()
+  const { t } = useT()
+  const view = useAppSelector(selectView)
+
+  const reserved = (kind: 'url' | 'folder' | 'book' | 'more') => () =>
+    dispatch(uiActions.showToast({ message: t('dock.comingSoon', { kind: t(`dock.${kind}`) }) }))
+
+  const items: DockItem[] = [
+    {
+      id: 'board',
+      label: t('view.kanban'),
+      icon: Columns3,
+      active: view.kind === 'kanban',
+      onClick: () => dispatch(uiActions.setView({ kind: 'kanban' })),
+    },
+    {
+      id: 'links',
+      label: t('dock.url'),
+      icon: Link2,
+      reserved: true,
+      onClick: reserved('url'),
+    },
+    {
+      id: 'folders',
+      label: t('dock.folder'),
+      icon: Folder,
+      reserved: true,
+      onClick: reserved('folder'),
+    },
+    {
+      id: 'books',
+      label: t('dock.book'),
+      icon: BookOpen,
+      reserved: true,
+      onClick: reserved('book'),
+    },
+    {
+      id: 'more',
+      label: t('dock.more'),
+      icon: LayoutGrid,
+      reserved: true,
+      onClick: reserved('more'),
+    },
+  ]
+
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex justify-center">
+      <nav
+        aria-label={t('dock.label')}
+        className="pointer-events-auto flex items-center gap-1 rounded-2xl border border-line bg-panel/85 p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] backdrop-blur-xl"
+      >
+        {items.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            title={item.label}
+            aria-label={item.label}
+            aria-current={item.active ? 'page' : undefined}
+            onClick={item.onClick}
+            className={cn(
+              'relative flex size-8 items-center justify-center rounded-xl transition-all duration-150',
+              item.active
+                ? 'bg-accent text-white shadow-sm'
+                : 'text-soft hover:bg-hover hover:text-fg',
+              item.reserved && !item.active && 'text-muted/70',
+            )}
+          >
+            <item.icon className="size-[17px]" />
+            {item.reserved ? (
+              <span className="absolute right-1 top-1 size-1 rounded-full bg-accent/50" />
+            ) : null}
+          </button>
+        ))}
+      </nav>
+    </div>
+  )
+}

@@ -44,12 +44,15 @@ export const TaskRow = memo(function TaskRow({
   projectTitle,
   projectColor,
   hideWhen,
+  compact,
 }: {
   task: Task
   showProject?: boolean
   projectTitle?: string
   projectColor?: string
   hideWhen?: boolean
+  /** Kanban card: wraps the title and drops the hover action button. */
+  compact?: boolean
 }) {
   const dispatch = useAppDispatch()
   const { t, lang } = useT()
@@ -146,7 +149,8 @@ export const TaskRow = memo(function TaskRow({
                   select()
                 }}
                 className={cn(
-                  'min-w-0 truncate text-left text-[13.5px] leading-[19px] tracking-[-0.01em]',
+                  'min-w-0 text-left text-[13.5px] leading-[19px] tracking-[-0.01em]',
+                  compact ? 'line-clamp-2' : 'truncate',
                   done && 'line-through decoration-1',
                 )}
               >
@@ -183,36 +187,38 @@ export const TaskRow = memo(function TaskRow({
             ) : null}
           </div>
 
-          <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="rounded-md p-1 text-muted transition-colors hover:bg-active hover:text-fg"
-                  aria-label={t('task.actions')}
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <MoreHorizontal className="size-3.5" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => dispatch(libraryActions.taskCompletionToggled(task.id))}>
-                  {done ? t('task.incomplete') : t('task.complete')}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => schedule(dayKey())}>{t('task.scheduleToday')}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => schedule(dayKey(new Date(Date.now() + 86_400_000)))}>
-                  {t('task.scheduleTomorrow')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => schedule('someday')}>{t('task.moveSomeday')}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => schedule(null)}>{t('task.clearSchedule')}</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-danger" onSelect={remove}>
-                  {t('task.delete')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          {compact ? null : (
+            <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="rounded-md p-1 text-muted transition-colors hover:bg-active hover:text-fg"
+                    aria-label={t('task.actions')}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <MoreHorizontal className="size-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => dispatch(libraryActions.taskCompletionToggled(task.id))}>
+                    {done ? t('task.incomplete') : t('task.complete')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => schedule(dayKey())}>{t('task.scheduleToday')}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => schedule(dayKey(new Date(Date.now() + 86_400_000)))}>
+                    {t('task.scheduleTomorrow')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => schedule('someday')}>{t('task.moveSomeday')}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => schedule(null)}>{t('task.clearSchedule')}</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-danger" onSelect={remove}>
+                    {t('task.delete')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )}
         </div>
       </ContextMenu.Trigger>
       <ContextMenu.Portal>

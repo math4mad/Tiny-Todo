@@ -8,6 +8,7 @@ export type ViewKind =
   | 'anytime'
   | 'someday'
   | 'logbook'
+  | 'kanban'
   | 'project'
   | 'area'
   | 'tag'

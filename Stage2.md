@@ -148,3 +148,88 @@ tinyjs 项目自带 `types/tiny.d.ts` 和 `types/tjs.d.ts`。你的扩展类型�
 ## Branch
 
 工作在Stage2-Kaban分支上
+
+---
+
+# Stage 2 实施记录（Board + Dock 骨架）
+
+分支：`Stage2-Kaban`
+
+## 已完成（对应 Task 1、2、3 的槽位）
+
+1. **任务目标提炼**：在保持"一个 `Task` 实体、多种视图"的前提下，把 todo 升级为
+   "todo + 看板 + 集成 App（Dock）"，第二阶段只落地看板与 Dock 槽位，不做快捷方式执行。
+2. **看板**
+   - 数据层：`Task` 新增 `stage: 'inbox' | 'todo' | 'doing' | 'done'`（`src/shared/types.ts`）。
+     它是纯数据字段，随 `todo.json` 一起同步；旧库读取时由 `normalizeTask` 推断
+     （`status !== 'open'` → `done`，无项目且无日期 → `inbox`，否则 `todo`）。
+   - 状态层：`libraryActions.taskStageChanged`、`taskCompletionToggled` 自动维护
+     `stage ↔ status`（勾选完成 → `done`，取消完成 → `todo`）；
+     `taskUpdated` 中给收件箱卡片排期/归档项目会自动离开 Inbox 列。
+   - 选择器：`selectKanbanColumns`（受搜索过滤影响）产出四列卡片。
+   - 组件：`src/components/KanbanBoard.tsx` —— 四列、原生 HTML5 拖放、
+     Motion 进出场与 layout 动画、列内 "+" 快速建卡、复用 `TaskRow` 卡片。
+   - 入口：侧栏"看板"、`⌘7`、Header 列表/看板切换按钮、原生菜单 View → Board。
+   - 视图语义统一：`Inbox` 列表改为按 `stage === 'inbox'` 过滤，与看板一致。
+3. **Dock 槽位**：`src/components/Dock.tsx` —— 悬浮程序坞，
+   第一项"看板"已接通，其余四个槽位（链接 / 文件夹 / 书籍 / 更多）以 reserve 状态
+   存在，点击给出"第三阶段接入"提示。数据模型侧已预留
+   `ShortcutKind = 'url' | 'folder' | 'book'` 与 `ShortcutSlot`。
+
+## Stage 3+ 计划（Task 3/4/5，本阶段不动）
+
+### 3. Shortcut 实体（链接 / 文件夹 / 书籍）
+
+```ts
+// src/shared/types.ts —— 不塞进 Task，避免同步体积和视图噪声
+export type ShortcutKind = 'url' | 'folder' | 'book'
+
+export interface Shortcut {
+  id: Id
+  kind: ShortcutKind
+  title: string
+  /** 按 kind 收窄：url 用 https、folder 用绝对路径、book 用 epub/pdf 路径 */
+  target: string
+  /** 打开方式：默认/指定 app（backend 用 tjs.spawn('open', ...)） */
+  openWith?: string
+  icon?: string            // sf:xxx 或 emoji，与 tray 图标同源
+  order: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+```
+
+- `Library` 增加 `shortcuts: Shortcut[]`，`mergeLibraries` 走同一套 LWW 合并，版本号升到 2。
+- 后端新增 `api.openShortcut({ kind, target, openWith })`：
+  `url` → `tjs.spawn('open', [url])`；`folder` → `open -a Finder <path>`；
+  `book` → 交给默认阅读器。全部返回 `{ ok, error? }`（对应 Stage2.md 里的 `ShortcutHandler` 思路）。
+- Dock 槽位点击即"打开最近/收藏的快捷方式"，长按出列表；`+` 打开新建对话框，
+  文件夹可选（后端已有 `app.dialogs.*`，需确认 tinyjs 版本的 openDialog 能力）。
+- 安全：路径与 URL 只在后端使用，前端传字符串；`file://` 一律经 `tiny.fileURL()`。
+
+### 4. 其他功能接入入口
+
+- **视图注册表**：把 `ViewKind` 从联合类型改为 `{ id, labelKey, icon, render }` 的
+  `VIEW_REGISTRY`，侧栏 / ⌘数字 / 原生菜单由注册表生成；新视图（日历、番茄钟、
+  统计）只加一条记录。
+- **Dock 项注册表**：`DockItem[]` 由同一个 registry 派生，`reserved: true` 表示
+  未接线，避免现在这种硬编码。
+- **后端 API 命名空间**：`api` 按域拆分（`storage.*`、`shell.*`、`shortcut.*`），
+  tinyjs.json 的 `"api"` 白名单可按域收窄，未来第三方面板只能拿到显式开放的域。
+- **插件槽（可选）**：`resources/plugins/*.json` 声明视图 manifest，
+  页面按 manifest 渲染，保持零运行时依赖、仍是一个 ~6 MB 的包。
+
+### 5. 存储升级调研
+
+| 方案 | 优点 | 代价 |
+| --- | --- | --- |
+| 现状：单 JSON + iCloud 目录 | 天然跨设备、可读可备份、合并简单 | 全量重写、10k 条目后序列化开销明显 |
+| 单 JSON + 分片（tasks/projects/shortcuts 各自文件） | 减少写放大，合并粒度更细 | iCloud 冲突文件变多，需处理 `todo 2.json` |
+| `tjs:sqlite`（本机） + iCloud 导出快照 | 增删改查快、支持查询/FTS 搜索 | 失去"iCloud 即真相"，需自己做导出/导入与冲突合并；同步端要么保留 JSON 快照要么用 CloudKit |
+| SQLite 作为缓存 + JSON 为权威 | 启动快、增量写只更新 JSON 中变动实体 | 两套代码路径，需一致性校验 |
+
+建议：Stage 3 先做"分片 JSON + 单文件兼容读取"，同时把 `Library` 的读写抽象成
+`StorageAdapter`（`load/save/watch`），为将来切到 SQLite 缓存留接口；真到 10k+
+条目再做 sqlite 缓存层。所有变更保持 `normalizeLibrary` 作为唯一入口，
+向后兼容旧文件。

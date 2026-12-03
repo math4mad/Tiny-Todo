@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { BookOpen, CalendarDays, Inbox, Layers, Search, Sun, Archive } from 'lucide-react'
+import { BookOpen, CalendarDays, Columns3, Inbox, Layers, Search, Sun, Archive } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppSelector } from '@/store/hooks'
 import { selectProjects, selectSearchQuery, selectView, selectViewGroups } from '@/store/selectors'
@@ -7,6 +7,7 @@ import { useT, type MessageKey } from '@/i18n'
 import type { ViewKind } from '@/store/uiSlice'
 import { QuickAdd } from './QuickAdd'
 import { TaskRow } from './TaskRow'
+import { KanbanBoard } from './KanbanBoard'
 
 const EMPTY_KEYS: Record<ViewKind, { icon: typeof Inbox; title: MessageKey; body: MessageKey }> = {
   inbox: { icon: Inbox, title: 'empty.inbox.title', body: 'empty.inbox.body' },
@@ -15,6 +16,7 @@ const EMPTY_KEYS: Record<ViewKind, { icon: typeof Inbox; title: MessageKey; body
   anytime: { icon: Layers, title: 'empty.anytime.title', body: 'empty.anytime.body' },
   someday: { icon: Archive, title: 'empty.someday.title', body: 'empty.someday.body' },
   logbook: { icon: BookOpen, title: 'empty.logbook.title', body: 'empty.logbook.body' },
+  kanban: { icon: Columns3, title: 'empty.kanban.title', body: 'empty.kanban.body' },
   project: { icon: Layers, title: 'empty.project.title', body: 'empty.project.body' },
   area: { icon: Layers, title: 'empty.area.title', body: 'empty.area.body' },
   tag: { icon: Layers, title: 'empty.tag.title', body: 'empty.tag.body' },
@@ -31,6 +33,8 @@ export function TaskList() {
   const empty = EMPTY_KEYS[view.kind]
   const EmptyIcon = empty.icon
   const hideWhen = view.kind === 'today' || view.kind === 'upcoming'
+
+  if (view.kind === 'kanban') return <KanbanBoard />
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">

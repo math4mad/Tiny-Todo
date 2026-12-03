@@ -8,6 +8,11 @@ every state change with Motion.
 ## Features
 
 - **Things-style lists** — Inbox, Today, Upcoming, Anytime, Someday, Logbook
+- **Kanban board** — Inbox / To do / Doing / Done columns, drag and drop cards,
+  per-column quick add, springs and layout animation; the list and the board are
+  two views of the same tasks (`stage` is stored with the task and synced)
+- **Dock** — a floating dock for the integrated mini-OS: the board is live, the
+  link / folder / book shortcuts are reserved for stage 3
 - **Areas, projects and tags** with colours, counts and per-project views
 - **Rich to-dos** — notes, deadlines, scheduled days, priorities, repeat rules,
   checklists and tag chips
@@ -82,7 +87,7 @@ backend/main.ts          iCloud storage, menu bar, tray, badge
 src/shared/              types, date helpers, normalization + merge (both sides)
 src/store/               Redux Toolkit slices and memoized selectors
 src/lib/sync.ts          load / debounce save / remote merge orchestration
-src/components/          sidebar, header, task list, detail pane, palette…
+src/components/          sidebar, header, task list, kanban board, dock, detail pane, palette…
 src/components/ui/       shadcn-style primitives on Radix
 ```
 
@@ -94,7 +99,7 @@ src/components/ui/       shadcn-style primitives on Radix
 | ⌘⇧N | New project |
 | ⌘K | Command palette |
 | ⌘F | Search |
-| ⌘1…⌘6 | Inbox, Today, Upcoming, Anytime, Someday, Logbook |
+| ⌘1…⌘7 | Inbox, Today, Upcoming, Anytime, Someday, Logbook, Board |
 | ⌘⇧R | Sync now |
 | ⌘⇧D | Toggle details |
 | ⌘, | Settings |

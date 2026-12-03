@@ -2,6 +2,7 @@ import {
   LIBRARY_VERSION,
   type Area,
   type Library,
+  type KanbanStage,
   type Priority,
   type Project,
   type Tag,
@@ -41,6 +42,15 @@ function isRecord(value: unknown): value is AnyRecord {
   return typeof value === 'object' && value !== null
 }
 
+function stageOf(raw: AnyRecord, status: Task['status'], projectId: string | null, when: Task['when']): KanbanStage {
+  if (raw.stage === 'inbox' || raw.stage === 'todo' || raw.stage === 'doing' || raw.stage === 'done') {
+    return raw.stage
+  }
+  if (status !== 'open') return 'done'
+  if (!projectId && !when) return 'inbox'
+  return 'todo'
+}
+
 export function normalizeTask(raw: AnyRecord): Task {
   const checklist = Array.isArray(raw.checklist)
     ? raw.checklist.filter(isRecord).map((item, index) => ({
@@ -61,14 +71,21 @@ export function normalizeTask(raw: AnyRecord): Task {
       }
     : null
 
+  const status: Task['status'] =
+    raw.status === 'completed' || raw.status === 'canceled' ? raw.status : 'open'
+  const projectId = nullableStr(raw.projectId)
+  const when: Task['when'] =
+    raw.when === 'someday' || typeof raw.when === 'string' ? (raw.when as string) : null
+
   return {
     id: str(raw.id),
     title: str(raw.title, 'Untitled'),
     notes: str(raw.notes),
-    status: raw.status === 'completed' || raw.status === 'canceled' ? raw.status : 'open',
-    projectId: nullableStr(raw.projectId),
+    status,
+    stage: stageOf(raw, status, projectId, when),
+    projectId,
     tagIds: idArray(raw.tagIds),
-    when: raw.when === 'someday' || typeof raw.when === 'string' ? (raw.when as string) : null,
+    when,
     deadline: nullableStr(raw.deadline),
     priority: [0, 1, 2, 3].includes(num(raw.priority)) ? (num(raw.priority) as Priority) : 0,
     checklist,

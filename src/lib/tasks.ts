@@ -14,13 +14,19 @@ export function makeTask(
   fields: Partial<Task> & Pick<Task, 'title'>,
 ): Task {
   const stamp = nowIso()
+  const status = fields.status ?? 'open'
+  const projectId = fields.projectId ?? null
+  const when = fields.when ?? null
   return {
     id: createId('task'),
     notes: '',
-    status: 'open',
-    projectId: null,
+    status,
+    stage:
+      fields.stage ??
+      (status !== 'open' ? 'done' : !projectId && !when ? 'inbox' : 'todo'),
+    projectId,
     tagIds: [],
-    when: null,
+    when,
     deadline: null,
     priority: 0,
     checklist: [],

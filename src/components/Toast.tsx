@@ -18,7 +18,7 @@ export function Toast() {
   }, [toast, dispatch])
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-5 z-[80] flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[68px] z-[80] flex justify-center px-4">
       <AnimatePresence>
         {toast ? (
           <motion.div
