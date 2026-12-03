@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   CalendarDays,
@@ -35,21 +35,16 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { Textarea } from './ui/input'
 
-function Pill({
-  children,
-  active,
-  onClick,
-  className,
-}: {
-  children: React.ReactNode
-  active?: boolean
-  onClick?: () => void
-  className?: string
-}) {
+const Pill = forwardRef<
+  HTMLButtonElement,
+  React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    active?: boolean
+  }
+>(function Pill({ children, active, className, ...props }, ref) {
   return (
     <button
+      ref={ref}
       type="button"
-      onClick={onClick}
       className={cn(
         'inline-flex h-[26px] items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors',
         active
@@ -57,11 +52,12 @@ function Pill({
           : 'border-line bg-panel text-soft hover:border-line-strong hover:bg-hover',
         className,
       )}
+      {...props}
     >
       {children}
     </button>
   )
-}
+})
 
 function DatePicker({
   value,
