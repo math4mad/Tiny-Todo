@@ -3,6 +3,7 @@ import {
   type Area,
   type Library,
   type KanbanStage,
+  type Memo,
   type Priority,
   type Project,
   type Tag,
@@ -99,6 +100,20 @@ export function normalizeTask(raw: AnyRecord): Task {
   }
 }
 
+export function normalizeMemo(raw: AnyRecord, index = 0): Memo {
+  return {
+    id: str(raw.id),
+    taskId: nullableStr(raw.taskId),
+    title: str(raw.title, 'Untitled memo'),
+    body: str(raw.body),
+    pinned: boolean(raw.pinned),
+    order: num(raw.order, index),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
 export function normalizeProject(raw: AnyRecord, index = 0): Project {
   const id = str(raw.id)
   return {
@@ -144,11 +159,17 @@ export function normalizeTag(raw: AnyRecord, index = 0): Tag {
 /** Coerce anything that came off disk (or a stale file) into a valid library. */
 export function normalizeLibrary(raw: unknown): Library {
   if (!isRecord(raw)) {
-    return { version: LIBRARY_VERSION, tasks: [], projects: [], areas: [], tags: [], updatedAt: new Date(0).toISOString() }
+    return { version: LIBRARY_VERSION, tasks: [], memos: [], projects: [], areas: [], tags: [], updatedAt: new Date(0).toISOString() }
   }
 
   const tasks = Array.isArray(raw.tasks)
     ? raw.tasks.filter(isRecord).map(normalizeTask).filter((task) => task.id.length > 0)
+    : []
+  const memos = Array.isArray(raw.memos)
+    ? raw.memos
+        .filter(isRecord)
+        .map((memo, index) => normalizeMemo(memo, index))
+        .filter((memo) => memo.id.length > 0)
     : []
   const projects = Array.isArray(raw.projects)
     ? raw.projects
@@ -173,6 +194,7 @@ export function normalizeLibrary(raw: unknown): Library {
   return {
     version: LIBRARY_VERSION,
     tasks: pruneTombstones(tasks),
+    memos: pruneTombstones(memos),
     projects: pruneTombstones(projects),
     areas: pruneTombstones(areas),
     tags: pruneTombstones(tags),
@@ -229,6 +251,7 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
   return normalizeLibrary({
     version: LIBRARY_VERSION,
     tasks: mergeList(a.tasks, b.tasks),
+    memos: mergeList(a.memos, b.memos),
     projects: mergeList(a.projects, b.projects),
     areas: mergeList(a.areas, b.areas),
     tags: mergeList(a.tags, b.tags),

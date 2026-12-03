@@ -6,12 +6,13 @@ import { Header } from '@/components/Header'
 import { TaskList } from '@/components/TaskList'
 import { Dock } from '@/components/Dock'
 import { TaskDetail } from '@/components/TaskDetail'
+import { MemoEditor } from '@/components/MemoEditor'
 import { CommandPalette } from '@/components/CommandPalette'
 import { SettingsDialog } from '@/components/SettingsDialog'
 import { Toast } from '@/components/Toast'
 import { LibraryItemDialog } from '@/components/LibraryItemDialog'
 import { focusQuickAdd } from '@/components/QuickAdd'
-import { selectProjects } from '@/store/selectors'
+import { selectMemos, selectProjects, selectTasks } from '@/store/selectors'
 import { parseTodoUri } from '@/shared/uri'
 import { startSync, syncNow } from '@/lib/sync'
 import { call, isDesktop, on } from '@/lib/bridge'
@@ -28,6 +29,9 @@ export default function App() {
   const [languageReady, setLanguageReady] = useState(false)
   const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
   const detailOpen = useAppSelector((state) => state.ui.detailOpen)
+  const memoId = useAppSelector((state) => state.ui.memoId)
+  const memos = useAppSelector(selectMemos)
+  const tasks = useAppSelector(selectTasks)
   const projects = useAppSelector(selectProjects)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
 
@@ -151,12 +155,29 @@ export default function App() {
         return
       }
       if (project) dispatch(uiActions.setView({ kind: 'project', id: project.id }))
+      if (link.memoId) {
+        const memo = memos.find((item) => item.id === link.memoId && !item.deletedAt)
+        if (!memo) {
+          dispatch(uiActions.showToast({ message: `Unknown memo “${link.memoId}”` }))
+          return
+        }
+        if (memo.taskId) {
+          const memoTask = tasks.find((item) => item.id === memo.taskId && !item.deletedAt)
+          if (memoTask?.projectId) {
+            dispatch(uiActions.setView({ kind: 'project', id: memoTask.projectId }))
+          }
+          dispatch(uiActions.selectTask(memo.taskId))
+          dispatch(uiActions.setDetailOpen(true))
+        }
+        dispatch(uiActions.openMemo(memo.id))
+        return
+      }
       if (link.taskId) {
         dispatch(uiActions.selectTask(link.taskId))
         dispatch(uiActions.setDetailOpen(true))
       }
     })
-  }, [dispatch, projects])
+  }, [dispatch, projects, memos, tasks])
 
   // Native menu bar / tray actions.
   useEffect(() => {
@@ -206,11 +227,15 @@ export default function App() {
       const typing = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA'
 
       if (!meta) {
-        if (event.key === 'Escape' && selectedId && !typing) {
+        if (event.key === 'Escape' && !typing) {
           // Let an open popover/dialog consume Escape first (Radix closes it);
           // otherwise dismissing a date picker would also close the details.
           if (document.querySelector('[data-radix-popper-content-wrapper], [role="dialog"]')) return
-          dispatch(uiActions.selectTask(null))
+          if (memoId) {
+            dispatch(uiActions.closeMemo())
+            return
+          }
+          if (selectedId) dispatch(uiActions.selectTask(null))
         }
         return
       }
@@ -247,7 +272,7 @@ export default function App() {
     // before Radix's document listener tears them down.
     window.addEventListener('keydown', handler, true)
     return () => window.removeEventListener('keydown', handler, true)
-  }, [dispatch, selectedId, detailOpen])
+  }, [dispatch, selectedId, detailOpen, memoId])
 
   return (
     <div className="relative flex h-full w-full overflow-hidden bg-bg text-fg">
@@ -255,8 +280,14 @@ export default function App() {
       <main className="relative flex min-w-0 flex-1 flex-col bg-bg">
         <Header />
         <div className="flex min-h-0 flex-1">
-          <TaskList />
-          <TaskDetail />
+          {memoId ? (
+            <MemoEditor />
+          ) : (
+            <>
+              <TaskList />
+              <TaskDetail />
+            </>
+          )}
         </div>
         <Dock />
       </main>

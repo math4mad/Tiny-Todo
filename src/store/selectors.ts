@@ -2,11 +2,13 @@ import { createSelector } from '@reduxjs/toolkit'
 import type { RootState } from './index'
 import {
   areasAdapter,
+  memosAdapter,
   projectsAdapter,
   tagsAdapter,
   tasksAdapter,
 } from './librarySlice'
-import type { Area, KanbanStage, Library, Project, Tag, Task } from '@/shared/types'
+import type { Area, KanbanStage, Library, Memo, Project, Tag, Task } from '@/shared/types'
+import { LIBRARY_VERSION } from '@/shared/types'
 import type { View } from './uiSlice'
 import { dayKey, formatDay, formatLongDay } from '@/shared/dates'
 import { translate, type Lang } from '@/i18n/translations'
@@ -15,6 +17,7 @@ const taskSelectors = tasksAdapter.getSelectors()
 const projectSelectors = projectsAdapter.getSelectors()
 const areaSelectors = areasAdapter.getSelectors()
 const tagSelectors = tagsAdapter.getSelectors()
+const memoSelectors = memosAdapter.getSelectors()
 
 export const selectAllTasks = (state: RootState): Task[] =>
   taskSelectors.selectAll(state.library.tasks)
@@ -24,6 +27,8 @@ export const selectAllAreas = (state: RootState): Area[] =>
   areaSelectors.selectAll(state.library.areas)
 export const selectAllTags = (state: RootState): Tag[] =>
   tagSelectors.selectAll(state.library.tags)
+export const selectAllMemos = (state: RootState): Memo[] =>
+  memoSelectors.selectAll(state.library.memos)
 
 export const selectTasks = createSelector([selectAllTasks], (tasks) =>
   tasks.filter((task) => !task.deletedAt),
@@ -37,6 +42,18 @@ export const selectAreas = createSelector([selectAllAreas], (areas) =>
 export const selectTags = createSelector([selectAllTags], (tags) =>
   tags.filter((tag) => !tag.deletedAt),
 )
+export const selectMemos = createSelector([selectAllMemos], (memos) =>
+  memos.filter((memo) => !memo.deletedAt),
+)
+
+export const selectMemosForTask = createSelector(
+  [selectMemos, (_state: RootState, taskId: string | null) => taskId],
+  (memos, taskId): Memo[] =>
+    taskId ? memos.filter((memo) => memo.taskId === taskId) : [],
+)
+
+export const selectMemoById = (state: RootState, id: string | null): Memo | null =>
+  id ? (state.library.memos.entities[id] ?? null) : null
 
 export const selectTaskById = (state: RootState, id: string | null): Task | null =>
   id ? (state.library.tasks.entities[id] ?? null) : null
@@ -56,10 +73,18 @@ export const selectLanguage = (state: RootState): Lang =>
   state.ui.language === 'system' ? state.ui.systemLanguage : state.ui.language
 
 export const selectLibrary = createSelector(
-  [selectAllTasks, selectAllProjects, selectAllAreas, selectAllTags, (state: RootState) => state.library.updatedAt],
-  (tasks, projects, areas, tags, updatedAt): Library => ({
-    version: 1,
+  [
+    selectAllTasks,
+    selectAllMemos,
+    selectAllProjects,
+    selectAllAreas,
+    selectAllTags,
+    (state: RootState) => state.library.updatedAt,
+  ],
+  (tasks, memos, projects, areas, tags, updatedAt): Library => ({
+    version: LIBRARY_VERSION,
     tasks,
+    memos,
     projects,
     areas,
     tags,

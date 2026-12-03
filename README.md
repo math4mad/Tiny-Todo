@@ -17,6 +17,9 @@ every state change with Motion.
   read and write your to-dos and projects (see below)
 - **Project links** — every project has a stable key, so a code project and its
   todo project share `tiny-todo://projects/<key>/tasks` links in both directions
+- **Markdown memos** — every to-do can own any number of markdown memos, edited
+  in a split editor with live preview, autosaved and synced; to-dos and memos
+  link both ways
 - **Areas, projects and tags** with colours, counts and per-project views
 - **Rich to-dos** — notes, deadlines, scheduled days, priorities, repeat rules,
   checklists and tag chips
@@ -99,10 +102,14 @@ back to the human.
 | `ensure_project` | idempotent: reserve/link a project **key** at project-init time |
 | `list_tags`, `delete_tag` | tags; `create_task` creates missing ones |
 | `board` | the four kanban columns as JSON |
+| `list_memos` | memos by to-do, project or text query |
+| `get_memo`, `create_memo`, `update_memo`, `delete_memo` | read and write markdown memos (`task: null` detaches one) |
 
-Resources: `todo://library` (everything), `todo://board`, and per project
-`tiny-todo://projects/<key>/tasks` / `.../<task-id>` (also served under
-`todo://projects/...`).
+Resources: `todo://library` (everything), `todo://board`, per project
+`tiny-todo://projects/<key>/tasks` / `.../<task-id>`, and memos as
+`tiny-todo://memos/<memo-id>` or
+`tiny-todo://projects/<key>/tasks/<task-id>/memos/<memo-id>` (also served under
+`todo://...`).
 
 ## Project links (`tiny-todo://`)
 
@@ -143,6 +150,29 @@ disk (so iCloud edits from another Mac are kept), written atomically, then pushe
 into the window, which updates live. Dates are local `YYYY-MM-DD` keys; `when`
 also accepts `today`, `tomorrow`, `someday`.
 
+## Memos
+
+Every to-do can carry any number of markdown **memos**. The detail pane lists
+them under *Memos*; opening one replaces the list/detail layout with a split
+editor (source on the left, live preview on the right) and a back button that
+returns to the to-do. The top-right *Open to-do* button does the same, so the
+jump works in both directions.
+
+- **Markdown** — headings, lists, task lists (`- [ ]`), tables, code fences,
+  quotes and links; raw HTML is disabled and links open in the system browser.
+- **Toolbar + shortcuts** — bold, italic, strikethrough, headings, lists, task
+  lists, code, quotes, links and dividers; ⌘B / ⌘I / ⌘K wrap the selection and
+  ⌘E cycles Write / Split / Preview.
+- **Autosave** — edits are debounced (400 ms) into the same library document as
+  tasks, so memos sync through iCloud and merge per memo by `updatedAt`.
+- **Links** — `tiny-todo://memos/<memo-id>` opens a memo directly (the editor's
+  *Copy link* button copies it). Memos attached to a task also resolve through
+  `tiny-todo://projects/<key>/tasks/<task-id>/memos/<memo-id>`.
+
+Storage is additive: the library gains a `memos` array (`id`, `taskId`, `title`,
+`body`, `pinned`, `order`, timestamps, `deletedAt`), so older files still load and
+deleted memos leave tombstones for 60 days like tasks.
+
 ## Run it
 
 ```sh
@@ -179,8 +209,9 @@ backend/main.ts          iCloud storage, menu bar, tray, badge
 src/shared/              types, date helpers, normalization + merge (both sides)
 src/store/               Redux Toolkit slices and memoized selectors
 src/lib/sync.ts          load / debounce save / remote merge orchestration
+src/lib/markdown.ts      markdown-it setup (task lists, safe links) for memos
 backend/mcp.ts           MCP server: JSON-RPC, tools, streamable HTTP + SSE
-src/components/          sidebar, header, task list, kanban board, dock, detail pane, palette…
+src/components/          sidebar, header, task list, kanban board, dock, detail pane, memo editor, palette…
 src/components/ui/       shadcn-style primitives on Radix
 ```
 
@@ -196,7 +227,9 @@ src/components/ui/       shadcn-style primitives on Radix
 | ⌘⇧R | Sync now |
 | ⌘⇧D | Toggle details |
 | ⌘, | Settings |
-| Esc | Close details / palette |
+| ⌘B / ⌘I / ⌘K | Memo: bold / italic / link |
+| ⌘E | Memo: cycle Write / Split / Preview |
+| Esc | Close details / memo / palette |
 
 ## Notes
 

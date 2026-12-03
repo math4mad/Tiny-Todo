@@ -6,7 +6,7 @@
  * entity, by `updatedAt`).
  */
 
-export const LIBRARY_VERSION = 1
+export const LIBRARY_VERSION = 2
 
 export type Id = string
 
@@ -70,6 +70,24 @@ export interface Task {
   deletedAt: string | null
 }
 
+/**
+ * A markdown memo attached to a to-do. One to-do can own any number of memos;
+ * `taskId` is nullable so a memo survives (as a loose note) if its to-do is
+ * deleted, and can be re-attached later.
+ */
+export interface Memo {
+  id: Id
+  taskId: Id | null
+  title: string
+  /** markdown source */
+  body: string
+  pinned: boolean
+  order: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 export interface Project {
   id: Id
   /** stable, human-typable handle used by `tiny-todo://projects/<key>` */
@@ -109,6 +127,7 @@ export interface Tag {
 export interface Library {
   version: number
   tasks: Task[]
+  memos: Memo[]
   projects: Project[]
   areas: Area[]
   tags: Tag[]
@@ -145,6 +164,7 @@ export function emptyLibrary(): Library {
   return {
     version: LIBRARY_VERSION,
     tasks: [],
+    memos: [],
     projects: [],
     areas: [],
     tags: [],

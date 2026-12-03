@@ -4,6 +4,7 @@ import {
   type Area,
   type KanbanStage,
   type Library,
+  type Memo,
   type Project,
   type Tag,
   type Task,
@@ -32,8 +33,15 @@ export const tagsAdapter = createEntityAdapter<Tag, string>({
   sortComparer: (a, b) => a.order - b.order || a.title.localeCompare(b.title),
 })
 
+export const memosAdapter = createEntityAdapter<Memo, string>({
+  selectId: (memo) => memo.id,
+  sortComparer: (a, b) =>
+    Number(b.pinned) - Number(a.pinned) || a.order - b.order || a.createdAt.localeCompare(b.createdAt),
+})
+
 export interface LibraryState {
   tasks: EntityState<Task, string>
+  memos: EntityState<Memo, string>
   projects: EntityState<Project, string>
   areas: EntityState<Area, string>
   tags: EntityState<Tag, string>
@@ -43,6 +51,7 @@ export interface LibraryState {
 
 const initialState: LibraryState = {
   tasks: tasksAdapter.getInitialState(),
+  memos: memosAdapter.getInitialState(),
   projects: projectsAdapter.getInitialState(),
   areas: areasAdapter.getInitialState(),
   tags: tagsAdapter.getInitialState(),
@@ -53,6 +62,7 @@ const initialState: LibraryState = {
 function applyLibrary(state: LibraryState, raw: Library) {
   const library = normalizeLibrary(raw)
   state.tasks = tasksAdapter.setAll(state.tasks, library.tasks)
+  state.memos = memosAdapter.setAll(state.memos, library.memos)
   state.projects = projectsAdapter.setAll(state.projects, library.projects)
   state.areas = areasAdapter.setAll(state.areas, library.areas)
   state.tags = tagsAdapter.setAll(state.tags, library.tags)
@@ -198,6 +208,33 @@ const librarySlice = createSlice({
         }
       }
       tasksAdapter.updateOne(state.tasks, { id: task.id, changes })
+      touch(state)
+    },
+
+    memoCreated(state, action: PayloadAction<Memo>) {
+      memosAdapter.addOne(state.memos, action.payload)
+      touch(state)
+    },
+    memoUpdated(state, action: PayloadAction<{ id: string; patch: Partial<Memo> }>) {
+      memosAdapter.updateOne(state.memos, {
+        id: action.payload.id,
+        changes: { ...action.payload.patch, updatedAt: nowIso() },
+      })
+      touch(state)
+    },
+    memoDeleted(state, action: PayloadAction<string>) {
+      const stamp = nowIso()
+      memosAdapter.updateOne(state.memos, {
+        id: action.payload,
+        changes: { deletedAt: stamp, updatedAt: stamp },
+      })
+      touch(state)
+    },
+    memoRestored(state, action: PayloadAction<string>) {
+      memosAdapter.updateOne(state.memos, {
+        id: action.payload,
+        changes: { deletedAt: null, updatedAt: nowIso() },
+      })
       touch(state)
     },
 

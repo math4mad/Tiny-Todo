@@ -1,6 +1,7 @@
 import {
   createId,
   type Area,
+  type Memo,
   type Priority,
   type Project,
   type Tag,
@@ -39,6 +40,21 @@ export function makeTask(
     deletedAt: null,
     ...fields,
     title: fields.title.trim() || 'New to-do',
+  }
+}
+
+export function makeMemo(fields: Partial<Memo> & { taskId: Memo['taskId'] }): Memo {
+  const stamp = nowIso()
+  return {
+    id: createId('memo'),
+    title: '',
+    body: '',
+    pinned: false,
+    order: Date.now(),
+    createdAt: stamp,
+    updatedAt: stamp,
+    deletedAt: null,
+    ...fields,
   }
 }
 

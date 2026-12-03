@@ -22,6 +22,7 @@ export interface Toast {
   id: string
   message: string
   taskId?: string
+  memoId?: string
 }
 
 export type ThemeMode = 'system' | 'light' | 'dark'
@@ -30,6 +31,8 @@ export type LanguageMode = 'system' | Lang
 export interface UiState {
   view: View
   selectedTaskId: string | null
+  /** memo open in the markdown editor; null shows the list/detail layout */
+  memoId: string | null
   searchQuery: string
   paletteOpen: boolean
   settingsOpen: boolean
@@ -44,6 +47,7 @@ export interface UiState {
 const initialState: UiState = {
   view: { kind: 'today' },
   selectedTaskId: null,
+  memoId: null,
   searchQuery: '',
   paletteOpen: false,
   settingsOpen: false,
@@ -63,9 +67,19 @@ const uiSlice = createSlice({
       state.view = action.payload
       state.searchQuery = ''
       state.selectedTaskId = null
+      state.memoId = null
+    },
+    openMemo(state, action: PayloadAction<string>) {
+      state.memoId = action.payload
+    },
+    closeMemo(state) {
+      state.memoId = null
     },
     selectTask(state, action: PayloadAction<string | null>) {
       state.selectedTaskId = action.payload
+      // Picking a to-do always leaves the memo editor; `openMemo` is dispatched
+      // after `selectTask` when a link wants both.
+      state.memoId = null
     },
     setSearch(state, action: PayloadAction<string>) {
       state.searchQuery = action.payload
@@ -93,6 +107,7 @@ const uiSlice = createSlice({
         id: action.payload.id ?? `${Date.now()}`,
         message: action.payload.message,
         taskId: action.payload.taskId,
+        memoId: action.payload.memoId,
       }
     },
     dismissToast(state) {

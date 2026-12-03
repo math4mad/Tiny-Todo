@@ -30,11 +30,12 @@ export function Toast() {
             className="pointer-events-auto flex items-center gap-2 rounded-full border border-line bg-panel/95 py-1.5 pl-3.5 pr-1.5 text-[12px] shadow-xl backdrop-blur-xl"
           >
             <span className="max-w-[320px] truncate text-soft">{toast.message}</span>
-            {toast.taskId ? (
+            {toast.taskId || toast.memoId ? (
               <button
                 type="button"
                 onClick={() => {
-                  dispatch(libraryActions.taskRestored(toast.taskId as string))
+                  if (toast.taskId) dispatch(libraryActions.taskRestored(toast.taskId))
+                  if (toast.memoId) dispatch(libraryActions.memoRestored(toast.memoId))
                   dispatch(uiActions.dismissToast())
                 }}
                 className="flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft"
