@@ -26,19 +26,19 @@ every state change with Motion.
 
 <table>
   <tr>
-    <td align="center"><img src="dev-snapshot/047d4c3c-0d74-4cc6-a8f7-9c0ca01c8cde.jpeg" width="300" alt="Main window - Inbox view"/><br/><sub>Inbox view</sub></td>
-    <td align="center"><img src="dev-snapshot/0a55e020-1676-4668-9352-3c08c6845d77.jpeg" width="300" alt="Task detail pane"/><br/><sub>Task details</sub></td>
-    <td align="center"><img src="dev-snapshot/1b220c8a-308f-4742-9496-67fd1a09e1d0.jpeg" width="300" alt="Command palette"/><br/><sub>Command palette (⌘K)</sub></td>
+    <td align="center"><img src="dev-snapshot/047d4c3c-0d74-4cc6-a8f7-9c0ca01c8cde.jpeg" width="600" alt="Main window - Inbox view"/><br/><sub>Inbox view</sub></td>
+    <td align="center"><img src="dev-snapshot/0a55e020-1676-4668-9352-3c08c6845d77.jpeg" width="600" alt="Task detail pane"/><br/><sub>Task details</sub></td>
+    <td align="center"><img src="dev-snapshot/1b220c8a-308f-4742-9496-67fd1a09e1d0.jpeg" width="600" alt="Command palette"/><br/><sub>Command palette (⌘K)</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="dev-snapshot/3f42551b-2858-477e-a14c-50defebf2a54.jpeg" width="300" alt="Projects sidebar"/><br/><sub>Projects & areas</sub></td>
-    <td align="center"><img src="dev-snapshot/7df60efd-2522-4945-9335-d99dddab79b2.jpeg" width="300" alt="Settings panel"/><br/><sub>Settings</sub></td>
-    <td align="center"><img src="dev-snapshot/850ac73a-1608-464b-86af-31033a08ddfe.jpeg" width="300" alt="Menu bar & tray"/><br/><sub>Menu bar & tray</sub></td>
+    <td align="center"><img src="dev-snapshot/3f42551b-2858-477e-a14c-50defebf2a54.jpeg" width="600" alt="Projects sidebar"/><br/><sub>Projects & areas</sub></td>
+    <td align="center"><img src="dev-snapshot/7df60efd-2522-4945-9335-d99dddab79b2.jpeg" width="600" alt="Settings panel"/><br/><sub>Settings</sub></td>
+    <td align="center"><img src="dev-snapshot/850ac73a-1608-464b-86af-31033a08ddfe.jpeg" width="600" alt="Menu bar & tray"/><br/><sub>Menu bar & tray</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="dev-snapshot/93fe9cd9-e2ad-46d5-8a65-2c01c0d27428.jpeg" width="300" alt="Dark mode"/><br/><sub>Dark mode</sub></td>
-    <td align="center"><img src="dev-snapshot/d219d4b7-e9c2-46a3-87be-f34af329c6a9.jpeg" width="300" alt="Today view"/><br/><sub>Today view</sub></td>
-    <td align="center"><img src="dev-snapshot/e47bd1d6-6123-467f-917d-615f399ef51a.jpeg" width="300" alt="Upcoming view"/><br/><sub>Upcoming</sub></td>
+    <td align="center"><img src="dev-snapshot/93fe9cd9-e2ad-46d5-8a65-2c01c0d27428.jpeg" width="600" alt="Dark mode"/><br/><sub>Dark mode</sub></td>
+    <td align="center"><img src="dev-snapshot/d219d4b7-e9c2-46a3-87be-f34af329c6a9.jpeg" width="600" alt="Today view"/><br/><sub>Today view</sub></td>
+    <td align="center"><img src="dev-snapshot/e47bd1d6-6123-467f-917d-615f399ef51a.jpeg" width="600" alt="Upcoming view"/><br/><sub>Upcoming</sub></td>
   </tr>
 </table>
 
@@ -87,7 +87,7 @@ src/components/ui/       shadcn-style primitives on Radix
 ## Keyboard
 
 | | |
-|---|---|
+| --- | --- |
 | ⌘N | New to-do |
 | ⌘⇧N | New project |
 | ⌘K | Command palette |
