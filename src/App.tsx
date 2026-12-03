@@ -128,6 +128,9 @@ export default function App() {
 
       if (!meta) {
         if (event.key === 'Escape' && selectedId && !typing) {
+          // Let an open popover/dialog consume Escape first (Radix closes it);
+          // otherwise dismissing a date picker would also close the details.
+          if (document.querySelector('[data-radix-popper-content-wrapper], [role="dialog"]')) return
           dispatch(uiActions.selectTask(null))
         }
         return
@@ -161,8 +164,10 @@ export default function App() {
       }
     }
 
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
+    // Capture phase: inspect overlays (a popover/dialog closing on Escape)
+    // before Radix's document listener tears them down.
+    window.addEventListener('keydown', handler, true)
+    return () => window.removeEventListener('keydown', handler, true)
   }, [dispatch, selectedId, detailOpen])
 
   return (
