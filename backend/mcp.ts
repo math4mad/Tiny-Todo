@@ -1,0 +1,958 @@
+/**
+ * MCP (Model Context Protocol) server for Todo.
+ *
+ * Runs inside the tinyjs backend on 127.0.0.1 so agents (Claude Desktop,
+ * Codex, pi, …) can read and write the same library the UI sees. Two
+ * transports are exposed:
+ *
+ *   POST /mcp                      streamable HTTP (JSON-RPC in, JSON out)
+ *   GET  /sse + POST /messages     legacy HTTP+SSE transport
+ *
+ * Every mutation goes through the same write queue as the page's saves, is
+ * merged item-by-item with what is on disk, and is pushed back to the page
+ * as `sync:remote` so the window updates live.
+ */
+import { createId, type Library, type Priority, type Task } from '../src/shared/types'
+
+export interface McpStore {
+  /** Freshest library: merge of what the page last saved and what is on disk. */
+  read(): Promise<Library>
+  /** Apply a pure mutation and persist it; resolves with the merged library. */
+  write(mutate: (library: Library) => Library): Promise<Library>
+}
+
+export interface McpOptions {
+  store: McpStore
+  token: string
+  port: number
+  version: string
+  /** Called after every successful tool call / resource read. */
+  onActivity?: (info: { tool: string; at: string }) => void
+  onLog?: (message: string) => void
+}
+
+const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
+
+type Json = Record<string, unknown>
+
+interface RpcRequest {
+  jsonrpc: '2.0'
+  id?: string | number | null
+  method: string
+  params?: Json
+}
+
+const nowIso = () => new Date().toISOString()
+
+function dayKey(date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+function resolveWhen(value: unknown): Task['when'] {
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value !== 'string') return null
+  const text = value.trim().toLowerCase()
+  if (text === 'someday') return 'someday'
+  if (text === 'today') return dayKey()
+  if (text === 'tomorrow') return dayKey(new Date(Date.now() + 86_400_000))
+  if (text === 'yesterday') return dayKey(new Date(Date.now() - 86_400_000))
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text
+  const parsed = Date.parse(text)
+  return Number.isNaN(parsed) ? null : dayKey(new Date(parsed))
+}
+
+function resolveDate(value: unknown): string | null {
+  const key = resolveWhen(value)
+  return key === 'someday' ? null : key
+}
+
+function resolveStage(value: unknown): Task['stage'] | null {
+  return value === 'inbox' || value === 'todo' || value === 'doing' || value === 'done'
+    ? value
+    : null
+}
+
+function resolvePriority(value: unknown): Priority | null {
+  const n = typeof value === 'string' ? Number(value) : value
+  return n === 0 || n === 1 || n === 2 || n === 3 ? (n as Priority) : null
+}
+
+const TASK_VIEWS = new Set(['inbox', 'today', 'upcoming', 'anytime', 'someday', 'logbook'])
+
+function isOpen(task: Task): boolean {
+  return task.status === 'open' && !task.deletedAt
+}
+
+function taskIsToday(task: Task): boolean {
+  const today = dayKey()
+  if (!isOpen(task)) return false
+  if (task.when === 'someday') return false
+  if (typeof task.when === 'string' && task.when <= today) return true
+  return Boolean(task.deadline && task.deadline <= today)
+}
+
+/** Shape a task for the wire: readable, but with everything an agent needs. */
+function presentTask(library: Library, task: Task) {
+  const project = task.projectId
+    ? library.projects.find((item) => item.id === task.projectId && !item.deletedAt)
+    : undefined
+  const tags = task.tagIds
+    .map((id) => library.tags.find((tag) => tag.id === id && !tag.deletedAt))
+    .filter((tag): tag is NonNullable<typeof tag> => Boolean(tag))
+    .map((tag) => tag.title)
+
+  return {
+    id: task.id,
+    title: task.title,
+    notes: task.notes,
+    status: task.status,
+    stage: task.stage,
+    project: project ? project.title : null,
+    projectId: task.projectId,
+    area: project?.areaId
+      ? (library.areas.find((area) => area.id === project.areaId && !area.deletedAt)?.title ?? null)
+      : null,
+    tags,
+    when: task.when,
+    deadline: task.deadline,
+    priority: task.priority,
+    checklist: task.checklist,
+    repeat: task.repeat,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+    completedAt: task.completedAt,
+  }
+}
+
+function text(value: unknown) {
+  return { content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] }
+}
+
+const TOOLS = [
+  {
+    name: 'list_tasks',
+    title: 'List to-dos',
+    description:
+      'List to-dos. Filter by view (inbox/today/upcoming/anytime/someday/logbook), kanban stage, project, tag or a text query.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        view: { type: 'string', enum: [...TASK_VIEWS] },
+        stage: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done'] },
+        status: { type: 'string', enum: ['open', 'completed', 'canceled', 'all'] },
+        project: { type: 'string', description: 'Project title or id' },
+        tag: { type: 'string', description: 'Tag title (with or without #)' },
+        query: { type: 'string', description: 'Substring of the title, notes or checklist' },
+        limit: { type: 'number', description: 'Default 50, max 200' },
+      },
+    },
+  },
+  {
+    name: 'get_task',
+    title: 'Get a to-do',
+    description: 'Read one to-do in full, including notes, checklist and repeat rule.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'create_task',
+    title: 'Create a to-do',
+    description:
+      'Create a to-do. `when` accepts today/tomorrow/someday/YYYY-MM-DD. `project` and `tags` accept titles (new tags are created).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        notes: { type: 'string' },
+        when: { type: 'string' },
+        deadline: { type: 'string' },
+        priority: { type: 'number', enum: [0, 1, 2, 3] },
+        project: { type: 'string' },
+        projectId: { type: 'string' },
+        tags: { type: 'array', items: { type: 'string' } },
+        stage: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done'] },
+      },
+      required: ['title'],
+    },
+  },
+  {
+    name: 'update_task',
+    title: 'Update a to-do',
+    description:
+      'Update fields of a to-do. Pass `project: null` to move it to Inbox, `when: null` to clear the schedule. Setting stage=done completes it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        title: { type: 'string' },
+        notes: { type: 'string' },
+        when: { type: ['string', 'null'] },
+        deadline: { type: ['string', 'null'] },
+        priority: { type: 'number', enum: [0, 1, 2, 3] },
+        project: { type: ['string', 'null'] },
+        projectId: { type: ['string', 'null'] },
+        tags: { type: 'array', items: { type: 'string' } },
+        stage: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done'] },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'complete_task',
+    title: 'Complete or reopen a to-do',
+    description: 'Mark a to-do complete (moves it to the Done column) or reopen it.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' }, completed: { type: 'boolean' } },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'move_task',
+    title: 'Move a card',
+    description: 'Move a to-do to another kanban column: inbox, todo, doing or done.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        stage: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done'] },
+      },
+      required: ['id', 'stage'],
+    },
+  },
+  {
+    name: 'delete_task',
+    title: 'Delete a to-do',
+    description: 'Soft-delete a to-do (it is tombstoned, so other devices delete it too).',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'list_projects',
+    title: 'List projects',
+    description: 'List projects with their area and open to-do counts.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'create_project',
+    title: 'Create a project',
+    description: 'Create a project, optionally inside an area.',
+    inputSchema: {
+      type: 'object',
+      properties: { title: { type: 'string' }, area: { type: 'string' }, color: { type: 'string' } },
+      required: ['title'],
+    },
+  },
+  {
+    name: 'delete_project',
+    title: 'Delete a project',
+    description: 'Soft-delete a project; its to-dos move back to the Inbox column.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'delete_tag',
+    title: 'Delete a tag',
+    description: 'Soft-delete a tag and remove it from every to-do.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'list_tags',
+    title: 'List tags',
+    description: 'List tags and how many open to-dos carry each.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'board',
+    title: 'Read the board',
+    description: 'The four kanban columns (inbox, todo, doing, done) with their cards.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+]
+
+function findProject(library: Library, ref: string) {
+  const needle = ref.trim().toLowerCase()
+  if (!needle) return undefined
+  return (
+    library.projects.find((project) => project.id === ref && !project.deletedAt) ??
+    library.projects.find(
+      (project) => !project.deletedAt && project.title.toLowerCase() === needle,
+    ) ??
+    library.projects.find(
+      (project) => !project.deletedAt && project.title.toLowerCase().startsWith(needle),
+    )
+  )
+}
+
+function findArea(library: Library, ref: string) {
+  const needle = ref.trim().toLowerCase()
+  return (
+    library.areas.find((area) => area.id === ref && !area.deletedAt) ??
+    library.areas.find((area) => !area.deletedAt && area.title.toLowerCase() === needle) ??
+    library.areas.find((area) => !area.deletedAt && area.title.toLowerCase().startsWith(needle))
+  )
+}
+
+function findTask(library: Library, id: string) {
+  return library.tasks.find((task) => task.id === id)
+}
+
+/** Ensure tags exist; returns the ids for the given titles. */
+function ensureTags(library: Library, titles: string[], stamp: string) {
+  const ids: string[] = []
+  for (const raw of titles) {
+    const title = raw.trim().replace(/^#/, '')
+    if (!title) continue
+    const existing = library.tags.find(
+      (tag) => !tag.deletedAt && tag.title.toLowerCase() === title.toLowerCase(),
+    )
+    if (existing) {
+      ids.push(existing.id)
+      continue
+    }
+    const tag = {
+      id: createId('tag'),
+      title,
+      color: '#30b0c7',
+      order: Date.now(),
+      createdAt: stamp,
+      updatedAt: stamp,
+      deletedAt: null,
+    }
+    library.tags = [...library.tags, tag]
+    ids.push(tag.id)
+  }
+  return ids
+}
+
+function applyStage(task: Task, stage: Task['stage'], stamp: string) {
+  task.stage = stage
+  if (stage === 'done') {
+    task.status = 'completed'
+    task.completedAt = task.completedAt ?? stamp
+  } else {
+    task.status = 'open'
+    task.completedAt = null
+    if (stage === 'inbox') {
+      task.projectId = null
+      task.when = null
+    }
+  }
+  task.updatedAt = stamp
+}
+
+export interface McpServerHandle {
+  port: number
+  url: string
+  sseUrl: string
+  close(): Promise<void>
+}
+
+export function createMcpServer(options: McpOptions): { start(): Promise<McpServerHandle> } {
+  const { store, token, version } = options
+  const log = options.onLog ?? (() => {})
+  const sessions = new Map<string, ReadableStreamDefaultController<Uint8Array>>()
+  const encoder = new TextEncoder()
+
+  const authorize = (request: Request): boolean => {
+    const header = request.headers.get('authorization') ?? ''
+    if (header === `Bearer ${token}`) return true
+    const url = new URL(request.url)
+    return url.searchParams.get('token') === token
+  }
+
+  function send(controller: ReadableStreamDefaultController<Uint8Array>, event: string, data: string) {
+    try {
+      controller.enqueue(encoder.encode(`event: ${event}\ndata: ${data}\n\n`))
+    } catch {
+      // the stream is gone; the session will be cleaned up on close
+    }
+  }
+
+  async function callTool(name: string, args: Json): Promise<Json> {
+    const library = await store.read()
+    const stamp = nowIso()
+
+    switch (name) {
+      case 'list_tasks': {
+        const view = typeof args.view === 'string' ? args.view : null
+        const stage = resolveStage(args.stage)
+        const status = typeof args.status === 'string' ? args.status : 'open'
+        const query = typeof args.query === 'string' ? args.query.trim().toLowerCase() : ''
+        const limit = Math.min(Math.max(Number(args.limit) || 50, 1), 200)
+        const project =
+          typeof args.project === 'string' ? findProject(library, args.project) : undefined
+        const tagTitle =
+          typeof args.tag === 'string' ? args.tag.trim().replace(/^#/, '').toLowerCase() : null
+
+        let tasks = library.tasks.filter((task) => !task.deletedAt)
+        if (status === 'open') tasks = tasks.filter(isOpen)
+        else if (status !== 'all') tasks = tasks.filter((task) => task.status === status)
+        if (stage) tasks = tasks.filter((task) => task.stage === stage)
+        if (project) tasks = tasks.filter((task) => task.projectId === project.id)
+        if (tagTitle) {
+          const tagIds = library.tags
+            .filter((tag) => !tag.deletedAt && tag.title.toLowerCase() === tagTitle)
+            .map((tag) => tag.id)
+          tasks = tasks.filter((task) => task.tagIds.some((id) => tagIds.includes(id)))
+        }
+        if (query) {
+          tasks = tasks.filter(
+            (task) =>
+              task.title.toLowerCase().includes(query) ||
+              task.notes.toLowerCase().includes(query) ||
+              task.checklist.some((item) => item.title.toLowerCase().includes(query)),
+          )
+        }
+        if (view && TASK_VIEWS.has(view)) {
+          tasks = tasks.filter((task) => {
+            switch (view) {
+              case 'inbox':
+                return task.stage === 'inbox'
+              case 'today':
+                return taskIsToday(task)
+              case 'upcoming':
+                return (
+                  typeof task.when === 'string' && task.when > dayKey() && task.when !== 'someday'
+                )
+              case 'anytime':
+                return !task.when && Boolean(task.projectId)
+              case 'someday':
+                return task.when === 'someday'
+              case 'logbook':
+                return task.status !== 'open'
+              default:
+                return true
+            }
+          })
+        }
+
+        tasks = tasks
+          .sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt))
+          .slice(0, limit)
+
+        return text({
+          count: tasks.length,
+          tasks: tasks.map((task) => presentTask(library, task)),
+        })
+      }
+
+      case 'get_task': {
+        const id = String(args.id ?? '')
+        const task = findTask(library, id)
+        if (!task || task.deletedAt) throw new RpcToolError(`No to-do with id ${id}`)
+        return text(presentTask(library, task))
+      }
+
+      case 'create_task': {
+        const title = String(args.title ?? '').trim()
+        if (!title) throw new RpcToolError('title is required')
+        const projectRef =
+          typeof args.projectId === 'string'
+            ? args.projectId
+            : typeof args.project === 'string'
+              ? args.project
+              : null
+        const when = resolveWhen(args.when)
+        const priority = resolvePriority(args.priority) ?? 0
+        const requestedStage = resolveStage(args.stage)
+        const tagTitles = Array.isArray(args.tags)
+          ? args.tags.filter((item): item is string => typeof item === 'string')
+          : []
+        const id = createId('task')
+
+        const next = await store.write((lib) => {
+          const project = projectRef ? findProject(lib, projectRef) : undefined
+          if (projectRef && !project) throw new RpcToolError(`No project matching “${projectRef}”`)
+          const tagIds = tagTitles.length ? ensureTags(lib, tagTitles, stamp) : []
+          const stage = requestedStage ?? (project || when ? 'todo' : 'inbox')
+          const task: Task = {
+            id,
+            title,
+            notes: typeof args.notes === 'string' ? args.notes : '',
+            status: 'open',
+            stage,
+            projectId: project ? project.id : null,
+            tagIds,
+            when,
+            deadline: resolveDate(args.deadline),
+            priority,
+            checklist: [],
+            repeat: null,
+            order: Date.now(),
+            createdAt: stamp,
+            updatedAt: stamp,
+            completedAt: null,
+            deletedAt: null,
+          }
+          if (stage === 'done') applyStage(task, 'done', stamp)
+          return { ...lib, tasks: [...lib.tasks, task] }
+        })
+        options.onActivity?.({ tool: name, at: stamp })
+        const task = findTask(next, id)
+        return text({ ok: true, task: task ? presentTask(next, task) : null })
+      }
+
+      case 'update_task': {
+        const id = String(args.id ?? '')
+        const next = await store.write((lib) => {
+          const task = findTask(lib, id)
+          if (!task) throw new RpcToolError(`No to-do with id ${id}`)
+          const patch: Partial<Task> = { updatedAt: stamp }
+
+          if (typeof args.title === 'string') patch.title = args.title.trim() || task.title
+          if (typeof args.notes === 'string') patch.notes = args.notes
+          if ('when' in args) patch.when = resolveWhen(args.when)
+          if ('deadline' in args) patch.deadline = resolveDate(args.deadline)
+          if ('priority' in args) {
+            const priority = resolvePriority(args.priority)
+            if (priority === null) throw new RpcToolError('priority must be 0–3')
+            patch.priority = priority
+          }
+          if ('projectId' in args || 'project' in args) {
+            const ref = 'projectId' in args ? args.projectId : args.project
+            if (ref === null || ref === '') patch.projectId = null
+            else if (typeof ref === 'string') {
+              const project = findProject(lib, ref)
+              if (!project) throw new RpcToolError(`No project matching “${ref}”`)
+              patch.projectId = project.id
+            }
+          }
+          if (Array.isArray(args.tags)) {
+            const titles = args.tags.filter((item): item is string => typeof item === 'string')
+            patch.tagIds = ensureTags(lib, titles, stamp)
+          }
+
+          const merged: Task = { ...task, ...patch }
+          if (merged.stage === 'inbox' && (merged.projectId || merged.when)) {
+            merged.stage = 'todo'
+          }
+          if ('stage' in args) {
+            const stage = resolveStage(args.stage)
+            if (!stage) throw new RpcToolError('stage must be inbox, todo, doing or done')
+            applyStage(merged, stage, stamp)
+          }
+          lib.tasks = lib.tasks.map((item) => (item.id === id ? merged : item))
+          return lib
+        })
+        options.onActivity?.({ tool: name, at: stamp })
+        const task = findTask(next, id)
+        return text({ ok: true, task: task ? presentTask(next, task) : null })
+      }
+
+      case 'complete_task': {
+        const id = String(args.id ?? '')
+        const completed = args.completed !== false
+        const next = await store.write((lib) => {
+          const task = findTask(lib, id)
+          if (!task) throw new RpcToolError(`No to-do with id ${id}`)
+          applyStage(task, completed ? 'done' : 'todo', stamp)
+          lib.tasks = lib.tasks.map((item) => (item.id === id ? task : item))
+          return lib
+        })
+        options.onActivity?.({ tool: name, at: stamp })
+        const task = findTask(next, id)
+        return text({ ok: true, task: task ? presentTask(next, task) : null })
+      }
+
+      case 'move_task': {
+        const id = String(args.id ?? '')
+        const stage = resolveStage(args.stage)
+        if (!stage) throw new RpcToolError('stage must be inbox, todo, doing or done')
+        const next = await store.write((lib) => {
+          const task = findTask(lib, id)
+          if (!task) throw new RpcToolError(`No to-do with id ${id}`)
+          applyStage(task, stage, stamp)
+          lib.tasks = lib.tasks.map((item) => (item.id === id ? task : item))
+          return lib
+        })
+        options.onActivity?.({ tool: name, at: stamp })
+        const task = findTask(next, id)
+        return text({ ok: true, task: task ? presentTask(next, task) : null })
+      }
+
+      case 'delete_task': {
+        const id = String(args.id ?? '')
+        const next = await store.write((lib) => {
+          const task = findTask(lib, id)
+          if (!task) throw new RpcToolError(`No to-do with id ${id}`)
+          lib.tasks = lib.tasks.map((item) =>
+            item.id === id ? { ...item, deletedAt: stamp, updatedAt: stamp } : item,
+          )
+          return lib
+        })
+        options.onActivity?.({ tool: name, at: stamp })
+        return text({ ok: true, deleted: id, libraryUpdatedAt: next.updatedAt })
+      }
+
+      case 'list_projects': {
+        const projects = library.projects
+          .filter((project) => !project.deletedAt)
+          .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
+          .map((project) => ({
+            id: project.id,
+            title: project.title,
+            notes: project.notes,
+            area: project.areaId
+              ? (library.areas.find((area) => area.id === project.areaId && !area.deletedAt)?.title ??
+                null)
+              : null,
+            color: project.color,
+            openTasks: library.tasks.filter(
+              (task) => task.projectId === project.id && isOpen(task),
+            ).length,
+          }))
+        return text({ count: projects.length, projects })
+      }
+
+      case 'create_project': {
+        const title = String(args.title ?? '').trim()
+        if (!title) throw new RpcToolError('title is required')
+        const areaRef = typeof args.area === 'string' ? args.area : null
+        const area = areaRef ? findArea(library, areaRef) : undefined
+        if (areaRef && !area) throw new RpcToolError(`No area matching “${areaRef}”`)
+        const project = {
+          id: createId('proj'),
+          title,
+          notes: '',
+          areaId: area ? area.id : null,
+          color: typeof args.color === 'string' ? args.color : '#6d5efc',
+          icon: 'list',
+          order: Date.now(),
+          createdAt: stamp,
+          updatedAt: stamp,
+          completedAt: null,
+          deletedAt: null,
+        }
+        await store.write((lib) => ({ ...lib, projects: [...lib.projects, project] }))
+        options.onActivity?.({ tool: name, at: stamp })
+        return text({ ok: true, project })
+      }
+
+      case 'delete_project': {
+        const id = String(args.id ?? '')
+        const next = await store.write((lib) => {
+          const project = lib.projects.find((item) => item.id === id && !item.deletedAt)
+          if (!project) throw new RpcToolError(`No project with id ${id}`)
+          lib.projects = lib.projects.map((item) =>
+            item.id === id ? { ...item, deletedAt: stamp, updatedAt: stamp } : item,
+          )
+          lib.tasks = lib.tasks.map((task) =>
+            task.projectId === id && !task.deletedAt
+              ? {
+                  ...task,
+                  projectId: null,
+                  stage: task.stage === 'inbox' ? 'inbox' : 'todo',
+                  updatedAt: stamp,
+                }
+              : task,
+          )
+          return lib
+        })
+        options.onActivity?.({ tool: name, at: stamp })
+        return text({ ok: true, deleted: id, libraryUpdatedAt: next.updatedAt })
+      }
+
+      case 'delete_tag': {
+        const id = String(args.id ?? '')
+        const next = await store.write((lib) => {
+          const tag = lib.tags.find((item) => item.id === id && !item.deletedAt)
+          if (!tag) throw new RpcToolError(`No tag with id ${id}`)
+          lib.tags = lib.tags.map((item) =>
+            item.id === id ? { ...item, deletedAt: stamp, updatedAt: stamp } : item,
+          )
+          lib.tasks = lib.tasks.map((task) =>
+            task.tagIds.includes(id)
+              ? { ...task, tagIds: task.tagIds.filter((tagId) => tagId !== id), updatedAt: stamp }
+              : task,
+          )
+          return lib
+        })
+        options.onActivity?.({ tool: name, at: stamp })
+        return text({ ok: true, deleted: id, libraryUpdatedAt: next.updatedAt })
+      }
+
+      case 'list_tags': {
+        const tags = library.tags
+          .filter((tag) => !tag.deletedAt)
+          .map((tag) => ({
+            id: tag.id,
+            title: tag.title,
+            color: tag.color,
+            openTasks: library.tasks.filter((task) => task.tagIds.includes(tag.id) && isOpen(task))
+              .length,
+          }))
+        return text({ count: tags.length, tags })
+      }
+
+      case 'board': {
+        const columns = (['inbox', 'todo', 'doing', 'done'] as const).map((stage) => ({
+          stage,
+          count: library.tasks.filter((task) => !task.deletedAt && task.stage === stage).length,
+          cards: library.tasks
+            .filter((task) => !task.deletedAt && task.stage === stage)
+            .sort((a, b) => a.order - b.order)
+            .map((task) => presentTask(library, task)),
+        }))
+        return text({ columns })
+      }
+
+      default:
+        throw new RpcToolError(`Unknown tool: ${name}`)
+    }
+  }
+
+  async function handleRpc(message: RpcRequest): Promise<Json | null> {
+    const id = message.id ?? null
+    const respond = (result: unknown): Json => ({ jsonrpc: '2.0', id, result })
+
+    switch (message.method) {
+      case 'initialize': {
+        const requested = message.params?.protocolVersion
+        const protocolVersion =
+          typeof requested === 'string' && PROTOCOL_VERSIONS.includes(requested)
+            ? requested
+            : PROTOCOL_VERSIONS[0]
+        return respond({
+          protocolVersion,
+          capabilities: { tools: { listChanged: false }, resources: { subscribe: false } },
+          serverInfo: { name: 'todo', title: 'Todo', version },
+          instructions:
+            'Todo is a local task manager with a kanban board. Read with list_tasks/board/get_task, write with create_task/update_task/complete_task/move_task/delete_task. Dates are local YYYY-MM-DD keys; `when` accepts today, tomorrow, someday or a date.',
+        })
+      }
+      case 'notifications/initialized':
+      case 'notifications/cancelled':
+      case 'initialized':
+        return null
+      case 'ping':
+        return respond({})
+      case 'tools/list':
+        return respond({ tools: TOOLS })
+      case 'tools/call': {
+        const name = String(message.params?.name ?? '')
+        const args = (message.params?.arguments ?? {}) as Json
+        try {
+          const result = await callTool(name, args)
+          return respond(result)
+        } catch (error) {
+          if (error instanceof RpcToolError) {
+            return respond({
+              content: [{ type: 'text', text: error.message }],
+              isError: true,
+            })
+          }
+          return {
+            jsonrpc: '2.0',
+            id,
+            error: {
+              code: -32603,
+              message: error instanceof Error ? error.message : String(error),
+            },
+          }
+        }
+      }
+      case 'resources/list':
+        return respond({
+          resources: [
+            {
+              uri: 'todo://library',
+              name: 'Todo library',
+              title: 'Whole library',
+              description: 'Every task, project, area and tag as JSON.',
+              mimeType: 'application/json',
+            },
+            {
+              uri: 'todo://board',
+              name: 'Kanban board',
+              title: 'Board',
+              description: 'The four kanban columns with their cards.',
+              mimeType: 'application/json',
+            },
+          ],
+        })
+      case 'resources/read': {
+        const uri = String(message.params?.uri ?? '')
+        const library = await store.read()
+        if (uri === 'todo://library') {
+          return respond({
+            contents: [
+              { uri, mimeType: 'application/json', text: JSON.stringify(library) },
+            ],
+          })
+        }
+        if (uri === 'todo://board') {
+          const result = await callTool('board', {})
+          return respond({
+            contents: [
+              {
+                uri,
+                mimeType: 'application/json',
+                text: (result.content as { text: string }[])[0].text,
+              },
+            ],
+          })
+        }
+        return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown resource ${uri}` } }
+      }
+      case 'prompts/list':
+        return respond({ prompts: [] })
+      default:
+        return {
+          jsonrpc: '2.0',
+          id,
+          error: { code: -32601, message: `Method not found: ${message.method}` },
+        }
+    }
+  }
+
+  async function handleHttp(body: unknown): Promise<{ status: number; payload: unknown }> {
+    const messages = Array.isArray(body) ? (body as RpcRequest[]) : [body as RpcRequest]
+    if (!messages.length) {
+      return { status: 400, payload: { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Empty batch' } } }
+    }
+    const responses: Json[] = []
+    for (const message of messages) {
+      if (!message || message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
+        responses.push({
+          jsonrpc: '2.0',
+          id: (message as RpcRequest)?.id ?? null,
+          error: { code: -32600, message: 'Invalid Request' },
+        })
+        continue
+      }
+      const result = await handleRpc(message)
+      if (result) responses.push(result)
+    }
+    if (!responses.length) return { status: 202, payload: null }
+    return {
+      status: 200,
+      payload: Array.isArray(body) ? responses : responses[0],
+    }
+  }
+
+  function jsonHeaders(extra: Record<string, string> = {}) {
+    return {
+      'content-type': 'application/json; charset=utf-8',
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': 'authorization, content-type, mcp-protocol-version',
+      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      ...extra,
+    }
+  }
+
+  function json(payload: unknown, status = 200, extra: Record<string, string> = {}) {
+    return new Response(JSON.stringify(payload), { status, headers: jsonHeaders(extra) })
+  }
+
+  const fetchHandler = async (request: Request): Promise<Response> => {
+    const url = new URL(request.url)
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: jsonHeaders() })
+    }
+
+    if (url.pathname === '/health') {
+      return json({ ok: true, name: 'todo', version, protocol: PROTOCOL_VERSIONS[0] })
+    }
+
+    if (!authorize(request)) {
+      return json(
+        { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Unauthorized' } },
+        401,
+        { 'www-authenticate': 'Bearer' },
+      )
+    }
+
+    if (url.pathname === '/mcp' && request.method === 'POST') {
+      let body: unknown
+      try {
+        body = await request.json()
+      } catch {
+        return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400)
+      }
+      const { status, payload } = await handleHttp(body)
+      if (payload === null) return new Response(null, { status, headers: jsonHeaders() })
+      return json(payload, status)
+    }
+
+    if (url.pathname === '/sse' && request.method === 'GET') {
+      const sessionId = createId('sess')
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          sessions.set(sessionId, controller)
+          send(controller, 'endpoint', `/messages?sessionId=${sessionId}&token=${encodeURIComponent(token)}`)
+        },
+        cancel() {
+          sessions.delete(sessionId)
+        },
+      })
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          'content-type': 'text/event-stream',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+          'access-control-allow-origin': '*',
+        },
+      })
+    }
+
+    if (url.pathname === '/messages' && request.method === 'POST') {
+      const sessionId = url.searchParams.get('sessionId') ?? ''
+      const controller = sessions.get(sessionId)
+      if (!controller) return json({ error: 'Unknown session' }, 404)
+      let body: unknown
+      try {
+        body = await request.json()
+      } catch {
+        return json({ error: 'Parse error' }, 400)
+      }
+      const { payload } = await handleHttp(body)
+      if (payload) {
+        const messages = Array.isArray(payload) ? payload : [payload]
+        for (const message of messages) send(controller, 'message', JSON.stringify(message))
+      }
+      return new Response('Accepted', { status: 202, headers: jsonHeaders() })
+    }
+
+    return json({ error: 'Not found' }, 404)
+  }
+
+  return {
+    async start(): Promise<McpServerHandle> {
+      const tryServe = (port: number) =>
+        tjs.serve({ fetch: fetchHandler, port, listenIp: '127.0.0.1' })
+
+      let server: ReturnType<typeof tjs.serve>
+      try {
+        server = tryServe(options.port)
+      } catch {
+        log(`port ${options.port} busy, picking a free one`)
+        server = tryServe(0)
+      }
+
+      const port = server.port
+      const base = `http://127.0.0.1:${port}`
+
+      return {
+        port,
+        url: `${base}/mcp`,
+        sseUrl: `${base}/sse`,
+        async close() {
+          for (const controller of sessions.values()) {
+            try {
+              controller.close()
+            } catch {
+              // already closed
+            }
+          }
+          sessions.clear()
+          await server.close()
+        },
+      }
+    },
+  }
+}
+
+class RpcToolError extends Error {}
+
+export { RpcToolError }

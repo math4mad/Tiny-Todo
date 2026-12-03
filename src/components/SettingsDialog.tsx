@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import {
   Check,
   Cloud,
+  Copy,
   FolderOpen,
   HardDrive,
   Laptop,
   Moon,
+  Plug,
   RefreshCw,
+  RotateCw,
   Sun,
   ExternalLink,
 } from 'lucide-react'
@@ -15,7 +18,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions, type LanguageMode, type ThemeMode } from '@/store/uiSlice'
 import { selectCounts, selectTags, selectProjects } from '@/store/selectors'
 import { syncNow } from '@/lib/sync'
-import { isDesktop, call, openExternal } from '@/lib/bridge'
+import { isDesktop, call, on, openExternal } from '@/lib/bridge'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
 import { useT } from '@/i18n'
@@ -79,6 +82,170 @@ function LanguageSegment({
         </button>
       ))}
     </div>
+  )
+}
+
+export interface McpStatus {
+  enabled: boolean
+  running: boolean
+  port: number
+  url: string | null
+  sseUrl: string | null
+  token: string
+  calls: number
+  lastCallAt: string | null
+  error: string | null
+  config: { mcpServers: Record<string, unknown> } | null
+}
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const { t } = useT()
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      type="button"
+      title={copied ? t('settings.mcpCopied') : label}
+      onClick={() => {
+        void navigator.clipboard.writeText(value).then(() => {
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1400)
+        })
+      }}
+      className="rounded p-1 text-muted transition-colors hover:bg-hover hover:text-fg"
+    >
+      {copied ? <Check className="size-3.5 text-[#30d158]" /> : <Copy className="size-3.5" />}
+    </button>
+  )
+}
+
+function McpSection() {
+  const { locale, t, tn } = useT()
+  const [status, setStatus] = useState<McpStatus | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!isDesktop) return
+    void call<McpStatus>('mcpStatus').then(setStatus, () => setStatus(null))
+    return on('mcp:status', (data) => setStatus(data as McpStatus))
+  }, [])
+
+  if (!isDesktop) return null
+
+  const toggle = async () => {
+    if (!status) return
+    setBusy(true)
+    try {
+      setStatus(await call<McpStatus>('mcpSetEnabled', { enabled: !status.enabled }))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const rotate = async () => {
+    setBusy(true)
+    try {
+      setStatus(await call<McpStatus>('mcpRotateToken', {}))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="space-y-2">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+        {t('settings.mcp')}
+      </div>
+      <div className="rounded-xl border border-line bg-hover/40 p-3">
+        <div className="flex items-center gap-2">
+          <div
+            className={cn(
+              'flex size-7 items-center justify-center rounded-lg',
+              status?.running ? 'bg-[#30d158]/12 text-[#30d158]' : 'bg-hover text-muted',
+            )}
+          >
+            <Plug className="size-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 text-[12.5px] font-medium">
+              {status?.running ? t('settings.mcpRunning') : t('settings.mcpStopped')}
+              {status?.running ? (
+                <span className="size-1.5 rounded-full bg-[#30d158]" aria-hidden />
+              ) : null}
+            </div>
+            <div className="truncate text-[11px] text-muted">
+              {status?.error
+                ? status.error
+                : status?.url
+                  ? status.url
+                  : t('settings.mcpUnavailable')}
+            </div>
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => void toggle()} disabled={busy}>
+            {status?.enabled ? t('settings.mcpDisable') : t('settings.mcpEnable')}
+          </Button>
+        </div>
+
+        {status?.running && status.url ? (
+          <div className="mt-2.5 space-y-1.5">
+            <div className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2 py-1">
+              <span className="text-[10px] uppercase tracking-wide text-muted">
+                {t('settings.mcpEndpoint')}
+              </span>
+              <code className="min-w-0 flex-1 truncate text-[11px]">{status.url}</code>
+              <CopyButton value={status.url} label={t('settings.mcpCopy')} />
+            </div>
+            <div className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2 py-1">
+              <span className="text-[10px] uppercase tracking-wide text-muted">
+                {t('settings.mcpToken')}
+              </span>
+              <code className="min-w-0 flex-1 truncate text-[11px] text-muted">
+                {'•'.repeat(12)}
+                {status.token.slice(-4)}
+              </code>
+              <CopyButton value={status.token} label={t('settings.mcpCopy')} />
+              <button
+                type="button"
+                title={t('settings.mcpRotate')}
+                onClick={() => void rotate()}
+                disabled={busy}
+                className="rounded p-1 text-muted transition-colors hover:bg-hover hover:text-fg"
+              >
+                <RotateCw className="size-3.5" />
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (status.config) {
+                    void navigator.clipboard.writeText(JSON.stringify(status.config, null, 2))
+                  }
+                }}
+              >
+                <Copy className="size-3.5" />
+                {t('settings.mcpCopyConfig')}
+              </Button>
+              <span className="ml-auto text-[10.5px] text-muted">
+                {status.lastCallAt
+                  ? tn('settings.mcpCalls', status.calls)
+                  : t('settings.mcpIdle')}
+              </span>
+            </div>
+            <p className="text-[10.5px] leading-relaxed text-muted/80">
+              {t('settings.mcpHint')}
+              {status.lastCallAt
+                ? ` · ${new Date(status.lastCallAt).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}`
+                : ''}
+            </p>
+          </div>
+        ) : (
+          <p className="mt-2 text-[10.5px] leading-relaxed text-muted/80">
+            {t('settings.mcpDesc')}
+          </p>
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -173,6 +340,8 @@ export function SettingsDialog() {
               ) : null}
             </div>
           </section>
+
+          <McpSection />
 
           <section className="space-y-2">
             <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{t('settings.data')}</div>

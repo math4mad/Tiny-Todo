@@ -13,6 +13,8 @@ every state change with Motion.
   two views of the same tasks (`stage` is stored with the task and synced)
 - **Dock** — a floating dock for the integrated mini-OS: the board is live, the
   link / folder / book shortcuts are reserved for stage 3
+- **MCP server** — a localhost Model Context Protocol endpoint so an agent can
+  read and write your to-dos and projects (see below)
 - **Areas, projects and tags** with colours, counts and per-project views
 - **Rich to-dos** — notes, deadlines, scheduled days, priorities, repeat rules,
   checklists and tag chips
@@ -51,6 +53,53 @@ every state change with Motion.
 
 </div>
 
+## MCP (AI agents)
+
+The backend runs a [Model Context Protocol](https://modelcontextprotocol.io) server
+on `http://127.0.0.1:7317/mcp`, bound to localhost only. It starts with the app
+and stops when the app quits.
+
+Open **Settings → MCP · AI agents** to turn it off, copy the endpoint or the token,
+rotate the token, or copy a ready-made client config:
+
+```json
+{
+  "mcpServers": {
+    "todo": {
+      "type": "http",
+      "url": "http://127.0.0.1:7317/mcp",
+      "headers": { "Authorization": "Bearer <token from Settings>" }
+    }
+  }
+}
+```
+
+Transports: streamable HTTP (`POST /mcp`) and the legacy HTTP+SSE pair
+(`GET /sse` + `POST /messages`). Every request except `GET /health` needs the
+bearer token; without it the endpoint answers 401.
+
+### Tools
+
+| tool | what it does |
+| --- | --- |
+| `list_tasks` | filter by view, kanban stage, project, tag, text or status |
+| `get_task` | one to-do in full (notes, checklist, repeat) |
+| `create_task` | title + optional notes, when, deadline, priority, project, tags, stage |
+| `update_task` | patch fields; `project: null` files it back to Inbox, `stage: done` completes it |
+| `complete_task` | complete or reopen |
+| `move_task` | move a card between Inbox / To do / Doing / Done |
+| `delete_task` | soft-delete (tombstone, so it syncs) |
+| `list_projects`, `create_project`, `delete_project` | projects (delete moves their to-dos back to Inbox) |
+| `list_tags`, `delete_tag` | tags; `create_task` creates missing ones |
+| `board` | the four kanban columns as JSON |
+
+Resources: `todo://library` (everything) and `todo://board`.
+
+Writes go through the same queue as the UI: merged item-by-item with the file on
+disk (so iCloud edits from another Mac are kept), written atomically, then pushed
+into the window, which updates live. Dates are local `YYYY-MM-DD` keys; `when`
+also accepts `today`, `tomorrow`, `someday`.
+
 ## Run it
 
 ```sh
@@ -87,6 +136,7 @@ backend/main.ts          iCloud storage, menu bar, tray, badge
 src/shared/              types, date helpers, normalization + merge (both sides)
 src/store/               Redux Toolkit slices and memoized selectors
 src/lib/sync.ts          load / debounce save / remote merge orchestration
+backend/mcp.ts           MCP server: JSON-RPC, tools, streamable HTTP + SSE
 src/components/          sidebar, header, task list, kanban board, dock, detail pane, palette…
 src/components/ui/       shadcn-style primitives on Radix
 ```

@@ -2,9 +2,13 @@
 // Owns the iCloud Drive file, the menu bar, and the tray.
 import { mergeLibraries, normalizeLibrary } from '../src/shared/library'
 import type { Library } from '../src/shared/types'
+import { createMcpServer, type McpServerHandle } from './mcp'
 
 const FILE_NAME = 'todo.json'
 const FOLDER_NAME = 'Todo'
+
+/** Default localhost port for the MCP endpoint. */
+const MCP_PORT = 7317
 
 type SyncMode = 'icloud' | 'local'
 
@@ -80,6 +84,23 @@ let remoteTimer: ReturnType<typeof setTimeout> | null = null
 let summary: Summary = { today: 0, overdue: 0, inbox: 0 }
 let writeQueue: Promise<unknown> = Promise.resolve()
 
+/** Last library the page handed us; newer than disk between debounced saves. */
+let lastKnown: Library | null = null
+let mcp: McpServerHandle | null = null
+let mcpStarting: Promise<McpServerHandle | null> | null = null
+let mcpEnabled = true
+let mcpToken = ''
+let mcpPort = MCP_PORT
+let mcpCalls = 0
+let mcpLastCallAt: string | null = null
+let mcpError: string | null = null
+
+function makeToken(): string {
+  const bytes = new Uint8Array(18)
+  crypto.getRandomValues(bytes)
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
 function decode(bytes: Uint8Array): string {
   return new TextDecoder().decode(bytes)
 }
@@ -138,6 +159,124 @@ async function writeDisk(library: Library): Promise<void> {
   await tjs.writeFile(temp, json)
   await tjs.rename(temp, syncFile)
   lastWritten = json
+}
+
+/** Freshest library: page state beats disk, but disk may hold another device's edits. */
+async function currentLibrary(): Promise<Library> {
+  const disk = await readDisk()
+  const base = lastKnown ?? disk.library
+  if (base && disk.library) return mergeLibraries(base, disk.library)
+  return base ?? disk.library ?? normalizeLibrary(null)
+}
+
+/**
+ * Mutate the library from the MCP side: merge with disk, write, and push the
+ * result to the page so the window reflects the agent's changes immediately.
+ */
+async function mutateLibrary(
+  app: TinyApp,
+  mutate: (library: Library) => Library,
+): Promise<Library> {
+  return enqueue(async () => {
+    const before = await currentLibrary()
+    const mutated = mutate(structuredCloneLike(before))
+    const incoming = normalizeLibrary(mutated)
+    incoming.updatedAt = new Date().toISOString()
+    const disk = await readDisk()
+    const merged = disk.library ? mergeLibraries(disk.library, incoming) : incoming
+    await writeDisk(merged)
+    lastKnown = merged
+    app.push('sync:remote', { library: merged, path: syncFile, mode: syncMode })
+    updateTray(app)
+    return merged
+  })
+}
+
+function structuredCloneLike(library: Library): Library {
+  return JSON.parse(JSON.stringify(library)) as Library
+}
+
+function mcpStatus() {
+  const url = mcp ? mcp.url : null
+  return {
+    enabled: mcpEnabled,
+    running: Boolean(mcp),
+    port: mcp ? mcp.port : mcpPort,
+    url,
+    sseUrl: mcp ? mcp.sseUrl : null,
+    token: mcpToken,
+    calls: mcpCalls,
+    lastCallAt: mcpLastCallAt,
+    error: mcpError,
+    config: url
+      ? {
+          mcpServers: {
+            todo: {
+              type: 'http',
+              url,
+              headers: { Authorization: `Bearer ${mcpToken}` },
+            },
+          },
+        }
+      : null,
+  }
+}
+
+async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
+  if (mcp) return mcp
+  if (!mcpEnabled) return null
+  if (mcpStarting) return mcpStarting
+
+  mcpStarting = (async () => {
+    try {
+      const server = createMcpServer({
+        token: mcpToken,
+        port: mcpPort,
+        version: (await app.info()).version,
+        store: {
+          read: currentLibrary,
+          write: (mutate) => mutateLibrary(app, mutate),
+        },
+        onActivity: ({ tool, at }) => {
+          mcpCalls += 1
+          mcpLastCallAt = at
+          app.push('mcp:activity', { tool, at, calls: mcpCalls })
+        },
+        onLog: (message) => console.log(`todo mcp: ${message}`),
+      }).start()
+      mcp = await server
+      mcpError = null
+      if (mcp.port !== mcpPort) {
+        mcpPort = mcp.port
+        void app.store.set('mcp.port', mcpPort)
+      }
+      app.push('mcp:status', mcpStatus())
+      console.log(`todo mcp: listening on ${mcp.url}`)
+      return mcp
+    } catch (error) {
+      mcpError = error instanceof Error ? error.message : String(error)
+      app.push('mcp:status', mcpStatus())
+      console.error('todo mcp: failed to start', error)
+      return null
+    } finally {
+      mcpStarting = null
+    }
+  })()
+
+  return mcpStarting
+}
+
+async function stopMcp(app: TinyApp): Promise<void> {
+  const running = mcp
+  mcp = null
+  if (running) {
+    try {
+      await running.close()
+    } catch {
+      // already closed
+    }
+  }
+  app.push('mcp:status', mcpStatus())
 }
 
 function beginWatching(app: TinyApp): void {
@@ -270,6 +409,7 @@ export const api: Record<string, TinyApiHandler> = {
   load: async () => {
     const disk = await readDisk()
     if (disk.library && disk.raw) lastWritten = disk.raw
+    if (disk.library) lastKnown = disk.library
     return {
       library: disk.library,
       path: syncFile,
@@ -281,6 +421,7 @@ export const api: Record<string, TinyApiHandler> = {
   pull: async () => {
     const disk = await readDisk()
     if (disk.library && disk.raw) lastWritten = disk.raw
+    if (disk.library) lastKnown = disk.library
     return {
       library: disk.library,
       path: syncFile,
@@ -302,6 +443,7 @@ export const api: Record<string, TinyApiHandler> = {
       const incoming = normalizeLibrary(library)
       const merged = disk.library ? mergeLibraries(disk.library, incoming) : incoming
       await writeDisk(merged)
+      lastKnown = merged
       return {
         library: merged,
         path: syncFile,
@@ -335,6 +477,25 @@ export const api: Record<string, TinyApiHandler> = {
     await app.shell.reveal(path)
     return true
   },
+
+  mcpStatus: async () => mcpStatus(),
+
+  mcpSetEnabled: async ({ enabled }: { enabled: boolean }, app: TinyApp) => {
+    mcpEnabled = Boolean(enabled)
+    await app.store.set('mcp.enabled', mcpEnabled)
+    if (mcpEnabled) await startMcp(app)
+    else await stopMcp(app)
+    return mcpStatus()
+  },
+
+  mcpRotateToken: async ({}, app: TinyApp) => {
+    mcpToken = makeToken()
+    await app.store.set('mcp.token', mcpToken)
+    const wasRunning = Boolean(mcp)
+    await stopMcp(app)
+    if (wasRunning) await startMcp(app)
+    return mcpStatus()
+  },
 }
 
 export async function init(app: TinyApp): Promise<void> {
@@ -352,6 +513,22 @@ export async function init(app: TinyApp): Promise<void> {
 
   await resolveStorage(app)
   beginWatching(app)
+
+  // MCP: localhost JSON-RPC for agents. The token is generated once and kept
+  // in the app store; the endpoint is only reachable from this machine.
+  try {
+    const savedToken = await app.store.get('mcp.token')
+    mcpToken = typeof savedToken === 'string' && savedToken.length >= 16 ? savedToken : makeToken()
+    if (savedToken !== mcpToken) await app.store.set('mcp.token', mcpToken)
+    const savedPort = Number(await app.store.get('mcp.port'))
+    if (savedPort > 0) mcpPort = savedPort
+    const savedEnabled = await app.store.get('mcp.enabled')
+    mcpEnabled = savedEnabled !== false
+  } catch {
+    mcpToken = mcpToken || makeToken()
+  }
+  if (mcpEnabled) void startMcp(app)
+
   app.setHideOnClose(true)
   setupMenu(app)
   updateTray(app)
