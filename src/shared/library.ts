@@ -8,6 +8,7 @@ import {
   type Tag,
   type Task,
 } from './types'
+import { slugify } from './uri'
 
 const TOMBSTONE_TTL_DAYS = 60
 
@@ -99,8 +100,10 @@ export function normalizeTask(raw: AnyRecord): Task {
 }
 
 export function normalizeProject(raw: AnyRecord, index = 0): Project {
+  const id = str(raw.id)
   return {
-    id: str(raw.id),
+    id,
+    key: slugify(str(raw.key) || str(raw.title), slugify(id, `p-${index + 1}`)),
     title: str(raw.title, 'Untitled project'),
     notes: str(raw.notes),
     areaId: nullableStr(raw.areaId),
@@ -153,6 +156,7 @@ export function normalizeLibrary(raw: unknown): Library {
         .map((project, index) => normalizeProject(project, index))
         .filter((project) => project.id.length > 0)
     : []
+  dedupeKeys(projects)
   const areas = Array.isArray(raw.areas)
     ? raw.areas
         .filter(isRecord)
@@ -173,6 +177,17 @@ export function normalizeLibrary(raw: unknown): Library {
     areas: pruneTombstones(areas),
     tags: pruneTombstones(tags),
     updatedAt: isoOrNow(raw.updatedAt),
+  }
+}
+
+/** Project keys address `tiny-todo://projects/<key>`; keep them unique. */
+function dedupeKeys(projects: Project[]): void {
+  const seen = new Map<string, number>()
+  for (const project of projects) {
+    const base = project.key
+    const count = seen.get(base) ?? 0
+    seen.set(base, count + 1)
+    if (count > 0) project.key = `${base}-${count + 1}`
   }
 }
 

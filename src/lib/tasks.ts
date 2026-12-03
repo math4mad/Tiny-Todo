@@ -8,6 +8,7 @@ import {
   type When,
 } from '@/shared/types'
 import { dayKey } from '@/shared/dates'
+import { slugify } from '@/shared/uri'
 import { nowIso } from './utils'
 
 export function makeTask(
@@ -43,8 +44,8 @@ export function makeTask(
 
 export function makeProject(fields: Partial<Project> & Pick<Project, 'title'>): Project {
   const stamp = nowIso()
+  const id = fields.id ?? createId('proj')
   return {
-    id: createId('proj'),
     notes: '',
     areaId: null,
     color: '#6d5efc',
@@ -55,6 +56,8 @@ export function makeProject(fields: Partial<Project> & Pick<Project, 'title'>): 
     completedAt: null,
     deletedAt: null,
     ...fields,
+    id,
+    key: fields.key?.trim() || slugify(fields.title, slugify(id, 'project')),
     title: fields.title.trim() || 'New project',
   }
 }

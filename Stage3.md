@@ -85,3 +85,42 @@ backend/mcp.ts ── tools/resources ──► McpStore
 - 没有 stdio 传输：只支持本机 HTTP；如需 stdio，可加一个 30 行的 shim 二进制。
 - 端口固定 7317（被占用则随机），后续可在设置里让用户显式指定并校验。
 - 未做写入审计日志；`mcp:activity` 事件目前只驱动设置面板里的计数。
+
+## 项目链接（project key ↔ code project）
+
+同一次提交补上的双向通道：
+
+- `Project.key`：稳定的 slug（默认由标题生成，可在项目对话框里改；旧库在
+  `normalizeProject` 里补，`normalizeLibrary` 保证全局唯一）。URI 形式：
+
+  ```
+  tiny-todo://projects/<key>/tasks
+  tiny-todo://projects/<key>/tasks/<task-id>
+  ```
+
+- 页面：项目右键「复制项目链接」、任务右键「复制链接」；`App` 监听
+  `open:uri` → 切到该项目、必要时选中任务并展开详情。
+- 深链接：`tinyjs.json` 的 `urlScheme: "tiny-todo"`，后端 `onOpenUrl` 先
+  `activate(app)` 再把 `{ url }` 推给页面。**只有 build 出来的 .app 才会向
+  LaunchServices 注册 scheme**，`tinyjs dev` 不注册。
+- MCP：工具按 `id | key | 标题 | tiny-todo:// 链接` 解析项目；任务/项目返回值带
+  `uri`；`resources/templates/list` 声明
+  `tiny-todo://projects/{projectKey}/tasks[/{taskId}]`，`resources/read` 同时接受
+  `tiny-todo://` 与 `todo://` 前缀。
+- 新增 `ensure_project`（幂等）：按 key/标题匹配已有项目，缺 key 时补上，都没有才创建。
+- 「初始化项目时预留项目ID」的落地：项目根放 `tiny-todo.json`
+  （`projectKey`/`title`/`notes`/`area`/`color`），跑 `npm run todo:init`
+  （`scripts/todo-init.mjs`）。令牌与端口从 tinyjs 的 store 读取，也可用
+  `TODO_MCP_TOKEN` / `TODO_MCP_PORT` 覆盖，App 必须运行。
+
+## 验证记录
+
+- `node scripts/todo-init.mjs` → `Linked project tiny-todo (proj_6e3…)`
+  （已存在的 TinyTodo 项目被补上 key，没有重复创建）。
+- `list_projects` 返回全部项目的 key/uri；`resources/read
+  tiny-todo://projects/tiny-todo/tasks` 返回该项目 3 条未完成任务。
+- `create_task` 的 `project` 传 URI、`update_task` 传 `"hmdd"` 均解析成功，返回的
+  `uri` 随项目变化。
+- `tinyjs build` 后的 `dist/Todo.app` 中 `CFBundleURLSchemes = tiny-todo`；
+  `open tiny-todo://projects/tiny-todo/tasks` 切到项目，
+  `…/tasks/task_fea4e47bada8` 选中该任务并展开详情。

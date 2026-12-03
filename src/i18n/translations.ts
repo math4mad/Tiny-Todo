@@ -42,6 +42,8 @@ const en = {
   'sidebar.editTag': 'Edit tag…',
   'sidebar.deleteTag': 'Delete tag',
   'sidebar.project': 'Project',
+  'project.copyLink': 'Copy project link',
+  'project.linkCopied': 'Copied {{uri}}',
 
   'sync.waking': 'Waking up…',
   'sync.saving': 'Saving…',
@@ -129,6 +131,8 @@ const en = {
   'task.deleted': 'Deleted “{{title}}”',
   'task.newTitle': 'New to-do',
   'task.removeTag': 'Remove {{tag}}',
+  'task.copyLink': 'Copy link',
+  'task.linkCopied': 'Link copied',
 
   'detail.todo': 'To-do',
   'detail.when': 'When',
@@ -253,6 +257,9 @@ const en = {
   'dialog.area': 'Area',
   'dialog.color': 'Color',
   'dialog.noArea': 'No area',
+  'dialog.linkKey': 'Link key',
+  'dialog.linkKeyPlaceholder': 'project-key',
+  'dialog.linkKeyHint': 'Links: {{uri}}',
 } as const
 
 export type MessageKey = keyof typeof en
@@ -297,6 +304,8 @@ const zh: Record<MessageKey, string> = {
   'sidebar.editTag': '编辑标签…',
   'sidebar.deleteTag': '删除标签',
   'sidebar.project': '项目',
+  'project.copyLink': '复制项目链接',
+  'project.linkCopied': '已复制 {{uri}}',
 
   'sync.waking': '正在载入…',
   'sync.saving': '正在保存…',
@@ -384,6 +393,8 @@ const zh: Record<MessageKey, string> = {
   'task.deleted': '已删除“{{title}}”',
   'task.newTitle': '新建待办',
   'task.removeTag': '移除 {{tag}}',
+  'task.copyLink': '复制链接',
+  'task.linkCopied': '链接已复制',
 
   'detail.todo': '待办',
   'detail.when': '时间',
@@ -508,6 +519,9 @@ const zh: Record<MessageKey, string> = {
   'dialog.area': '领域',
   'dialog.color': '颜色',
   'dialog.noArea': '不归属领域',
+  'dialog.linkKey': '链接标识',
+  'dialog.linkKeyPlaceholder': 'project-key',
+  'dialog.linkKeyHint': '链接：{{uri}}',
 }
 
 export const messages: Record<Lang, Record<MessageKey, string>> = { en, zh }

@@ -576,3 +576,9 @@ export function onSystem(kind: 'theme' | 'sleep' | 'wake', _value: string, app: 
 export function onLocale(locale: { language?: string } | null, app: TinyApp): void {
   app.push('locale', { language: detectNativeLang(locale?.language) })
 }
+
+/** `tiny-todo://projects/<key>/tasks/<id>` — bring the window up on that item. */
+export function onOpenUrl(url: string, app: TinyApp): void {
+  activate(app)
+  app.push('open:uri', { url })
+}

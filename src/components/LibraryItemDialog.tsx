@@ -4,6 +4,7 @@ import { libraryActions } from '@/store/librarySlice'
 import { selectAreas, selectProjectById, selectAreaById, selectTagById } from '@/store/selectors'
 import { makeArea, makeProject, makeTag } from '@/lib/tasks'
 import { PROJECT_COLORS } from '@/shared/types'
+import { projectUri, slugify } from '@/shared/uri'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
 import { Input } from './ui/input'
@@ -41,12 +42,14 @@ export function LibraryItemDialog({
   const existing = kind === 'project' ? project : kind === 'area' ? area : tag
 
   const [title, setTitle] = useState('')
+  const [key, setKey] = useState('')
   const [color, setColor] = useState<string>(PROJECT_COLORS[0])
   const [areaId, setAreaId] = useState<string>('none')
 
   useEffect(() => {
     if (!open) return
     setTitle(existing?.title ?? '')
+    setKey(kind === 'project' ? (project?.key ?? '') : '')
     setColor(existing?.color ?? PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)])
     setAreaId(kind === 'project' ? (project?.areaId ?? defaultAreaId ?? 'none') : 'none')
   }, [open, existing, defaultAreaId, kind, project])
@@ -56,14 +59,28 @@ export function LibraryItemDialog({
     if (!name) return
     if (existing) {
       if (kind === 'project') {
-        dispatch(libraryActions.projectUpdated({ id: existing.id, patch: { title: name, color, areaId: areaId === 'none' ? null : areaId } }))
+        dispatch(
+          libraryActions.projectUpdated({
+            id: existing.id,
+            patch: {
+              title: name,
+              key: slugify(key || name, project?.key ?? ''),
+              color,
+              areaId: areaId === 'none' ? null : areaId,
+            },
+          }),
+        )
       } else if (kind === 'area') {
         dispatch(libraryActions.areaUpdated({ id: existing.id, patch: { title: name, color } }))
       } else {
         dispatch(libraryActions.tagUpdated({ id: existing.id, patch: { title: name, color } }))
       }
     } else if (kind === 'project') {
-      dispatch(libraryActions.projectCreated(makeProject({ title: name, color, areaId: areaId === 'none' ? null : areaId })))
+      dispatch(
+        libraryActions.projectCreated(
+          makeProject({ title: name, key: slugify(key || name), color, areaId: areaId === 'none' ? null : areaId }),
+        ),
+      )
     } else if (kind === 'area') {
       dispatch(libraryActions.areaCreated(makeArea({ title: name, color })))
     } else {
@@ -105,6 +122,28 @@ export function LibraryItemDialog({
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+          ) : null}
+
+          {kind === 'project' ? (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-medium uppercase tracking-wide text-muted">
+                {t('dialog.linkKey')}
+              </div>
+              <Input
+                value={key}
+                placeholder={slugify(title) || t('dialog.linkKeyPlaceholder')}
+                onChange={(event) => setKey(event.target.value)}
+                className="h-8 font-mono text-[12px]"
+              />
+              <p className="text-[10.5px] leading-relaxed text-muted/80">
+                {t('dialog.linkKeyHint', {
+                  uri: projectUri({
+                    id: existing?.id ?? '',
+                    key: slugify(key || title) || t('dialog.linkKeyPlaceholder'),
+                  }),
+                })}
+              </p>
             </div>
           ) : null}
 

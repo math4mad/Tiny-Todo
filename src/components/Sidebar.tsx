@@ -13,6 +13,7 @@ import {
   Layers,
   Loader2,
   Plus,
+  Link2,
   Columns3,
   Settings2,
   RefreshCw,
@@ -26,6 +27,7 @@ import { libraryActions } from '@/store/librarySlice'
 import { uiActions, type ViewKind } from '@/store/uiSlice'
 import { selectAreas, selectCounts, selectProjects, selectTags, selectView } from '@/store/selectors'
 import { syncNow } from '@/lib/sync'
+import { projectUri } from '@/shared/uri'
 import { Button } from './ui/button'
 import {
   DropdownMenu,
@@ -317,6 +319,19 @@ export function Sidebar() {
                               <ContextMenu.Content className="z-50 min-w-[180px] rounded-xl border border-line bg-panel/95 p-1 text-fg shadow-xl backdrop-blur-xl">
                                 <ContextMenu.Item
                                   className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+                                  onSelect={() => {
+                                    void navigator.clipboard.writeText(projectUri(project))
+                                    dispatch(
+                                      uiActions.showToast({
+                                        message: t('project.linkCopied', { uri: projectUri(project) }),
+                                      }),
+                                    )
+                                  }}
+                                >
+                                  <Link2 className="size-3.5 text-muted" /> {t('project.copyLink')}
+                                </ContextMenu.Item>
+                                <ContextMenu.Item
+                                  className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
                                   onSelect={() => setDialog({ kind: 'project', editingId: project.id })}
                                 >
                                   <Pencil className="size-3.5 text-muted" /> {t('sidebar.editProject')}
@@ -369,6 +384,19 @@ export function Sidebar() {
                   </ContextMenu.Trigger>
                   <ContextMenu.Portal>
                     <ContextMenu.Content className="z-50 min-w-[180px] rounded-xl border border-line bg-panel/95 p-1 text-fg shadow-xl backdrop-blur-xl">
+                      <ContextMenu.Item
+                        className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+                        onSelect={() => {
+                          void navigator.clipboard.writeText(projectUri(project))
+                          dispatch(
+                            uiActions.showToast({
+                              message: t('project.linkCopied', { uri: projectUri(project) }),
+                            }),
+                          )
+                        }}
+                      >
+                        <Link2 className="size-3.5 text-muted" /> {t('project.copyLink')}
+                      </ContextMenu.Item>
                       <ContextMenu.Item
                         className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
                         onSelect={() => setDialog({ kind: 'project', editingId: project.id })}

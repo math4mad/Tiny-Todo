@@ -15,6 +15,8 @@ every state change with Motion.
   link / folder / book shortcuts are reserved for stage 3
 - **MCP server** — a localhost Model Context Protocol endpoint so an agent can
   read and write your to-dos and projects (see below)
+- **Project links** — every project has a stable key, so a code project and its
+  todo project share `tiny-todo://projects/<key>/tasks` links in both directions
 - **Areas, projects and tags** with colours, counts and per-project views
 - **Rich to-dos** — notes, deadlines, scheduled days, priorities, repeat rules,
   checklists and tag chips
@@ -78,6 +80,10 @@ Transports: streamable HTTP (`POST /mcp`) and the legacy HTTP+SSE pair
 (`GET /sse` + `POST /messages`). Every request except `GET /health` needs the
 bearer token; without it the endpoint answers 401.
 
+Every tool also accepts a project by **key** or by `tiny-todo://` link, and
+task/project payloads carry their `uri`, so an agent can hand a link straight
+back to the human.
+
 ### Tools
 
 | tool | what it does |
@@ -90,10 +96,47 @@ bearer token; without it the endpoint answers 401.
 | `move_task` | move a card between Inbox / To do / Doing / Done |
 | `delete_task` | soft-delete (tombstone, so it syncs) |
 | `list_projects`, `create_project`, `delete_project` | projects (delete moves their to-dos back to Inbox) |
+| `ensure_project` | idempotent: reserve/link a project **key** at project-init time |
 | `list_tags`, `delete_tag` | tags; `create_task` creates missing ones |
 | `board` | the four kanban columns as JSON |
 
-Resources: `todo://library` (everything) and `todo://board`.
+Resources: `todo://library` (everything), `todo://board`, and per project
+`tiny-todo://projects/<key>/tasks` / `.../<task-id>` (also served under
+`todo://projects/...`).
+
+## Project links (`tiny-todo://`)
+
+Each project has a stable `key` (slugged from its title, editable in the project
+dialog). That key is the contract between a repository and its todo project:
+
+```
+tiny-todo://projects/tiny-todo/tasks
+tiny-todo://projects/tiny-todo/tasks/<task-id>
+```
+
+- **Right-click a project** (or a to-do) → *Copy link* / *Copy project link*.
+- **Opening a link** raises the window on that project (and selects the to-do
+  when the link names one). Works from a terminal (`open tiny-todo://…`), a
+  browser, a script, or an agent. Requires a built app — macOS registers the
+  scheme from the bundle's `Info.plist`, so `tinyjs dev` cannot claim it.
+- **New projects** get a link-key field; leave it empty to use the slug of the title.
+
+In a code project, keep the two sides in sync with a small file — this repo is
+the example:
+
+```json
+// tiny-todo.json
+{ "projectKey": "tiny-todo", "title": "TinyTodo" }
+```
+
+```sh
+npm run todo:init        # node scripts/todo-init.mjs
+```
+
+`todo-init` calls MCP `ensure_project`, which matches an existing project by key,
+id or title, assigns the key if it was missing, and only creates one when nothing
+matches — so it is safe to re-run at project init or in CI. It prints the
+canonical `tiny-todo://` link to paste into `AGENTS.md` / the README.
 
 Writes go through the same queue as the UI: merged item-by-item with the file on
 disk (so iCloud edits from another Mac are kept), written atomically, then pushed

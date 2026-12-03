@@ -7,7 +7,8 @@
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "tsc -b && vite build --base=./",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "todo:init": "node scripts/todo-init.mjs"
   },
   "dependencies": {
     "@radix-ui/react-context-menu": "^2.4.1",

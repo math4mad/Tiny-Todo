@@ -12,7 +12,8 @@
  * merged item-by-item with what is on disk, and is pushed back to the page
  * as `sync:remote` so the window updates live.
  */
-import { createId, type Library, type Priority, type Task } from '../src/shared/types'
+import { createId, type Library, type Priority, type Project, type Task } from '../src/shared/types'
+import { parseTodoUri, projectRef, projectUri, slugify, taskUri } from '../src/shared/uri'
 
 export interface McpStore {
   /** Freshest library: merge of what the page last saved and what is on disk. */
@@ -110,6 +111,8 @@ function presentTask(library: Library, task: Task) {
     stage: task.stage,
     project: project ? project.title : null,
     projectId: task.projectId,
+    projectKey: project ? projectRef(project) : null,
+    uri: taskUri(project ?? null, task.id),
     area: project?.areaId
       ? (library.areas.find((area) => area.id === project.areaId && !area.deletedAt)?.title ?? null)
       : null,
@@ -167,7 +170,7 @@ const TOOLS = [
         when: { type: 'string' },
         deadline: { type: 'string' },
         priority: { type: 'number', enum: [0, 1, 2, 3] },
-        project: { type: 'string' },
+        project: { type: 'string', description: 'Project title, key or tiny-todo:// link' },
         projectId: { type: 'string' },
         tags: { type: 'array', items: { type: 'string' } },
         stage: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done'] },
@@ -235,11 +238,35 @@ const TOOLS = [
   {
     name: 'create_project',
     title: 'Create a project',
-    description: 'Create a project, optionally inside an area.',
+    description:
+      'Create a project, optionally inside an area. `key` is the stable handle used by tiny-todo://projects/<key>/tasks links (slugged from the title when omitted).',
     inputSchema: {
       type: 'object',
-      properties: { title: { type: 'string' }, area: { type: 'string' }, color: { type: 'string' } },
+      properties: {
+        title: { type: 'string' },
+        key: { type: 'string' },
+        notes: { type: 'string' },
+        area: { type: 'string' },
+        color: { type: 'string' },
+      },
       required: ['title'],
+    },
+  },
+  {
+    name: 'ensure_project',
+    title: 'Reserve a project key',
+    description:
+      'Idempotent project link used when initialising a code project: matches a project by key, id or title, assigns the key if it was missing, and creates the project only when nothing matches. Returns the project and its tiny-todo:// URI.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        key: { type: 'string', description: 'e.g. "tiny-todo"; slugged before use' },
+        title: { type: 'string' },
+        notes: { type: 'string' },
+        area: { type: 'string' },
+        color: { type: 'string' },
+      },
+      required: ['key'],
     },
   },
   {
@@ -269,10 +296,13 @@ const TOOLS = [
 ]
 
 function findProject(library: Library, ref: string) {
-  const needle = ref.trim().toLowerCase()
+  const raw = ref.trim()
+  const link = parseTodoUri(raw)
+  const needle = (link?.project ?? raw).toLowerCase()
   if (!needle) return undefined
   return (
-    library.projects.find((project) => project.id === ref && !project.deletedAt) ??
+    library.projects.find((project) => project.id === needle && !project.deletedAt) ??
+    library.projects.find((project) => !project.deletedAt && project.key === needle) ??
     library.projects.find(
       (project) => !project.deletedAt && project.title.toLowerCase() === needle,
     ) ??
@@ -280,6 +310,22 @@ function findProject(library: Library, ref: string) {
       (project) => !project.deletedAt && project.title.toLowerCase().startsWith(needle),
     )
   )
+}
+
+function presentProject(library: Library, project: Project) {
+  return {
+    id: project.id,
+    key: projectRef(project),
+    title: project.title,
+    notes: project.notes,
+    area: project.areaId
+      ? (library.areas.find((area) => area.id === project.areaId && !area.deletedAt)?.title ?? null)
+      : null,
+    color: project.color,
+    uri: projectUri(project),
+    openTasks: library.tasks.filter((task) => task.projectId === project.id && isOpen(task))
+      .length,
+  }
 }
 
 function findArea(library: Library, ref: string) {
@@ -587,19 +633,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         const projects = library.projects
           .filter((project) => !project.deletedAt)
           .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
-          .map((project) => ({
-            id: project.id,
-            title: project.title,
-            notes: project.notes,
-            area: project.areaId
-              ? (library.areas.find((area) => area.id === project.areaId && !area.deletedAt)?.title ??
-                null)
-              : null,
-            color: project.color,
-            openTasks: library.tasks.filter(
-              (task) => task.projectId === project.id && isOpen(task),
-            ).length,
-          }))
+          .map((project) => presentProject(library, project))
         return text({ count: projects.length, projects })
       }
 
@@ -609,22 +643,87 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         const areaRef = typeof args.area === 'string' ? args.area : null
         const area = areaRef ? findArea(library, areaRef) : undefined
         if (areaRef && !area) throw new RpcToolError(`No area matching “${areaRef}”`)
-        const project = {
-          id: createId('proj'),
-          title,
-          notes: '',
-          areaId: area ? area.id : null,
-          color: typeof args.color === 'string' ? args.color : '#6d5efc',
-          icon: 'list',
-          order: Date.now(),
-          createdAt: stamp,
-          updatedAt: stamp,
-          completedAt: null,
-          deletedAt: null,
-        }
-        await store.write((lib) => ({ ...lib, projects: [...lib.projects, project] }))
+        const requestedKey =
+          typeof args.key === 'string' && args.key.trim()
+            ? slugify(args.key)
+            : slugify(title, slugify(createId('proj'), 'project'))
+        const id = createId('proj')
+        const next = await store.write((lib) => {
+          if (lib.projects.some((item) => !item.deletedAt && item.key === requestedKey)) {
+            throw new RpcToolError(`Project key “${requestedKey}” is already taken`)
+          }
+          const project: Project = {
+            id,
+            key: requestedKey,
+            title,
+            notes: typeof args.notes === 'string' ? args.notes : '',
+            areaId: area ? area.id : null,
+            color: typeof args.color === 'string' ? args.color : '#6d5efc',
+            icon: 'list',
+            order: Date.now(),
+            createdAt: stamp,
+            updatedAt: stamp,
+            completedAt: null,
+            deletedAt: null,
+          }
+          return { ...lib, projects: [...lib.projects, project] }
+        })
         options.onActivity?.({ tool: name, at: stamp })
-        return text({ ok: true, project })
+        const project = next.projects.find((item) => item.id === id)
+        return text({ ok: true, project: project ? presentProject(next, project) : null })
+      }
+
+      case 'ensure_project': {
+        // Idempotent: reserve a project key at project-init time. It matches an
+        // existing project by key, id or title, fixes a missing key, and only
+        // creates a project when nothing matches.
+        const requestedKey = slugify(String(args.key ?? args.title ?? ''))
+        const title = String(args.title ?? args.key ?? '').trim()
+        if (!requestedKey) throw new RpcToolError('key (or title) is required')
+        const areaRef = typeof args.area === 'string' ? args.area : null
+        let created = false
+        const next = await store.write((lib) => {
+          const existing =
+            lib.projects.find((item) => !item.deletedAt && item.key === requestedKey) ??
+            lib.projects.find(
+              (item) => !item.deletedAt && item.title.toLowerCase() === (title || requestedKey).toLowerCase(),
+            ) ??
+            findProject(lib, requestedKey)
+          const area = areaRef ? findArea(lib, areaRef) : undefined
+          if (areaRef && !area) throw new RpcToolError(`No area matching “${areaRef}”`)
+
+          if (existing) {
+            if (existing.key !== requestedKey) {
+              lib.projects = lib.projects.map((item) =>
+                item.id === existing.id ? { ...item, key: requestedKey, updatedAt: stamp } : item,
+              )
+            }
+            return lib
+          }
+          created = true
+          const project: Project = {
+            id: createId('proj'),
+            key: requestedKey,
+            title: title || requestedKey,
+            notes: typeof args.notes === 'string' ? args.notes : '',
+            areaId: area ? area.id : null,
+            color: typeof args.color === 'string' ? args.color : '#6d5efc',
+            icon: 'list',
+            order: Date.now(),
+            createdAt: stamp,
+            updatedAt: stamp,
+            completedAt: null,
+            deletedAt: null,
+          }
+          return { ...lib, projects: [...lib.projects, project] }
+        })
+        options.onActivity?.({ tool: name, at: stamp })
+        const project = findProject(next, requestedKey)
+        return text({
+          ok: true,
+          created,
+          project: project ? presentProject(next, project) : null,
+        })
       }
 
       case 'delete_project': {
@@ -769,6 +868,26 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             },
           ],
         })
+      case 'resources/templates/list':
+        return respond({
+          resourceTemplates: [
+            {
+              uriTemplate: 'tiny-todo://projects/{projectKey}/tasks',
+              name: 'Project tasks',
+              title: 'Tasks in a project',
+              description:
+                'Open to-dos of the project with this key (also served as todo://projects/<key>/tasks).',
+              mimeType: 'application/json',
+            },
+            {
+              uriTemplate: 'tiny-todo://projects/{projectKey}/tasks/{taskId}',
+              name: 'Project task',
+              title: 'One to-do of a project',
+              description: 'A single to-do addressed through its project.',
+              mimeType: 'application/json',
+            },
+          ],
+        })
       case 'resources/read': {
         const uri = String(message.params?.uri ?? '')
         const library = await store.read()
@@ -787,6 +906,58 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
                 uri,
                 mimeType: 'application/json',
                 text: (result.content as { text: string }[])[0].text,
+              },
+            ],
+          })
+        }
+
+        // Project-scoped resources: both tiny-todo:// and todo:// schemes.
+        const link = parseTodoUri(uri.replace(/^todo:\/\//, 'tiny-todo://'))
+        if (link?.project && /tasks/.test(uri)) {
+          const project = findProject(library, link.project)
+          if (!project) {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: `No project with key ${link.project}` },
+            }
+          }
+          if (link.taskId) {
+            const task = library.tasks.find(
+              (item) => item.id === link.taskId && !item.deletedAt && item.projectId === project.id,
+            )
+            if (!task) {
+              return {
+                jsonrpc: '2.0',
+                id,
+                error: { code: -32602, message: `No to-do ${link.taskId} in ${projectRef(project)}` },
+              }
+            }
+            return respond({
+              contents: [
+                {
+                  uri,
+                  mimeType: 'application/json',
+                  text: JSON.stringify(presentTask(library, task), null, 2),
+                },
+              ],
+            })
+          }
+          const tasks = library.tasks
+            .filter((task) => task.projectId === project.id && isOpen(task))
+            .sort((a, b) => a.order - b.order)
+            .map((task) => presentTask(library, task))
+          options.onActivity?.({ tool: 'resources/read', at: nowIso() })
+          return respond({
+            contents: [
+              {
+                uri,
+                mimeType: 'application/json',
+                text: JSON.stringify(
+                  { project: presentProject(library, project), count: tasks.length, tasks },
+                  null,
+                  2,
+                ),
               },
             ],
           })

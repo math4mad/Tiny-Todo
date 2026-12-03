@@ -72,6 +72,8 @@ export interface Task {
 
 export interface Project {
   id: Id
+  /** stable, human-typable handle used by `tiny-todo://projects/<key>` */
+  key: string
   title: string
   notes: string
   areaId: Id | null

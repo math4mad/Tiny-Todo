@@ -1,12 +1,13 @@
 import { memo } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { AlignLeft, CalendarDays, MoreHorizontal, Repeat2, Trash2, CheckCircle2, Circle } from 'lucide-react'
+import { AlignLeft, CalendarDays, Link2, MoreHorizontal, Repeat2, Trash2, CheckCircle2, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { libraryActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectTagMap } from '@/store/selectors'
 import type { Task } from '@/shared/types'
+import { taskUri } from '@/shared/uri'
 import { useT } from '@/i18n'
 import { dayKey, daysFromToday, formatDay } from '@/shared/dates'
 import { TodoCheckbox, PriorityFlag, TagChip, ProgressRing } from './bits'
@@ -58,6 +59,9 @@ export const TaskRow = memo(function TaskRow({
   const { t, lang } = useT()
   const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
   const tagMap = useAppSelector(selectTagMap)
+  const project = useAppSelector((state) =>
+    task.projectId ? (state.library.projects.entities[task.projectId] ?? null) : null,
+  )
   const selected = selectedId === task.id
   const done = task.status !== 'open'
   const checklistDone = task.checklist.filter((item) => item.done).length
@@ -111,6 +115,16 @@ export const TaskRow = memo(function TaskRow({
         onSelect={() => schedule(null)}
       >
         {t('task.clearSchedule')}
+      </ContextMenu.Item>
+      <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
+      <ContextMenu.Item
+        className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+        onSelect={() => {
+          void navigator.clipboard.writeText(taskUri(project, task.id))
+          dispatch(uiActions.showToast({ message: t('task.linkCopied') }))
+        }}
+      >
+        <Link2 className="size-3.5" /> {t('task.copyLink')}
       </ContextMenu.Item>
       <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
       <ContextMenu.Item

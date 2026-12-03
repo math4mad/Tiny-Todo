@@ -11,6 +11,8 @@ import { SettingsDialog } from '@/components/SettingsDialog'
 import { Toast } from '@/components/Toast'
 import { LibraryItemDialog } from '@/components/LibraryItemDialog'
 import { focusQuickAdd } from '@/components/QuickAdd'
+import { selectProjects } from '@/store/selectors'
+import { parseTodoUri } from '@/shared/uri'
 import { startSync, syncNow } from '@/lib/sync'
 import { call, isDesktop, on } from '@/lib/bridge'
 import { detectLang } from '@/i18n/translations'
@@ -26,6 +28,7 @@ export default function App() {
   const [languageReady, setLanguageReady] = useState(false)
   const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
   const detailOpen = useAppSelector((state) => state.ui.detailOpen)
+  const projects = useAppSelector(selectProjects)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
 
   useEffect(() => {
@@ -133,6 +136,27 @@ export default function App() {
       dispatch(uiActions.setSystemLanguage(detectLang(value ?? navigator.language)))
     })
   }, [dispatch])
+
+  // `tiny-todo://` links (from the dev project, an agent, or a browser).
+  useEffect(() => {
+    return on('open:uri', (payload) => {
+      const url = (payload as { url?: string })?.url
+      const link = url ? parseTodoUri(url) : null
+      if (!url || !link) return
+      const project = link.project
+        ? (projects.find((item) => item.key === link.project || item.id === link.project) ?? null)
+        : null
+      if (link.project && !project) {
+        dispatch(uiActions.showToast({ message: `Unknown project “${link.project}”` }))
+        return
+      }
+      if (project) dispatch(uiActions.setView({ kind: 'project', id: project.id }))
+      if (link.taskId) {
+        dispatch(uiActions.selectTask(link.taskId))
+        dispatch(uiActions.setDetailOpen(true))
+      }
+    })
+  }, [dispatch, projects])
 
   // Native menu bar / tray actions.
   useEffect(() => {

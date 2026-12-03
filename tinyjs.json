@@ -10,12 +10,16 @@
   "contextMenu": false,
   "chrome": {
     "frame": false,
-    "windowControlsPos": { "x": 18, "y": 18 }
+    "windowControlsPos": {
+      "x": 18,
+      "y": 18
+    }
   },
   "frontend": {
     "build": "npm run build",
     "dist": "dist",
     "dev": "npm run dev",
     "devUrl": "http://127.0.0.1:5173"
-  }
+  },
+  "urlScheme": "tiny-todo"
 }
