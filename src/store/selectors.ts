@@ -9,6 +9,7 @@ import {
 import type { Area, Library, Project, Tag, Task } from '@/shared/types'
 import type { View } from './uiSlice'
 import { dayKey, formatDay, formatLongDay } from '@/shared/dates'
+import { translate, type Lang } from '@/i18n/translations'
 
 const taskSelectors = tasksAdapter.getSelectors()
 const projectSelectors = projectsAdapter.getSelectors()
@@ -51,6 +52,8 @@ export const selectTagById = (state: RootState, id: string | null): Tag | null =
 
 export const selectView = (state: RootState) => state.ui.view
 export const selectSearchQuery = (state: RootState) => state.ui.searchQuery
+export const selectLanguage = (state: RootState): Lang =>
+  state.ui.language === 'system' ? state.ui.systemLanguage : state.ui.language
 
 export const selectLibrary = createSelector(
   [selectAllTasks, selectAllProjects, selectAllAreas, selectAllTags, (state: RootState) => state.library.updatedAt],
@@ -98,7 +101,7 @@ export function sortByDeadline(tasks: Task[]): Task[] {
   })
 }
 
-const groupByDay = (tasks: Task[], keyOf: (task: Task) => string): TaskGroup[] => {
+const groupByDay = (tasks: Task[], keyOf: (task: Task) => string, lang: Lang): TaskGroup[] => {
   const buckets = new Map<string, Task[]>()
   for (const task of tasks) {
     const key = keyOf(task)
@@ -110,19 +113,25 @@ const groupByDay = (tasks: Task[], keyOf: (task: Task) => string): TaskGroup[] =
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([key, items]) => ({
       key,
-      label: formatLongDay(key),
-      sublabel: formatDay(key) === formatLongDay(key) ? undefined : formatDay(key),
+      label: formatLongDay(key, lang),
+      sublabel: formatDay(key, lang) === formatLongDay(key, lang) ? undefined : formatDay(key, lang),
       tasks: items,
     }))
 }
 
 export const selectViewGroups = createSelector(
-  [selectTasks, selectProjects, selectView, selectSearchQuery],
-  (tasks, projects, view, query): TaskGroup[] =>
-    buildGroups(tasks, projects, view, query).filter((group) => group.tasks.length > 0),
+  [selectTasks, selectProjects, selectView, selectSearchQuery, selectLanguage],
+  (tasks, projects, view, query, lang): TaskGroup[] =>
+    buildGroups(tasks, projects, view, query, lang).filter((group) => group.tasks.length > 0),
 )
 
-function buildGroups(tasks: Task[], projects: Project[], view: View, query: string): TaskGroup[] {
+function buildGroups(
+  tasks: Task[],
+  projects: Project[],
+  view: View,
+  query: string,
+  lang: Lang,
+): TaskGroup[] {
   {
     const clean = query.trim().toLowerCase()
     if (clean) {
@@ -134,7 +143,12 @@ function buildGroups(tasks: Task[], projects: Project[], view: View, query: stri
       )
       const open = results.filter(isOpenTask)
       const done = results.filter((task) => !isOpenTask(task))
-      return [...flat(sortByOrder(open)), ...(done.length ? [{ key: 'done', label: 'Completed', tasks: sortByOrder(done) }] : [])]
+      return [
+        ...flat(sortByOrder(open)),
+        ...(done.length
+          ? [{ key: 'done', label: translate(lang, 'group.completed'), tasks: sortByOrder(done) }]
+          : []),
+      ]
     }
 
     const open = tasks.filter(isOpenTask)
@@ -153,8 +167,13 @@ function buildGroups(tasks: Task[], projects: Project[], view: View, query: stri
         )
         const current = due.filter((task) => !overdue.includes(task))
         const groups: TaskGroup[] = []
-        if (overdue.length) groups.push({ key: 'overdue', label: 'Overdue', tasks: sortByDeadline(overdue) })
-        groups.push({ key: 'today', label: formatLongDay(today), tasks: sortByDeadline(current) })
+        if (overdue.length)
+          groups.push({
+            key: 'overdue',
+            label: translate(lang, 'group.overdue'),
+            tasks: sortByDeadline(overdue),
+          })
+        groups.push({ key: 'today', label: formatLongDay(today, lang), tasks: sortByDeadline(current) })
         return groups
       }
       case 'upcoming': {
@@ -162,9 +181,9 @@ function buildGroups(tasks: Task[], projects: Project[], view: View, query: stri
         const upcoming = open.filter(
           (task) => typeof task.when === 'string' && task.when > today && task.when !== 'someday',
         )
-        return groupByDay(upcoming, (task) => task.when as string).map((group) => ({
+        return groupByDay(upcoming, (task) => task.when as string, lang).map((group) => ({
           ...group,
-          label: formatLongDay(group.key),
+          label: formatLongDay(group.key, lang),
         }))
       }
       case 'anytime': {
@@ -172,7 +191,7 @@ function buildGroups(tasks: Task[], projects: Project[], view: View, query: stri
         const buckets = new Map<string, Task[]>()
         for (const task of anytime) {
           const project = projects.find((item) => item.id === task.projectId)
-          const key = project?.title ?? 'Other'
+          const key = project?.title ?? translate(lang, 'group.other')
           const bucket = buckets.get(key)
           if (bucket) bucket.push(task)
           else buckets.set(key, [task])
@@ -197,7 +216,7 @@ function buildGroups(tasks: Task[], projects: Project[], view: View, query: stri
         }
         return [...groups.entries()].map(([key, items]) => ({
           key,
-          label: formatLongDay(key),
+          label: formatLongDay(key, lang),
           tasks: items,
         }))
       }
@@ -288,27 +307,22 @@ export const selectCounts = createSelector([selectTasks, selectProjects], (tasks
 })
 
 export const selectViewTitle = createSelector(
-  [selectView, selectProjects, selectAreas, selectTags],
-  (view, projects, areas, tags) => {
+  [selectView, selectProjects, selectAreas, selectTags, selectLanguage],
+  (view, projects, areas, tags, lang) => {
     switch (view.kind) {
       case 'inbox':
-        return 'Inbox'
       case 'today':
-        return 'Today'
       case 'upcoming':
-        return 'Upcoming'
       case 'anytime':
-        return 'Anytime'
       case 'someday':
-        return 'Someday'
       case 'logbook':
-        return 'Logbook'
+        return translate(lang, `view.${view.kind}`)
       case 'project':
-        return projects.find((project) => project.id === view.id)?.title ?? 'Project'
+        return projects.find((project) => project.id === view.id)?.title ?? translate(lang, 'view.project')
       case 'area':
-        return areas.find((area) => area.id === view.id)?.title ?? 'Area'
+        return areas.find((area) => area.id === view.id)?.title ?? translate(lang, 'view.area')
       case 'tag':
-        return `#${tags.find((tag) => tag.id === view.id)?.title ?? 'tag'}`
+        return `#${tags.find((tag) => tag.id === view.id)?.title ?? translate(lang, 'view.tag')}`
       default:
         return 'Todo'
     }

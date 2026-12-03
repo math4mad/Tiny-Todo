@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Flag } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PRIORITY_COLORS, type Priority, type Tag } from '@/shared/types'
+import { useT } from '@/i18n'
 
 export function TodoCheckbox({
   checked,
@@ -15,11 +16,12 @@ export function TodoCheckbox({
   onToggle: () => void
   className?: string
 }) {
+  const { t } = useT()
   const ringColor = !checked && priority > 0 ? PRIORITY_COLORS[priority] : undefined
   return (
     <button
       type="button"
-      aria-label={checked ? 'Mark incomplete' : 'Mark complete'}
+      aria-label={checked ? t('task.incomplete') : t('task.complete')}
       aria-checked={checked}
       role="checkbox"
       onClick={(event) => {
@@ -85,6 +87,7 @@ export function PriorityFlag({
 }
 
 export function TagChip({ tag, onRemove }: { tag: Tag; onRemove?: () => void }) {
+  const { t } = useT()
   return (
     <span
       className="group/tag inline-flex h-[19px] items-center gap-1 rounded-full px-1.5 text-[11px] font-medium"
@@ -100,7 +103,7 @@ export function TagChip({ tag, onRemove }: { tag: Tag; onRemove?: () => void }) 
             onRemove()
           }}
           className="ml-0.5 opacity-0 transition-opacity group-hover/tag:opacity-70 hover:opacity-100"
-          aria-label={`Remove ${tag.title}`}
+          aria-label={t('task.removeTag', { tag: tag.title })}
         >
           ×
         </button>

@@ -9,13 +9,14 @@ import { Dialog, DialogContent } from './ui/dialog'
 import { Input } from './ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { cn } from '@/lib/utils'
+import { useT, type MessageKey } from '@/i18n'
 
 export type LibraryItemKind = 'project' | 'area' | 'tag'
 
-const LABELS: Record<LibraryItemKind, { create: string; edit: string; placeholder: string }> = {
-  project: { create: 'New Project', edit: 'Edit Project', placeholder: 'Project name' },
-  area: { create: 'New Area', edit: 'Edit Area', placeholder: 'Area name' },
-  tag: { create: 'New Tag', edit: 'Edit Tag', placeholder: 'Tag name' },
+const LABELS: Record<LibraryItemKind, { create: MessageKey; edit: MessageKey; placeholder: MessageKey }> = {
+  project: { create: 'dialog.newProject', edit: 'dialog.editProject', placeholder: 'dialog.projectName' },
+  area: { create: 'dialog.newArea', edit: 'dialog.editArea', placeholder: 'dialog.areaName' },
+  tag: { create: 'dialog.newTag', edit: 'dialog.editTag', placeholder: 'dialog.tagName' },
 }
 
 export function LibraryItemDialog({
@@ -32,6 +33,7 @@ export function LibraryItemDialog({
   defaultAreaId?: string | null
 }) {
   const dispatch = useAppDispatch()
+  const { t } = useT()
   const areas = useAppSelector(selectAreas)
   const project = useAppSelector((state) => selectProjectById(state, kind === 'project' ? editingId : null))
   const area = useAppSelector((state) => selectAreaById(state, kind === 'area' ? editingId : null))
@@ -74,12 +76,12 @@ export function LibraryItemDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={existing ? labels.edit : labels.create} className="w-[min(92vw,400px)]">
+      <DialogContent title={existing ? t(labels.edit) : t(labels.create)} className="w-[min(92vw,400px)]">
         <div className="space-y-4 px-5 pb-5 pt-2">
           <Input
             autoFocus
             value={title}
-            placeholder={labels.placeholder}
+            placeholder={t(labels.placeholder)}
             onChange={(event) => setTitle(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter') save()
@@ -89,13 +91,13 @@ export function LibraryItemDialog({
 
           {kind === 'project' && areas.length > 0 ? (
             <div className="space-y-1.5">
-              <div className="text-[11px] font-medium uppercase tracking-wide text-muted">Area</div>
+              <div className="text-[11px] font-medium uppercase tracking-wide text-muted">{t('dialog.area')}</div>
               <Select value={areaId} onValueChange={setAreaId}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">No area</SelectItem>
+                  <SelectItem value="none">{t('dialog.noArea')}</SelectItem>
                   {areas.map((item) => (
                     <SelectItem key={item.id} value={item.id}>
                       {item.title}
@@ -107,13 +109,13 @@ export function LibraryItemDialog({
           ) : null}
 
           <div className="space-y-1.5">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted">Color</div>
+            <div className="text-[11px] font-medium uppercase tracking-wide text-muted">{t('dialog.color')}</div>
             <div className="flex gap-2">
               {PROJECT_COLORS.map((swatch) => (
                 <button
                   key={swatch}
                   type="button"
-                  aria-label={`Color ${swatch}`}
+                  aria-label={`${t('dialog.color')} ${swatch}`}
                   onClick={() => setColor(swatch)}
                   className={cn(
                     'size-6 rounded-full ring-offset-2 ring-offset-panel transition-transform hover:scale-110',
@@ -127,10 +129,10 @@ export function LibraryItemDialog({
 
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button onClick={save} disabled={!title.trim()}>
-              {existing ? 'Save' : 'Create'}
+              {existing ? t('common.save') : t('common.create')}
             </Button>
           </div>
         </div>

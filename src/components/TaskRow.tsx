@@ -7,6 +7,7 @@ import { libraryActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectTagMap } from '@/store/selectors'
 import type { Task } from '@/shared/types'
+import { useT } from '@/i18n'
 import { dayKey, daysFromToday, formatDay } from '@/shared/dates'
 import { TodoCheckbox, PriorityFlag, TagChip, ProgressRing } from './bits'
 import {
@@ -17,22 +18,22 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
 
-function DeadlineChip({ date }: { date: string }) {
+function DeadlineChip({ date, lang }: { date: string; lang: 'en' | 'zh' }) {
   const delta = daysFromToday(date)
   const tone = delta < 0 ? 'text-danger bg-danger/10' : delta === 0 ? 'text-[#ff9f0a] bg-[#ff9f0a]/12' : 'text-muted'
   return (
     <span className={cn('inline-flex h-[19px] items-center gap-1 rounded-full px-1.5 text-[11px] font-medium', tone)}>
       <CalendarDays className="size-3" />
-      {formatDay(date)}
+      {formatDay(date, lang)}
     </span>
   )
 }
 
-function WhenChip({ when }: { when: string }) {
+function WhenChip({ when, lang }: { when: string; lang: 'en' | 'zh' }) {
   return (
     <span className="inline-flex h-[19px] items-center gap-1 rounded-full bg-hover px-1.5 text-[11px] font-medium text-muted">
       <CalendarDays className="size-3" />
-      {formatDay(when)}
+      {formatDay(when, lang)}
     </span>
   )
 }
@@ -51,6 +52,7 @@ export const TaskRow = memo(function TaskRow({
   hideWhen?: boolean
 }) {
   const dispatch = useAppDispatch()
+  const { t, lang } = useT()
   const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
   const tagMap = useAppSelector(selectTagMap)
   const selected = selectedId === task.id
@@ -65,7 +67,7 @@ export const TaskRow = memo(function TaskRow({
 
   const remove = () => {
     dispatch(libraryActions.taskDeleted(task.id))
-    dispatch(uiActions.showToast({ message: `Deleted “${task.title}”`, taskId: task.id }))
+    dispatch(uiActions.showToast({ message: t('task.deleted', { title: task.title }), taskId: task.id }))
     if (selected) dispatch(uiActions.selectTask(null))
   }
 
@@ -80,39 +82,39 @@ export const TaskRow = memo(function TaskRow({
         onSelect={() => dispatch(libraryActions.taskCompletionToggled(task.id))}
       >
         {done ? <Circle className="size-3.5 text-muted" /> : <CheckCircle2 className="size-3.5 text-muted" />}
-        {done ? 'Mark incomplete' : 'Complete'}
+        {done ? t('task.incomplete') : t('task.complete')}
       </ContextMenu.Item>
       <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
       <ContextMenu.Item
         className="flex cursor-default items-center rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
         onSelect={() => schedule(dayKey())}
       >
-        Schedule for Today
+        {t('task.scheduleToday')}
       </ContextMenu.Item>
       <ContextMenu.Item
         className="flex cursor-default items-center rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
         onSelect={() => schedule(dayKey(new Date(Date.now() + 86_400_000)))}
       >
-        Schedule for Tomorrow
+        {t('task.scheduleTomorrow')}
       </ContextMenu.Item>
       <ContextMenu.Item
         className="flex cursor-default items-center rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
         onSelect={() => schedule('someday')}
       >
-        Move to Someday
+        {t('task.moveSomeday')}
       </ContextMenu.Item>
       <ContextMenu.Item
         className="flex cursor-default items-center rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
         onSelect={() => schedule(null)}
       >
-        Clear schedule
+        {t('task.clearSchedule')}
       </ContextMenu.Item>
       <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
       <ContextMenu.Item
         className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
         onSelect={remove}
       >
-        <Trash2 className="size-3.5" /> Delete
+        <Trash2 className="size-3.5" /> {t('task.delete')}
       </ContextMenu.Item>
     </>
   )
@@ -166,9 +168,9 @@ export const TaskRow = memo(function TaskRow({
                     {projectTitle}
                   </span>
                 ) : null}
-                {task.when && task.when !== 'someday' && !hideWhen ? <WhenChip when={task.when} /> : null}
-                {task.when === 'someday' ? <span className="text-[11px] text-muted">Someday</span> : null}
-                {task.deadline ? <DeadlineChip date={task.deadline} /> : null}
+                {task.when && task.when !== 'someday' && !hideWhen ? <WhenChip when={task.when} lang={lang} /> : null}
+                {task.when === 'someday' ? <span className="text-[11px] text-muted">{t('task.someday')}</span> : null}
+                {task.deadline ? <DeadlineChip date={task.deadline} lang={lang} /> : null}
                 {task.notes ? <AlignLeft className="size-3" /> : null}
                 {task.checklist.length > 0 ? (
                   <span className="inline-flex items-center gap-1 tabular-nums">
@@ -187,7 +189,7 @@ export const TaskRow = memo(function TaskRow({
                 <button
                   type="button"
                   className="rounded-md p-1 text-muted transition-colors hover:bg-active hover:text-fg"
-                  aria-label="To-do actions"
+                  aria-label={t('task.actions')}
                   onClick={(event) => event.stopPropagation()}
                 >
                   <MoreHorizontal className="size-3.5" />
@@ -195,18 +197,18 @@ export const TaskRow = memo(function TaskRow({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => dispatch(libraryActions.taskCompletionToggled(task.id))}>
-                  {done ? 'Mark incomplete' : 'Complete'}
+                  {done ? t('task.incomplete') : t('task.complete')}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => schedule(dayKey())}>Schedule for Today</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => schedule(dayKey())}>{t('task.scheduleToday')}</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => schedule(dayKey(new Date(Date.now() + 86_400_000)))}>
-                  Schedule for Tomorrow
+                  {t('task.scheduleTomorrow')}
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => schedule('someday')}>Move to Someday</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => schedule(null)}>Clear schedule</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => schedule('someday')}>{t('task.moveSomeday')}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => schedule(null)}>{t('task.clearSchedule')}</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-danger" onSelect={remove}>
-                  Delete
+                  {t('task.delete')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

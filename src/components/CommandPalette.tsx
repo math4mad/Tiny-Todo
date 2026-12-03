@@ -16,6 +16,8 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions, type View } from '@/store/uiSlice'
 import { selectProjects, selectTags, selectTasks } from '@/store/selectors'
 import { useCreateTask } from '@/hooks/useCreateTask'
+import { useT } from '@/i18n'
+import { formatDay } from '@/shared/dates'
 import { Dialog, DialogContent } from './ui/dialog'
 import { Kbd } from './bits'
 
@@ -30,6 +32,7 @@ interface Item {
 
 export function CommandPalette() {
   const dispatch = useAppDispatch()
+  const { t, lang } = useT()
   const createTask = useCreateTask()
   const open = useAppSelector((state) => state.ui.paletteOpen)
   const projects = useAppSelector(selectProjects)
@@ -55,12 +58,12 @@ export function CommandPalette() {
     const match = (text: string) => !needle || text.toLowerCase().includes(needle)
 
     const lists: Item[] = [
-      { id: 'inbox', label: 'Inbox', icon: Inbox, section: 'Lists', run: () => go({ kind: 'inbox' }) },
-      { id: 'today', label: 'Today', icon: Sun, section: 'Lists', run: () => go({ kind: 'today' }) },
-      { id: 'upcoming', label: 'Upcoming', icon: CalendarDays, section: 'Lists', run: () => go({ kind: 'upcoming' }) },
-      { id: 'anytime', label: 'Anytime', icon: Layers, section: 'Lists', run: () => go({ kind: 'anytime' }) },
-      { id: 'someday', label: 'Someday', icon: Archive, section: 'Lists', run: () => go({ kind: 'someday' }) },
-      { id: 'logbook', label: 'Logbook', icon: BookOpen, section: 'Lists', run: () => go({ kind: 'logbook' }) },
+      { id: 'inbox', label: t('view.inbox'), icon: Inbox, section: t('palette.lists'), run: () => go({ kind: 'inbox' }) },
+      { id: 'today', label: t('view.today'), icon: Sun, section: t('palette.lists'), run: () => go({ kind: 'today' }) },
+      { id: 'upcoming', label: t('view.upcoming'), icon: CalendarDays, section: t('palette.lists'), run: () => go({ kind: 'upcoming' }) },
+      { id: 'anytime', label: t('view.anytime'), icon: Layers, section: t('palette.lists'), run: () => go({ kind: 'anytime' }) },
+      { id: 'someday', label: t('view.someday'), icon: Archive, section: t('palette.lists'), run: () => go({ kind: 'someday' }) },
+      { id: 'logbook', label: t('view.logbook'), icon: BookOpen, section: t('palette.lists'), run: () => go({ kind: 'logbook' }) },
     ].filter((item) => match(item.label))
 
     const projectItems: Item[] = projects
@@ -69,9 +72,9 @@ export function CommandPalette() {
       .map((project) => ({
         id: `project-${project.id}`,
         label: project.title,
-        hint: 'Project',
+        hint: t('palette.projectHint'),
         icon: Layers,
-        section: 'Projects',
+        section: t('palette.projects'),
         run: () => go({ kind: 'project', id: project.id }),
       }))
 
@@ -82,9 +85,9 @@ export function CommandPalette() {
           .map((task) => ({
             id: `task-${task.id}`,
             label: task.title,
-            hint: task.when === 'someday' ? 'Someday' : task.when ? task.when : 'To-do',
+            hint: task.when === 'someday' ? t('palette.somedayHint') : task.when ? formatDay(task.when, lang) : t('palette.todoHint'),
             icon: task.projectId ? Layers : Inbox,
-            section: 'To-dos',
+            section: t('palette.todos'),
             run: () => {
               const project = projects.find((item) => item.id === task.projectId)
               if (project) dispatch(uiActions.setView({ kind: 'project', id: project.id }))
@@ -105,9 +108,9 @@ export function CommandPalette() {
           .map((tag) => ({
             id: `tag-${tag.id}`,
             label: `#${tag.title}`,
-            hint: 'Tag',
+            hint: t('palette.tagHint'),
             icon: Layers,
-            section: 'Tags',
+            section: t('palette.tags'),
             run: () => go({ kind: 'tag', id: tag.id }),
           }))
       : []
@@ -116,10 +119,10 @@ export function CommandPalette() {
       ? [
           {
             id: 'create',
-            label: `Create “${query.trim()}”`,
+            label: t('palette.create', { query: query.trim() }),
             hint: '⏎',
             icon: Plus,
-            section: 'Actions',
+            section: t('palette.actions'),
             run: () => {
               const task = createTask(query.trim())
               dispatch(uiActions.selectTask(task.id))
@@ -131,7 +134,7 @@ export function CommandPalette() {
       : []
 
     return [...createItems, ...lists, ...projectItems, ...taskItems, ...tagItems]
-  }, [query, projects, tags, tasks])
+  }, [query, projects, tags, tasks, t, lang])
 
   useEffect(() => {
     setIndex(0)
@@ -175,7 +178,7 @@ export function CommandPalette() {
                 items[index]?.run()
               }
             }}
-            placeholder="Search to-dos, projects, lists…"
+            placeholder={t('palette.placeholder')}
             className="h-6 min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted/70"
           />
           <Kbd>esc</Kbd>
@@ -183,7 +186,7 @@ export function CommandPalette() {
 
         <div ref={listRef} className="max-h-[380px] overflow-y-auto p-1.5">
           {items.length === 0 ? (
-            <div className="px-3 py-8 text-center text-[12.5px] text-muted">Nothing found.</div>
+            <div className="px-3 py-8 text-center text-[12.5px] text-muted">{t('palette.nothing')}</div>
           ) : null}
           {items.map((item, itemIndex) => {
             const Icon = item.icon

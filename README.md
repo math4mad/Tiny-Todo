@@ -19,6 +19,8 @@ every state change with Motion.
 - **iCloud sync** — one JSON document in iCloud Drive, merged per item with
   last-write-wins, live file watching for changes made on other Macs
 - **Light and dark** — follows the system by default, or pin a theme
+- **English / 中文** — follows the system language by default; switch it in
+  Settings → Language. The native menu bar and tray menus follow too.
 
 ## Screenshots
 

@@ -3,20 +3,21 @@ import { BookOpen, CalendarDays, Inbox, Layers, Search, Sun, Archive } from 'luc
 import { cn } from '@/lib/utils'
 import { useAppSelector } from '@/store/hooks'
 import { selectProjects, selectSearchQuery, selectView, selectViewGroups } from '@/store/selectors'
+import { useT, type MessageKey } from '@/i18n'
 import type { ViewKind } from '@/store/uiSlice'
 import { QuickAdd } from './QuickAdd'
 import { TaskRow } from './TaskRow'
 
-const EMPTY: Record<ViewKind, { icon: typeof Inbox; title: string; body: string }> = {
-  inbox: { icon: Inbox, title: 'Inbox zero', body: 'New to-dos without a project land here.' },
-  today: { icon: Sun, title: 'Nothing due today', body: 'Add a to-do or schedule one for today.' },
-  upcoming: { icon: CalendarDays, title: 'Nothing upcoming', body: 'Scheduled to-dos will show up here by day.' },
-  anytime: { icon: Layers, title: 'No open to-dos', body: 'Anything without a date lives here.' },
-  someday: { icon: Archive, title: 'No someday to-dos', body: 'Park ideas here until you are ready.' },
-  logbook: { icon: BookOpen, title: 'Logbook is empty', body: 'Completed to-dos are archived here.' },
-  project: { icon: Layers, title: 'This project is clear', body: 'Add the first to-do above.' },
-  area: { icon: Layers, title: 'Nothing in this area', body: 'Add to-dos to a project in this area.' },
-  tag: { icon: Layers, title: 'Nothing tagged', body: 'Tag a to-do with @ to see it here.' },
+const EMPTY_KEYS: Record<ViewKind, { icon: typeof Inbox; title: MessageKey; body: MessageKey }> = {
+  inbox: { icon: Inbox, title: 'empty.inbox.title', body: 'empty.inbox.body' },
+  today: { icon: Sun, title: 'empty.today.title', body: 'empty.today.body' },
+  upcoming: { icon: CalendarDays, title: 'empty.upcoming.title', body: 'empty.upcoming.body' },
+  anytime: { icon: Layers, title: 'empty.anytime.title', body: 'empty.anytime.body' },
+  someday: { icon: Archive, title: 'empty.someday.title', body: 'empty.someday.body' },
+  logbook: { icon: BookOpen, title: 'empty.logbook.title', body: 'empty.logbook.body' },
+  project: { icon: Layers, title: 'empty.project.title', body: 'empty.project.body' },
+  area: { icon: Layers, title: 'empty.area.title', body: 'empty.area.body' },
+  tag: { icon: Layers, title: 'empty.tag.title', body: 'empty.tag.body' },
 }
 
 export function TaskList() {
@@ -24,9 +25,10 @@ export function TaskList() {
   const view = useAppSelector(selectView)
   const projects = useAppSelector(selectProjects)
   const query = useAppSelector(selectSearchQuery)
+  const { t } = useT()
 
   const total = groups.reduce((sum, group) => sum + group.tasks.length, 0)
-  const empty = EMPTY[view.kind]
+  const empty = EMPTY_KEYS[view.kind]
   const EmptyIcon = empty.icon
   const hideWhen = view.kind === 'today' || view.kind === 'upcoming'
 
@@ -41,10 +43,10 @@ export function TaskList() {
               {query ? <Search className="size-6" /> : <EmptyIcon className="size-6" />}
             </div>
             <div className="text-[15px] font-semibold tracking-tight">
-              {query ? `No results for “${query}”` : empty.title}
+              {query ? t('empty.search.title', { q: query }) : t(empty.title)}
             </div>
             <p className="mt-1 max-w-[280px] text-[12.5px] leading-relaxed text-muted">
-              {query ? 'Try a different word, or clear the search.' : empty.body}
+              {query ? t('empty.search.body') : t(empty.body)}
             </p>
           </div>
         ) : null}

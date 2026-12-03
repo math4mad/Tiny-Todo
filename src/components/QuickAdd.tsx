@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CornerDownLeft, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppSelector } from '@/store/hooks'
+import { useT } from '@/i18n'
 import { selectView } from '@/store/selectors'
 import { useCreateTask } from '@/hooks/useCreateTask'
 import { Kbd } from './bits'
@@ -12,6 +13,7 @@ export function focusQuickAdd() {
 
 export function QuickAdd() {
   const createTask = useCreateTask()
+  const { t } = useT()
   const view = useAppSelector(selectView)
   const inputRef = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState('')
@@ -28,14 +30,14 @@ export function QuickAdd() {
 
   const placeholder =
     view.kind === 'today'
-      ? 'New to-do in Today'
+      ? t('quickAdd.today')
       : view.kind === 'inbox'
-        ? 'New to-do in Inbox'
+        ? t('quickAdd.inbox')
         : view.kind === 'upcoming'
-          ? 'New to-do for tomorrow'
+          ? t('quickAdd.upcoming')
           : view.kind === 'someday'
-            ? 'New someday to-do'
-            : 'New to-do'
+            ? t('quickAdd.someday')
+            : t('quickAdd.default')
 
   const submit = () => {
     const text = value.trim()
@@ -76,7 +78,7 @@ export function QuickAdd() {
       {focused || value ? (
         <span className="flex items-center gap-1 text-[10px] text-muted/80">
           <CornerDownLeft className="size-3" />
-          <span>add</span>
+          <span>{t('quickAdd.hintAdd')}</span>
         </span>
       ) : (
         <span className="flex items-center gap-1">

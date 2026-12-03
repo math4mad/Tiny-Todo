@@ -4,9 +4,11 @@ import { Undo2, X } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { libraryActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
+import { useT } from '@/i18n'
 
 export function Toast() {
   const dispatch = useAppDispatch()
+  const { t } = useT()
   const toast = useAppSelector((state) => state.ui.toast)
 
   useEffect(() => {
@@ -37,14 +39,14 @@ export function Toast() {
                 }}
                 className="flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft"
               >
-                <Undo2 className="size-3" /> Undo
+                <Undo2 className="size-3" /> {t('common.undo')}
               </button>
             ) : null}
             <button
               type="button"
               onClick={() => dispatch(uiActions.dismissToast())}
               className="rounded-full p-1 text-muted transition-colors hover:bg-hover hover:text-fg"
-              aria-label="Dismiss"
+              aria-label={t('common.dismiss')}
             >
               <X className="size-3" />
             </button>

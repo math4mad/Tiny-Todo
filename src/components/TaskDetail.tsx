@@ -29,6 +29,7 @@ import {
 } from '@/shared/types'
 import { dayKey, formatDay, formatDateTime } from '@/shared/dates'
 import { makeTag, makeTask } from '@/lib/tasks'
+import { useT, type MessageKey } from '@/i18n'
 import { TodoCheckbox, PriorityFlag, TagChip } from './bits'
 import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
@@ -72,12 +73,13 @@ function DatePicker({
   allowSomeday?: boolean
   tone?: 'danger'
 }) {
+  const { t, lang } = useT()
   const [open, setOpen] = useState(false)
   const isSomeday = value === 'someday'
   const quick = [
-    { label: 'Today', value: dayKey() },
-    { label: 'Tomorrow', value: dayKey(new Date(Date.now() + 86_400_000)) },
-    { label: 'In a week', value: dayKey(new Date(Date.now() + 7 * 86_400_000)) },
+    { label: t('date.today'), value: dayKey() },
+    { label: t('date.tomorrow'), value: dayKey(new Date(Date.now() + 86_400_000)) },
+    { label: t('date.inWeek'), value: dayKey(new Date(Date.now() + 7 * 86_400_000)) },
   ]
 
   const choose = (next: string | null) => {
@@ -90,7 +92,7 @@ function DatePicker({
       <PopoverTrigger asChild>
         <Pill active={Boolean(value)} className={cn(value && tone === 'danger' && 'border-danger/30 bg-danger/10 text-danger')}>
           <CalendarDays className="size-3.5" />
-          {value ? (isSomeday ? 'Someday' : formatDay(value)) : label}
+          {value ? (isSomeday ? t('date.someday') : formatDay(value, lang)) : label}
           <ChevronDown className="size-3 opacity-60" />
         </Pill>
       </PopoverTrigger>
@@ -103,7 +105,7 @@ function DatePicker({
             className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-hover"
           >
             {option.label}
-            <span className="text-[11px] text-muted">{formatDay(option.value)}</span>
+            <span className="text-[11px] text-muted">{formatDay(option.value, lang)}</span>
           </button>
         ))}
         {allowSomeday ? (
@@ -112,12 +114,12 @@ function DatePicker({
             onClick={() => choose('someday')}
             className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-hover"
           >
-            Someday
+            {t('date.someday')}
           </button>
         ) : null}
         <div className="my-1 h-px bg-line" />
         <div className="px-1.5 py-1">
-          <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-muted">Pick a date</div>
+          <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-muted">{t('date.pick')}</div>
           <input
             type="date"
             value={value && value !== 'someday' ? value : ''}
@@ -133,7 +135,7 @@ function DatePicker({
               onClick={() => choose(null)}
               className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] text-danger transition-colors hover:bg-danger/10"
             >
-              <X className="size-3.5" /> Clear
+              <X className="size-3.5" /> {t('common.clear')}
             </button>
           </>
         ) : null}
@@ -143,19 +145,20 @@ function DatePicker({
 }
 
 function PriorityPicker({ value, onChange }: { value: Priority; onChange: (value: Priority) => void }) {
+  const { t } = useT()
   const [open, setOpen] = useState(false)
   const options: { label: string; value: Priority }[] = [
-    { label: 'No priority', value: 0 },
-    { label: 'Low', value: 1 },
-    { label: 'Medium', value: 2 },
-    { label: 'High', value: 3 },
+    { label: t('priority.none'), value: 0 },
+    { label: t('priority.low'), value: 1 },
+    { label: t('priority.medium'), value: 2 },
+    { label: t('priority.high'), value: 3 },
   ]
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Pill active={value > 0}>
           <PriorityFlag value={value} />
-          {value === 0 ? 'Priority' : value === 1 ? 'Low' : value === 2 ? 'Medium' : 'High'}
+          {value === 0 ? t('detail.priority') : value === 1 ? t('priority.low') : value === 2 ? t('priority.medium') : t('priority.high')}
           <ChevronDown className="size-3 opacity-60" />
         </Pill>
       </PopoverTrigger>
@@ -187,15 +190,23 @@ function PriorityPicker({ value, onChange }: { value: Priority; onChange: (value
   )
 }
 
-const REPEAT_OPTIONS: { label: string; value: RepeatFreq | null }[] = [
-  { label: 'Never', value: null },
-  { label: 'Every day', value: 'daily' },
-  { label: 'Every week', value: 'weekly' },
-  { label: 'Every month', value: 'monthly' },
-  { label: 'Every year', value: 'yearly' },
+const REPEAT_OPTIONS: { labelKey: MessageKey; value: RepeatFreq | null }[] = [
+  { labelKey: 'repeat.never', value: null },
+  { labelKey: 'repeat.daily', value: 'daily' },
+  { labelKey: 'repeat.weekly', value: 'weekly' },
+  { labelKey: 'repeat.monthly', value: 'monthly' },
+  { labelKey: 'repeat.yearly', value: 'yearly' },
 ]
 
+const REPEAT_SHORT: Record<RepeatFreq, MessageKey> = {
+  daily: 'repeat.dailyShort',
+  weekly: 'repeat.weeklyShort',
+  monthly: 'repeat.monthlyShort',
+  yearly: 'repeat.yearlyShort',
+}
+
 function RepeatPicker({ task }: { task: Task }) {
+  const { t } = useT()
   const dispatch = useAppDispatch()
   const [open, setOpen] = useState(false)
   const current = task.repeat?.freq ?? null
@@ -204,14 +215,14 @@ function RepeatPicker({ task }: { task: Task }) {
       <PopoverTrigger asChild>
         <Pill active={current !== null}>
           <Repeat2 className="size-3.5" />
-          {current === null ? 'Repeat' : current === 'daily' ? 'Daily' : current === 'weekly' ? 'Weekly' : current === 'monthly' ? 'Monthly' : 'Yearly'}
+          {current === null ? t('detail.repeat') : t(REPEAT_SHORT[current])}
           <ChevronDown className="size-3 opacity-60" />
         </Pill>
       </PopoverTrigger>
       <PopoverContent className="w-[170px] p-1.5">
         {REPEAT_OPTIONS.map((option) => (
           <button
-            key={option.label}
+            key={option.labelKey}
             type="button"
             onClick={() => {
               dispatch(
@@ -224,7 +235,7 @@ function RepeatPicker({ task }: { task: Task }) {
             }}
             className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-hover"
           >
-            {option.label}
+            {t(option.labelKey)}
             {current === option.value ? <Check className="size-3.5 text-accent" /> : null}
           </button>
         ))}
@@ -234,6 +245,7 @@ function RepeatPicker({ task }: { task: Task }) {
 }
 
 function TagPicker({ task }: { task: Task }) {
+  const { t, tn } = useT()
   const dispatch = useAppDispatch()
   const tags = useAppSelector(selectTags)
   const [open, setOpen] = useState(false)
@@ -260,7 +272,7 @@ function TagPicker({ task }: { task: Task }) {
       <PopoverTrigger asChild>
         <Pill active={task.tagIds.length > 0}>
           <TagIcon className="size-3.5" />
-          {task.tagIds.length > 0 ? `${task.tagIds.length} tag${task.tagIds.length === 1 ? '' : 's'}` : 'Tags'}
+          {task.tagIds.length > 0 ? tn('detail.tagsCount', task.tagIds.length) : t('detail.tags')}
           <ChevronDown className="size-3 opacity-60" />
         </Pill>
       </PopoverTrigger>
@@ -278,7 +290,7 @@ function TagPicker({ task }: { task: Task }) {
               {task.tagIds.includes(tag.id) ? <Check className="ml-auto size-3.5 text-accent" /> : null}
             </button>
           ))}
-          {tags.length === 0 ? <div className="px-2 py-2 text-[12px] text-muted">No tags yet.</div> : null}
+          {tags.length === 0 ? <div className="px-2 py-2 text-[12px] text-muted">{t('detail.noTags')}</div> : null}
         </div>
         <div className="mt-1 flex items-center gap-1 border-t border-line pt-1.5">
           <input
@@ -290,7 +302,7 @@ function TagPicker({ task }: { task: Task }) {
                 create()
               }
             }}
-            placeholder="New tag…"
+            placeholder={t('detail.newTagPlaceholder')}
             className="h-7 min-w-0 flex-1 rounded-md px-2 text-[12px] outline-none placeholder:text-muted/70"
           />
           <Button variant="ghost" size="icon-sm" onClick={create} disabled={!draft.trim()}>
@@ -303,6 +315,7 @@ function TagPicker({ task }: { task: Task }) {
 }
 
 function Checklist({ task }: { task: Task }) {
+  const { t } = useT()
   const dispatch = useAppDispatch()
   const [draft, setDraft] = useState('')
   const done = task.checklist.filter((item) => item.done).length
@@ -316,7 +329,7 @@ function Checklist({ task }: { task: Task }) {
     <div>
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-          Checklist
+          {t('detail.checklist')}
           {task.checklist.length > 0 ? (
             <span className="text-[10.5px] font-medium normal-case tracking-normal text-muted/80">
               {done}/{task.checklist.length}
@@ -370,7 +383,7 @@ function Checklist({ task }: { task: Task }) {
               type="button"
               onClick={() => update(task.checklist.filter((entry) => entry.id !== item.id))}
               className="rounded p-0.5 text-muted opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
-              aria-label="Remove checklist item"
+              aria-label={t('detail.removeChecklist')}
             >
               <X className="size-3" />
             </button>
@@ -393,7 +406,7 @@ function Checklist({ task }: { task: Task }) {
               setDraft('')
             }
           }}
-          placeholder="Add a checklist item"
+          placeholder={t('detail.addChecklistItem')}
           className="h-6 min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-muted/60"
         />
       </div>
@@ -403,6 +416,7 @@ function Checklist({ task }: { task: Task }) {
 
 export function TaskDetail() {
   const dispatch = useAppDispatch()
+  const { t, lang } = useT()
   const taskId = useAppSelector((state) => state.ui.selectedTaskId)
   const detailOpen = useAppSelector((state) => state.ui.detailOpen)
   const task = useAppSelector((state) => selectTaskById(state, taskId))
@@ -425,7 +439,7 @@ export function TaskDetail() {
   const duplicate = () => {
     if (!task) return
     const copy = makeTask({
-      title: `${task.title} copy`,
+      title: `${task.title} ${t('detail.copySuffix')}`,
       notes: task.notes,
       projectId: task.projectId,
       tagIds: task.tagIds,
@@ -442,7 +456,7 @@ export function TaskDetail() {
   const remove = () => {
     if (!task) return
     dispatch(libraryActions.taskDeleted(task.id))
-    dispatch(uiActions.showToast({ message: `Deleted “${task.title}”`, taskId: task.id }))
+    dispatch(uiActions.showToast({ message: t('task.deleted', { title: task.title }), taskId: task.id }))
     dispatch(uiActions.selectTask(null))
   }
 
@@ -459,12 +473,12 @@ export function TaskDetail() {
         >
           <div className="flex h-full w-[352px] flex-col">
             <div className="flex h-[54px] shrink-0 items-center gap-2 border-b border-line px-4">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">To-do</span>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">{t('detail.todo')}</span>
               <div className="ml-auto flex items-center gap-1">
-                <Button variant="ghost" size="icon-sm" className="text-muted" onClick={duplicate} title="Duplicate">
+                <Button variant="ghost" size="icon-sm" className="text-muted" onClick={duplicate} title={t('detail.duplicate')}>
                   <Copy className="size-3.5" />
                 </Button>
-                <Button variant="ghost" size="icon-sm" className="text-muted" onClick={remove} title="Delete">
+                <Button variant="ghost" size="icon-sm" className="text-muted" onClick={remove} title={t('detail.delete')}>
                   <Trash2 className="size-3.5" />
                 </Button>
                 <Button
@@ -472,7 +486,7 @@ export function TaskDetail() {
                   size="icon-sm"
                   className="text-muted"
                   onClick={() => dispatch(uiActions.setDetailOpen(false))}
-                  title="Close details"
+                  title={t('detail.closeDetails')}
                 >
                   <X className="size-4" />
                 </Button>
@@ -509,13 +523,13 @@ export function TaskDetail() {
                 <DatePicker
                   value={task.when}
                   onChange={(value) => patch({ when: value })}
-                  label="When"
+                  label={t('detail.when')}
                   allowSomeday
                 />
                 <DatePicker
                   value={task.deadline}
                   onChange={(value) => patch({ deadline: value })}
-                  label="Deadline"
+                  label={t('detail.deadline')}
                   tone="danger"
                 />
                 <RepeatPicker task={task} />
@@ -524,7 +538,7 @@ export function TaskDetail() {
               </div>
 
               <div className="mt-4 space-y-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Project</div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{t('detail.project')}</div>
                 <Select
                   value={task.projectId ?? 'none'}
                   onValueChange={(value) => patch({ projectId: value === 'none' ? null : value })}
@@ -533,7 +547,7 @@ export function TaskDetail() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">Inbox</SelectItem>
+                    <SelectItem value="none">{t('detail.inbox')}</SelectItem>
                     {projects.map((project) => (
                       <SelectItem key={project.id} value={project.id}>
                         <span className="flex items-center gap-2">
@@ -563,11 +577,11 @@ export function TaskDetail() {
               ) : null}
 
               <div className="mt-5">
-                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Notes</div>
+                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{t('detail.notes')}</div>
                 <Textarea
                   value={task.notes}
                   onChange={(event) => patch({ notes: event.target.value })}
-                  placeholder="Add notes…"
+                  placeholder={t('detail.notesPlaceholder')}
                   rows={4}
                   className="border-transparent bg-hover/40 focus:bg-panel"
                 />
@@ -578,9 +592,9 @@ export function TaskDetail() {
               </div>
 
               <div className="mt-6 space-y-1 border-t border-line pt-3 text-[10.5px] text-muted/80">
-                <div>Created {formatDateTime(task.createdAt)}</div>
-                <div>Updated {formatDateTime(task.updatedAt)}</div>
-                {task.completedAt ? <div>Completed {formatDateTime(task.completedAt)}</div> : null}
+                <div>{t('detail.created', { date: formatDateTime(task.createdAt, lang) })}</div>
+                <div>{t('detail.updated', { date: formatDateTime(task.updatedAt, lang) })}</div>
+                {task.completedAt ? <div>{t('detail.completedAt', { date: formatDateTime(task.completedAt, lang) })}</div> : null}
               </div>
             </div>
           </div>

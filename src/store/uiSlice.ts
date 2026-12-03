@@ -1,4 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import { detectLang, type Lang } from '@/i18n/translations'
 
 export type ViewKind =
   | 'inbox'
@@ -23,6 +24,7 @@ export interface Toast {
 }
 
 export type ThemeMode = 'system' | 'light' | 'dark'
+export type LanguageMode = 'system' | Lang
 
 export interface UiState {
   view: View
@@ -32,6 +34,8 @@ export interface UiState {
   settingsOpen: boolean
   theme: ThemeMode
   isDark: boolean
+  language: LanguageMode
+  systemLanguage: Lang
   toast: Toast | null
   detailOpen: boolean
 }
@@ -44,6 +48,8 @@ const initialState: UiState = {
   settingsOpen: false,
   theme: 'system',
   isDark: false,
+  language: 'system',
+  systemLanguage: typeof navigator === 'undefined' ? 'en' : detectLang(navigator.language),
   toast: null,
   detailOpen: true,
 }
@@ -71,6 +77,12 @@ const uiSlice = createSlice({
     },
     setTheme(state, action: PayloadAction<ThemeMode>) {
       state.theme = action.payload
+    },
+    setLanguage(state, action: PayloadAction<LanguageMode>) {
+      state.language = action.payload
+    },
+    setSystemLanguage(state, action: PayloadAction<Lang>) {
+      state.systemLanguage = action.payload
     },
     setDark(state, action: PayloadAction<boolean>) {
       state.isDark = action.payload

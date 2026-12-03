@@ -1,4 +1,5 @@
 /** Local-calendar helpers. Day keys are `YYYY-MM-DD` in the user's timezone. */
+import { intlLocale, translate, type Lang } from '../i18n/translations'
 
 export function dayKey(date: Date = new Date()): string {
   const y = date.getFullYear()
@@ -37,39 +38,66 @@ export function daysFromToday(key: string, now: Date = new Date()): number {
   return Math.round((a - b) / 86_400_000)
 }
 
-const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long' })
-const shortWeekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
-const monthDayFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
-const longDateFormat = new Intl.DateTimeFormat(undefined, {
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-})
+const formatters = {
+  en: {
+    weekday: new Intl.DateTimeFormat(intlLocale('en'), { weekday: 'long' }),
+    shortWeekday: new Intl.DateTimeFormat(intlLocale('en'), { weekday: 'short' }),
+    monthDay: new Intl.DateTimeFormat(intlLocale('en'), { month: 'short', day: 'numeric' }),
+    long: new Intl.DateTimeFormat(intlLocale('en'), {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+    }),
+    dateTime: new Intl.DateTimeFormat(intlLocale('en'), {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }),
+  },
+  zh: {
+    weekday: new Intl.DateTimeFormat(intlLocale('zh'), { weekday: 'long' }),
+    shortWeekday: new Intl.DateTimeFormat(intlLocale('zh'), { weekday: 'short' }),
+    monthDay: new Intl.DateTimeFormat(intlLocale('zh'), { month: 'short', day: 'numeric' }),
+    long: new Intl.DateTimeFormat(intlLocale('zh'), {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+    }),
+    dateTime: new Intl.DateTimeFormat(intlLocale('zh'), {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }),
+  },
+} satisfies Record<Lang, unknown>
 
 /** "Today", "Tomorrow", "Mon", "Apr 8" */
-export function formatDay(key: string): string {
+export function formatDay(key: string, lang: Lang = 'en'): string {
   const delta = daysFromToday(key)
-  if (delta === 0) return 'Today'
-  if (delta === 1) return 'Tomorrow'
-  if (delta === -1) return 'Yesterday'
-  if (delta > 1 && delta < 7) return weekdayFormat.format(parseDayKey(key))
-  if (delta < -1 && delta > -7) return shortWeekdayFormat.format(parseDayKey(key))
-  return monthDayFormat.format(parseDayKey(key))
+  if (delta === 0) return translate(lang, 'date.today')
+  if (delta === 1) return translate(lang, 'date.tomorrow')
+  if (delta === -1) return translate(lang, 'date.yesterday')
+  const format = formatters[lang]
+  if (delta > 1 && delta < 7) return format.weekday.format(parseDayKey(key))
+  if (delta < -1 && delta > -7) return format.shortWeekday.format(parseDayKey(key))
+  return format.monthDay.format(parseDayKey(key))
 }
 
 /** "Today", "Tomorrow", or a full localized date. */
-export function formatLongDay(key: string): string {
+export function formatLongDay(key: string, lang: Lang = 'en'): string {
   const delta = daysFromToday(key)
-  if (delta === 0) return 'Today'
-  if (delta === 1) return 'Tomorrow'
-  return longDateFormat.format(parseDayKey(key))
+  if (delta === 0) return translate(lang, 'date.today')
+  if (delta === 1) return translate(lang, 'date.tomorrow')
+  return formatters[lang].long.format(parseDayKey(key))
 }
 
-export function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(new Date(iso))
+export function formatDateTime(iso: string, lang: Lang = 'en'): string {
+  return formatters[lang].dateTime.format(new Date(iso))
+}
+
+/** The weekday + long date header line, localized. */
+export function formatFullDate(lang: Lang = 'en'): string {
+  return formatters[lang].long.format(new Date())
 }

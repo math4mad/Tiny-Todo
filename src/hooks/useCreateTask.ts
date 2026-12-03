@@ -5,9 +5,11 @@ import { selectProjects, selectTags, selectView } from '@/store/selectors'
 import type { Task, When } from '@/shared/types'
 import { dayKey } from '@/shared/dates'
 import { makeTag, makeTask, parseQuickAdd } from '@/lib/tasks'
+import { useT } from '@/i18n'
 
 export function useCreateTask() {
   const dispatch = useAppDispatch()
+  const { t } = useT()
   const projects = useAppSelector(selectProjects)
   const tags = useAppSelector(selectTags)
   const view = useAppSelector(selectView)
@@ -43,7 +45,7 @@ export function useCreateTask() {
       const tagIds = [...new Set([...viewTagIds, ...parsed.tagIds, ...newTagIds])]
 
       const task = makeTask({
-        title: parsed.title || 'New to-do',
+        title: parsed.title || t('task.newTitle'),
         projectId: parsed.projectId,
         when: parsed.when,
         priority: parsed.priority,
@@ -53,6 +55,6 @@ export function useCreateTask() {
       dispatch(libraryActions.taskCreated(task))
       return task
     },
-    [dispatch, projects, tags, view],
+    [dispatch, projects, tags, view, t],
   )
 }

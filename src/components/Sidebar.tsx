@@ -35,14 +35,15 @@ import {
 } from './ui/dropdown-menu'
 import { LibraryItemDialog, type LibraryItemKind } from './LibraryItemDialog'
 import { Kbd } from './bits'
+import { useT } from '@/i18n'
 
-const PRIMARY: { kind: ViewKind; label: string; icon: typeof Inbox; key: string }[] = [
-  { kind: 'inbox', label: 'Inbox', icon: Inbox, key: '1' },
-  { kind: 'today', label: 'Today', icon: Sun, key: '2' },
-  { kind: 'upcoming', label: 'Upcoming', icon: CalendarDays, key: '3' },
-  { kind: 'anytime', label: 'Anytime', icon: Layers, key: '4' },
-  { kind: 'someday', label: 'Someday', icon: Archive, key: '5' },
-  { kind: 'logbook', label: 'Logbook', icon: BookOpen, key: '6' },
+const PRIMARY: { kind: ViewKind; icon: typeof Inbox; key: string }[] = [
+  { kind: 'inbox', icon: Inbox, key: '1' },
+  { kind: 'today', icon: Sun, key: '2' },
+  { kind: 'upcoming', icon: CalendarDays, key: '3' },
+  { kind: 'anytime', icon: Layers, key: '4' },
+  { kind: 'someday', icon: Archive, key: '5' },
+  { kind: 'logbook', icon: BookOpen, key: '6' },
 ]
 
 function NavButton({
@@ -108,7 +109,7 @@ function NavButton({
   )
 }
 
-function SectionHeader({ title, onAdd }: { title: string; onAdd?: () => void }) {
+function SectionHeader({ title, addLabel, onAdd }: { title: string; addLabel?: string; onAdd?: () => void }) {
   return (
     <div className="mb-1 flex h-6 items-center justify-between px-2">
       <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted/90">{title}</span>
@@ -117,7 +118,7 @@ function SectionHeader({ title, onAdd }: { title: string; onAdd?: () => void }) 
           type="button"
           onClick={onAdd}
           className="rounded p-0.5 text-muted opacity-0 transition-all hover:bg-hover hover:text-fg group-hover/section:opacity-100"
-          aria-label={`Add ${title}`}
+          aria-label={addLabel ?? title}
         >
           <Plus className="size-3.5" />
         </button>
@@ -127,19 +128,20 @@ function SectionHeader({ title, onAdd }: { title: string; onAdd?: () => void }) 
 }
 
 function SyncFooter() {
+  const { t } = useT()
   const sync = useAppSelector((state) => state.sync)
   const dispatch = useAppDispatch()
   const Icon = sync.status === 'error' ? CloudOff : sync.status === 'saving' ? Loader2 : Cloud
   const label =
     sync.status === 'booting'
-      ? 'Waking up…'
+      ? t('sync.waking')
       : sync.status === 'saving'
-        ? 'Saving…'
+        ? t('sync.saving')
         : sync.mode === 'icloud'
-          ? 'iCloud Drive'
+          ? t('sync.icloud')
           : sync.mode === 'local'
-            ? 'On this Mac'
-            : 'Browser storage'
+            ? t('sync.local')
+            : t('sync.browser')
 
   return (
     <div className="flex items-center gap-1 px-2 pb-2">
@@ -163,7 +165,7 @@ function SyncFooter() {
         size="icon-sm"
         className="text-muted"
         onClick={() => void syncNow()}
-        title="Sync now"
+        title={t('sync.now')}
       >
         <RefreshCw className="size-3.5" />
       </Button>
@@ -173,6 +175,7 @@ function SyncFooter() {
 
 export function Sidebar() {
   const dispatch = useAppDispatch()
+  const { t } = useT()
   const view = useAppSelector(selectView)
   const counts = useAppSelector(selectCounts)
   const areas = useAppSelector(selectAreas)
@@ -198,7 +201,7 @@ export function Sidebar() {
           type="button"
           onClick={() => dispatch(uiActions.setPaletteOpen(true))}
           className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-1 text-muted transition-colors hover:bg-hover hover:text-fg"
-          title="Command palette"
+          title={t('sidebar.commandPalette')}
         >
           <Kbd>⌘K</Kbd>
         </button>
@@ -209,7 +212,7 @@ export function Sidebar() {
           <NavButton
             key={item.kind}
             active={active(item.kind)}
-            label={item.label}
+            label={t(`view.${item.kind}`)}
             icon={item.icon}
             danger={item.kind === 'today' && counts.overdue > 0}
             count={
@@ -234,7 +237,7 @@ export function Sidebar() {
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="group/section">
-          <SectionHeader title="Areas" onAdd={() => setDialog({ kind: 'area', editingId: null })} />
+          <SectionHeader title={t('sidebar.areas')} addLabel={t('sidebar.add', { name: t('sidebar.areas') })} onAdd={() => setDialog({ kind: 'area', editingId: null })} />
           <div className="space-y-px">
             {areas.map((area) => {
               const areaProjects = projects.filter((project) => project.areaId === area.id)
@@ -258,7 +261,7 @@ export function Sidebar() {
                                 setCollapsed((state) => ({ ...state, [area.id]: !isCollapsed }))
                               }}
                               className="rounded p-0.5 text-muted opacity-0 transition-opacity hover:text-fg group-hover/area:opacity-100"
-                              aria-label={isCollapsed ? 'Expand area' : 'Collapse area'}
+                              aria-label={isCollapsed ? t('sidebar.expandArea') : t('sidebar.collapseArea')}
                             >
                               <ChevronRight className={cn('size-3 transition-transform duration-200', !isCollapsed && 'rotate-90')} />
                             </span>
@@ -272,13 +275,13 @@ export function Sidebar() {
                           className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
                           onSelect={() => setDialog({ kind: 'area', editingId: area.id })}
                         >
-                          <Pencil className="size-3.5 text-muted" /> Edit area…
+                          <Pencil className="size-3.5 text-muted" /> {t('sidebar.editArea')}
                         </ContextMenu.Item>
                         <ContextMenu.Item
                           className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
                           onSelect={() => dispatch(libraryActions.areaDeleted(area.id))}
                         >
-                          <Trash2 className="size-3.5" /> Delete area
+                          <Trash2 className="size-3.5" /> {t('sidebar.deleteArea')}
                         </ContextMenu.Item>
                       </ContextMenu.Content>
                     </ContextMenu.Portal>
@@ -312,13 +315,13 @@ export function Sidebar() {
                                   className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
                                   onSelect={() => setDialog({ kind: 'project', editingId: project.id })}
                                 >
-                                  <Pencil className="size-3.5 text-muted" /> Edit project…
+                                  <Pencil className="size-3.5 text-muted" /> {t('sidebar.editProject')}
                                 </ContextMenu.Item>
                                 <ContextMenu.Item
                                   className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
                                   onSelect={() => dispatch(libraryActions.projectDeleted(project.id))}
                                 >
-                                  <Trash2 className="size-3.5" /> Delete project
+                                  <Trash2 className="size-3.5" /> {t('sidebar.deleteProject')}
                                 </ContextMenu.Item>
                               </ContextMenu.Content>
                             </ContextMenu.Portal>
@@ -330,7 +333,7 @@ export function Sidebar() {
                             onClick={() => setDialog({ kind: 'project', editingId: null })}
                             className="ml-7 flex h-[26px] items-center gap-1 rounded-md px-2 text-[12px] text-muted/70 transition-colors hover:text-fg"
                           >
-                            <Plus className="size-3" /> Project
+                            <Plus className="size-3" /> {t('sidebar.project')}
                           </button>
                         ) : null}
                       </motion.div>
@@ -343,7 +346,7 @@ export function Sidebar() {
         </div>
 
         <div className="group/section mt-4">
-          <SectionHeader title="Projects" onAdd={() => setDialog({ kind: 'project', editingId: null })} />
+          <SectionHeader title={t('sidebar.projects')} addLabel={t('sidebar.add', { name: t('sidebar.projects') })} onAdd={() => setDialog({ kind: 'project', editingId: null })} />
           <div className="space-y-px">
             {projects
               .filter((project) => !project.areaId)
@@ -366,13 +369,13 @@ export function Sidebar() {
                         className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
                         onSelect={() => setDialog({ kind: 'project', editingId: project.id })}
                       >
-                        <Pencil className="size-3.5 text-muted" /> Edit project…
+                        <Pencil className="size-3.5 text-muted" /> {t('sidebar.editProject')}
                       </ContextMenu.Item>
                       <ContextMenu.Item
                         className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
                         onSelect={() => dispatch(libraryActions.projectDeleted(project.id))}
                       >
-                        <Trash2 className="size-3.5" /> Delete project
+                        <Trash2 className="size-3.5" /> {t('sidebar.deleteProject')}
                       </ContextMenu.Item>
                     </ContextMenu.Content>
                   </ContextMenu.Portal>
@@ -384,14 +387,14 @@ export function Sidebar() {
                 onClick={() => setDialog({ kind: 'project', editingId: null })}
                 className="flex h-[26px] items-center gap-1 rounded-md px-2 text-[12px] text-muted/70 transition-colors hover:text-fg"
               >
-                <Plus className="size-3" /> New project
+                <Plus className="size-3" /> {t('sidebar.newProject')}
               </button>
             ) : null}
           </div>
         </div>
 
         <div className="group/section mt-4">
-          <SectionHeader title="Tags" onAdd={() => setDialog({ kind: 'tag', editingId: null })} />
+          <SectionHeader title={t('sidebar.tags')} addLabel={t('sidebar.add', { name: t('sidebar.tags') })} onAdd={() => setDialog({ kind: 'tag', editingId: null })} />
           <div className="space-y-px">
             {tags.map((tag) => (
               <ContextMenu.Root key={tag.id}>
@@ -413,13 +416,13 @@ export function Sidebar() {
                       className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
                       onSelect={() => setDialog({ kind: 'tag', editingId: tag.id })}
                     >
-                      <Pencil className="size-3.5 text-muted" /> Edit tag…
+                      <Pencil className="size-3.5 text-muted" /> {t('sidebar.editTag')}
                     </ContextMenu.Item>
                     <ContextMenu.Item
                       className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
                       onSelect={() => dispatch(libraryActions.tagDeleted(tag.id))}
                     >
-                      <Trash2 className="size-3.5" /> Delete tag
+                      <Trash2 className="size-3.5" /> {t('sidebar.deleteTag')}
                     </ContextMenu.Item>
                   </ContextMenu.Content>
                 </ContextMenu.Portal>
@@ -431,7 +434,7 @@ export function Sidebar() {
                 onClick={() => setDialog({ kind: 'tag', editingId: null })}
                 className="flex h-[26px] items-center gap-1 rounded-md px-2 text-[12px] text-muted/70 transition-colors hover:text-fg"
               >
-                <Plus className="size-3" /> New tag
+                <Plus className="size-3" /> {t('sidebar.newTag')}
               </button>
             ) : null}
           </div>
@@ -444,19 +447,19 @@ export function Sidebar() {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="flex-1 justify-start gap-2 text-muted">
                 <Plus className="size-3.5" />
-                New
+                {t('sidebar.new')}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" side="top">
               <DropdownMenuItem onSelect={() => setDialog({ kind: 'project', editingId: null })}>
-                New Project
+                {t('sidebar.newProject')}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setDialog({ kind: 'area', editingId: null })}>
-                New Area
+                {t('sidebar.newArea')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setDialog({ kind: 'tag', editingId: null })}>
-                New Tag
+                {t('sidebar.newTag')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -465,7 +468,7 @@ export function Sidebar() {
             size="icon-sm"
             className="text-muted"
             onClick={() => dispatch(uiActions.setSettingsOpen(true))}
-            title="Settings"
+            title={t('sidebar.settings')}
           >
             <Settings2 className="size-4" />
           </Button>

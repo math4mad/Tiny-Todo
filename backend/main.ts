@@ -14,6 +14,61 @@ interface Summary {
   inbox: number
 }
 
+type NativeLang = 'en' | 'zh'
+
+const NATIVE = {
+  en: {
+    file: 'File',
+    newTodo: 'New To-do',
+    newProject: 'New Project',
+    sync: 'Sync Now',
+    closeWindow: 'Close Window',
+    settings: 'Settings…',
+    view: 'View',
+    inbox: 'Inbox',
+    today: 'Today',
+    upcoming: 'Upcoming',
+    anytime: 'Anytime',
+    someday: 'Someday',
+    logbook: 'Logbook',
+    toggleDetails: 'Toggle Details',
+    find: 'Find To-dos…',
+    help: 'Help',
+    open: 'Open Todo',
+    overdue: 'Overdue',
+    quit: 'Quit Todo',
+    tooltip: (today: number, inbox: number) => `Todo — ${today} today, ${inbox} in Inbox`,
+  },
+  zh: {
+    file: '文件',
+    newTodo: '新建待办',
+    newProject: '新建项目',
+    sync: '立即同步',
+    closeWindow: '关闭窗口',
+    settings: '设置…',
+    view: '视图',
+    inbox: '收件箱',
+    today: '今天',
+    upcoming: '即将到来',
+    anytime: '随时',
+    someday: '某天',
+    logbook: '日志',
+    toggleDetails: '显示详情',
+    find: '查找待办…',
+    help: '帮助',
+    open: '打开 Todo',
+    overdue: '已逾期',
+    quit: '退出 Todo',
+    tooltip: (today: number, inbox: number) => `Todo — 今天 ${today} 条，收件箱 ${inbox} 条`,
+  },
+} satisfies Record<NativeLang, Record<string, unknown>>
+
+let uiLanguage: NativeLang = 'en'
+
+function detectNativeLang(tag?: string | null): NativeLang {
+  return tag?.toLowerCase().startsWith('zh') ? 'zh' : 'en'
+}
+
 let syncDir: string | null = null
 let syncFile: string | null = null
 let syncMode: SyncMode = 'local'
@@ -109,21 +164,22 @@ function beginWatching(app: TinyApp): void {
 }
 
 function trayMenu(): TinyMenuItem[] {
+  const l = NATIVE[uiLanguage]
   const items: TinyMenuItem[] = [
-    { id: 'show', label: 'Open Todo' },
-    { id: 'new-task', label: 'New To-do' },
+    { id: 'show', label: l.open },
+    { id: 'new-task', label: l.newTodo },
     { separator: true },
-    { id: 'count-today', label: `Today · ${summary.today}`, enabled: false },
-    { id: 'count-inbox', label: `Inbox · ${summary.inbox}`, enabled: false },
+    { id: 'count-today', label: `${l.today} · ${summary.today}`, enabled: false },
+    { id: 'count-inbox', label: `${l.inbox} · ${summary.inbox}`, enabled: false },
   ]
   if (summary.overdue > 0) {
-    items.push({ id: 'count-overdue', label: `Overdue · ${summary.overdue}`, enabled: false })
+    items.push({ id: 'count-overdue', label: `${l.overdue} · ${summary.overdue}`, enabled: false })
   }
   items.push(
     { separator: true },
-    { id: 'sync', label: 'Sync Now' },
+    { id: 'sync', label: l.sync },
     { separator: true },
-    { id: 'quit', label: 'Quit Todo' },
+    { id: 'quit', label: l.quit },
   )
   return items
 }
@@ -136,7 +192,7 @@ function updateTray(app: TinyApp): void {
       icon,
       title: summary.today > 0 ? String(summary.today) : '',
       titleFont: 'monospacedDigit',
-      tooltip: `Todo — ${summary.today} today, ${summary.inbox} in Inbox`,
+      tooltip: NATIVE[uiLanguage].tooltip(summary.today, summary.inbox),
       primaryAction: true,
       menu: trayMenu(),
     })
@@ -148,25 +204,26 @@ function updateTray(app: TinyApp): void {
 
 function setupMenu(app: TinyApp): void {
   const isMac = app.system.isMacOS()
+  const l = NATIVE[uiLanguage]
   const menus: TinyMenu[] = []
 
   if (isMac) {
     menus.push({
       role: 'app',
-      items: [{ id: 'settings', label: 'Settings…', key: ',' }],
+      items: [{ id: 'settings', label: l.settings, key: ',' }],
     })
   }
 
   menus.push({
-    title: 'File',
+    title: l.file,
     items: [
-      { id: 'new-task', label: 'New To-do', key: 'n' },
-      { id: 'new-project', label: 'New Project', key: 'N' },
+      { id: 'new-task', label: l.newTodo, key: 'n' },
+      { id: 'new-project', label: l.newProject, key: 'N' },
       { separator: true },
-      { id: 'sync', label: 'Sync Now', key: 'R' },
-      ...(isMac ? [] : [{ separator: true }, { id: 'settings', label: 'Settings…', key: ',' }]),
+      { id: 'sync', label: l.sync, key: 'R' },
+      ...(isMac ? [] : [{ separator: true }, { id: 'settings', label: l.settings, key: ',' }]),
       { separator: true },
-      { id: 'close-window', label: 'Close Window', key: 'w' },
+      { id: 'close-window', label: l.closeWindow, key: 'w' },
     ],
   })
 
@@ -175,21 +232,21 @@ function setupMenu(app: TinyApp): void {
     items: [
       { role: 'standard' },
       { separator: true },
-      { id: 'find', label: 'Find To-dos…', key: 'f' },
+      { id: 'find', label: l.find, key: 'f' },
     ],
   })
 
   menus.push({
-    title: 'View',
+    title: l.view,
     items: [
-      { id: 'view:inbox', label: 'Inbox', key: '1' },
-      { id: 'view:today', label: 'Today', key: '2' },
-      { id: 'view:upcoming', label: 'Upcoming', key: '3' },
-      { id: 'view:anytime', label: 'Anytime', key: '4' },
-      { id: 'view:someday', label: 'Someday', key: '5' },
-      { id: 'view:logbook', label: 'Logbook', key: '6' },
+      { id: 'view:inbox', label: l.inbox, key: '1' },
+      { id: 'view:today', label: l.today, key: '2' },
+      { id: 'view:upcoming', label: l.upcoming, key: '3' },
+      { id: 'view:anytime', label: l.anytime, key: '4' },
+      { id: 'view:someday', label: l.someday, key: '5' },
+      { id: 'view:logbook', label: l.logbook, key: '6' },
       { separator: true },
-      { id: 'toggle-detail', label: 'Toggle Details', key: 'D' },
+      { id: 'toggle-detail', label: l.toggleDetails, key: 'D' },
     ],
   })
 
@@ -250,6 +307,16 @@ export const api: Record<string, TinyApiHandler> = {
       }
     }),
 
+  setLocale: async ({ language }: { language: string }, app: TinyApp) => {
+    const next = language === 'zh' ? 'zh' : 'en'
+    if (next !== uiLanguage) {
+      uiLanguage = next
+      setupMenu(app)
+      updateTray(app)
+    }
+    return uiLanguage
+  },
+
   summary: async ({ today, overdue, inbox }: Summary, app: TinyApp) => {
     summary = {
       today: Number(today) || 0,
@@ -268,6 +335,18 @@ export const api: Record<string, TinyApiHandler> = {
 }
 
 export async function init(app: TinyApp): Promise<void> {
+  try {
+    const saved = await app.store.get('language')
+    if (saved === 'en' || saved === 'zh') {
+      uiLanguage = saved
+    } else {
+      const locale = await app.system.locale()
+      uiLanguage = detectNativeLang(locale?.language)
+    }
+  } catch {
+    uiLanguage = 'en'
+  }
+
   await resolveStorage(app)
   beginWatching(app)
   app.setHideOnClose(true)
@@ -312,4 +391,8 @@ export function onTray(id: string | null, app: TinyApp): void {
 
 export function onSystem(kind: 'theme' | 'sleep' | 'wake', _value: string, app: TinyApp): void {
   if (kind === 'wake') updateTray(app)
+}
+
+export function onLocale(locale: { language?: string } | null, app: TinyApp): void {
+  app.push('locale', { language: detectNativeLang(locale?.language) })
 }

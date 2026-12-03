@@ -11,7 +11,8 @@ import { Toast } from '@/components/Toast'
 import { LibraryItemDialog } from '@/components/LibraryItemDialog'
 import { focusQuickAdd } from '@/components/QuickAdd'
 import { startSync, syncNow } from '@/lib/sync'
-import { isDesktop, on } from '@/lib/bridge'
+import { call, isDesktop, on } from '@/lib/bridge'
+import { detectLang } from '@/i18n/translations'
 
 const VIEW_KEYS = ['inbox', 'today', 'upcoming', 'anytime', 'someday', 'logbook'] as const
 
@@ -19,6 +20,9 @@ export default function App() {
   const dispatch = useAppDispatch()
   const theme = useAppSelector((state) => state.ui.theme)
   const [themeReady, setThemeReady] = useState(false)
+  const language = useAppSelector((state) => state.ui.language)
+  const systemLanguage = useAppSelector((state) => state.ui.systemLanguage)
+  const [languageReady, setLanguageReady] = useState(false)
   const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
   const detailOpen = useAppSelector((state) => state.ui.detailOpen)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
@@ -78,6 +82,56 @@ export default function App() {
     if (isDesktop) void tiny.store.set('theme', theme)
     else localStorage.setItem('todo.theme', theme)
   }, [theme, themeReady])
+
+  // Restore the saved language and follow the system locale.
+  useEffect(() => {
+    const applySaved = (value: unknown) => {
+      if (value === 'system' || value === 'en' || value === 'zh') {
+        dispatch(uiActions.setLanguage(value))
+      }
+      setLanguageReady(true)
+    }
+    if (isDesktop) {
+      void tiny.store.get('language').then(applySaved, () => applySaved(null))
+    } else {
+      applySaved(localStorage.getItem('todo.language'))
+    }
+
+    const detect = (tag?: string | null) =>
+      dispatch(uiActions.setSystemLanguage(detectLang(tag ?? navigator.language)))
+
+    detect(navigator.language)
+    if (isDesktop) {
+      void tiny.system
+        .locale()
+        .then((value) => {
+          if (value?.language) detect(value.language)
+        })
+        .catch(() => {})
+    }
+  }, [dispatch])
+
+  // Apply the resolved language: persist it, tag the document and translate
+  // the native menu bar / tray in the backend.
+  useEffect(() => {
+    if (!languageReady) return
+    const resolved = language === 'system' ? systemLanguage : language
+    document.documentElement.lang = resolved === 'zh' ? 'zh-CN' : 'en'
+    if (isDesktop) {
+      void tiny.store.set('language', language)
+      void call('setLocale', { language: resolved }).catch(() => {})
+    } else {
+      localStorage.setItem('todo.language', language)
+    }
+  }, [language, systemLanguage, languageReady])
+
+  // The backend reports system language changes.
+  useEffect(() => {
+    return on('locale', (payload) => {
+      const value = (payload as { language?: string })?.language
+      dispatch(uiActions.setSystemLanguage(detectLang(value ?? navigator.language)))
+    })
+  }, [dispatch])
 
   // Native menu bar / tray actions.
   useEffect(() => {

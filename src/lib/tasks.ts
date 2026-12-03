@@ -138,15 +138,20 @@ export function parseQuickAdd(
       priority = PRIORITY[lower]
       continue
     }
-    if (lower === 'today' || lower === 'tod') {
+    if (lower === 'today' || lower === 'tod' || token === '今天' || token === '今日') {
       when = dayKey()
       continue
     }
-    if (lower === 'tomorrow' || lower === 'tmr') {
+    if (
+      lower === 'tomorrow' ||
+      lower === 'tmr' ||
+      token === '明天' ||
+      token === '明日'
+    ) {
       when = dayKey(new Date(Date.now() + 86_400_000))
       continue
     }
-    if (lower === 'someday') {
+    if (lower === 'someday' || token === '某天' || token === '以后') {
       when = 'someday'
       continue
     }
