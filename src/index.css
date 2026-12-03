@@ -57,9 +57,11 @@
   --color-active: var(--active);
 
   --font-sans:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, Roboto, sans-serif;
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Segoe UI', system-ui,
+    sans-serif;
   --font-display:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, sans-serif;
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', 'Segoe UI', system-ui,
+    sans-serif;
 
   --radius-xs: 6px;
   --radius-sm: 8px;
@@ -119,9 +121,6 @@
     background: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
-    font-feature-settings: 'ss01', 'cv01';
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
     overflow: hidden;
     user-select: none;
     cursor: default;
