@@ -9,6 +9,7 @@ import {
   Layers,
   Plus,
   Search,
+  Sparkles,
   Sun,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -18,6 +19,7 @@ import { selectProjects, selectTags, selectTasks } from '@/store/selectors'
 import { useCreateTask } from '@/hooks/useCreateTask'
 import { useT } from '@/i18n'
 import { formatDay } from '@/shared/dates'
+import { currentSkillCatalog } from '@/lib/skillCatalog'
 import { Dialog, DialogContent } from './ui/dialog'
 import { Kbd } from './bits'
 
@@ -64,6 +66,7 @@ export function CommandPalette() {
       { id: 'anytime', label: t('view.anytime'), icon: Layers, section: t('palette.lists'), run: () => go({ kind: 'anytime' }) },
       { id: 'someday', label: t('view.someday'), icon: Archive, section: t('palette.lists'), run: () => go({ kind: 'someday' }) },
       { id: 'logbook', label: t('view.logbook'), icon: BookOpen, section: t('palette.lists'), run: () => go({ kind: 'logbook' }) },
+      { id: 'skills', label: t('view.skills'), icon: Sparkles, section: t('palette.lists'), run: () => go({ kind: 'skills' }) },
     ].filter((item) => match(item.label))
 
     const projectItems: Item[] = projects
@@ -133,7 +136,25 @@ export function CommandPalette() {
         ]
       : []
 
-    return [...createItems, ...lists, ...projectItems, ...taskItems, ...tagItems]
+    const skillItems: Item[] = needle
+      ? currentSkillCatalog()
+          .skills.filter((skill) => match(skill.name) || match(skill.description))
+          .slice(0, 6)
+          .map((skill) => ({
+            id: `skill-${skill.id}`,
+            label: skill.name,
+            hint: t('palette.skillHint'),
+            icon: Sparkles,
+            section: t('palette.skills'),
+            run: () => {
+              dispatch(uiActions.setView({ kind: 'skills' }))
+              dispatch(uiActions.selectSkill(skill.id))
+              close()
+            },
+          }))
+      : []
+
+    return [...createItems, ...lists, ...projectItems, ...taskItems, ...skillItems, ...tagItems]
   }, [query, projects, tags, tasks, t, lang])
 
   useEffect(() => {

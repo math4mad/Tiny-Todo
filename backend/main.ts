@@ -1,6 +1,7 @@
 // tinyjs backend — full system access via txiki.js (the 'tjs' global).
 // Owns the iCloud Drive file, the menu bar, and the tray.
 import { mergeLibraries, normalizeLibrary } from '../src/shared/library'
+import { normalizeCatalog } from '../src/shared/skills'
 import type { Library } from '../src/shared/types'
 import { createMcpServer, type McpServerHandle } from './mcp'
 
@@ -36,6 +37,7 @@ const NATIVE = {
     someday: 'Someday',
     logbook: 'Logbook',
     kanban: 'Board',
+    skills: 'Skills',
     toggleDetails: 'Toggle Details',
     find: 'Find To-dos…',
     help: 'Help',
@@ -59,6 +61,7 @@ const NATIVE = {
     someday: '某天',
     logbook: '日志',
     kanban: '看板',
+    skills: '技能',
     toggleDetails: '显示详情',
     find: '查找待办…',
     help: '帮助',
@@ -94,6 +97,12 @@ let mcpPort = MCP_PORT
 let mcpCalls = 0
 let mcpLastCallAt: string | null = null
 let mcpError: string | null = null
+
+/** Where SKILL-ROUTE lives; overridable through the app store. */
+const SKILL_ROUTE_DIR_KEY = 'skills.root'
+let skillRouteDir = ''
+/** Last catalog read off disk, handed to the MCP server too. */
+let skillCatalog: ReturnType<typeof normalizeCatalog> | null = null
 
 function makeToken(): string {
   const bytes = new Uint8Array(18)
@@ -132,7 +141,21 @@ async function resolveStorage(app: TinyApp): Promise<void> {
     syncDir = paths.data
   }
 
-  await tjs.makeDir(syncDir, { recursive: true })
+  try {
+    await tjs.makeDir(syncDir, { recursive: true })
+    // iCloud Drive can be visible but not readable (no Files-and-Folders
+    // permission, data not yet downloaded). Fall back to app data rather than
+    // failing every save with EPERM.
+    const probe = `${syncDir}/.write-probe`
+    await tjs.writeFile(probe, 'ok')
+    await tjs.remove(probe)
+  } catch (error) {
+    console.error('todo: storage probe failed, using app data', error)
+    syncMode = 'local'
+    syncDir = paths.data
+    await tjs.makeDir(syncDir, { recursive: true })
+  }
+
   syncFile = `${syncDir}/${FILE_NAME}`
 }
 
@@ -243,6 +266,7 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
           app.push('mcp:activity', { tool, at, calls: mcpCalls })
         },
         onLog: (message) => console.log(`todo mcp: ${message}`),
+        catalog: async () => (await readSkillCatalog()).catalog,
       }).start()
       mcp = await server
       mcpError = null
@@ -387,6 +411,7 @@ function setupMenu(app: TinyApp): void {
       { id: 'view:someday', label: l.someday, key: '5' },
       { id: 'view:logbook', label: l.logbook, key: '6' },
       { id: 'view:kanban', label: l.kanban, key: '7' },
+      { id: 'view:skills', label: l.skills, key: '8' },
       { separator: true },
       { id: 'toggle-detail', label: l.toggleDetails, key: 'D' },
     ],
@@ -403,6 +428,69 @@ function setupMenu(app: TinyApp): void {
 function activate(app: TinyApp): void {
   app.show()
   app.window('main').show()
+}
+
+async function resolveSkillRoute(app: TinyApp): Promise<void> {
+  let configured = ''
+  try {
+    const saved = await app.store.get(SKILL_ROUTE_DIR_KEY)
+    if (typeof saved === 'string') configured = saved
+  } catch {
+    // first run
+  }
+  if (!configured) {
+    const paths = await app.paths()
+    configured = `${paths.home}/Programming/SKILL-ROUTE`
+  }
+  skillRouteDir = configured
+}
+
+/**
+ * Read SKILL-ROUTE's scan output. Returns null when the directory (or its
+ * `data/skills.json`) is missing so the page can fall back to its snapshot.
+ */
+async function readSkillCatalog() {
+  const file = `${skillRouteDir}/data/skills.json`
+  try {
+    const raw = JSON.parse(decode(await tjs.readFile(file)))
+    const catalog = normalizeCatalog(raw, 'skill-route')
+    skillCatalog = catalog
+    return { catalog, path: file, root: skillRouteDir, error: null as string | null }
+  } catch (error) {
+    return {
+      catalog: skillCatalog,
+      path: file,
+      root: skillRouteDir,
+      error: error instanceof Error ? error.message : String(error),
+    }
+  }
+}
+
+const DOC_LIMIT = 400_000
+
+/** Read one SKILL.md for the preview pane (bounded — skills can be huge). */
+async function readSkillDoc(path: string, home: string) {
+  const allowed = [skillRouteDir, home].filter(Boolean)
+  if (!path.endsWith('.md')) return { ok: false, path, body: '', truncated: false, error: 'Not a markdown file' }
+  if (!allowed.some((root) => root && path.startsWith(root))) {
+    return { ok: false, path, body: '', truncated: false, error: 'Outside the scanned roots' }
+  }
+  try {
+    const bytes = await tjs.readFile(path)
+    const truncated = bytes.byteLength > DOC_LIMIT
+    const raw = decode(truncated ? bytes.slice(0, DOC_LIMIT) : bytes)
+    // SKILL.md files start with YAML frontmatter; show the prose, not the metadata.
+    const body = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.test(raw) ? raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '') : raw
+    return { ok: true, path, body, truncated }
+  } catch (error) {
+    return {
+      ok: false,
+      path,
+      body: '',
+      truncated: false,
+      error: error instanceof Error ? error.message : String(error),
+    }
+  }
 }
 
 export const api: Record<string, TinyApiHandler> = {
@@ -480,6 +568,31 @@ export const api: Record<string, TinyApiHandler> = {
 
   mcpStatus: async () => mcpStatus(),
 
+  /** Live SKILL-ROUTE catalog (the page falls back to its bundled snapshot). */
+  'skills:load': async () => readSkillCatalog(),
+
+  /** One SKILL.md, for the preview pane. */
+  'skills:doc': async ({ path }: { path: string }, app: TinyApp) => {
+    const paths = await app.paths()
+    return readSkillDoc(String(path ?? ''), paths.home)
+  },
+
+  /** Reveal a skill folder in Finder / Explorer. */
+  'skills:reveal': async ({ path }: { path: string }, app: TinyApp) => {
+    if (!path) return false
+    await app.shell.reveal(path)
+    return true
+  },
+
+  /** Point the catalog at another SKILL-ROUTE checkout. */
+  'skills:setRoot': async ({ path }: { path: string }, app: TinyApp) => {
+    const next = String(path ?? '').trim()
+    if (!next) return skillRouteDir
+    skillRouteDir = next
+    await app.store.set(SKILL_ROUTE_DIR_KEY, next)
+    return skillRouteDir
+  },
+
   mcpSetEnabled: async ({ enabled }: { enabled: boolean }, app: TinyApp) => {
     mcpEnabled = Boolean(enabled)
     await app.store.set('mcp.enabled', mcpEnabled)
@@ -512,6 +625,7 @@ export async function init(app: TinyApp): Promise<void> {
   }
 
   await resolveStorage(app)
+  await resolveSkillRoute(app)
   beginWatching(app)
 
   // MCP: localhost JSON-RPC for agents. The token is generated once and kept

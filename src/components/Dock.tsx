@@ -1,4 +1,4 @@
-import { BookOpen, Columns3, Folder, LayoutGrid, Link2, type LucideIcon } from 'lucide-react'
+import { BookOpen, Columns3, Folder, LayoutGrid, Link2, Sparkles, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
@@ -14,7 +14,7 @@ interface DockItem {
   onClick: () => void
 }
 
-/** Floating app dock. Stage 2 wires the board; shortcut slots are reserved. */
+/** Floating app dock. Stage 2 wires the board; Stage 5 adds the Skill browser. */
 export function Dock() {
   const dispatch = useAppDispatch()
   const { t } = useT()
@@ -30,6 +30,13 @@ export function Dock() {
       icon: Columns3,
       active: view.kind === 'kanban',
       onClick: () => dispatch(uiActions.setView({ kind: 'kanban' })),
+    },
+    {
+      id: 'skills',
+      label: t('dock.skills'),
+      icon: Sparkles,
+      active: view.kind === 'skills',
+      onClick: () => dispatch(uiActions.setView({ kind: 'skills' })),
     },
     {
       id: 'links',

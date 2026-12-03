@@ -5,6 +5,7 @@ import { selectCounts, selectProjectById, selectSearchQuery, selectView, selectV
 import { syncNow } from '@/lib/sync'
 import { formatFullDate } from '@/shared/dates'
 import { useT } from '@/i18n'
+import { currentSkillCatalog } from '@/lib/skillCatalog'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { focusQuickAdd } from './QuickAdd'
@@ -27,6 +28,7 @@ export function Header() {
   const detailOpen = useAppSelector((state) => state.ui.detailOpen)
   const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
   const project = useAppSelector((state) => selectProjectById(state, view.kind === 'project' ? (view.id ?? null) : null))
+  const skillCount = currentSkillCatalog().skills.length
 
   let subtitle = ''
   if (view.kind === 'today') {
@@ -49,6 +51,8 @@ export function Header() {
     subtitle = tn('header.todos', counts.areas[view.id ?? ''] ?? 0)
   } else if (view.kind === 'tag') {
     subtitle = tn('header.tagged', counts.tags[view.id ?? ''] ?? 0)
+  } else if (view.kind === 'skills') {
+    subtitle = t('skills.summary', { n: skillCount, total: skillCount })
   }
 
   return (

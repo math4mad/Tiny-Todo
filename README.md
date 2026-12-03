@@ -11,8 +11,12 @@ every state change with Motion.
 - **Kanban board** — Inbox / To do / Doing / Done columns, drag and drop cards,
   per-column quick add, springs and layout animation; the list and the board are
   two views of the same tasks (`stage` is stored with the task and synced)
-- **Dock** — a floating dock for the integrated mini-OS: the board is live, the
-  link / folder / book shortcuts are reserved for stage 3
+- **Dock** — a floating dock for the integrated mini-OS: the board and the
+  Skill browser are live, the link / folder / book shortcuts are reserved for
+  stage 3
+- **Skill browser** — reads the [SKILL-ROUTE](../SKILL-ROUTE) catalog (every
+  skill on this machine, classified), with category rail, search, SKILL.md
+  preview and per-project attachments (see below)
 - **MCP server** — a localhost Model Context Protocol endpoint so an agent can
   read and write your to-dos and projects (see below)
 - **Project links** — every project has a stable key, so a code project and its
@@ -104,6 +108,9 @@ back to the human.
 | `board` | the four kanban columns as JSON |
 | `list_memos` | memos by to-do, project or text query |
 | `get_memo`, `create_memo`, `update_memo`, `delete_memo` | read and write markdown memos (`task: null` detaches one) |
+| `list_skills` | search the skill catalog; `project: <ref>` lists only that project's skills |
+| `get_skill` | one skill: description, category, headings, path, hash, attached projects |
+| `add_skill_to_project`, `remove_skill_from_project` | attach/detach a catalog skill (idempotent, tombstoned) |
 
 Resources: `todo://library` (everything), `todo://board`, per project
 `tiny-todo://projects/<key>/tasks` / `.../<task-id>`, and memos as
@@ -202,6 +209,34 @@ A directory watcher pushes `sync:remote` into the page whenever iCloud (or
 another device) changes the file; the page merges the incoming library and
 writes back anything newer it had locally.
 
+## Skills (Stage 5)
+
+The dock's ✨ item (⌘8, or View → Skills) opens a browser over the
+[SKILL-ROUTE](../SKILL-ROUTE) catalog:
+
+- **Catalog** — `~/.pi/agent/skills`, `~/.agents/skills`, `~/.claude/skills`,
+  the SKILL-ROUTE repo itself and more, classified by that repo's scanner
+  (10 categories + 其他). The browser re-reads `data/skills.json` live, so a
+  `node src/cli.mjs scan` there shows up on **Refresh**; without SKILL-ROUTE it
+  falls back to the snapshot baked into the bundle.
+- **Per skill** — stable id (`sk_<root>-<path>`, survives rescans), description,
+  category, headings, file path, size, mtime, content hash, copy count and the
+  rendered SKILL.md (YAML frontmatter stripped, links open in the browser).
+- **Per project** — “Add to project” attaches the skill to any project; the rail
+  filters by “In a project”, cards show the projects they belong to, and the
+  attachment syncs through iCloud as a `SkillLink` (tombstoned on removal).
+  Agents can do the same over MCP with `add_skill_to_project`.
+- **Links** — `tiny-todo://skills/<skill-id>` opens the browser on that skill.
+
+Refreshing the bundled snapshot after a scan:
+
+```sh
+npm run skills:sync     # node scripts/sync-skills.mjs [--from <SKILL-ROUTE dir>]
+```
+
+The skill catalog is *not* copied into the library — only the attachment is — so
+`todo.json` stays small even with hundreds of skills on disk.
+
 ## Layout
 
 ```
@@ -210,6 +245,10 @@ src/shared/              types, date helpers, normalization + merge (both sides)
 src/store/               Redux Toolkit slices and memoized selectors
 src/lib/sync.ts          load / debounce save / remote merge orchestration
 src/lib/markdown.ts      markdown-it setup (task lists, safe links) for memos
+src/shared/skills.ts     skill catalog types + normalization (page and backend)
+src/lib/skillCatalog.ts  live catalog, bundled snapshot fallback, SKILL.md loading
+src/data/skill-catalog.json  baked SKILL-ROUTE snapshot (npm run skills:sync)
+scripts/sync-skills.mjs  regenerate that snapshot
 backend/mcp.ts           MCP server: JSON-RPC, tools, streamable HTTP + SSE
 src/components/          sidebar, header, task list, kanban board, dock, detail pane, memo editor, palette…
 src/components/ui/       shadcn-style primitives on Radix
@@ -224,6 +263,7 @@ src/components/ui/       shadcn-style primitives on Radix
 | ⌘K | Command palette |
 | ⌘F | Search |
 | ⌘1…⌘7 | Inbox, Today, Upcoming, Anytime, Someday, Logbook, Board |
+| ⌘8 | Skill browser |
 | ⌘⇧R | Sync now |
 | ⌘⇧D | Toggle details |
 | ⌘, | Settings |

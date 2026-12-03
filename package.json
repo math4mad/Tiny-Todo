@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build --base=./",
     "lint": "oxlint",
     "preview": "vite preview",
-    "todo:init": "node scripts/todo-init.mjs"
+    "todo:init": "node scripts/todo-init.mjs",
+    "skills:sync": "node scripts/sync-skills.mjs",
+    "skills:refresh": "node scripts/sync-skills.mjs && npm run build"
   },
   "dependencies": {
     "@radix-ui/react-context-menu": "^2.4.1",

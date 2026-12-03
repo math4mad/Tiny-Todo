@@ -6,6 +6,7 @@ import {
   type Memo,
   type Priority,
   type Project,
+  type SkillLink,
   type Tag,
   type Task,
 } from './types'
@@ -114,6 +115,19 @@ export function normalizeMemo(raw: AnyRecord, index = 0): Memo {
   }
 }
 
+export function normalizeSkillLink(raw: AnyRecord, index = 0): SkillLink {
+  return {
+    id: str(raw.id),
+    skillId: str(raw.skillId),
+    projectId: str(raw.projectId),
+    note: str(raw.note),
+    order: num(raw.order, index),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
 export function normalizeProject(raw: AnyRecord, index = 0): Project {
   const id = str(raw.id)
   return {
@@ -159,7 +173,7 @@ export function normalizeTag(raw: AnyRecord, index = 0): Tag {
 /** Coerce anything that came off disk (or a stale file) into a valid library. */
 export function normalizeLibrary(raw: unknown): Library {
   if (!isRecord(raw)) {
-    return { version: LIBRARY_VERSION, tasks: [], memos: [], projects: [], areas: [], tags: [], updatedAt: new Date(0).toISOString() }
+    return { version: LIBRARY_VERSION, tasks: [], memos: [], projects: [], areas: [], tags: [], skillLinks: [], updatedAt: new Date(0).toISOString() }
   }
 
   const tasks = Array.isArray(raw.tasks)
@@ -190,6 +204,12 @@ export function normalizeLibrary(raw: unknown): Library {
         .map((tag, index) => normalizeTag(tag, index))
         .filter((tag) => tag.id.length > 0)
     : []
+  const skillLinks = Array.isArray(raw.skillLinks)
+    ? raw.skillLinks
+        .filter(isRecord)
+        .map((link, index) => normalizeSkillLink(link, index))
+        .filter((link) => link.id.length > 0 && link.skillId.length > 0)
+    : []
 
   return {
     version: LIBRARY_VERSION,
@@ -198,6 +218,7 @@ export function normalizeLibrary(raw: unknown): Library {
     projects: pruneTombstones(projects),
     areas: pruneTombstones(areas),
     tags: pruneTombstones(tags),
+    skillLinks: pruneTombstones(skillLinks),
     updatedAt: isoOrNow(raw.updatedAt),
   }
 }
@@ -255,6 +276,7 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
     projects: mergeList(a.projects, b.projects),
     areas: mergeList(a.areas, b.areas),
     tags: mergeList(a.tags, b.tags),
+    skillLinks: mergeList(a.skillLinks, b.skillLinks),
     updatedAt: new Date(Math.max(updatedA, updatedB)).toISOString(),
   })
 }

@@ -4,6 +4,7 @@ import { uiActions } from '@/store/uiSlice'
 import { Sidebar } from '@/components/Sidebar'
 import { Header } from '@/components/Header'
 import { TaskList } from '@/components/TaskList'
+import { SkillBrowser } from '@/components/SkillBrowser'
 import { Dock } from '@/components/Dock'
 import { TaskDetail } from '@/components/TaskDetail'
 import { MemoEditor } from '@/components/MemoEditor'
@@ -18,7 +19,7 @@ import { startSync, syncNow } from '@/lib/sync'
 import { call, isDesktop, on } from '@/lib/bridge'
 import { detectLang } from '@/i18n/translations'
 
-const VIEW_KEYS = ['inbox', 'today', 'upcoming', 'anytime', 'someday', 'logbook', 'kanban'] as const
+const VIEW_KEYS = ['inbox', 'today', 'upcoming', 'anytime', 'someday', 'logbook', 'kanban', 'skills'] as const
 
 export default function App() {
   const dispatch = useAppDispatch()
@@ -28,8 +29,10 @@ export default function App() {
   const systemLanguage = useAppSelector((state) => state.ui.systemLanguage)
   const [languageReady, setLanguageReady] = useState(false)
   const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
+  const selectedSkillId = useAppSelector((state) => state.ui.selectedSkillId)
   const detailOpen = useAppSelector((state) => state.ui.detailOpen)
   const memoId = useAppSelector((state) => state.ui.memoId)
+  const viewKind = useAppSelector((state) => state.ui.view.kind)
   const memos = useAppSelector(selectMemos)
   const tasks = useAppSelector(selectTasks)
   const projects = useAppSelector(selectProjects)
@@ -147,6 +150,11 @@ export default function App() {
       const url = (payload as { url?: string })?.url
       const link = url ? parseTodoUri(url) : null
       if (!url || !link) return
+      if (link.skillId) {
+        dispatch(uiActions.setView({ kind: 'skills' }))
+        dispatch(uiActions.selectSkill(link.skillId))
+        return
+      }
       const project = link.project
         ? (projects.find((item) => item.key === link.project || item.id === link.project) ?? null)
         : null
@@ -204,7 +212,7 @@ export default function App() {
           dispatch(uiActions.setDetailOpen(!detailOpen))
           break
         default: {
-          const match = /^view:(inbox|today|upcoming|anytime|someday|logbook|kanban)$/.exec(id)
+          const match = /^view:(inbox|today|upcoming|anytime|someday|logbook|kanban|skills)$/.exec(id)
           if (match) {
             dispatch(uiActions.setView({ kind: match[1] as (typeof VIEW_KEYS)[number] }))
           }
@@ -235,6 +243,10 @@ export default function App() {
             dispatch(uiActions.closeMemo())
             return
           }
+          if (viewKind === 'skills' && selectedSkillId) {
+            dispatch(uiActions.selectSkill(null))
+            return
+          }
           if (selectedId) dispatch(uiActions.selectTask(null))
         }
         return
@@ -262,7 +274,7 @@ export default function App() {
       } else if (key === 'n' && event.shiftKey) {
         event.preventDefault()
         setNewProjectOpen(true)
-      } else if (['1', '2', '3', '4', '5', '6', '7'].includes(key)) {
+      } else if (['1', '2', '3', '4', '5', '6', '7', '8'].includes(key)) {
         event.preventDefault()
         dispatch(uiActions.setView({ kind: VIEW_KEYS[Number(key) - 1] }))
       }
@@ -272,7 +284,7 @@ export default function App() {
     // before Radix's document listener tears them down.
     window.addEventListener('keydown', handler, true)
     return () => window.removeEventListener('keydown', handler, true)
-  }, [dispatch, selectedId, detailOpen, memoId])
+  }, [dispatch, selectedId, detailOpen, memoId, viewKind, selectedSkillId])
 
   return (
     <div className="relative flex h-full w-full overflow-hidden bg-bg text-fg">
@@ -282,6 +294,8 @@ export default function App() {
         <div className="flex min-h-0 flex-1">
           {memoId ? (
             <MemoEditor />
+          ) : viewKind === 'skills' ? (
+            <SkillBrowser />
           ) : (
             <>
               <TaskList />

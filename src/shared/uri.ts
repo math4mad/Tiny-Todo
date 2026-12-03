@@ -6,6 +6,7 @@
  *   tiny-todo://projects/<project-key>/tasks/<task-id>
  *   tiny-todo://memos/<memo-id>
  *   tiny-todo://projects/<project-key>/tasks/<task-id>/memos/<memo-id>
+ *   tiny-todo://skills/<skill-id>
  *
  * `<project-key>` is the project's stable `key` (a slug), falling back to its
  * internal id for libraries written before keys existed.
@@ -20,6 +21,8 @@ export interface TodoLink {
   taskId: string | null
   /** memo id, when the link opens a markdown memo */
   memoId: string | null
+  /** catalog skill id, when the link opens a skill in the Skill browser */
+  skillId: string | null
 }
 
 /** Lowercase ASCII slug; falls back to the id for non-Latin titles. */
@@ -69,16 +72,24 @@ export function parseTodoUri(input: string): TodoLink | null {
         project: parts[1],
         taskId: parts[3] ?? null,
         memoId: parts[4] === 'memos' && parts[5] ? parts[5] : null,
+        skillId: null,
       }
     }
-    return { project: parts[1], taskId: null, memoId: null }
+    return { project: parts[1], taskId: null, memoId: null, skillId: null }
   }
   if (parts[0] === 'tasks' && parts[1]) {
-    return { project: null, taskId: parts[1], memoId: parts[2] === 'memos' && parts[3] ? parts[3] : null }
+    return {
+      project: null,
+      taskId: parts[1],
+      memoId: parts[2] === 'memos' && parts[3] ? parts[3] : null,
+      skillId: null,
+    }
   }
   if (parts[0] === 'memos' && parts[1]) {
-    return { project: null, taskId: null, memoId: parts[1] }
+    return { project: null, taskId: null, memoId: parts[1], skillId: null }
   }
-  if (parts[0] === 'projects') return { project: null, taskId: null, memoId: null }
-  return { project: null, taskId: null, memoId: null }
+  if (parts[0] === 'skills' && parts[1]) {
+    return { project: null, taskId: null, memoId: null, skillId: parts[1] }
+  }
+  return { project: null, taskId: null, memoId: null, skillId: null }
 }

@@ -6,6 +6,7 @@ import {
   type Library,
   type Memo,
   type Project,
+  type SkillLink,
   type Tag,
   type Task,
 } from '@/shared/types'
@@ -39,12 +40,18 @@ export const memosAdapter = createEntityAdapter<Memo, string>({
     Number(b.pinned) - Number(a.pinned) || a.order - b.order || a.createdAt.localeCompare(b.createdAt),
 })
 
+export const skillLinksAdapter = createEntityAdapter<SkillLink, string>({
+  selectId: (link) => link.id,
+  sortComparer: (a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt),
+})
+
 export interface LibraryState {
   tasks: EntityState<Task, string>
   memos: EntityState<Memo, string>
   projects: EntityState<Project, string>
   areas: EntityState<Area, string>
   tags: EntityState<Tag, string>
+  skillLinks: EntityState<SkillLink, string>
   loaded: boolean
   updatedAt: string
 }
@@ -55,6 +62,7 @@ const initialState: LibraryState = {
   projects: projectsAdapter.getInitialState(),
   areas: areasAdapter.getInitialState(),
   tags: tagsAdapter.getInitialState(),
+  skillLinks: skillLinksAdapter.getInitialState(),
   loaded: false,
   updatedAt: new Date(0).toISOString(),
 }
@@ -66,6 +74,7 @@ function applyLibrary(state: LibraryState, raw: Library) {
   state.projects = projectsAdapter.setAll(state.projects, library.projects)
   state.areas = areasAdapter.setAll(state.areas, library.areas)
   state.tags = tagsAdapter.setAll(state.tags, library.tags)
+  state.skillLinks = skillLinksAdapter.setAll(state.skillLinks, library.skillLinks)
   state.updatedAt = library.updatedAt
   state.loaded = true
 }
@@ -255,6 +264,15 @@ const librarySlice = createSlice({
         id: action.payload,
         changes: { deletedAt: stamp, updatedAt: stamp },
       })
+      // Skill links only exist inside a project; tombstone them with it.
+      for (const link of Object.values(state.skillLinks.entities)) {
+        if (link && link.projectId === action.payload && !link.deletedAt) {
+          skillLinksAdapter.updateOne(state.skillLinks, {
+            id: link.id,
+            changes: { deletedAt: stamp, updatedAt: stamp },
+          })
+        }
+      }
       for (const task of Object.values(state.tasks.entities)) {
         if (task && task.projectId === action.payload && !task.deletedAt) {
           tasksAdapter.updateOne(state.tasks, {
@@ -319,6 +337,56 @@ const librarySlice = createSlice({
           })
         }
       }
+      touch(state)
+    },
+
+    /** Attach a catalog skill to a project (idempotent per project+skill). */
+    skillLinked(state, action: PayloadAction<{ id: string; skillId: string; projectId: string; note?: string }>) {
+      const { id, skillId, projectId, note } = action.payload
+      const stamp = nowIso()
+      const existing = Object.values(state.skillLinks.entities).find(
+        (link) => link && link.skillId === skillId && link.projectId === projectId,
+      )
+      if (existing) {
+        if (note !== undefined) {
+          skillLinksAdapter.updateOne(state.skillLinks, {
+            id: existing.id,
+            changes: { deletedAt: null, note, updatedAt: stamp },
+          })
+        } else if (existing.deletedAt) {
+          skillLinksAdapter.updateOne(state.skillLinks, {
+            id: existing.id,
+            changes: { deletedAt: null, updatedAt: stamp },
+          })
+        }
+        touch(state)
+        return
+      }
+      skillLinksAdapter.addOne(state.skillLinks, {
+        id,
+        skillId,
+        projectId,
+        note: note ?? '',
+        order: Date.now(),
+        createdAt: stamp,
+        updatedAt: stamp,
+        deletedAt: null,
+      })
+      touch(state)
+    },
+    skillLinkUpdated(state, action: PayloadAction<{ id: string; patch: Partial<SkillLink> }>) {
+      skillLinksAdapter.updateOne(state.skillLinks, {
+        id: action.payload.id,
+        changes: { ...action.payload.patch, updatedAt: nowIso() },
+      })
+      touch(state)
+    },
+    skillUnlinked(state, action: PayloadAction<string>) {
+      const stamp = nowIso()
+      skillLinksAdapter.updateOne(state.skillLinks, {
+        id: action.payload,
+        changes: { deletedAt: stamp, updatedAt: stamp },
+      })
       touch(state)
     },
   },

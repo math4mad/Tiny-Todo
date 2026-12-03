@@ -9,6 +9,7 @@ export type ViewKind =
   | 'someday'
   | 'logbook'
   | 'kanban'
+  | 'skills'
   | 'project'
   | 'area'
   | 'tag'
@@ -31,6 +32,8 @@ export type LanguageMode = 'system' | Lang
 export interface UiState {
   view: View
   selectedTaskId: string | null
+  /** skill open in the Skill browser's detail column */
+  selectedSkillId: string | null
   /** memo open in the markdown editor; null shows the list/detail layout */
   memoId: string | null
   searchQuery: string
@@ -47,6 +50,7 @@ export interface UiState {
 const initialState: UiState = {
   view: { kind: 'today' },
   selectedTaskId: null,
+  selectedSkillId: null,
   memoId: null,
   searchQuery: '',
   paletteOpen: false,
@@ -66,6 +70,12 @@ const uiSlice = createSlice({
     setView(state, action: PayloadAction<View>) {
       state.view = action.payload
       state.searchQuery = ''
+      state.selectedTaskId = null
+      state.selectedSkillId = null
+      state.memoId = null
+    },
+    selectSkill(state, action: PayloadAction<string | null>) {
+      state.selectedSkillId = action.payload
       state.selectedTaskId = null
       state.memoId = null
     },

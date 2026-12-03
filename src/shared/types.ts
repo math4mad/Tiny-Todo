@@ -6,7 +6,7 @@
  * entity, by `updatedAt`).
  */
 
-export const LIBRARY_VERSION = 2
+export const LIBRARY_VERSION = 3
 
 export type Id = string
 
@@ -124,6 +124,26 @@ export interface Tag {
   deletedAt: string | null
 }
 
+/**
+ * A skill from the SKILL-ROUTE catalog attached to a project.
+ *
+ * The skill itself lives outside the library (it is a file on disk, see
+ * `shared/skills.ts`); only the link is persisted, so attaching a skill costs
+ * a few bytes and syncs through iCloud like everything else.
+ */
+export interface SkillLink {
+  id: Id
+  /** catalog id, e.g. `sk_repo-frontend-tinyjs` */
+  skillId: string
+  projectId: Id
+  /** what this project uses the skill for */
+  note: string
+  order: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 export interface Library {
   version: number
   tasks: Task[]
@@ -131,6 +151,7 @@ export interface Library {
   projects: Project[]
   areas: Area[]
   tags: Tag[]
+  skillLinks: SkillLink[]
   updatedAt: string
 }
 
@@ -168,6 +189,7 @@ export function emptyLibrary(): Library {
     projects: [],
     areas: [],
     tags: [],
+    skillLinks: [],
     updatedAt: new Date().toISOString(),
   }
 }
