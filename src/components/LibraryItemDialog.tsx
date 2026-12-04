@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Check } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { store } from '@/store'
 import { libraryActions } from '@/store/librarySlice'
 import { selectAreas, selectProjectById, selectAreaById, selectTagById } from '@/store/selectors'
 import { makeArea, makeProject, makeTag } from '@/lib/tasks'
@@ -8,7 +10,6 @@ import { projectUri, slugify } from '@/shared/uri'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
 import { Input } from './ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { cn } from '@/lib/utils'
 import { useT, type MessageKey } from '@/i18n'
 
@@ -46,13 +47,28 @@ export function LibraryItemDialog({
   const [color, setColor] = useState<string>(PROJECT_COLORS[0])
   const [areaId, setAreaId] = useState<string>('none')
 
+  // Seed the form when the dialog opens (or switches to another item). The
+  // entity is read from the store here rather than taken from props/render
+  // scope: a store update mid-edit — a sync merge, or the `updatedAt` touched
+  // by any edit — must not re-seed the fields the user is still filling in.
   useEffect(() => {
     if (!open) return
-    setTitle(existing?.title ?? '')
-    setKey(kind === 'project' ? (project?.key ?? '') : '')
-    setColor(existing?.color ?? PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)])
-    setAreaId(kind === 'project' ? (project?.areaId ?? defaultAreaId ?? 'none') : 'none')
-  }, [open, existing, defaultAreaId, kind, project])
+    const state = store.getState()
+    const pick = () => PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)]
+    if (kind === 'project') {
+      const project = selectProjectById(state, editingId)
+      setTitle(project?.title ?? '')
+      setKey(project?.key ?? '')
+      setColor(project?.color ?? pick())
+      setAreaId(project?.areaId ?? defaultAreaId ?? 'none')
+    } else {
+      const item = kind === 'area' ? selectAreaById(state, editingId) : selectTagById(state, editingId)
+      setTitle(item?.title ?? '')
+      setKey('')
+      setColor(item?.color ?? pick())
+      setAreaId('none')
+    }
+  }, [open, editingId, kind, defaultAreaId])
 
   const save = () => {
     const name = title.trim()
@@ -109,19 +125,32 @@ export function LibraryItemDialog({
           {kind === 'project' && areas.length > 0 ? (
             <div className="space-y-1.5">
               <div className="text-[11px] font-medium uppercase tracking-wide text-muted">{t('dialog.area')}</div>
-              <Select value={areaId} onValueChange={setAreaId}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">{t('dialog.noArea')}</SelectItem>
-                  {areas.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {/* Inline list instead of a portalled Select: a popper inside the
+                  modal dialog swallows its own clicks, so the choice never landed. */}
+              <div className="max-h-[132px] space-y-px overflow-y-auto rounded-lg border border-line bg-panel p-1">
+                {[{ id: 'none', title: t('dialog.noArea'), color: '#8e8e93' }, ...areas].map((item) => {
+                  const selected = areaId === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setAreaId(item.id)}
+                      aria-pressed={selected}
+                      className={cn(
+                        'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[12.5px] transition-colors',
+                        selected ? 'bg-accent-soft font-medium text-accent' : 'text-soft hover:bg-hover',
+                      )}
+                    >
+                      <span
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                      {selected ? <Check className="size-3.5 shrink-0" /> : null}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           ) : null}
 
