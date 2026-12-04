@@ -56,3 +56,16 @@ export function openExternal(url: string) {
   if (isDesktop) void tiny.app.shell.open(url)
   else window.open(url, '_blank', 'noopener')
 }
+
+/**
+ * Open a URL inside the app: a real tinyjs window on the desktop, a tab in a
+ * plain browser. Re-opening the same id focuses the window that is already
+ * there instead of stacking duplicates.
+ */
+export function openInWindow(id: string, url: string, title?: string) {
+  if (isDesktop) {
+    void tiny.win.open(id, { page: url, title, size: '1120x820' }).catch(() => openExternal(url))
+    return
+  }
+  window.open(url, '_blank', 'noopener')
+}

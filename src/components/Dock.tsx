@@ -14,7 +14,7 @@ interface DockItem {
   onClick: () => void
 }
 
-/** Floating app dock. Stage 2 wires the board; Stage 5 adds the Skill browser. */
+/** Floating app dock. Stage 2 wires the board, Stage 5 skills, Stage 6 links. */
 export function Dock() {
   const dispatch = useAppDispatch()
   const { t } = useT()
@@ -42,8 +42,8 @@ export function Dock() {
       id: 'links',
       label: t('dock.url'),
       icon: Link2,
-      reserved: true,
-      onClick: reserved('url'),
+      active: view.kind === 'links',
+      onClick: () => dispatch(uiActions.setView({ kind: 'links' })),
     },
     {
       id: 'folders',

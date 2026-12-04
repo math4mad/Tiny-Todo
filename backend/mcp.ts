@@ -12,7 +12,17 @@
  * merged item-by-item with what is on disk, and is pushed back to the page
  * as `sync:remote` so the window updates live.
  */
-import { createId, type Library, type Memo, type Priority, type Project, type SkillLink, type Task } from '../src/shared/types'
+import {
+  createId,
+  type Library,
+  type LinkCategory,
+  type Memo,
+  type Priority,
+  type Project,
+  type SkillLink,
+  type Task,
+  type WebLink,
+} from '../src/shared/types'
 import { memoUri, parseTodoUri, projectRef, projectUri, slugify, taskUri } from '../src/shared/uri'
 import { skillUri, type SkillCatalog, type SkillEntry } from '../src/shared/skills'
 
@@ -408,6 +418,47 @@ const TOOLS = [
       required: ['skill', 'project'],
     },
   },
+  {
+    name: 'list_links',
+    title: 'List saved web links',
+    description:
+      'The dock’s link shelf (Stage 6): dev web links grouped by category. Filter by category or a text query; `url` is what opens in an app window.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        category: { type: 'string', description: 'Category title or id' },
+        query: { type: 'string', description: 'Substring of title, URL, notes or host' },
+        limit: { type: 'number', description: 'Default 50, max 200' },
+      },
+    },
+  },
+  {
+    name: 'add_link',
+    title: 'Save a web link',
+    description:
+      'Add a link to the shelf. `url` is normalized to https:// when the scheme is missing; a missing title is derived from the URL. `category` takes a title or id (created when unknown).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string' },
+        title: { type: 'string' },
+        category: { type: 'string', description: 'Category title or id; omitted = uncategorized' },
+        notes: { type: 'string' },
+        pinned: { type: 'boolean' },
+      },
+      required: ['url'],
+    },
+  },
+  {
+    name: 'delete_link',
+    title: 'Delete a saved link',
+    description: 'Soft-delete a shelf link by id, URL or title.',
+    inputSchema: {
+      type: 'object',
+      properties: { link: { type: 'string', description: 'Link id, URL or title' } },
+      required: ['link'],
+    },
+  },
 ]
 
 function findProject(library: Library, ref: string) {
@@ -425,6 +476,68 @@ function findProject(library: Library, ref: string) {
       (project) => !project.deletedAt && project.title.toLowerCase().startsWith(needle),
     )
   )
+}
+
+function findLink(library: Library, ref: string) {
+  const raw = ref.trim()
+  const needle = raw.toLowerCase()
+  const bare = (url: string) => url.toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '')
+  const live = library.links.filter((link) => !link.deletedAt)
+  const withoutScheme = bare(needle)
+  return (
+    live.find((link) => link.id === raw) ??
+    live.find((link) => link.url.toLowerCase() === needle) ??
+    live.find((link) => bare(link.url) === withoutScheme) ??
+    live.find((link) => link.title.toLowerCase() === needle) ??
+    live.find((link) => link.title.toLowerCase().includes(needle))
+  )
+}
+
+function findLinkCategory(library: Library, ref: string) {
+  const needle = ref.trim().toLowerCase()
+  if (!needle) return undefined
+  return (
+    library.linkCategories.find((category) => category.id === ref && !category.deletedAt) ??
+    library.linkCategories.find(
+      (category) => !category.deletedAt && category.title.toLowerCase() === needle,
+    )
+  )
+}
+
+/** `example.com/x` → `https://example.com/x`; anything not http(s) → ''. */
+function normalizeLinkUrl(input: string): string {
+  const text = input.trim()
+  if (!text) return ''
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`
+  try {
+    const url = new URL(withScheme)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : ''
+  } catch {
+    return ''
+  }
+}
+
+function presentLink(library: Library, link: WebLink) {
+  const category = link.categoryId
+    ? library.linkCategories.find((item) => item.id === link.categoryId && !item.deletedAt)
+    : undefined
+  let host = link.url
+  try {
+    host = new URL(link.url).host.replace(/^www\./, '')
+  } catch {
+    // keep the raw url
+  }
+  return {
+    id: link.id,
+    title: link.title,
+    url: link.url,
+    host,
+    notes: link.notes,
+    pinned: link.pinned,
+    category: category ? { id: category.id, title: category.title } : null,
+    createdAt: link.createdAt,
+    updatedAt: link.updatedAt,
+  }
 }
 
 function presentProject(library: Library, project: Project) {
@@ -1198,6 +1311,122 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         return text({ ok: true, removed, skill: presentSkill(next, skill) })
       }
 
+      case 'list_links': {
+        const category = typeof args.category === 'string' ? args.category.trim() : ''
+        const query = typeof args.query === 'string' ? args.query.trim().toLowerCase() : ''
+        const limit = Math.min(Math.max(Number(args.limit) || 50, 1), 200)
+        let categoryId: string | null = null
+        if (category) {
+          const match = findLinkCategory(library, category)
+          if (!match) throw new RpcToolError(`No link category matching “${category}”`)
+          categoryId = match.id
+        }
+        const links = library.links
+          .filter((link) => !link.deletedAt)
+          .filter((link) => (categoryId ? link.categoryId === categoryId : true))
+          .filter((link) =>
+            query
+              ? [link.title, link.url, link.notes].join(' ').toLowerCase().includes(query)
+              : true,
+          )
+          .slice(0, limit)
+          .map((link) => presentLink(library, link))
+        return text({
+          count: links.length,
+          total: library.links.filter((link) => !link.deletedAt).length,
+          categories: library.linkCategories
+            .filter((item) => !item.deletedAt)
+            .map((item) => ({
+              id: item.id,
+              title: item.title,
+              count: library.links.filter((link) => !link.deletedAt && link.categoryId === item.id)
+                .length,
+            })),
+          links,
+        })
+      }
+
+      case 'add_link': {
+        const url = normalizeLinkUrl(String(args.url ?? ''))
+        if (!url) throw new RpcToolError('`url` must be an http(s) URL')
+        const title = typeof args.title === 'string' ? args.title.trim() : ''
+        const notes = typeof args.notes === 'string' ? args.notes : ''
+        const pinned = Boolean(args.pinned)
+        const categoryRef = typeof args.category === 'string' ? args.category.trim() : ''
+
+        let created = false
+        let linkId = ''
+        const next = await store.write((lib) => {
+          let categoryId: string | null = null
+          if (categoryRef) {
+            const existing = findLinkCategory(lib, categoryRef)
+            if (existing) {
+              categoryId = existing.id
+            } else {
+              categoryId = createId('linkcat')
+              const category: LinkCategory = {
+                id: categoryId,
+                title: categoryRef,
+                color: '#6d5efc',
+                order: Date.now(),
+                createdAt: stamp,
+                updatedAt: stamp,
+                deletedAt: null,
+              }
+              lib.linkCategories = [...lib.linkCategories, category]
+            }
+          }
+
+          const sameUrl = lib.links.find(
+            (link) => !link.deletedAt && link.url.toLowerCase() === url.toLowerCase(),
+          )
+          if (sameUrl) {
+            linkId = sameUrl.id
+            return lib
+          }
+
+          const link: WebLink = {
+            id: createId('link'),
+            categoryId,
+            title: title || url.replace(/^https?:\/\//, '').replace(/\/$/, ''),
+            url,
+            notes,
+            pinned,
+            order: Date.now(),
+            createdAt: stamp,
+            updatedAt: stamp,
+            deletedAt: null,
+          }
+          linkId = link.id
+          created = true
+          lib.links = [...lib.links, link]
+          return lib
+        })
+        const saved = next.links.find((link) => link.id === linkId)
+        options.onActivity?.({ tool: name, at: stamp })
+        return text({
+          ok: true,
+          created,
+          link: saved ? presentLink(next, saved) : null,
+        })
+      }
+
+      case 'delete_link': {
+        const ref = String(args.link ?? '')
+        const target = findLink(library, ref)
+        if (!target) throw new RpcToolError(`No link matching “${ref}”`)
+        const next = await store.write((lib) => {
+          lib.links = lib.links.map((link) =>
+            link.id === target.id && !link.deletedAt
+              ? { ...link, deletedAt: stamp, updatedAt: stamp }
+              : link,
+          )
+          return lib
+        })
+        options.onActivity?.({ tool: name, at: stamp })
+        return text({ ok: true, deleted: true, link: presentLink(next, target) })
+      }
+
       default:
         throw new RpcToolError(`Unknown tool: ${name}`)
     }
@@ -1219,7 +1448,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           capabilities: { tools: { listChanged: false }, resources: { subscribe: false } },
           serverInfo: { name: 'todo', title: 'Todo', version },
           instructions:
-            'Todo is a local task manager with a kanban board, markdown memos and a Skill browser. Read with list_tasks/board/get_task/list_memos/list_skills, write with create_task/update_task/complete_task/move_task/delete_task, create_memo/update_memo/delete_memo and add_skill_to_project/remove_skill_from_project. Dates are local YYYY-MM-DD keys; `when` accepts today, tomorrow, someday or a date. Memos are markdown and addressable as tiny-todo://memos/<id>; skills are addressed as tiny-todo://skills/<skill-id>.',
+            'Todo is a local task manager with a kanban board, markdown memos, a Skill browser and a link shelf. Read with list_tasks/board/get_task/list_memos/list_skills/list_links, write with create_task/update_task/complete_task/move_task/delete_task, create_memo/update_memo/delete_memo, add_skill_to_project/remove_skill_from_project and add_link/delete_link. Dates are local YYYY-MM-DD keys; `when` accepts today, tomorrow, someday or a date. Memos are markdown and addressable as tiny-todo://memos/<id>; skills as tiny-todo://skills/<skill-id>; shelf links open in an app window by URL.',
         })
       }
       case 'notifications/initialized':

@@ -5,6 +5,7 @@ import { Sidebar } from '@/components/Sidebar'
 import { Header } from '@/components/Header'
 import { TaskList } from '@/components/TaskList'
 import { SkillBrowser } from '@/components/SkillBrowser'
+import { LinkBoard } from '@/components/LinkBoard'
 import { Dock } from '@/components/Dock'
 import { TaskDetail } from '@/components/TaskDetail'
 import { MemoEditor } from '@/components/MemoEditor'
@@ -19,7 +20,17 @@ import { startSync, syncNow } from '@/lib/sync'
 import { call, isDesktop, on } from '@/lib/bridge'
 import { detectLang } from '@/i18n/translations'
 
-const VIEW_KEYS = ['inbox', 'today', 'upcoming', 'anytime', 'someday', 'logbook', 'kanban', 'skills'] as const
+const VIEW_KEYS = [
+  'inbox',
+  'today',
+  'upcoming',
+  'anytime',
+  'someday',
+  'logbook',
+  'kanban',
+  'skills',
+  'links',
+] as const
 
 export default function App() {
   const dispatch = useAppDispatch()
@@ -212,7 +223,7 @@ export default function App() {
           dispatch(uiActions.setDetailOpen(!detailOpen))
           break
         default: {
-          const match = /^view:(inbox|today|upcoming|anytime|someday|logbook|kanban|skills)$/.exec(id)
+          const match = /^view:(inbox|today|upcoming|anytime|someday|logbook|kanban|skills|links)$/.exec(id)
           if (match) {
             dispatch(uiActions.setView({ kind: match[1] as (typeof VIEW_KEYS)[number] }))
           }
@@ -274,7 +285,7 @@ export default function App() {
       } else if (key === 'n' && event.shiftKey) {
         event.preventDefault()
         setNewProjectOpen(true)
-      } else if (['1', '2', '3', '4', '5', '6', '7', '8'].includes(key)) {
+      } else if (['1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(key)) {
         event.preventDefault()
         dispatch(uiActions.setView({ kind: VIEW_KEYS[Number(key) - 1] }))
       }
@@ -296,6 +307,8 @@ export default function App() {
             <MemoEditor />
           ) : viewKind === 'skills' ? (
             <SkillBrowser />
+          ) : viewKind === 'links' ? (
+            <LinkBoard />
           ) : (
             <>
               <TaskList />

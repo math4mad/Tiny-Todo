@@ -4,14 +4,22 @@ import {
   type Area,
   type KanbanStage,
   type Library,
+  type LinkCategory,
   type Memo,
   type Project,
   type SkillLink,
   type Tag,
   type Task,
+  type WebLink,
 } from '@/shared/types'
 import { addDays, addMonths, addYears, dayKey } from '@/shared/dates'
-import { byMemoOrder, byOrderThenCreated, byOrderThenTitle, normalizeLibrary } from '@/shared/library'
+import {
+  byLinkOrder,
+  byMemoOrder,
+  byOrderThenCreated,
+  byOrderThenTitle,
+  normalizeLibrary,
+} from '@/shared/library'
 import { nowIso } from '@/lib/utils'
 
 export const tasksAdapter = createEntityAdapter<Task, string>({
@@ -44,6 +52,16 @@ export const skillLinksAdapter = createEntityAdapter<SkillLink, string>({
   sortComparer: byOrderThenCreated,
 })
 
+export const linkCategoriesAdapter = createEntityAdapter<LinkCategory, string>({
+  selectId: (category) => category.id,
+  sortComparer: byOrderThenTitle,
+})
+
+export const linksAdapter = createEntityAdapter<WebLink, string>({
+  selectId: (link) => link.id,
+  sortComparer: byLinkOrder,
+})
+
 export interface LibraryState {
   tasks: EntityState<Task, string>
   memos: EntityState<Memo, string>
@@ -51,6 +69,9 @@ export interface LibraryState {
   areas: EntityState<Area, string>
   tags: EntityState<Tag, string>
   skillLinks: EntityState<SkillLink, string>
+  linkCategories: EntityState<LinkCategory, string>
+  links: EntityState<WebLink, string>
+  linksSeededAt: string | null
   loaded: boolean
   updatedAt: string
 }
@@ -62,6 +83,9 @@ const initialState: LibraryState = {
   areas: areasAdapter.getInitialState(),
   tags: tagsAdapter.getInitialState(),
   skillLinks: skillLinksAdapter.getInitialState(),
+  linkCategories: linkCategoriesAdapter.getInitialState(),
+  links: linksAdapter.getInitialState(),
+  linksSeededAt: null,
   loaded: false,
   updatedAt: new Date(0).toISOString(),
 }
@@ -74,6 +98,9 @@ function applyLibrary(state: LibraryState, raw: Library) {
   state.areas = areasAdapter.setAll(state.areas, library.areas)
   state.tags = tagsAdapter.setAll(state.tags, library.tags)
   state.skillLinks = skillLinksAdapter.setAll(state.skillLinks, library.skillLinks)
+  state.linkCategories = linkCategoriesAdapter.setAll(state.linkCategories, library.linkCategories)
+  state.links = linksAdapter.setAll(state.links, library.links)
+  state.linksSeededAt = library.linksSeededAt
   state.updatedAt = library.updatedAt
   state.loaded = true
 }
@@ -386,6 +413,78 @@ const librarySlice = createSlice({
         id: action.payload,
         changes: { deletedAt: stamp, updatedAt: stamp },
       })
+      touch(state)
+    },
+
+    /** Stage 6: the starter catalog, laid down once per library. */
+    linksSeeded(
+      state,
+      action: PayloadAction<{ categories: LinkCategory[]; links: WebLink[] }>,
+    ) {
+      if (state.linksSeededAt) return
+      linkCategoriesAdapter.upsertMany(state.linkCategories, action.payload.categories)
+      linksAdapter.upsertMany(state.links, action.payload.links)
+      state.linksSeededAt = nowIso()
+      touch(state)
+    },
+
+    linkCreated(state, action: PayloadAction<WebLink>) {
+      linksAdapter.addOne(state.links, action.payload)
+      touch(state)
+    },
+    linkUpdated(state, action: PayloadAction<{ id: string; patch: Partial<WebLink> }>) {
+      linksAdapter.updateOne(state.links, {
+        id: action.payload.id,
+        changes: { ...action.payload.patch, updatedAt: nowIso() },
+      })
+      touch(state)
+    },
+    linkDeleted(state, action: PayloadAction<string>) {
+      const stamp = nowIso()
+      linksAdapter.updateOne(state.links, {
+        id: action.payload,
+        changes: { deletedAt: stamp, updatedAt: stamp },
+      })
+      touch(state)
+    },
+    linkRestored(state, action: PayloadAction<string>) {
+      linksAdapter.updateOne(state.links, {
+        id: action.payload,
+        changes: { deletedAt: null, updatedAt: nowIso() },
+      })
+      touch(state)
+    },
+
+    linkCategoryCreated(state, action: PayloadAction<LinkCategory>) {
+      linkCategoriesAdapter.addOne(state.linkCategories, action.payload)
+      touch(state)
+    },
+    linkCategoryUpdated(
+      state,
+      action: PayloadAction<{ id: string; patch: Partial<LinkCategory> }>,
+    ) {
+      linkCategoriesAdapter.updateOne(state.linkCategories, {
+        id: action.payload.id,
+        changes: { ...action.payload.patch, updatedAt: nowIso() },
+      })
+      touch(state)
+    },
+    /** Deleting a category keeps its links: they fall back to 未分类. */
+    linkCategoryDeleted(state, action: PayloadAction<string>) {
+      const stamp = nowIso()
+      const id = action.payload
+      linkCategoriesAdapter.updateOne(state.linkCategories, {
+        id,
+        changes: { deletedAt: stamp, updatedAt: stamp },
+      })
+      for (const link of Object.values(state.links.entities)) {
+        if (link && link.categoryId === id && !link.deletedAt) {
+          linksAdapter.updateOne(state.links, {
+            id: link.id,
+            changes: { categoryId: null, updatedAt: stamp },
+          })
+        }
+      }
       touch(state)
     },
   },

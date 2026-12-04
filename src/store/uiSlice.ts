@@ -10,6 +10,7 @@ export type ViewKind =
   | 'logbook'
   | 'kanban'
   | 'skills'
+  | 'links'
   | 'project'
   | 'area'
   | 'tag'

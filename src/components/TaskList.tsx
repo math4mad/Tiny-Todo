@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { BookOpen, CalendarDays, Columns3, Inbox, Layers, Search, Sun, Archive } from 'lucide-react'
+import { BookOpen, CalendarDays, Columns3, Inbox, Layers, Link2, Search, Sun, Archive } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppSelector } from '@/store/hooks'
 import { selectProjects, selectSearchQuery, selectView, selectViewGroups } from '@/store/selectors'
@@ -22,6 +22,7 @@ const EMPTY_KEYS: Record<ViewKind, { icon: typeof Inbox; title: MessageKey; body
   area: { icon: Layers, title: 'empty.area.title', body: 'empty.area.body' },
   tag: { icon: Layers, title: 'empty.tag.title', body: 'empty.tag.body' },
   skills: { icon: Layers, title: 'empty.search.title', body: 'empty.search.body' },
+  links: { icon: Link2, title: 'links.empty.title', body: 'links.empty.body' },
 }
 
 export function TaskList() {

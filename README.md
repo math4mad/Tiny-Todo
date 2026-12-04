@@ -11,12 +11,15 @@ every state change with Motion.
 - **Kanban board** — Inbox / To do / Doing / Done columns, drag and drop cards,
   per-column quick add, springs and layout animation; the list and the board are
   two views of the same tasks (`stage` is stored with the task and synced)
-- **Dock** — a floating dock for the integrated mini-OS: the board and the
-  Skill browser are live, the link / folder / book shortcuts are reserved for
-  stage 3
+- **Dock** — a floating dock for the integrated mini-OS: the board, the Skill
+  browser and the link shelf are live; the folder / book shortcuts are reserved
+  for later
 - **Skill browser** — reads the [SKILL-ROUTE](../SKILL-ROUTE) catalog (every
   skill on this machine, classified), with category rail, search, SKILL.md
   preview and per-project attachments (see below)
+- **Link shelf** — dev pages grouped by category (TS/JS, React, Prompt
+  Engineering, Agent, LLM, plus your own), opened in an app window or the
+  browser, editable and synced (see below)
 - **MCP server** — a localhost Model Context Protocol endpoint so an agent can
   read and write your to-dos and projects (see below)
 - **Project links** — every project has a stable key, so a code project and its
@@ -259,6 +262,28 @@ npm run skills:sync     # node scripts/sync-skills.mjs [--from <SKILL-ROUTE dir>
 The skill catalog is *not* copied into the library — only the attachment is — so
 `todo.json` stays small even with hundreds of skills on disk.
 
+## Links (Stage 6)
+
+The dock's third item (⌘9, or View → Links) is a shelf of the dev pages you keep
+coming back to:
+
+- **Categories** — the starter set is TS/JS, React, Prompt Engineering, Agent and
+  LLM (30 seeded links). Categories are ordinary library rows: add, rename or
+  delete them from the rail; deleting one keeps its links and files them under
+  “Uncategorized”.
+- **Cards** — favicon (the host's letter when the fetch fails), name, host,
+  category chip and an optional note. Pin one to float it to the top of its
+  category. Search uses the header field, like everywhere else.
+- **Open** — a click opens the page in **its own app window** (`tiny.win.open`,
+  1120×820, re-clicking focuses that window); the ↗ button or a middle click
+  hands it to the default browser instead.
+- **Add / edit** — title, URL, category and note in one dialog; a bare
+  `example.com/docs` is normalized to `https://…`, and an empty title is derived
+  from the path. Everything lives in the library, so the shelf syncs through
+  iCloud like tasks do (`LIBRARY_VERSION = 4`).
+- **Agents** — `list_links`, `add_link` and `delete_link` over MCP; `add_link`
+  creates the category when the name is new.
+
 ## Layout
 
 ```
@@ -286,6 +311,7 @@ src/components/ui/       shadcn-style primitives on Radix
 | ⌘F | Search |
 | ⌘1…⌘7 | Inbox, Today, Upcoming, Anytime, Someday, Logbook, Board |
 | ⌘8 | Skill browser |
+| ⌘9 | Link shelf |
 | ⌘⇧R | Sync now |
 | ⌘⇧D | Toggle details |
 | ⌘, | Settings |

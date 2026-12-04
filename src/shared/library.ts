@@ -3,12 +3,14 @@ import {
   type Area,
   type Library,
   type KanbanStage,
+  type LinkCategory,
   type Memo,
   type Priority,
   type Project,
   type SkillLink,
   type Tag,
   type Task,
+  type WebLink,
 } from './types'
 import { slugify } from './uri'
 
@@ -32,6 +34,10 @@ export const byOrderThenTitle = <T extends { order: number; title: string }>(a: 
 
 export const byMemoOrder = (a: Memo, b: Memo) =>
   Number(b.pinned) - Number(a.pinned) || a.order - b.order || a.createdAt.localeCompare(b.createdAt)
+
+/** Pinned links float to the top of their category, like memos do. */
+export const byLinkOrder = (a: WebLink, b: WebLink) =>
+  Number(b.pinned) - Number(a.pinned) || a.order - b.order || a.title.localeCompare(b.title)
 
 type AnyRecord = Record<string, unknown>
 
@@ -147,6 +153,33 @@ export function normalizeSkillLink(raw: AnyRecord, index = 0): SkillLink {
   }
 }
 
+export function normalizeLinkCategory(raw: AnyRecord, index = 0): LinkCategory {
+  return {
+    id: str(raw.id),
+    title: str(raw.title, 'Category'),
+    color: str(raw.color, '#6d5efc'),
+    order: num(raw.order, index),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
+export function normalizeWebLink(raw: AnyRecord, index = 0): WebLink {
+  return {
+    id: str(raw.id),
+    categoryId: nullableStr(raw.categoryId),
+    title: str(raw.title, 'Untitled link'),
+    url: str(raw.url),
+    notes: str(raw.notes),
+    pinned: boolean(raw.pinned),
+    order: num(raw.order, index),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
 export function normalizeProject(raw: AnyRecord, index = 0): Project {
   const id = str(raw.id)
   return {
@@ -192,7 +225,19 @@ export function normalizeTag(raw: AnyRecord, index = 0): Tag {
 /** Coerce anything that came off disk (or a stale file) into a valid library. */
 export function normalizeLibrary(raw: unknown): Library {
   if (!isRecord(raw)) {
-    return { version: LIBRARY_VERSION, tasks: [], memos: [], projects: [], areas: [], tags: [], skillLinks: [], updatedAt: new Date(0).toISOString() }
+    return {
+      version: LIBRARY_VERSION,
+      tasks: [],
+      memos: [],
+      projects: [],
+      areas: [],
+      tags: [],
+      skillLinks: [],
+      linkCategories: [],
+      links: [],
+      linksSeededAt: null,
+      updatedAt: new Date(0).toISOString(),
+    }
   }
 
   const tasks = Array.isArray(raw.tasks)
@@ -229,6 +274,18 @@ export function normalizeLibrary(raw: unknown): Library {
         .map((link, index) => normalizeSkillLink(link, index))
         .filter((link) => link.id.length > 0 && link.skillId.length > 0)
     : []
+  const linkCategories = Array.isArray(raw.linkCategories)
+    ? raw.linkCategories
+        .filter(isRecord)
+        .map((category, index) => normalizeLinkCategory(category, index))
+        .filter((category) => category.id.length > 0)
+    : []
+  const links = Array.isArray(raw.links)
+    ? raw.links
+        .filter(isRecord)
+        .map((link, index) => normalizeWebLink(link, index))
+        .filter((link) => link.id.length > 0 && link.url.length > 0)
+    : []
 
   return {
     version: LIBRARY_VERSION,
@@ -238,6 +295,9 @@ export function normalizeLibrary(raw: unknown): Library {
     areas: pruneTombstones(areas).sort(byOrderThenCreated),
     tags: pruneTombstones(tags).sort(byOrderThenTitle),
     skillLinks: pruneTombstones(skillLinks).sort(byOrderThenCreated),
+    linkCategories: pruneTombstones(linkCategories).sort(byOrderThenTitle),
+    links: pruneTombstones(links).sort(byLinkOrder),
+    linksSeededAt: nullableStr(raw.linksSeededAt),
     updatedAt: isoOrNow(raw.updatedAt),
   }
 }
@@ -296,6 +356,11 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
     areas: mergeList(a.areas, b.areas),
     tags: mergeList(a.tags, b.tags),
     skillLinks: mergeList(a.skillLinks, b.skillLinks),
+    linkCategories: mergeList(a.linkCategories, b.linkCategories),
+    links: mergeList(a.links, b.links),
+    // Seeding is a one-way latch: once either side has written the starter
+    // catalog, a device that never seeded must not lay it down again.
+    linksSeededAt: a.linksSeededAt ?? b.linksSeededAt,
     updatedAt: new Date(Math.max(updatedA, updatedB)).toISOString(),
   })
 }

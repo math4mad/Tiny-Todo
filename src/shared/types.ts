@@ -6,7 +6,7 @@
  * entity, by `updatedAt`).
  */
 
-export const LIBRARY_VERSION = 3
+export const LIBRARY_VERSION = 4
 
 export type Id = string
 
@@ -144,6 +144,39 @@ export interface SkillLink {
   deletedAt: string | null
 }
 
+/**
+ * A dev web link kept in the dock's link shelf (Stage 6).
+ *
+ * Both the link and its category live in the library so they sync through
+ * iCloud like everything else; nothing about a link is fetched at runtime, so
+ * the page works offline and the catalog is yours to edit.
+ */
+export interface WebLink {
+  id: Id
+  /** null = 未分类 / no category */
+  categoryId: Id | null
+  title: string
+  url: string
+  notes: string
+  /** stuck to the top of its category */
+  pinned: boolean
+  order: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+/** A user-edit group of links, e.g. “TS/JS”, “LLM”. */
+export interface LinkCategory {
+  id: Id
+  title: string
+  color: string
+  order: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 export interface Library {
   version: number
   tasks: Task[]
@@ -152,6 +185,10 @@ export interface Library {
   areas: Area[]
   tags: Tag[]
   skillLinks: SkillLink[]
+  linkCategories: LinkCategory[]
+  links: WebLink[]
+  /** set once the starter catalog has been laid down; null = never seeded */
+  linksSeededAt: string | null
   updatedAt: string
 }
 
@@ -190,6 +227,9 @@ export function emptyLibrary(): Library {
     areas: [],
     tags: [],
     skillLinks: [],
+    linkCategories: [],
+    links: [],
+    linksSeededAt: null,
     updatedAt: new Date().toISOString(),
   }
 }

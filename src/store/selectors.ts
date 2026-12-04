@@ -2,13 +2,26 @@ import { createSelector } from '@reduxjs/toolkit'
 import type { RootState } from './index'
 import {
   areasAdapter,
+  linkCategoriesAdapter,
+  linksAdapter,
   memosAdapter,
   projectsAdapter,
   skillLinksAdapter,
   tagsAdapter,
   tasksAdapter,
 } from './librarySlice'
-import type { Area, KanbanStage, Library, Memo, Project, SkillLink, Tag, Task } from '@/shared/types'
+import type {
+  Area,
+  KanbanStage,
+  Library,
+  LinkCategory,
+  Memo,
+  Project,
+  SkillLink,
+  Tag,
+  Task,
+  WebLink,
+} from '@/shared/types'
 import { LIBRARY_VERSION } from '@/shared/types'
 import type { View } from './uiSlice'
 import { dayKey, formatDay, formatLongDay } from '@/shared/dates'
@@ -20,6 +33,8 @@ const areaSelectors = areasAdapter.getSelectors()
 const tagSelectors = tagsAdapter.getSelectors()
 const memoSelectors = memosAdapter.getSelectors()
 const skillLinkSelectors = skillLinksAdapter.getSelectors()
+const linkCategorySelectors = linkCategoriesAdapter.getSelectors()
+const linkSelectors = linksAdapter.getSelectors()
 
 export const selectAllTasks = (state: RootState): Task[] =>
   taskSelectors.selectAll(state.library.tasks)
@@ -33,6 +48,22 @@ export const selectAllMemos = (state: RootState): Memo[] =>
   memoSelectors.selectAll(state.library.memos)
 export const selectAllSkillLinks = (state: RootState): SkillLink[] =>
   skillLinkSelectors.selectAll(state.library.skillLinks)
+export const selectAllLinkCategories = (state: RootState): LinkCategory[] =>
+  linkCategorySelectors.selectAll(state.library.linkCategories)
+export const selectAllLinks = (state: RootState): WebLink[] =>
+  linkSelectors.selectAll(state.library.links)
+
+/** Stage 6 link shelf. */
+export const selectLinkCategories = createSelector([selectAllLinkCategories], (categories) =>
+  categories.filter((category) => !category.deletedAt),
+)
+
+export const selectLinks = createSelector([selectAllLinks], (links) =>
+  links.filter((link) => !link.deletedAt),
+)
+
+export const selectLinksSeededAt = (state: RootState): string | null =>
+  state.library.linksSeededAt
 
 /** Active skill → project attachments. */
 export const selectSkillLinks = createSelector([selectAllSkillLinks], (links) =>
@@ -99,9 +130,23 @@ export const selectLibrary = createSelector(
     selectAllAreas,
     selectAllTags,
     selectAllSkillLinks,
+    selectAllLinkCategories,
+    selectAllLinks,
+    (state: RootState) => state.library.linksSeededAt,
     (state: RootState) => state.library.updatedAt,
   ],
-  (tasks, memos, projects, areas, tags, skillLinks, updatedAt): Library => ({
+  (
+    tasks,
+    memos,
+    projects,
+    areas,
+    tags,
+    skillLinks,
+    linkCategories,
+    links,
+    linksSeededAt,
+    updatedAt,
+  ): Library => ({
     version: LIBRARY_VERSION,
     tasks,
     memos,
@@ -109,6 +154,9 @@ export const selectLibrary = createSelector(
     areas,
     tags,
     skillLinks,
+    linkCategories,
+    links,
+    linksSeededAt,
     updatedAt,
   }),
 )
@@ -391,6 +439,7 @@ export const selectViewTitle = createSelector(
       case 'logbook':
       case 'kanban':
       case 'skills':
+      case 'links':
         return translate(lang, `view.${view.kind}`)
       case 'project':
         return projects.find((project) => project.id === view.id)?.title ?? translate(lang, 'view.project')
