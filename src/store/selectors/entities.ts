@@ -15,6 +15,7 @@ import type { RootState } from '../index'
 import {
   agentModelsAdapter,
   agentProvidersAdapter,
+  agentRunsAdapter,
   agentsAdapter,
   areasAdapter,
   linkCategoriesAdapter,
@@ -30,7 +31,9 @@ import type {
   AgentModel,
   AgentProfile,
   AgentProvider,
+  AgentRun,
   Area,
+  BillingPolicy,
   Library,
   LinkCategory,
   McpServer,
@@ -55,6 +58,7 @@ const agentProviderSelectors = agentProvidersAdapter.getSelectors()
 const agentModelSelectors = agentModelsAdapter.getSelectors()
 const agentSelectors = agentsAdapter.getSelectors()
 const mcpServerSelectors = mcpServersAdapter.getSelectors()
+const agentRunSelectors = agentRunsAdapter.getSelectors()
 
 /* ── raw adapter lists (tombstones included) ─────────────────────────────── */
 
@@ -82,6 +86,8 @@ export const selectAllAgents = (state: RootState): AgentProfile[] =>
   agentSelectors.selectAll(state.entities.agents)
 export const selectAllMcpServers = (state: RootState): McpServer[] =>
   mcpServerSelectors.selectAll(state.entities.mcpServers)
+export const selectAllAgentRuns = (state: RootState): AgentRun[] =>
+  agentRunSelectors.selectAll(state.entities.agentRuns)
 
 /* ── live rows (no tombstones), in adapter order ─────────────────────────── */
 
@@ -121,6 +127,9 @@ export const selectAgents = createSelector([selectAllAgents], (agents) =>
 export const selectMcpServers = createSelector([selectAllMcpServers], (servers) =>
   servers.filter((server) => !server.deletedAt),
 )
+export const selectAgentRuns = createSelector([selectAllAgentRuns], (runs) =>
+  runs.filter((run) => !run.deletedAt),
+)
 
 /* ── single rows: O(1) map lookups, tombstone-aware ──────────────────────── */
 
@@ -147,6 +156,8 @@ export const selectMemoById = (state: RootState, id: string | null): Memo | null
 
 export const selectLinksSeededAt = (state: RootState): string | null => state.entities.linksSeededAt
 export const selectAgentsSeededAt = (state: RootState): string | null => state.entities.agentsSeededAt
+export const selectBillingPolicy = (state: RootState): BillingPolicy =>
+  state.entities.billingPolicy ?? 'any'
 export const selectLibraryLoaded = (state: RootState): boolean => state.entities.loaded
 export const selectLibraryUpdatedAt = (state: RootState): string => state.entities.updatedAt
 
@@ -165,8 +176,10 @@ export const selectLibrary = createSelector(
     selectAllAgentModels,
     selectAllAgents,
     selectAllMcpServers,
+    selectAllAgentRuns,
     selectLinksSeededAt,
     selectAgentsSeededAt,
+    selectBillingPolicy,
     selectLibraryUpdatedAt,
   ],
   (
@@ -182,8 +195,10 @@ export const selectLibrary = createSelector(
     agentModels,
     agents,
     mcpServers,
+    agentRuns,
     linksSeededAt,
     agentsSeededAt,
+    billingPolicy,
     updatedAt,
   ): Library => ({
     version: LIBRARY_VERSION,
@@ -199,8 +214,10 @@ export const selectLibrary = createSelector(
     agentModels,
     agents,
     mcpServers,
+    agentRuns,
     linksSeededAt,
     agentsSeededAt,
+    billingPolicy,
     updatedAt,
   }),
 )

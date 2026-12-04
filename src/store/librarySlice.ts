@@ -4,7 +4,9 @@ import {
   type AgentModel,
   type AgentProfile,
   type AgentProvider,
+  type AgentRun,
   type Area,
+  type BillingPolicy,
   type KanbanStage,
   type Library,
   type LinkCategory,
@@ -19,6 +21,7 @@ import {
 import { addDays, addMonths, addYears, dayKey } from '@/shared/dates'
 import {
   byLinkOrder,
+  byRunThenCreated,
   byOrderThenLabel,
   byOrderThenName,
   byMemoOrder,
@@ -83,6 +86,11 @@ export const agentsAdapter = createEntityAdapter<AgentProfile, string>({
   sortComparer: byOrderThenCreated,
 })
 
+export const agentRunsAdapter = createEntityAdapter<AgentRun, string>({
+  selectId: (run) => run.id,
+  sortComparer: byRunThenCreated,
+})
+
 export const mcpServersAdapter = createEntityAdapter<McpServer, string>({
   selectId: (server) => server.id,
   sortComparer: byOrderThenName,
@@ -101,6 +109,8 @@ export interface EntitiesState {
   agentModels: EntityState<AgentModel, string>
   agents: EntityState<AgentProfile, string>
   mcpServers: EntityState<McpServer, string>
+  agentRuns: EntityState<AgentRun, string>
+  billingPolicy: BillingPolicy
   linksSeededAt: string | null
   agentsSeededAt: string | null
   loaded: boolean
@@ -120,6 +130,8 @@ const initialState: EntitiesState = {
   agentModels: agentModelsAdapter.getInitialState(),
   agents: agentsAdapter.getInitialState(),
   mcpServers: mcpServersAdapter.getInitialState(),
+  agentRuns: agentRunsAdapter.getInitialState(),
+  billingPolicy: 'any',
   linksSeededAt: null,
   agentsSeededAt: null,
   loaded: false,
@@ -140,6 +152,8 @@ function applyLibrary(state: EntitiesState, raw: Library) {
   state.agentModels = agentModelsAdapter.setAll(state.agentModels, library.agentModels)
   state.agents = agentsAdapter.setAll(state.agents, library.agents)
   state.mcpServers = mcpServersAdapter.setAll(state.mcpServers, library.mcpServers)
+  state.agentRuns = agentRunsAdapter.setAll(state.agentRuns, library.agentRuns)
+  state.billingPolicy = library.billingPolicy
   state.linksSeededAt = library.linksSeededAt
   state.agentsSeededAt = library.agentsSeededAt
   state.updatedAt = library.updatedAt
@@ -575,6 +589,36 @@ const librarySlice = createSlice({
     agentDeleted(state, action: PayloadAction<string>) {
       const stamp = nowIso()
       agentsAdapter.updateOne(state.agents, {
+        id: action.payload,
+        changes: { deletedAt: stamp, updatedAt: stamp },
+      })
+      touch(state)
+    },
+
+    /** Stage 11 — how strictly to guard paid models (see `BillingPolicy`). */
+    billingPolicySet(state, action: PayloadAction<BillingPolicy>) {
+      state.billingPolicy = action.payload
+      touch(state)
+    },
+
+    /** Stage 11 — a dispatch opens a run; finishing it updates the same row. */
+    runStarted(state, action: PayloadAction<AgentRun>) {
+      agentRunsAdapter.upsertOne(state.agentRuns, action.payload)
+      touch(state)
+    },
+    runFinished(
+      state,
+      action: PayloadAction<{ id: string; patch: Partial<AgentRun> }>,
+    ) {
+      agentRunsAdapter.updateOne(state.agentRuns, {
+        id: action.payload.id,
+        changes: { ...action.payload.patch, updatedAt: nowIso() },
+      })
+      touch(state)
+    },
+    runDeleted(state, action: PayloadAction<string>) {
+      const stamp = nowIso()
+      agentRunsAdapter.updateOne(state.agentRuns, {
         id: action.payload,
         changes: { deletedAt: stamp, updatedAt: stamp },
       })

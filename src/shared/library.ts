@@ -6,7 +6,10 @@ import {
   type AgentProfile,
   type AgentProvider,
   type AgentRole,
+  type AgentRun,
   type AgentTaskType,
+  AGENT_ERROR_CODES,
+  type AgentErrorCode,
   type Area,
   type Library,
   type KanbanStage,
@@ -48,6 +51,10 @@ export const byMemoOrder = (a: Memo, b: Memo) =>
 /** Rows that are named rather than titled (providers, models, MCP servers). */
 export const byOrderThenName = <T extends { order: number; name: string }>(a: T, b: T) =>
   a.order - b.order || a.name.localeCompare(b.name)
+
+/** Newest run first; the board reads it like a logbook. */
+export const byRunThenCreated = (a: AgentRun, b: AgentRun) =>
+  b.startedAt.localeCompare(a.startedAt)
 
 /** Models carry a display `label` instead of a name. */
 export const byOrderThenLabel = <T extends { order: number; label: string }>(a: T, b: T) =>
@@ -300,6 +307,35 @@ export function normalizeMcpServer(raw: AnyRecord, index = 0): McpServer {
   }
 }
 
+export function normalizeAgentRun(raw: AnyRecord, index = 0): AgentRun {
+  const status: AgentRun['status'] =
+    raw.status === 'ok' || raw.status === 'error' || raw.status === 'canceled' ? raw.status : 'running'
+  const errorCode = (AGENT_ERROR_CODES as readonly string[]).includes(str(raw.errorCode))
+    ? (str(raw.errorCode) as AgentErrorCode)
+    : null
+  return {
+    id: str(raw.id, `run-${index + 1}`),
+    agentId: str(raw.agentId),
+    agentName: str(raw.agentName),
+    modelId: str(raw.modelId),
+    billing: raw.billing === 'paid' ? 'paid' : 'free',
+    role: str(raw.role) as AgentRole,
+    taskType: str(raw.taskType) as AgentTaskType,
+    taskId: nullableStr(raw.taskId),
+    projectId: nullableStr(raw.projectId),
+    prompt: str(raw.prompt),
+    status,
+    errorCode,
+    error: str(raw.error),
+    output: str(raw.output),
+    durationMs: num(raw.durationMs),
+    startedAt: isoOrNow(raw.startedAt),
+    finishedAt: nullableStr(raw.finishedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+  }
+}
+
 export function normalizeProject(raw: AnyRecord, index = 0): Project {
   const id = str(raw.id)
   return {
@@ -360,6 +396,8 @@ export function normalizeLibrary(raw: unknown): Library {
       agentModels: [],
       agents: [],
       mcpServers: [],
+      agentRuns: [],
+      billingPolicy: 'any',
       linksSeededAt: null,
       agentsSeededAt: null,
       updatedAt: new Date(0).toISOString(),
@@ -430,6 +468,12 @@ export function normalizeLibrary(raw: unknown): Library {
         .map((agent, index) => normalizeAgent(agent, index))
         .filter((agent) => agent.id.length > 0)
     : []
+  const agentRuns = Array.isArray(raw.agentRuns)
+    ? raw.agentRuns
+        .filter(isRecord)
+        .map((run, index) => normalizeAgentRun(run, index))
+        .filter((run) => run.id.length > 0 && run.agentId.length > 0)
+    : []
   const mcpServers = Array.isArray(raw.mcpServers)
     ? raw.mcpServers
         .filter(isRecord)
@@ -451,6 +495,8 @@ export function normalizeLibrary(raw: unknown): Library {
     agentModels: pruneTombstones(agentModels).sort(byOrderThenLabel),
     agents: pruneTombstones(agents).sort(byOrderThenCreated),
     mcpServers: pruneTombstones(mcpServers).sort(byOrderThenName),
+  agentRuns: pruneTombstones(agentRuns).sort(byRunThenCreated),
+    billingPolicy: raw.billingPolicy === 'strict' ? 'strict' : 'any',
     linksSeededAt: nullableStr(raw.linksSeededAt),
     agentsSeededAt: nullableStr(raw.agentsSeededAt),
     updatedAt: isoOrNow(raw.updatedAt),
@@ -517,6 +563,9 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
     agentModels: mergeList(a.agentModels, b.agentModels),
     agents: mergeList(a.agents, b.agents),
     mcpServers: mergeList(a.mcpServers, b.mcpServers),
+    agentRuns: mergeList(a.agentRuns, b.agentRuns),
+    // a single switch: whoever changed it last wins, like any scalar
+    billingPolicy: b.billingPolicy,
     // Seeding is a one-way latch: once either side has written the starter
     // catalog, a device that never seeded must not lay it down again.
     linksSeededAt: a.linksSeededAt ?? b.linksSeededAt,

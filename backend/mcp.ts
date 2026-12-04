@@ -53,6 +53,15 @@ export interface McpOptions {
   providerKeys?: () => Promise<
     { id: string; apiKeyEnv: string; present: boolean; matchedEnv: string | null }[]
   >
+  /** Stage 11: run agents on a prompt; implemented in main.ts (needs paths + env). */
+  dispatch?: (params: {
+    agentIds?: string[]
+    role?: string
+    taskType?: string
+    prompt?: string
+    taskId?: string | null
+    projectId?: string | null
+  }) => Promise<{ runs: unknown[]; skipped: { agentId: string; errorCode: string }[] }>
   /** Stage 10: run one tiny completion for an agent id, proving its binding. */
   testAgent?: (id: string) => Promise<{
     ok: boolean
@@ -342,6 +351,47 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', description: 'agent id from list_agents' } },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'dispatch_agent',
+    title: 'Dispatch work to agents',
+    description:
+      'Run one or more configured agents on a prompt, in parallel. Select by `agentIds`, or by `role` / `taskType` (e.g. role=worker for the two heterogeneous workers). Bindings are validated first: a paid model is refused for coding/test, a missing model or key is reported on the run instead of silently failing.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        prompt: { type: 'string', description: 'What the agents should do' },
+        agentIds: { type: 'array', items: { type: 'string' } },
+        role: { type: 'string', description: 'worker | coding-reviewer | fusion | orchestrator …' },
+        taskType: { type: 'string' },
+        taskId: { type: 'string', description: 'to-do whose context is handed to the agents' },
+        projectId: { type: 'string' },
+      },
+      required: ['prompt'],
+    },
+  },
+  {
+    name: 'list_runs',
+    title: 'List agent runs',
+    description: 'Dispatch history: agent, model, status, duration, error code and output.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        agentId: { type: 'string' },
+        taskId: { type: 'string' },
+        limit: { type: 'number' },
+      },
+    },
+  },
+  {
+    name: 'get_run',
+    title: 'Read one agent run',
+    description: 'Full prompt, output and error of a single run.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' } },
       required: ['id'],
     },
   },
@@ -1165,7 +1215,9 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             else if (!model) error = 'NO_MODEL_BOUND'
             else if (!model.enabled) error = 'MODEL_DISABLED'
             else if (!provider) error = 'PROVIDER_MISSING'
-            else if (!isTaskAllowedForBilling(model.billing, agent.taskType))
+            else if (
+              !isTaskAllowedForBilling(model.billing, agent.taskType, library.billingPolicy ?? 'any')
+            )
               error = 'PAID_MODEL_NOT_ALLOWED_FOR_TASK'
             return {
               id: agent.id,
@@ -1206,6 +1258,65 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             }
           }),
         })
+      }
+
+      case 'dispatch_agent': {
+        const prompt = String(args.prompt ?? '').trim()
+        if (!prompt) throw new RpcToolError('prompt is required')
+        if (!options.dispatch) throw new RpcToolError('dispatch is unavailable')
+        const result = await options.dispatch({
+          prompt,
+          agentIds: Array.isArray(args.agentIds) ? args.agentIds.map((id) => String(id)) : undefined,
+          role: typeof args.role === 'string' ? args.role : undefined,
+          taskType: typeof args.taskType === 'string' ? args.taskType : undefined,
+          taskId: typeof args.taskId === 'string' ? args.taskId : null,
+          projectId: typeof args.projectId === 'string' ? args.projectId : null,
+        })
+        const runs = (result.runs as {
+          id: string
+          agentName: string
+          status: string
+          errorCode: string | null
+          durationMs: number
+          output: string
+        }[]).map((run) => ({
+          id: run.id,
+          agent: run.agentName,
+          status: run.status,
+          errorCode: run.errorCode,
+          durationMs: run.durationMs,
+          output: run.output.slice(0, 2000),
+        }))
+        return text({ count: runs.length, skipped: result.skipped, runs })
+      }
+
+      case 'list_runs': {
+        const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 100)
+        const runs = library.agentRuns
+          .filter((run) => !run.deletedAt)
+          .filter((run) => (args.agentId ? run.agentId === String(args.agentId) : true))
+          .filter((run) => (args.taskId ? run.taskId === String(args.taskId) : true))
+          .slice(0, limit)
+          .map((run) => ({
+            id: run.id,
+            agent: run.agentName,
+            model: run.modelId,
+            billing: run.billing,
+            status: run.status,
+            errorCode: run.errorCode,
+            durationMs: run.durationMs,
+            startedAt: run.startedAt,
+            taskId: run.taskId,
+            output: run.output.slice(0, 500),
+          }))
+        return text({ count: runs.length, runs })
+      }
+
+      case 'get_run': {
+        const id = String(args.id ?? '')
+        const run = library.agentRuns.find((item) => item.id === id && !item.deletedAt)
+        if (!run) throw new RpcToolError(`No run with id ${id}`)
+        return text({ run })
       }
 
       case 'test_agent': {

@@ -22,9 +22,11 @@ import { entitiesActions } from '@/store/librarySlice'
 import { AGENT_TABS, uiActions } from '@/store/uiSlice'
 import {
   selectAgentConfigSummary,
+  selectAgentRows,
+  selectRunRows,
+  selectRunningCount,
   selectAgentModelMap,
   selectAgentProviders,
-  selectAgentRows,
   selectMcpServers,
   selectProviderRows,
   taskTypesForRole,
@@ -41,6 +43,7 @@ import {
 } from '@/shared/types'
 import { call, isDesktop } from '@/lib/bridge'
 import { makeAgentModel, makeAgentProfile, makeAgentProvider, makeMcpServer } from '@/lib/agents'
+import type { AgentRun } from '@/shared/types'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
 import { Input, Textarea } from './ui/input'
@@ -70,6 +73,7 @@ export function AgentAcademy() {
   const { t } = useT()
   const tab = useAppSelector((state) => state.ui.agentsTab)
   const summary = useAppSelector(selectAgentConfigSummary)
+  const policy = useAppSelector((state) => state.entities.billingPolicy)
   const providers = useAppSelector(selectAgentProviders)
   const [keys, setKeys] = useState<KeyStatus[]>([])
   const [loadingKeys, setLoadingKeys] = useState(false)
@@ -103,6 +107,22 @@ export function AgentAcademy() {
           <Stat icon={Zap} value={summary.paid} label={t('agents.stat.paid')} tone="paid" />
           <Stat icon={Bot} value={`${summary.ready}/${summary.agents}`} label={t('agents.stat.ready')} />
           <Stat icon={Plug} value={summary.mcpServers} label={t('agents.stat.mcp')} />
+          <button
+            type="button"
+            onClick={() =>
+              dispatch(entitiesActions.billingPolicySet(policy === 'strict' ? 'any' : 'strict'))
+            }
+            title={t('agents.policy.hint')}
+            className={cn(
+              'ml-auto inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] transition-colors',
+              policy === 'strict'
+                ? 'border-[#ff9f0a]/40 bg-[#ff9f0a]/10 text-[#b26a00] dark:text-[#ffb340]'
+                : 'border-line text-muted hover:text-fg',
+            )}
+          >
+            <Zap className="size-3" />
+            {t(policy === 'strict' ? 'agents.policy.strict' : 'agents.policy.any')}
+          </button>
         </div>
 
         <div className="flex items-center gap-1 rounded-lg bg-hover p-0.5">
@@ -133,6 +153,7 @@ export function AgentAcademy() {
             {tab === 'models' ? <ModelsPanel /> : null}
             {tab === 'agents' ? <AgentsPanel /> : null}
             {tab === 'mcp' ? <McpPanel /> : null}
+            {tab === 'runs' ? <RunsPanel /> : null}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -544,6 +565,7 @@ function AgentsPanel() {
   )
   const [editing, setEditing] = useState<string | null>(null)
   const [probe, setProbe] = useState<Record<string, { busy: boolean; text: string; ok: boolean }>>({})
+  const [dispatching, setDispatching] = useState<string[] | null>(null)
   const editingAgent = editing && editing !== 'new' ? (rows.find((row) => row.agent.id === editing)?.agent ?? null) : null
 
   const test = async (row: (typeof rows)[number]) => {
@@ -622,7 +644,17 @@ function AgentsPanel() {
                 onClick={() => void test(row)}
                 className="text-muted hover:text-fg"
               >
-                {result?.busy ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
+                {result?.busy ? <Loader2 className="size-3.5 animate-spin" /> : <Zap className="size-3.5" />}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                title={t('agents.dispatch.run')}
+                disabled={Boolean(error)}
+                onClick={() => setDispatching([row.agent.id])}
+                className="text-muted hover:text-fg"
+              >
+                <Play className="size-3.5" />
               </Button>
               <RowActions
                 onEdit={() => setEditing(row.agent.id)}
@@ -660,6 +692,14 @@ function AgentsPanel() {
 
       {editing ? (
         <AgentDialog key={editing} agent={editingAgent} modelMap={modelMap} onClose={() => setEditing(null)} />
+      ) : null}
+
+      {dispatching ? (
+        <DispatchDialog
+          preselected={dispatching}
+          onClose={() => setDispatching(null)}
+          onDone={() => setDispatching(null)}
+        />
       ) : null}
     </div>
   )
@@ -1124,5 +1164,220 @@ function FormDialog({
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/* ── runs (Stage 11) ──────────────────────────────────────────────────────── */
+
+const STATUS_STYLE: Record<AgentRun['status'], string> = {
+  running: 'bg-accent-soft text-accent',
+  ok: 'bg-[#30d158]/12 text-[#1f9d47] dark:text-[#4ade80]',
+  error: 'bg-danger/10 text-danger',
+  canceled: 'bg-hover text-muted',
+}
+
+function RunsPanel() {
+  const dispatch = useAppDispatch()
+  const { t } = useT()
+  const rows = useAppSelector(selectRunRows)
+  const running = useAppSelector(selectRunningCount)
+  const [open, setOpen] = useState<string | null>(null)
+  const [dispatching, setDispatching] = useState<string[] | null>(null)
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-1.5">
+        <SectionAdd label={t('agents.runs.dispatch')} onClick={() => setDispatching([])} />
+        {running > 0 ? (
+          <span className="inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft px-2 text-[11px] text-accent">
+            <Loader2 className="size-3 animate-spin" />
+            {t('agents.runs.running', { n: running })}
+          </span>
+        ) : null}
+        {rows.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => {
+              for (const row of rows) dispatch(entitiesActions.runDeleted(row.run.id))
+            }}
+            className="ml-auto inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] text-muted transition-colors hover:bg-hover hover:text-fg"
+          >
+            <Trash2 className="size-3" />
+            {t('agents.runs.clear')}
+          </button>
+        ) : null}
+      </div>
+
+      {rows.length === 0 ? <Empty text={t('agents.runs.empty')} /> : null}
+
+      {rows.map(({ run, taskTitle, projectTitle }) => {
+        const expanded = open === run.id
+        return (
+          <div key={run.id} className="rounded-xl border border-line bg-panel/60">
+            <div className="flex items-center gap-2 px-2.5 py-1.5">
+              <span
+                className={cn(
+                  'inline-flex h-[16px] shrink-0 items-center gap-1 rounded-full px-1.5 text-[10px] uppercase',
+                  STATUS_STYLE[run.status],
+                )}
+              >
+                {run.status === 'running' ? <Loader2 className="size-2.5 animate-spin" /> : null}
+                {run.status}
+              </span>
+              <span className="truncate text-[12px] font-medium">{run.agentName}</span>
+              <span className="shrink-0 text-[10px] text-muted/70">{t(`agents.role.${run.role}`)}</span>
+              <span className="min-w-0 truncate font-mono text-[10.5px] text-muted/80">{run.modelId}</span>
+              {taskTitle ? (
+                <span className="shrink-0 truncate rounded-full border border-line px-1.5 text-[10px] leading-[15px] text-muted">
+                  {taskTitle}
+                </span>
+              ) : projectTitle ? (
+                <span className="shrink-0 truncate rounded-full border border-line px-1.5 text-[10px] leading-[15px] text-muted">
+                  {projectTitle}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setOpen(expanded ? null : run.id)}
+                className="ml-auto shrink-0 tabular-nums text-[10.5px] text-muted/70 hover:text-fg"
+              >
+                {run.status === 'running' ? '…' : `${run.durationMs}ms`}
+              </button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                title={t('agents.runs.delete')}
+                onClick={() => dispatch(entitiesActions.runDeleted(run.id))}
+                className="text-muted hover:text-danger"
+              >
+                <Trash2 className="size-3" />
+              </Button>
+            </div>
+
+            {run.errorCode ? (
+              <p className="border-t border-line/60 px-2.5 py-1 text-[10.5px] text-danger">
+                {t(`agents.error.${run.errorCode}`)}
+                {run.error ? `: ${run.error.slice(0, 240)}` : null}
+              </p>
+            ) : null}
+
+            {run.output && expanded ? (
+              <pre className="max-h-[320px] overflow-auto whitespace-pre-wrap border-t border-line/60 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed text-fg/90">
+                {run.output}
+              </pre>
+            ) : run.output ? (
+              <button
+                type="button"
+                onClick={() => setOpen(run.id)}
+                className="block w-full truncate border-t border-line/60 px-2.5 py-1 text-left text-[11px] text-muted hover:text-fg"
+              >
+                {run.output.replace(/\s+/g, ' ').slice(0, 160)}
+              </button>
+            ) : null}
+          </div>
+        )
+      })}
+
+      {dispatching ? (
+        <DispatchDialog
+          preselected={dispatching}
+          onClose={() => setDispatching(null)}
+          onDone={() => setDispatching(null)}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * Dispatch one prompt to a set of agents. The rows appear in the store as soon
+ * as the backend starts them (it writes `running` before the calls), so the
+ * panel shows progress without any local optimistic state.
+ */
+function DispatchDialog({
+  preselected,
+  onClose,
+  onDone,
+}: {
+  preselected: string[]
+  onClose: () => void
+  onDone: () => void
+}) {
+  const { t } = useT()
+  const rows = useAppSelector(selectAgentRows)
+  const ready = rows.filter((row) => !row.error && row.agent.enabled)
+  const [picked, setPicked] = useState<string[]>(
+    preselected.length > 0 ? preselected : ready.slice(0, 1).map((row) => row.agent.id),
+  )
+  const [prompt, setPrompt] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const run = async () => {
+    if (picked.length === 0 || !prompt.trim()) return
+    setBusy(true)
+    setError('')
+    try {
+      await call('agents:dispatch', { agentIds: picked, prompt: prompt.trim() })
+      onDone()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <FormDialog
+      title={t('agents.dispatch.title')}
+      onClose={onClose}
+      onSave={() => void run()}
+      canSave={picked.length > 0 && Boolean(prompt.trim()) && !busy}
+    >
+      <Field label={t('agents.dispatch.pick')}>
+        <div className="flex flex-wrap gap-1">
+          {ready.map((row) => {
+            const on = picked.includes(row.agent.id)
+            return (
+              <button
+                key={row.agent.id}
+                type="button"
+                onClick={() =>
+                  setPicked((prev) =>
+                    prev.includes(row.agent.id) ? prev.filter((id) => id !== row.agent.id) : [...prev, row.agent.id],
+                  )
+                }
+                className={cn(
+                  'inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] transition-colors',
+                  on ? 'border-accent/50 bg-accent-soft text-accent' : 'border-line text-muted hover:text-fg',
+                )}
+              >
+                <Bot className="size-2.5" />
+                {row.agent.name}
+              </button>
+            )
+          })}
+        </div>
+      </Field>
+
+      <Field label={t('agents.dispatch.prompt')} hint={t('agents.dispatch.promptHint')}>
+        <Textarea
+          value={prompt}
+          onChange={(event) => setPrompt(event.target.value)}
+          rows={6}
+          autoFocus
+          className="text-[12px]"
+        />
+      </Field>
+
+      {error ? <p className="text-[11px] text-danger">{`${t('agents.dispatch.failed')}: ${error}`}</p> : null}
+      {busy ? (
+        <p className="flex items-center gap-1 text-[11px] text-muted">
+          <Loader2 className="size-3 animate-spin" />
+          {t('agents.dispatch.running')}
+        </p>
+      ) : null}
+      {picked.length === 0 ? <p className="text-[11px] text-danger">{t('agents.dispatch.none')}</p> : null}
+    </FormDialog>
   )
 }

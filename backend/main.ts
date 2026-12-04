@@ -1,11 +1,20 @@
 // tinyjs backend — full system access via txiki.js (the 'tjs' global).
 // Owns the iCloud Drive file, the menu bar, and the tray.
 import { mergeLibraries, normalizeLibrary } from '../src/shared/library'
+import { createId } from '../src/shared/types'
 import { normalizeCatalog } from '../src/shared/skills'
 import type { AgentModel, AgentProvider, Library, RepoRef } from '../src/shared/types'
 import { createMcpServer, type McpServerHandle } from './mcp'
 import { gitGraph } from './git'
-import { providerStatuses, testModel } from './agents'
+import { keyFor, loadEnv, providerStatuses, testModel } from './agents'
+import {
+  blockedRun,
+  runAgent,
+  runBlocker,
+  startRun,
+  type DispatchContext,
+  type DispatchAgentInput,
+} from './dispatch'
 
 const FILE_NAME = 'todo.json'
 const FOLDER_NAME = 'Todo'
@@ -250,6 +259,89 @@ function mcpStatus() {
 }
 
 /**
+ * Stage 11 — run one or more agents on a prompt.
+ *
+ * Rows are written twice: `running` before the calls start (so the UI can show
+ * "3 workers in flight") and finalised after. A blocked agent never opens a
+ * socket, but it still gets a run row with the reason, which is what makes a
+ * misconfiguration visible instead of silent.
+ */
+async function dispatchAgents(
+  app: TinyApp,
+  params: {
+    agentIds?: string[]
+    role?: string
+    taskType?: string
+    prompt?: string
+    taskId?: string | null
+    projectId?: string | null
+  },
+) {
+  const prompt = String(params.prompt ?? '').trim()
+  if (!prompt) throw new Error('prompt is required')
+
+  const paths = await app.paths()
+  const library = await currentLibrary()
+  const { values } = await loadEnv(paths.data, paths.home)
+  const models = new Map(library.agentModels.filter((m) => !m.deletedAt).map((m) => [m.id, m]))
+  const providers = new Map(library.agentProviders.filter((p) => !p.deletedAt).map((p) => [p.id, p]))
+
+  const wanted = new Set(params.agentIds ?? [])
+  const candidates = library.agents.filter((agent) => {
+    if (agent.deletedAt) return false
+    if (wanted.size > 0) return wanted.has(agent.id)
+    if (params.role && agent.role !== params.role) return false
+    if (params.taskType && agent.taskType !== params.taskType) return false
+    return true
+  })
+  if (candidates.length === 0) throw new Error('No agent matches that selector')
+
+  const context: DispatchContext = {
+    prompt,
+    taskId: params.taskId ?? null,
+    projectId: params.projectId ?? null,
+  }
+
+  const options = {
+    keyFor: (provider: { apiKeyEnv: string }) => keyFor(provider as never, values).key,
+    now: () => new Date().toISOString(),
+    idFor: () => createId('run'),
+  }
+
+  const inputs: DispatchAgentInput[] = []
+  const skipped: { agentId: string; errorCode: string }[] = []
+  const blocked = []
+  for (const agent of candidates) {
+    const model = agent.modelId ? (models.get(agent.modelId) ?? null) : null
+    const provider = model ? (providers.get(model.providerId) ?? null) : null
+    const blocker = runBlocker(agent, model, provider, library.billingPolicy ?? 'any')
+    if (blocker) {
+      skipped.push({ agentId: agent.id, errorCode: blocker })
+      // recorded, but nothing was sent — that is the point of checking first
+      blocked.push(blockedRun(agent, model, context, blocker, options))
+      continue
+    }
+    inputs.push({ agent, model: model as NonNullable<typeof model>, provider: provider as NonNullable<typeof provider> })
+  }
+
+  const started = inputs.map((input) => startRun(input, context, options))
+  const rows = [...started, ...blocked]
+  await mutateLibrary(app, (library) => ({ ...library, agentRuns: [...rows, ...library.agentRuns] }))
+
+  const finished = await Promise.all(
+    inputs.map((input, index) => runAgent(library, input, started[index], context, options)),
+  )
+
+  const byId = new Map(finished.map((run) => [run.id, run]))
+  await mutateLibrary(app, (library) => ({
+    ...library,
+    agentRuns: library.agentRuns.map((run) => byId.get(run.id) ?? run),
+  }))
+
+  return { runs: [...finished, ...blocked], skipped }
+}
+
+/**
  * Stage 10 — hand other agents the connection details.
  *
  * Agents and MCP clients cannot read the app's store, so the live URL + token
@@ -304,6 +396,7 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         tokenHint: `${(await app.paths()).data}/mcp.json`,
         catalog: async () => (await readSkillCatalog()).catalog,
         // Stage 10: the agent panel and `provider_status` ask this, never for keys.
+        dispatch: (params) => dispatchAgents(app, params),
         testAgent: async (id: string) => {
           const library = await currentLibrary()
           const paths = await app.paths()
@@ -651,6 +744,19 @@ export const api: Record<string, TinyApiHandler> = {
     const paths = await app.paths()
     return providerStatuses(Array.isArray(providers) ? providers : [], paths.data, paths.home)
   },
+
+  /** Stage 11 — dispatch a prompt to one or more agents (parallel). */
+  'agents:dispatch': async (
+    params: {
+      agentIds?: string[]
+      role?: string
+      taskType?: string
+      prompt?: string
+      taskId?: string | null
+      projectId?: string | null
+    },
+    app: TinyApp,
+  ) => dispatchAgents(app, params),
 
   /** Stage 10 — one tiny completion to prove endpoint + key + model id. */
   'agents:test': async (

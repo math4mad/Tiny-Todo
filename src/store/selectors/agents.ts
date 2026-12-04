@@ -15,11 +15,21 @@
  */
 import { createSelector } from '@reduxjs/toolkit'
 import type { RootState } from '../index'
-import type { AgentModel, AgentProfile, AgentProvider, AgentTaskType, Billing, McpServer } from '@/shared/types'
+import type {
+  AgentModel,
+  AgentProfile,
+  AgentProvider,
+  AgentTaskType,
+  Billing,
+  BillingPolicy,
+  McpServer,
+} from '@/shared/types'
 import { PAID_TASK_TYPES, isTaskAllowedForBilling, isTaskAllowedForRole } from '@/shared/types'
+import type { AgentRun } from '@/shared/types'
 import {
   selectAgentModels,
   selectAgentProviders,
+  selectAgentRuns,
   selectAgents,
   selectMcpServers,
 } from './entities'
@@ -102,6 +112,7 @@ export function agentConfigError(
   agent: Pick<AgentProfile, 'role' | 'taskType' | 'modelId' | 'enabled'>,
   modelMap: Map<string, AgentModel>,
   providerMap: Map<string, AgentProvider>,
+  policy: BillingPolicy = 'any',
 ): AgentConfigError | null {
   if (!isTaskAllowedForRole(agent.role, agent.taskType)) return 'ROLE_TASK_NOT_ALLOWED'
   if (!agent.modelId) return 'NO_MODEL_BOUND'
@@ -109,7 +120,8 @@ export function agentConfigError(
   if (!model) return 'NO_MODEL_BOUND'
   if (!model.enabled) return 'MODEL_DISABLED'
   if (!providerMap.has(model.providerId)) return 'PROVIDER_MISSING'
-  if (!isTaskAllowedForBilling(model.billing, agent.taskType)) return 'PAID_MODEL_NOT_ALLOWED_FOR_TASK'
+  if (!isTaskAllowedForBilling(model.billing, agent.taskType, policy))
+    return 'PAID_MODEL_NOT_ALLOWED_FOR_TASK'
   return null
 }
 
@@ -122,8 +134,14 @@ export interface AgentRow {
 }
 
 export const selectAgentRows = createSelector(
-  [selectAgents, selectAgentModelMap, selectAgentProviderMap, selectMcpServerMap],
-  (agents, modelMap, providerMap, serverMap): AgentRow[] =>
+  [
+    selectAgents,
+    selectAgentModelMap,
+    selectAgentProviderMap,
+    selectMcpServerMap,
+    (state: RootState) => state.entities.billingPolicy ?? 'any',
+  ],
+  (agents, modelMap, providerMap, serverMap, policy): AgentRow[] =>
     agents.map((agent) => {
       const model = agent.modelId ? (modelMap.get(agent.modelId) ?? null) : null
       return {
@@ -133,9 +151,30 @@ export const selectAgentRows = createSelector(
         mcpServers: agent.mcpServerIds
           .map((id) => serverMap.get(id))
           .filter((server): server is McpServer => Boolean(server)),
-        error: agentConfigError(agent, modelMap, providerMap),
+        error: agentConfigError(agent, modelMap, providerMap, policy),
       }
     }),
+)
+
+/** Dispatch history, newest first, with the rows a list needs. */
+export interface RunRow {
+  run: AgentRun
+  taskTitle: string | null
+  projectTitle: string | null
+}
+
+export const selectRunRows = createSelector(
+  [selectAgentRuns, (state: RootState) => state.entities.tasks.entities, (state: RootState) => state.entities.projects.entities],
+  (runs, tasks, projects): RunRow[] =>
+    runs.map((run) => ({
+      run,
+      taskTitle: run.taskId ? (tasks[run.taskId]?.title ?? null) : null,
+      projectTitle: run.projectId ? (projects[run.projectId]?.title ?? null) : null,
+    })),
+)
+
+export const selectRunningCount = createSelector([selectAgentRuns], (runs) =>
+  runs.filter((run) => run.status === 'running').length,
 )
 
 export interface AgentConfigSummary {

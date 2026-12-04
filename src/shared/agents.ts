@@ -75,13 +75,14 @@ function model(
 
 /** Free models first — they are what a fresh install can actually run. */
 export const DEFAULT_MODELS: AgentModel[] = [
-  model('deepseek', 'deepseek-chat', 'DeepSeek Chat', 'free', 128_000),
+  // DeepSeek is a paid API (cheap); the label is honest, the policy decides.
+  model('deepseek', 'deepseek-chat', 'DeepSeek Chat', 'paid', 128_000),
   model('deepseek', 'deepseek-reasoner', 'DeepSeek Reasoner', 'paid', 128_000),
   model('ollama', 'qwen2.5-coder:7b', 'Qwen2.5 Coder 7B (local)', 'free', 32_000),
   model('ollama', 'llama3.2:3b', 'Llama 3.2 3B (local)', 'free', 128_000),
   model('openrouter', 'baidu/ernie-5.5-flash-preview:free', 'ERNIE 5.5 Flash', 'free', 128_000),
   model('openrouter', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'Nemotron 3 Ultra 550B', 'free'),
-  model('openrouter', 'google/gemma-4-27b-it:free', 'Gemma 4 27B', 'free', 128_000),
+  model('openrouter', 'google/gemma-4-31b-it:free', 'Gemma 4 31B', 'free', 128_000),
   model('openrouter', 'anthropic/claude-sonnet-4.5', 'Claude Sonnet 4.5', 'paid', 200_000),
   model('opencode', 'deepseek-v4.1-flash-free', 'DeepSeek V4.1 Flash', 'free', 128_000),
   model('opencode', 'grok-code-fast-1', 'Grok Code Fast', 'free', 256_000),

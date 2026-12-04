@@ -6,7 +6,7 @@
  * entity, by `updatedAt`).
  */
 
-export const LIBRARY_VERSION = 6
+export const LIBRARY_VERSION = 8
 
 export type Id = string
 
@@ -135,8 +135,17 @@ export type AgentRole = (typeof AGENT_ROLES)[number]
 export const AGENT_TASK_TYPES = ['coding', 'test', 'plan', 'decision', 'review', 'fusion'] as const
 export type AgentTaskType = (typeof AGENT_TASK_TYPES)[number]
 
-/** Paid models are only allowed for these task types. */
+/** Paid models are only allowed for these task types — under the strict policy. */
 export const PAID_TASK_TYPES: AgentTaskType[] = ['plan', 'decision', 'review']
+
+/**
+ * How strictly money is guarded. Agent-Academy's rule ("付费只做规划/决策/审核")
+ * is a *policy*, not a law of physics: someone paying for DeepSeek wants to code
+ * with it. `any` (the default here) lets any enabled binding run; `strict`
+ * enforces the Academy matrix and is what a shared/free-first setup should use.
+ */
+export type BillingPolicy = 'any' | 'strict'
+export const BILLING_POLICIES: BillingPolicy[] = ['any', 'strict']
 
 export const ROLE_TASK_CONSTRAINTS: Record<AgentRole, AgentTaskType[]> = {
   worker: ['coding', 'test'],
@@ -189,11 +198,70 @@ export interface McpServer {
   deletedAt: string | null
 }
 
+/* ─────────────────────────── Agent dispatch (Stage 11) ──────────────────── */
+
+/** Where a dispatch can fail — same codes the configuration panel shows. */
+export const AGENT_ERROR_CODES = [
+  'INVALID_PARAMS',
+  'NO_MODEL_BOUND',
+  'MODEL_DISABLED',
+  'PROVIDER_MISSING',
+  'PAID_MODEL_NOT_ALLOWED_FOR_TASK',
+  'ROLE_TASK_NOT_ALLOWED',
+  'MISSING_API_KEY',
+  'PROVIDER_UNAVAILABLE',
+  'MODEL_CALL_FAILED',
+  'TIMEOUT',
+  'CANCELED',
+  'INTERNAL',
+] as const
+export type AgentErrorCode = (typeof AGENT_ERROR_CODES)[number]
+
+export type RunStatus = 'running' | 'ok' | 'error' | 'canceled'
+
+/**
+ * One dispatch of one agent. Written twice — `running` when it starts, then
+ * finalised — so the history keeps the timing of a parallel run and stays
+ * readable after the agent or its model is edited / deleted (hence the name,
+ * model and billing snapshots).
+ */
+export interface AgentRun {
+  id: Id
+  agentId: Id
+  agentName: string
+  modelId: Id
+  billing: Billing
+  role: AgentRole
+  taskType: AgentTaskType
+  /** the to-do this was dispatched for, when there was one */
+  taskId: Id | null
+  projectId: Id | null
+  prompt: string
+  status: RunStatus
+  errorCode: AgentErrorCode | null
+  error: string
+  output: string
+  durationMs: number
+  startedAt: string
+  finishedAt: string | null
+  deletedAt: string | null
+  updatedAt: string
+}
+
+export function isRunFinished(run: AgentRun): boolean {
+  return run.status !== 'running'
+}
+
 export function isTaskAllowedForRole(role: AgentRole, taskType: AgentTaskType): boolean {
   return ROLE_TASK_CONSTRAINTS[role].includes(taskType)
 }
 
-export function isTaskAllowedForBilling(billing: Billing, taskType: AgentTaskType): boolean {
+export function isTaskAllowedForBilling(
+  billing: Billing,
+  taskType: AgentTaskType,
+  policy: BillingPolicy = 'any',
+): boolean {
+  if (policy === 'any') return true
   return billing === 'free' || PAID_TASK_TYPES.includes(taskType)
 }
 
@@ -347,6 +415,9 @@ export interface Library {
   agentModels: AgentModel[]
   agents: AgentProfile[]
   mcpServers: McpServer[]
+  agentRuns: AgentRun[]
+  /** whether the paid-model restriction is enforced (Stage 11) */
+  billingPolicy: BillingPolicy
   /** set once the starter catalog has been laid down; null = never seeded */
   linksSeededAt: string | null
   /** set once the default providers / models / agents have been laid down */
@@ -395,6 +466,8 @@ export function emptyLibrary(): Library {
     agentModels: [],
     agents: [],
     mcpServers: [],
+    agentRuns: [],
+    billingPolicy: 'any',
     linksSeededAt: null,
     agentsSeededAt: null,
     updatedAt: new Date().toISOString(),

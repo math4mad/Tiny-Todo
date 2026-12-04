@@ -11,6 +11,7 @@
  * The key itself only ever travels to the provider's endpoint.
  */
 import type { AgentModel, AgentProvider } from '../src/shared/types'
+import { chatCompletion } from './dispatch'
 
 export interface ProviderKeyStatus {
   id: string
@@ -31,7 +32,6 @@ export interface ModelProbe {
   error: string
 }
 
-const TIMEOUT_MS = 30_000
 const PROBE_MAX_CHARS = 400
 const PROBE_PROMPT = 'Reply with the single word: ready'
 
@@ -165,76 +165,23 @@ export async function testModel(
   dataDir: string,
   home: string,
 ): Promise<ModelProbe> {
-  const started = Date.now()
   const { values } = await loadEnv(dataDir, home)
   const { key } = keyFor(provider, values)
   if (!key && provider.apiKeyRequired) {
-    return {
-      ok: false,
-      status: 0,
-      ms: 0,
-      text: '',
-      error: `No key for ${provider.apiKeyEnv} — put it in .env`,
-    }
+    return { ok: false, status: 0, ms: 0, text: '', error: `No key for ${provider.apiKeyEnv} — put it in .env` }
   }
-
-  const headers: Record<string, string> = {
-    'content-type': 'application/json',
-    accept: 'application/json',
-  }
-  if (key) headers.authorization = `Bearer ${key}`
-  // OpenRouter asks for these and 400s without them on some routes.
-  if (provider.id === 'openrouter') {
-    headers['HTTP-Referer'] = 'https://tinyjs.app'
-    headers['X-Title'] = 'Todo'
-  }
-
-  try {
-    const response = await fetch(`${provider.baseURL.replace(/\/+$/, '')}/chat/completions`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        model: model.providerModelId,
-        messages: [{ role: 'user', content: PROBE_PROMPT }],
-        max_tokens: 32,
-        stream: false,
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-    const body = await response.text()
-    const ms = Date.now() - started
-    if (!response.ok) {
-      return {
-        ok: false,
-        status: response.status,
-        ms,
-        text: '',
-        error: `${response.status} ${body.slice(0, 300)}`.trim(),
-      }
-    }
-    let text = ''
-    try {
-      const parsed = JSON.parse(body) as {
-        choices?: { message?: { content?: string } }[]
-      }
-      text = parsed.choices?.[0]?.message?.content ?? ''
-    } catch {
-      text = body
-    }
-    return {
-      ok: true,
-      status: response.status,
-      ms,
-      text: text.trim().slice(0, PROBE_MAX_CHARS),
-      error: '',
-    }
-  } catch (error) {
-    return {
-      ok: false,
-      status: 0,
-      ms: Date.now() - started,
-      text: '',
-      error: error instanceof Error ? error.message : String(error),
-    }
+  const result = await chatCompletion(
+    provider,
+    model,
+    key,
+    [{ role: 'user', content: PROBE_PROMPT }],
+    30_000,
+  )
+  return {
+    ok: result.ok,
+    status: result.status,
+    ms: result.ms,
+    text: result.text.trim().slice(0, PROBE_MAX_CHARS),
+    error: result.error,
   }
 }

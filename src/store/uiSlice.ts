@@ -45,8 +45,8 @@ export type LanguageMode = 'system' | Lang
 export type ProjectPanel = 'git'
 
 /** Agent Academy sections: configuration first, then what agents may call. */
-export type AgentTab = 'providers' | 'models' | 'agents' | 'mcp'
-export const AGENT_TABS: AgentTab[] = ['providers', 'models', 'agents', 'mcp']
+export type AgentTab = 'providers' | 'models' | 'agents' | 'mcp' | 'runs'
+export const AGENT_TABS: AgentTab[] = ['providers', 'models', 'agents', 'mcp', 'runs']
 
 export interface UiState {
   view: View

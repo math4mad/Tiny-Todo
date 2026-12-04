@@ -147,7 +147,7 @@ export function starterAgentConfig(): {
       'Falcon',
       'worker',
       'coding',
-      'openrouter/google/gemma-4-27b-it:free',
+      'openrouter/google/gemma-4-31b-it:free',
       'You implement the same task independently. Prefer explicit types over clever code.',
     ),
     role(
