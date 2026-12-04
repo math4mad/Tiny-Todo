@@ -191,6 +191,20 @@ tinyjs build     # dist/Todo.app (ad-hoc signed)
 `npm run dev` alone renders the same UI in a browser tab; storage falls back to
 `localStorage` and native features are disabled.
 
+## Debugging
+
+- **Every dispatch, logged.** `redux-logger` sits in the middleware chain in dev:
+  one collapsed group per action with prev state, the action, next state and a
+  diff (`dispatching ui/setSearch → CHANGED: ui.searchQuery  → hello`), so you
+  can follow a single edit without diffing the whole tree by hand. A build is
+  quiet — opt in once with
+  `localStorage.setItem('todo.reduxLogger', '1')` and reload.
+- **The console.** `tinyjs dev` force-enables the WebKit/Chromium devtools;
+  ⌥⌘I opens them in their own window (the tinyjs webview has no Redux DevTools
+  extension, which is why the logger is in the app).
+- **The store, from the console.** `__store.getState()` / `__store.dispatch(…)`
+  in dev.
+
 ## iCloud sync
 
 The backend writes to:
