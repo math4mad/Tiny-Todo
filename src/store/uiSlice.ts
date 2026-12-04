@@ -41,7 +41,7 @@ export const PALETTES: PaletteId[] = ['violet', 'sand']
 export type LanguageMode = 'system' | Lang
 
 /** Panels on a project's page, remembered *per project* (Stage 9). */
-export type ProjectPanel = 'git'
+export type ProjectPanel = 'git' | 'files'
 
 export interface UiState {
   view: View

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { BookOpen, CalendarDays, Columns3, Inbox, Layers, Link2, Search, Sun, Archive } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -9,6 +10,8 @@ import type { ViewKind } from '@/store/uiSlice'
 import { FilterBar } from './FilterBar'
 import { ProjectSkills } from './ProjectSkills'
 import { GitTree } from './GitTree'
+import { FileTreePanel } from './FileTreePanel'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { QuickAdd } from './QuickAdd'
 import { TaskRow } from './TaskRow'
 import { KanbanBoard } from './KanbanBoard'
@@ -35,6 +38,7 @@ export function TaskList() {
   const query = useAppSelector(selectSearchQuery)
   const focus = useAppSelector(selectFocus)
   const { t } = useT()
+  const [projectTab, setProjectTab] = useState<'files' | 'board'>('files')
 
   const currentProject = focus.projectId
     ? (projects.find((item) => item.id === focus.projectId) ?? undefined)
@@ -56,7 +60,31 @@ export function TaskList() {
 
         {focus.projectId ? (
           <>
-            <GitTree projectId={focus.projectId} />
+            <Tabs value={projectTab} onValueChange={(value) => setProjectTab(value as 'files' | 'board')}>
+              <TabsList className="mb-3">
+                <TabsTrigger value="files">
+                  <Layers className="size-3.5" />
+                  {t('project.tab.files')}
+                </TabsTrigger>
+                <TabsTrigger value="board">
+                  <Columns3 className="size-3.5" />
+                  {t('project.tab.board')}
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="files">
+                <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+                  <GitTree projectId={focus.projectId} />
+                  <FileTreePanel projectId={focus.projectId} />
+                </div>
+              </TabsContent>
+
+              <TabsContent value="board">
+                <div className="h-[540px]">
+                  <KanbanBoard projectId={focus.projectId} />
+                </div>
+              </TabsContent>
+            </Tabs>
             <ProjectSkills projectId={focus.projectId} projectTitle={currentProject?.title ?? ''} />
           </>
         ) : null}

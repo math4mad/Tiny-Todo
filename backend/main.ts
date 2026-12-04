@@ -5,6 +5,7 @@ import { normalizeCatalog } from '../src/shared/skills'
 import type { Library, RepoRef } from '../src/shared/types'
 import { createMcpServer, type McpServerHandle } from './mcp'
 import { gitGraph } from './git'
+import { fileTree } from './files'
 
 const FILE_NAME = 'todo.json'
 const FOLDER_NAME = 'Todo'
@@ -593,6 +594,13 @@ export const api: Record<string, TinyApiHandler> = {
     const paths = await app.paths()
     const kind = repo?.kind === 'remote' ? 'remote' : 'local'
     return gitGraph({ kind, target: String(repo?.target ?? '') }, paths.cache, paths.home)
+  },
+
+  /** Stage 11 — one bounded slice of a project's folder for the tree panel. */
+  'fs:tree': async ({ repo }: { repo: RepoRef }, app: TinyApp) => {
+    const paths = await app.paths()
+    const kind = repo?.kind === 'remote' ? 'remote' : 'local'
+    return fileTree(String(repo?.target ?? ''), paths.home, kind)
   },
 
   /** Point the catalog at another SKILL-ROUTE checkout. */

@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
-import { selectKanbanColumns, selectProjectMap } from '@/store/selectors'
+import { selectKanbanColumns, selectProjectMap, selectProjectWorkspace } from '@/store/selectors'
 import type { KanbanStage, Task } from '@/shared/types'
 import { useT, type MessageKey } from '@/i18n'
 import { useCreateTask } from '@/hooks/useCreateTask'
@@ -25,14 +25,28 @@ const STAGE_DOT: Record<KanbanStage, string> = {
   done: '#30d158',
 }
 
-export function KanbanBoard() {
+export function KanbanBoard({ projectId }: { projectId?: string } = {}) {
   const dispatch = useAppDispatch()
   const { t } = useT()
-  const columns = useAppSelector(selectKanbanColumns)
+  const filteredColumns = useAppSelector(selectKanbanColumns)
   const projectMap = useAppSelector(selectProjectMap)
+  const workspace = useAppSelector((state) =>
+    projectId ? selectProjectWorkspace(state, projectId) : null,
+  )
   const createTask = useCreateTask()
   const [dragging, setDragging] = useState<string | null>(null)
   const [over, setOver] = useState<KanbanStage | null>(null)
+
+  // A project board is scoped to that project's tasks; the cross-project board
+  // keeps the filtered columns it always used.
+  const columns = useMemo(() => {
+    if (!projectId || !workspace) return filteredColumns
+    const all = [...workspace.openTasks, ...workspace.doneTasks]
+    return (['inbox', 'todo', 'doing', 'done'] as KanbanStage[]).map((stage) => ({
+      stage,
+      tasks: all.filter((task) => task.stage === stage),
+    }))
+  }, [projectId, workspace, filteredColumns])
 
   const drop = (stage: KanbanStage, event: React.DragEvent) => {
     event.preventDefault()
@@ -45,9 +59,11 @@ export function KanbanBoard() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* The board is cross-project, so the project filter is the first thing it offers. */}
-      <div className="flex shrink-0 items-center gap-2 px-4 pt-2">
-        <FilterBar className="mb-0" />
-      </div>
+      {!projectId ? (
+        <div className="flex shrink-0 items-center gap-2 px-4 pt-2">
+          <FilterBar className="mb-0" />
+        </div>
+      ) : null}
       <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden">
         <div className="flex h-full min-w-max gap-3 px-4 pb-24 pt-2">
         {columns.map((column) => {

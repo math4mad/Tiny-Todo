@@ -45,6 +45,8 @@ const en = {
   'sidebar.project': 'Project',
   'project.copyLink': 'Copy project link',
   'project.linkCopied': 'Copied {{uri}}',
+  'project.tab.files': 'Git & files',
+  'project.tab.board': 'Board',
 
   'sync.waking': 'Waking up…',
   'sync.saving': 'Saving…',
@@ -422,6 +424,14 @@ const en = {
   'git.commits': '{{n}} commits',
   'git.truncated': 'Newest {{n}} commits of the log',
   'git.needDesktop': 'The git tree reads repositories in the desktop app.',
+  'files.title': 'Files',
+  'files.connect': 'Connect a repository',
+  'files.refresh': 'Refresh tree',
+  'files.showTree': 'Show folder tree',
+  'files.loading': 'Reading folder…',
+  'files.empty': 'No files to show',
+  'files.truncated': 'Showing the first entries of this folder',
+  'files.needDesktop': 'The folder tree reads local folders in the desktop app.',
 } as const
 
 export type MessageKey = keyof typeof en
@@ -469,6 +479,8 @@ const zh: Record<MessageKey, string> = {
   'sidebar.project': '项目',
   'project.copyLink': '复制项目链接',
   'project.linkCopied': '已复制 {{uri}}',
+  'project.tab.files': 'Git 与文件',
+  'project.tab.board': '看板',
 
   'sync.waking': '正在载入…',
   'sync.saving': '正在保存…',
@@ -846,6 +858,14 @@ const zh: Record<MessageKey, string> = {
   'git.commits': '{{n}} 个提交',
   'git.truncated': '仅显示最新 {{n}} 个提交',
   'git.needDesktop': 'git 分支图需要在桌面 app 里读取仓库。',
+  'files.title': '文件',
+  'files.connect': '关联仓库',
+  'files.refresh': '刷新文件夹树',
+  'files.showTree': '展开文件夹树',
+  'files.loading': '正在读取文件夹…',
+  'files.empty': '没有可显示的文件',
+  'files.truncated': '仅显示该文件夹的前若干条目',
+  'files.needDesktop': '文件夹树需要在桌面 app 里读取本地目录。',
 }
 
 export const messages: Record<Lang, Record<MessageKey, string>> = { en, zh }
