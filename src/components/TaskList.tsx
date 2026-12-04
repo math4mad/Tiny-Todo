@@ -26,6 +26,7 @@ const EMPTY_KEYS: Record<ViewKind, { icon: typeof Inbox; title: MessageKey; body
   tag: { icon: Layers, title: 'empty.tag.title', body: 'empty.tag.body' },
   skills: { icon: Layers, title: 'empty.search.title', body: 'empty.search.body' },
   links: { icon: Link2, title: 'links.empty.title', body: 'links.empty.body' },
+  agents: { icon: Layers, title: 'agents.agents.empty', body: 'agents.agents.empty' },
 }
 
 export function TaskList() {

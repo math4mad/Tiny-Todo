@@ -13,16 +13,34 @@
 import { createSelector } from '@reduxjs/toolkit'
 import type { RootState } from '../index'
 import {
+  agentModelsAdapter,
+  agentProvidersAdapter,
+  agentsAdapter,
   areasAdapter,
   linkCategoriesAdapter,
   linksAdapter,
+  mcpServersAdapter,
   memosAdapter,
   projectsAdapter,
   skillLinksAdapter,
   tagsAdapter,
   tasksAdapter,
 } from '../librarySlice'
-import type { Area, Library, LinkCategory, Memo, Project, SkillLink, Tag, Task, WebLink } from '@/shared/types'
+import type {
+  AgentModel,
+  AgentProfile,
+  AgentProvider,
+  Area,
+  Library,
+  LinkCategory,
+  McpServer,
+  Memo,
+  Project,
+  SkillLink,
+  Tag,
+  Task,
+  WebLink,
+} from '@/shared/types'
 import { LIBRARY_VERSION } from '@/shared/types'
 
 const taskSelectors = tasksAdapter.getSelectors()
@@ -33,6 +51,10 @@ const memoSelectors = memosAdapter.getSelectors()
 const skillLinkSelectors = skillLinksAdapter.getSelectors()
 const linkCategorySelectors = linkCategoriesAdapter.getSelectors()
 const linkSelectors = linksAdapter.getSelectors()
+const agentProviderSelectors = agentProvidersAdapter.getSelectors()
+const agentModelSelectors = agentModelsAdapter.getSelectors()
+const agentSelectors = agentsAdapter.getSelectors()
+const mcpServerSelectors = mcpServersAdapter.getSelectors()
 
 /* ── raw adapter lists (tombstones included) ─────────────────────────────── */
 
@@ -52,6 +74,14 @@ export const selectAllLinkCategories = (state: RootState): LinkCategory[] =>
   linkCategorySelectors.selectAll(state.entities.linkCategories)
 export const selectAllLinks = (state: RootState): WebLink[] =>
   linkSelectors.selectAll(state.entities.links)
+export const selectAllAgentProviders = (state: RootState): AgentProvider[] =>
+  agentProviderSelectors.selectAll(state.entities.agentProviders)
+export const selectAllAgentModels = (state: RootState): AgentModel[] =>
+  agentModelSelectors.selectAll(state.entities.agentModels)
+export const selectAllAgents = (state: RootState): AgentProfile[] =>
+  agentSelectors.selectAll(state.entities.agents)
+export const selectAllMcpServers = (state: RootState): McpServer[] =>
+  mcpServerSelectors.selectAll(state.entities.mcpServers)
 
 /* ── live rows (no tombstones), in adapter order ─────────────────────────── */
 
@@ -79,6 +109,18 @@ export const selectLinks = createSelector([selectAllLinks], (links) =>
 export const selectLinkCategories = createSelector([selectAllLinkCategories], (categories) =>
   categories.filter((category) => !category.deletedAt),
 )
+export const selectAgentProviders = createSelector([selectAllAgentProviders], (providers) =>
+  providers.filter((provider) => !provider.deletedAt),
+)
+export const selectAgentModels = createSelector([selectAllAgentModels], (models) =>
+  models.filter((model) => !model.deletedAt),
+)
+export const selectAgents = createSelector([selectAllAgents], (agents) =>
+  agents.filter((agent) => !agent.deletedAt),
+)
+export const selectMcpServers = createSelector([selectAllMcpServers], (servers) =>
+  servers.filter((server) => !server.deletedAt),
+)
 
 /* ── single rows: O(1) map lookups, tombstone-aware ──────────────────────── */
 
@@ -104,6 +146,7 @@ export const selectMemoById = (state: RootState, id: string | null): Memo | null
 /* ── sync / persistence ──────────────────────────────────────────────────── */
 
 export const selectLinksSeededAt = (state: RootState): string | null => state.entities.linksSeededAt
+export const selectAgentsSeededAt = (state: RootState): string | null => state.entities.agentsSeededAt
 export const selectLibraryLoaded = (state: RootState): boolean => state.entities.loaded
 export const selectLibraryUpdatedAt = (state: RootState): string => state.entities.updatedAt
 
@@ -118,7 +161,12 @@ export const selectLibrary = createSelector(
     selectAllSkillLinks,
     selectAllLinkCategories,
     selectAllLinks,
+    selectAllAgentProviders,
+    selectAllAgentModels,
+    selectAllAgents,
+    selectAllMcpServers,
     selectLinksSeededAt,
+    selectAgentsSeededAt,
     selectLibraryUpdatedAt,
   ],
   (
@@ -130,7 +178,12 @@ export const selectLibrary = createSelector(
     skillLinks,
     linkCategories,
     links,
+    agentProviders,
+    agentModels,
+    agents,
+    mcpServers,
     linksSeededAt,
+    agentsSeededAt,
     updatedAt,
   ): Library => ({
     version: LIBRARY_VERSION,
@@ -142,7 +195,12 @@ export const selectLibrary = createSelector(
     skillLinks,
     linkCategories,
     links,
+    agentProviders,
+    agentModels,
+    agents,
+    mcpServers,
     linksSeededAt,
+    agentsSeededAt,
     updatedAt,
   }),
 )

@@ -1,10 +1,14 @@
 import { createEntityAdapter, createSlice, type EntityState, type PayloadAction } from '@reduxjs/toolkit'
 import {
   createId,
+  type AgentModel,
+  type AgentProfile,
+  type AgentProvider,
   type Area,
   type KanbanStage,
   type Library,
   type LinkCategory,
+  type McpServer,
   type Memo,
   type Project,
   type SkillLink,
@@ -15,6 +19,8 @@ import {
 import { addDays, addMonths, addYears, dayKey } from '@/shared/dates'
 import {
   byLinkOrder,
+  byOrderThenLabel,
+  byOrderThenName,
   byMemoOrder,
   byOrderThenCreated,
   byOrderThenTitle,
@@ -62,6 +68,26 @@ export const linksAdapter = createEntityAdapter<WebLink, string>({
   sortComparer: byLinkOrder,
 })
 
+export const agentProvidersAdapter = createEntityAdapter<AgentProvider, string>({
+  selectId: (provider) => provider.id,
+  sortComparer: byOrderThenName,
+})
+
+export const agentModelsAdapter = createEntityAdapter<AgentModel, string>({
+  selectId: (model) => model.id,
+  sortComparer: byOrderThenLabel,
+})
+
+export const agentsAdapter = createEntityAdapter<AgentProfile, string>({
+  selectId: (agent) => agent.id,
+  sortComparer: byOrderThenCreated,
+})
+
+export const mcpServersAdapter = createEntityAdapter<McpServer, string>({
+  selectId: (server) => server.id,
+  sortComparer: byOrderThenName,
+})
+
 export interface EntitiesState {
   tasks: EntityState<Task, string>
   memos: EntityState<Memo, string>
@@ -71,7 +97,12 @@ export interface EntitiesState {
   skillLinks: EntityState<SkillLink, string>
   linkCategories: EntityState<LinkCategory, string>
   links: EntityState<WebLink, string>
+  agentProviders: EntityState<AgentProvider, string>
+  agentModels: EntityState<AgentModel, string>
+  agents: EntityState<AgentProfile, string>
+  mcpServers: EntityState<McpServer, string>
   linksSeededAt: string | null
+  agentsSeededAt: string | null
   loaded: boolean
   updatedAt: string
 }
@@ -85,7 +116,12 @@ const initialState: EntitiesState = {
   skillLinks: skillLinksAdapter.getInitialState(),
   linkCategories: linkCategoriesAdapter.getInitialState(),
   links: linksAdapter.getInitialState(),
+  agentProviders: agentProvidersAdapter.getInitialState(),
+  agentModels: agentModelsAdapter.getInitialState(),
+  agents: agentsAdapter.getInitialState(),
+  mcpServers: mcpServersAdapter.getInitialState(),
   linksSeededAt: null,
+  agentsSeededAt: null,
   loaded: false,
   updatedAt: new Date(0).toISOString(),
 }
@@ -100,7 +136,12 @@ function applyLibrary(state: EntitiesState, raw: Library) {
   state.skillLinks = skillLinksAdapter.setAll(state.skillLinks, library.skillLinks)
   state.linkCategories = linkCategoriesAdapter.setAll(state.linkCategories, library.linkCategories)
   state.links = linksAdapter.setAll(state.links, library.links)
+  state.agentProviders = agentProvidersAdapter.setAll(state.agentProviders, library.agentProviders)
+  state.agentModels = agentModelsAdapter.setAll(state.agentModels, library.agentModels)
+  state.agents = agentsAdapter.setAll(state.agents, library.agents)
+  state.mcpServers = mcpServersAdapter.setAll(state.mcpServers, library.mcpServers)
   state.linksSeededAt = library.linksSeededAt
+  state.agentsSeededAt = library.agentsSeededAt
   state.updatedAt = library.updatedAt
   state.loaded = true
 }
@@ -425,6 +466,149 @@ const librarySlice = createSlice({
       linkCategoriesAdapter.upsertMany(state.linkCategories, action.payload.categories)
       linksAdapter.upsertMany(state.links, action.payload.links)
       state.linksSeededAt = nowIso()
+      touch(state)
+    },
+
+
+    /* ── Stage 10: agent configuration ─────────────────────────────────── */
+
+    /** The starter providers / models / MCP servers, laid down once per library. */
+    agentsSeeded(
+      state,
+      action: PayloadAction<{
+        providers: AgentProvider[]
+        models: AgentModel[]
+        agents: AgentProfile[]
+        mcpServers: McpServer[]
+      }>,
+    ) {
+      if (state.agentsSeededAt) return
+      agentProvidersAdapter.upsertMany(state.agentProviders, action.payload.providers)
+      agentModelsAdapter.upsertMany(state.agentModels, action.payload.models)
+      agentsAdapter.upsertMany(state.agents, action.payload.agents)
+      mcpServersAdapter.upsertMany(state.mcpServers, action.payload.mcpServers)
+      state.agentsSeededAt = nowIso()
+      touch(state)
+    },
+
+    providerCreated(state, action: PayloadAction<AgentProvider>) {
+      agentProvidersAdapter.addOne(state.agentProviders, action.payload)
+      touch(state)
+    },
+    providerUpdated(state, action: PayloadAction<{ id: string; patch: Partial<AgentProvider> }>) {
+      agentProvidersAdapter.updateOne(state.agentProviders, {
+        id: action.payload.id,
+        changes: { ...action.payload.patch, updatedAt: nowIso() },
+      })
+      touch(state)
+    },
+    /**
+     * Deleting a provider takes its models with it, and unbinds any agent left
+     * pointing at one — a dangling modelId would fail every dispatch later.
+     */
+    providerDeleted(state, action: PayloadAction<string>) {
+      const stamp = nowIso()
+      agentProvidersAdapter.updateOne(state.agentProviders, {
+        id: action.payload,
+        changes: { deletedAt: stamp, updatedAt: stamp },
+      })
+      const doomed: string[] = []
+      for (const model of Object.values(state.agentModels.entities)) {
+        if (model && model.providerId === action.payload && !model.deletedAt) doomed.push(model.id)
+      }
+      for (const id of doomed) {
+        agentModelsAdapter.updateOne(state.agentModels, {
+          id,
+          changes: { deletedAt: stamp, updatedAt: stamp },
+        })
+        for (const agent of Object.values(state.agents.entities)) {
+          if (agent && agent.modelId === id) {
+            agentsAdapter.updateOne(state.agents, {
+              id: agent.id,
+              changes: { modelId: null, updatedAt: stamp },
+            })
+          }
+        }
+      }
+      touch(state)
+    },
+
+    modelCreated(state, action: PayloadAction<AgentModel>) {
+      agentModelsAdapter.upsertOne(state.agentModels, action.payload)
+      touch(state)
+    },
+    modelUpdated(state, action: PayloadAction<{ id: string; patch: Partial<AgentModel> }>) {
+      agentModelsAdapter.updateOne(state.agentModels, {
+        id: action.payload.id,
+        changes: { ...action.payload.patch, updatedAt: nowIso() },
+      })
+      touch(state)
+    },
+    modelDeleted(state, action: PayloadAction<string>) {
+      const stamp = nowIso()
+      agentModelsAdapter.updateOne(state.agentModels, {
+        id: action.payload,
+        changes: { deletedAt: stamp, updatedAt: stamp },
+      })
+      for (const agent of Object.values(state.agents.entities)) {
+        if (agent && agent.modelId === action.payload) {
+          agentsAdapter.updateOne(state.agents, {
+            id: agent.id,
+            changes: { modelId: null, updatedAt: stamp },
+          })
+        }
+      }
+      touch(state)
+    },
+
+    agentCreated(state, action: PayloadAction<AgentProfile>) {
+      agentsAdapter.addOne(state.agents, action.payload)
+      touch(state)
+    },
+    agentUpdated(state, action: PayloadAction<{ id: string; patch: Partial<AgentProfile> }>) {
+      agentsAdapter.updateOne(state.agents, {
+        id: action.payload.id,
+        changes: { ...action.payload.patch, updatedAt: nowIso() },
+      })
+      touch(state)
+    },
+    agentDeleted(state, action: PayloadAction<string>) {
+      const stamp = nowIso()
+      agentsAdapter.updateOne(state.agents, {
+        id: action.payload,
+        changes: { deletedAt: stamp, updatedAt: stamp },
+      })
+      touch(state)
+    },
+
+    mcpServerCreated(state, action: PayloadAction<McpServer>) {
+      mcpServersAdapter.addOne(state.mcpServers, action.payload)
+      touch(state)
+    },
+    mcpServerUpdated(state, action: PayloadAction<{ id: string; patch: Partial<McpServer> }>) {
+      mcpServersAdapter.updateOne(state.mcpServers, {
+        id: action.payload.id,
+        changes: { ...action.payload.patch, updatedAt: nowIso() },
+      })
+      touch(state)
+    },
+    /** Deleting an MCP server also detaches it from every agent. */
+    mcpServerDeleted(state, action: PayloadAction<string>) {
+      const stamp = nowIso()
+      mcpServersAdapter.updateOne(state.mcpServers, {
+        id: action.payload,
+        changes: { deletedAt: stamp, updatedAt: stamp },
+      })
+      for (const agent of Object.values(state.agents.entities)) {
+        if (!agent || !agent.mcpServerIds.includes(action.payload)) continue
+        agentsAdapter.updateOne(state.agents, {
+          id: agent.id,
+          changes: {
+            mcpServerIds: agent.mcpServerIds.filter((id) => id !== action.payload),
+            updatedAt: stamp,
+          },
+        })
+      }
       touch(state)
     },
 

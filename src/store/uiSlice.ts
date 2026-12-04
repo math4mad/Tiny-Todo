@@ -12,6 +12,7 @@ export type ViewKind =
   | 'kanban'
   | 'skills'
   | 'links'
+  | 'agents'
   | 'project'
   | 'area'
   | 'tag'
@@ -43,6 +44,10 @@ export type LanguageMode = 'system' | Lang
 /** Panels on a project's page, remembered *per project* (Stage 9). */
 export type ProjectPanel = 'git'
 
+/** Agent Academy sections: configuration first, then what agents may call. */
+export type AgentTab = 'providers' | 'models' | 'agents' | 'mcp'
+export const AGENT_TABS: AgentTab[] = ['providers', 'models', 'agents', 'mcp']
+
 export interface UiState {
   view: View
   selectedTaskId: string | null
@@ -50,6 +55,8 @@ export interface UiState {
   selectedSkillId: string | null
   /** memo open in the markdown editor; null shows the list/detail layout */
   memoId: string | null
+  /** which Agent Academy section is open (Stage 10) */
+  agentsTab: AgentTab
   searchQuery: string
   paletteOpen: boolean
   settingsOpen: boolean
@@ -95,6 +102,7 @@ const initialState: UiState = {
   selectedTaskId: null,
   selectedSkillId: null,
   memoId: null,
+  agentsTab: 'providers',
   searchQuery: '',
   paletteOpen: false,
   settingsOpen: false,
@@ -113,6 +121,10 @@ const uiSlice = createSlice({
   name: 'ui',
   initialState,
   reducers: {
+    /** The MCP dock item opens the same view, on its own tab. */
+    setAgentsTab(state, action: PayloadAction<AgentTab>) {
+      state.agentsTab = action.payload
+    },
     setView(state, action: PayloadAction<View>) {
       state.view = action.payload
       state.searchQuery = ''

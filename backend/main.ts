@@ -2,9 +2,10 @@
 // Owns the iCloud Drive file, the menu bar, and the tray.
 import { mergeLibraries, normalizeLibrary } from '../src/shared/library'
 import { normalizeCatalog } from '../src/shared/skills'
-import type { Library, RepoRef } from '../src/shared/types'
+import type { AgentModel, AgentProvider, Library, RepoRef } from '../src/shared/types'
 import { createMcpServer, type McpServerHandle } from './mcp'
 import { gitGraph } from './git'
+import { providerStatuses, testModel } from './agents'
 
 const FILE_NAME = 'todo.json'
 const FOLDER_NAME = 'Todo'
@@ -270,6 +271,26 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         },
         onLog: (message) => console.log(`todo mcp: ${message}`),
         catalog: async () => (await readSkillCatalog()).catalog,
+        // Stage 10: the agent panel and `provider_status` ask this, never for keys.
+        testAgent: async (id: string) => {
+          const library = await currentLibrary()
+          const paths = await app.paths()
+          const agent = library.agents.find((item) => item.id === id && !item.deletedAt)
+          if (!agent) throw new Error(`No agent with id ${id}`)
+          const model = library.agentModels.find((item) => item.id === agent.modelId && !item.deletedAt)
+          if (!model) throw new Error(`Agent ${id} has no model bound`)
+          const provider = library.agentProviders.find(
+            (item) => item.id === model.providerId && !item.deletedAt,
+          )
+          if (!provider) throw new Error(`Model ${model.id} has no provider`)
+          return testModel(provider, model, paths.data, paths.home)
+        },
+        providerKeys: async () => {
+          const paths = await app.paths()
+          const library = await currentLibrary()
+          const statuses = await providerStatuses(library.agentProviders, paths.data, paths.home)
+          return statuses.map(({ id, apiKeyEnv, present, matchedEnv }) => ({ id, apiKeyEnv, present, matchedEnv }))
+        },
       }).start()
       mcp = await server
       mcpError = null
@@ -586,6 +607,25 @@ export const api: Record<string, TinyApiHandler> = {
     if (!path) return false
     await app.shell.reveal(path)
     return true
+  },
+
+  /**
+   * Stage 10 — which providers have a key on this machine. Never returns a key,
+   * only whether its environment variable is present and where it was read from.
+   */
+  'agents:env': async ({ providers }: { providers: AgentProvider[] }, app: TinyApp) => {
+    const paths = await app.paths()
+    return providerStatuses(Array.isArray(providers) ? providers : [], paths.data, paths.home)
+  },
+
+  /** Stage 10 — one tiny completion to prove endpoint + key + model id. */
+  'agents:test': async (
+    { provider, model }: { provider: AgentProvider; model: AgentModel },
+    app: TinyApp,
+  ) => {
+    const paths = await app.paths()
+    if (!provider || !model) throw new Error('provider and model are required')
+    return testModel(provider, model, paths.data, paths.home)
   },
 
   /** Stage 7 — one bounded slice of a project's git history for the graph. */

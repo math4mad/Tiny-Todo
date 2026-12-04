@@ -25,3 +25,8 @@ dist-ssr
 
 # tinyjs build output
 .build
+
+# Secrets: provider keys live here, never in git
+.env
+.env.*
+!.env.example

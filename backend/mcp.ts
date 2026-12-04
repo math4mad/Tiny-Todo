@@ -12,7 +12,20 @@
  * merged item-by-item with what is on disk, and is pushed back to the page
  * as `sync:remote` so the window updates live.
  */
-import { createId, type Library, type LinkCategory, type Memo, type Priority, type Project, type RepoRef, type SkillLink, type Task, type WebLink } from '../src/shared/types'
+import {
+  createId,
+  isTaskAllowedForBilling,
+  isTaskAllowedForRole,
+  type Library,
+  type LinkCategory,
+  type Memo,
+  type Priority,
+  type Project,
+  type RepoRef,
+  type SkillLink,
+  type Task,
+  type WebLink,
+} from '../src/shared/types'
 import { fetchLinkContent } from './linkContent'
 import { memoUri, parseTodoUri, projectRef, projectUri, slugify, taskUri } from '../src/shared/uri'
 import { skillUri, type SkillCatalog, type SkillEntry } from '../src/shared/skills'
@@ -34,6 +47,18 @@ export interface McpOptions {
   onLog?: (message: string) => void
   /** Live SKILL-ROUTE catalog; absent = skill tools report an empty catalog. */
   catalog?: () => Promise<SkillCatalog | null>
+  /** Stage 10: which provider keys exist on this machine (never the values). */
+  providerKeys?: () => Promise<
+    { id: string; apiKeyEnv: string; present: boolean; matchedEnv: string | null }[]
+  >
+  /** Stage 10: run one tiny completion for an agent id, proving its binding. */
+  testAgent?: (id: string) => Promise<{
+    ok: boolean
+    status: number
+    ms: number
+    text: string
+    error: string
+  }>
 }
 
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
@@ -292,6 +317,38 @@ const TOOLS = [
       },
       required: ['key'],
     },
+  },
+  {
+    name: 'list_agents',
+    title: 'List configured agents',
+    description:
+      'The agent roster from the Agent Academy: role, task type, bound model, MCP servers it may call, and whether the binding is callable (code + hint when it is not).',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'provider_status',
+    title: 'Provider key status',
+    description:
+      'Configured providers with their OpenAI-compatible endpoint and whether an API key for them exists on this machine. Keys themselves are never returned.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'test_agent',
+    title: 'Test an agent binding',
+    description:
+      'Send one tiny completion through the agent\'s model, using its provider key from .env. Proves endpoint + key + model id together, without spending on a real task.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'agent id from list_agents' } },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'list_mcp_servers',
+    title: 'List MCP servers',
+    description:
+      'Global MCP servers agents may call (the app\'s own server plus any added by hand), with transport, endpoint and the token variable name.',
+    inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'delete_project',
@@ -1081,6 +1138,95 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           ok: true,
           created,
           project: project ? presentProject(next, project) : null,
+        })
+      }
+
+      case 'list_agents': {
+        const modelById = new Map(
+          library.agentModels.filter((model) => !model.deletedAt).map((model) => [model.id, model]),
+        )
+        const providerById = new Map(
+          library.agentProviders
+            .filter((provider) => !provider.deletedAt)
+            .map((provider) => [provider.id, provider]),
+        )
+        const serverById = new Map(
+          library.mcpServers.filter((server) => !server.deletedAt).map((server) => [server.id, server]),
+        )
+        const agents = library.agents
+          .filter((agent) => !agent.deletedAt)
+          .map((agent) => {
+            const model = agent.modelId ? (modelById.get(agent.modelId) ?? null) : null
+            const provider = model ? (providerById.get(model.providerId) ?? null) : null
+            let error: string | null = null
+            if (!isTaskAllowedForRole(agent.role, agent.taskType)) error = 'ROLE_TASK_NOT_ALLOWED'
+            else if (!model) error = 'NO_MODEL_BOUND'
+            else if (!model.enabled) error = 'MODEL_DISABLED'
+            else if (!provider) error = 'PROVIDER_MISSING'
+            else if (!isTaskAllowedForBilling(model.billing, agent.taskType))
+              error = 'PAID_MODEL_NOT_ALLOWED_FOR_TASK'
+            return {
+              id: agent.id,
+              name: agent.name,
+              role: agent.role,
+              taskType: agent.taskType,
+              enabled: agent.enabled,
+              model: model ? { id: model.id, billing: model.billing, provider: provider?.name ?? null } : null,
+              mcpServers: agent.mcpServerIds
+                .map((id) => serverById.get(id))
+                .filter((server): server is NonNullable<typeof server> => Boolean(server))
+                .map((server) => ({ id: server.id, name: server.name, transport: server.transport })),
+              ready: agent.enabled && error === null,
+              error,
+              systemPrompt: agent.systemPrompt,
+            }
+          })
+        return text({ count: agents.length, agents })
+      }
+
+      case 'provider_status': {
+        const providers = library.agentProviders.filter((provider) => !provider.deletedAt)
+        const keys = options.providerKeys ? await options.providerKeys() : []
+        const byId = new Map(keys.map((status) => [status.id, status]))
+        return text({
+          count: providers.length,
+          providers: providers.map((provider) => {
+            const status = byId.get(provider.id)
+            return {
+              id: provider.id,
+              name: provider.name,
+              baseURL: provider.baseURL,
+              apiKeyEnv: provider.apiKeyEnv,
+              apiKeyRequired: provider.apiKeyRequired,
+              // present: an actual key was found (or none is needed)
+              keyPresent: status ? status.present : null,
+              keyEnvFound: status?.matchedEnv ?? null,
+            }
+          }),
+        })
+      }
+
+      case 'test_agent': {
+        const id = String(args.id ?? '')
+        if (!id) throw new RpcToolError('id is required')
+        if (!options.testAgent) throw new RpcToolError('model probing is unavailable')
+        return text({ id, ...(await options.testAgent(id)) })
+      }
+
+      case 'list_mcp_servers': {
+        const servers = library.mcpServers.filter((server) => !server.deletedAt)
+        return text({
+          count: servers.length,
+          servers: servers.map((server) => ({
+            id: server.id,
+            name: server.name,
+            transport: server.transport,
+            endpoint: server.endpoint,
+            args: server.args,
+            tokenEnv: server.tokenEnv,
+            builtin: server.builtin,
+            enabled: server.enabled,
+          })),
         })
       }
 

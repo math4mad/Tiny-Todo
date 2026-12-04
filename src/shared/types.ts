@@ -6,7 +6,7 @@
  * entity, by `updatedAt`).
  */
 
-export const LIBRARY_VERSION = 5
+export const LIBRARY_VERSION = 6
 
 export type Id = string
 
@@ -68,6 +68,133 @@ export interface Task {
   completedAt: string | null
   /** tombstones keep deletions in sync across devices */
   deletedAt: string | null
+}
+
+
+/* ─────────────────────────── Agent configuration (Stage 10) ───────────────
+ *
+ * Migrated from Agent-Academy (only the configuration half; the BrainStorm
+ * meeting room is a later stage). Everything here syncs through iCloud except
+ * the API keys themselves: a provider stores the *name* of the environment
+ * variable (`apiKeyEnv`) while the key value lives in the local app store
+ * (`secret.<providerId>`) and never enters the library file.
+ */
+
+/** v1: every provider is an OpenAI-compatible endpoint. */
+export type ProviderKind = 'openai-compatible'
+
+/** Free (incl. local) vs paid — paid models may only run plan/decision/review. */
+export type Billing = 'free' | 'paid'
+export const BILLING_TIERS: Billing[] = ['free', 'paid']
+
+export interface AgentProvider {
+  id: Id
+  name: string
+  kind: ProviderKind
+  /** OpenAI-compatible base URL, including /v1 */
+  baseURL: string
+  /** environment variable that may hold the key; the key itself is local-only */
+  apiKeyEnv: string
+  apiKeyRequired: boolean
+  /** shipped with the app (still editable / removable) */
+  builtin: boolean
+  order: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface AgentModel {
+  /** `${providerId}/${providerModelId}`, so a call log can be reconciled */
+  id: Id
+  providerId: Id
+  providerModelId: string
+  label: string
+  billing: Billing
+  contextWindow?: number
+  enabled: boolean
+  builtin: boolean
+  order: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+/** HMDD roles (ref1) plus the BrainStorm roles kept for the meeting room. */
+export const AGENT_ROLES = [
+  'worker',
+  'coding-reviewer',
+  'brainstorm-reviewer',
+  'fusion',
+  'orchestrator',
+  'discussant',
+  'summarizer',
+] as const
+export type AgentRole = (typeof AGENT_ROLES)[number]
+
+export const AGENT_TASK_TYPES = ['coding', 'test', 'plan', 'decision', 'review', 'fusion'] as const
+export type AgentTaskType = (typeof AGENT_TASK_TYPES)[number]
+
+/** Paid models are only allowed for these task types. */
+export const PAID_TASK_TYPES: AgentTaskType[] = ['plan', 'decision', 'review']
+
+export const ROLE_TASK_CONSTRAINTS: Record<AgentRole, AgentTaskType[]> = {
+  worker: ['coding', 'test'],
+  'coding-reviewer': ['review'],
+  'brainstorm-reviewer': ['review'],
+  fusion: ['fusion'],
+  orchestrator: ['plan', 'decision'],
+  discussant: ['plan', 'decision'],
+  summarizer: ['decision', 'fusion'],
+}
+
+/** One agent instance: a role + a task type + the model it runs on. */
+export interface AgentProfile {
+  id: Id
+  /** Owly / Falcon … — same convention as Agent-Academy */
+  name: string
+  role: AgentRole
+  taskType: AgentTaskType
+  /** null = not bound yet (accounted for in the UI, refused by dispatch) */
+  modelId: Id | null
+  systemPrompt: string
+  /** MCP servers this agent may call */
+  mcpServerIds: Id[]
+  enabled: boolean
+  order: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export type McpTransport = 'http' | 'stdio'
+
+/** A global MCP endpoint. The app's own server is the builtin one. */
+export interface McpServer {
+  id: Id
+  name: string
+  transport: McpTransport
+  /** http: the endpoint URL; stdio: the command to run */
+  endpoint: string
+  /** stdio only */
+  args: string[]
+  /** env var / local secret holding the bearer token, if the server needs one */
+  tokenEnv: string
+  /** the Todo MCP server itself (its URL and token come from the app) */
+  builtin: boolean
+  enabled: boolean
+  order: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export function isTaskAllowedForRole(role: AgentRole, taskType: AgentTaskType): boolean {
+  return ROLE_TASK_CONSTRAINTS[role].includes(taskType)
+}
+
+export function isTaskAllowedForBilling(billing: Billing, taskType: AgentTaskType): boolean {
+  return billing === 'free' || PAID_TASK_TYPES.includes(taskType)
 }
 
 /**
@@ -216,8 +343,14 @@ export interface Library {
   skillLinks: SkillLink[]
   linkCategories: LinkCategory[]
   links: WebLink[]
+  agentProviders: AgentProvider[]
+  agentModels: AgentModel[]
+  agents: AgentProfile[]
+  mcpServers: McpServer[]
   /** set once the starter catalog has been laid down; null = never seeded */
   linksSeededAt: string | null
+  /** set once the default providers / models / agents have been laid down */
+  agentsSeededAt: string | null
   updatedAt: string
 }
 
@@ -258,7 +391,12 @@ export function emptyLibrary(): Library {
     skillLinks: [],
     linkCategories: [],
     links: [],
+    agentProviders: [],
+    agentModels: [],
+    agents: [],
+    mcpServers: [],
     linksSeededAt: null,
+    agentsSeededAt: null,
     updatedAt: new Date().toISOString(),
   }
 }

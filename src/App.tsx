@@ -6,6 +6,7 @@ import { Header } from '@/components/Header'
 import { TaskList } from '@/components/TaskList'
 import { SkillBrowser } from '@/components/SkillBrowser'
 import { LinkBoard } from '@/components/LinkBoard'
+import { AgentAcademy } from '@/components/AgentAcademy'
 import { Dock } from '@/components/Dock'
 import { TaskDetail } from '@/components/TaskDetail'
 import { MemoEditor } from '@/components/MemoEditor'
@@ -14,7 +15,15 @@ import { SettingsDialog } from '@/components/SettingsDialog'
 import { Toast } from '@/components/Toast'
 import { LibraryItemDialog } from '@/components/LibraryItemDialog'
 import { focusQuickAdd } from '@/components/QuickAdd'
-import { selectMemos, selectProjects, selectTasks } from '@/store/selectors'
+import {
+  selectAgentsSeededAt,
+  selectLibraryLoaded,
+  selectMemos,
+  selectProjects,
+  selectTasks,
+} from '@/store/selectors'
+import { entitiesActions } from '@/store/librarySlice'
+import { starterAgentConfig } from '@/lib/agents'
 import { parseTodoUri } from '@/shared/uri'
 import { startSync, syncNow } from '@/lib/sync'
 import { call, isDesktop, on } from '@/lib/bridge'
@@ -30,6 +39,7 @@ const VIEW_KEYS = [
   'kanban',
   'skills',
   'links',
+  'agents',
 ] as const
 
 export default function App() {
@@ -47,6 +57,8 @@ export default function App() {
   const memoId = useAppSelector((state) => state.ui.memoId)
   const viewKind = useAppSelector((state) => state.ui.view.kind)
   const memos = useAppSelector(selectMemos)
+  const agentsSeeded = useAppSelector(selectAgentsSeededAt)
+  const libraryLoaded = useAppSelector(selectLibraryLoaded)
   const tasks = useAppSelector(selectTasks)
   const projects = useAppSelector(selectProjects)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
@@ -54,6 +66,14 @@ export default function App() {
   useEffect(() => {
     void startSync()
   }, [])
+
+  // Stage 10: lay down the default providers / models / agent roster once the
+  // library is on screen. The reducer is idempotent, so a second device that
+  // already has them (or a re-run) changes nothing.
+  useEffect(() => {
+    if (agentsSeeded || !libraryLoaded) return
+    dispatch(entitiesActions.agentsSeeded(starterAgentConfig()))
+  }, [agentsSeeded, libraryLoaded, dispatch])
 
   // Restore the saved appearance preference once.
   useEffect(() => {
@@ -350,6 +370,8 @@ export default function App() {
             <SkillBrowser />
           ) : viewKind === 'links' ? (
             <LinkBoard />
+          ) : viewKind === 'agents' ? (
+            <AgentAcademy />
           ) : (
             <>
               <TaskList />
