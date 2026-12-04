@@ -14,6 +14,39 @@ import { call, isDesktop, on, type LoadResult, type SaveResult } from './bridge'
 
 const SAVE_DEBOUNCE = 450
 
+/**
+ * One canonical serialization for every "did it change?" comparison.
+ *
+ * Both sides must be normalized first: the page's live library comes out of the
+ * entity adapters (insertion order, whatever a reducer just wrote), while a
+ * library coming back from the backend has been through `normalizeLibrary`
+ * (which re-derives `stage`, prunes tombstones, de-dupes project keys…).
+ * Comparing those two shapes directly reports a change on every save, so the
+ * page merges the "new" state it already had, which schedules another save —
+ * `syncStarted → syncSucceeded → remoteMerged → remoteApplied` forever.
+ */
+function serialize(library: Library): string {
+  return JSON.stringify(normalizeLibrary(library))
+}
+
+/** Dev-only: say where two serializations differ, instead of silently looping. */
+function reportMismatch(local: string, merged: string): void {
+  if (!import.meta.env.DEV) return
+  let at = 0
+  while (at < local.length && local[at] === merged[at]) at++
+  const message =
+    `[sync] save came back different (local ${local.length}B, merged ${merged.length}B, ` +
+    `first difference at ${at})\n` +
+    `  local : …${local.slice(Math.max(0, at - 40), at + 80)}\n` +
+    `  merged: …${merged.slice(Math.max(0, at - 40), at + 80)}`
+  console.warn(message)
+  try {
+    ;(window as unknown as { tiny?: { log?: (m: string) => void } }).tiny?.log?.(message)
+  } catch {
+    // ignore
+  }
+}
+
 let lastSerialized = ''
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let saving = false
@@ -60,7 +93,7 @@ async function flush() {
   store.dispatch(syncActions.syncStarted())
   try {
     const library = selectLibrary(store.getState())
-    const localSerialized = JSON.stringify(library)
+    const localSerialized = serialize(library)
     const result = await call<SaveResult>('save', { library })
     if (!result) {
       store.dispatch(syncActions.syncIdle())
@@ -70,6 +103,7 @@ async function flush() {
     const merged = normalizeLibrary(result.library)
     const mergedSerialized = JSON.stringify(merged)
     if (mergedSerialized !== localSerialized) {
+      reportMismatch(localSerialized, mergedSerialized)
       applyRemote(merged, result.mode, result.path)
     }
     lastSerialized = mergedSerialized
@@ -124,7 +158,7 @@ export async function startSync() {
     if (result?.library) {
       const library = normalizeLibrary(result.library)
       applyRemote(library, result.mode, result.path, true)
-      lastSerialized = JSON.stringify(selectLibrary(store.getState()))
+      lastSerialized = serialize(selectLibrary(store.getState()))
       store.dispatch(
         syncActions.syncSucceeded({
           mode: result.mode,
@@ -137,7 +171,7 @@ export async function startSync() {
       suppressSubscription = true
       store.dispatch(libraryActions.hydrate(library))
       suppressSubscription = false
-      lastSerialized = JSON.stringify(selectLibrary(store.getState()))
+      lastSerialized = serialize(selectLibrary(store.getState()))
       if (result) {
         store.dispatch(
           syncActions.remoteApplied({ mode: result.mode, path: result.path, initial: true }),
@@ -150,12 +184,12 @@ export async function startSync() {
     suppressSubscription = true
     store.dispatch(libraryActions.hydrate(emptyLibrary()))
     suppressSubscription = false
-    lastSerialized = JSON.stringify(selectLibrary(store.getState()))
+    lastSerialized = serialize(selectLibrary(store.getState()))
   }
 
   store.subscribe(() => {
     if (suppressSubscription) return
-    const serialized = JSON.stringify(selectLibrary(store.getState()))
+    const serialized = serialize(selectLibrary(store.getState()))
     if (serialized === lastSerialized) return
     lastSerialized = serialized
     scheduleSave()

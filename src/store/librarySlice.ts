@@ -11,38 +11,37 @@ import {
   type Task,
 } from '@/shared/types'
 import { addDays, addMonths, addYears, dayKey } from '@/shared/dates'
-import { normalizeLibrary } from '@/shared/library'
+import { byMemoOrder, byOrderThenCreated, byOrderThenTitle, normalizeLibrary } from '@/shared/library'
 import { nowIso } from '@/lib/utils'
 
 export const tasksAdapter = createEntityAdapter<Task, string>({
   selectId: (task) => task.id,
-  sortComparer: (a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt),
+  sortComparer: byOrderThenCreated,
 })
 
 export const projectsAdapter = createEntityAdapter<Project, string>({
   selectId: (project) => project.id,
-  sortComparer: (a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt),
+  sortComparer: byOrderThenCreated,
 })
 
 export const areasAdapter = createEntityAdapter<Area, string>({
   selectId: (area) => area.id,
-  sortComparer: (a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt),
+  sortComparer: byOrderThenCreated,
 })
 
 export const tagsAdapter = createEntityAdapter<Tag, string>({
   selectId: (tag) => tag.id,
-  sortComparer: (a, b) => a.order - b.order || a.title.localeCompare(b.title),
+  sortComparer: byOrderThenTitle,
 })
 
 export const memosAdapter = createEntityAdapter<Memo, string>({
   selectId: (memo) => memo.id,
-  sortComparer: (a, b) =>
-    Number(b.pinned) - Number(a.pinned) || a.order - b.order || a.createdAt.localeCompare(b.createdAt),
+  sortComparer: byMemoOrder,
 })
 
 export const skillLinksAdapter = createEntityAdapter<SkillLink, string>({
   selectId: (link) => link.id,
-  sortComparer: (a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt),
+  sortComparer: byOrderThenCreated,
 })
 
 export interface LibraryState {

@@ -14,6 +14,25 @@ import { slugify } from './uri'
 
 const TOMBSTONE_TTL_DAYS = 60
 
+/**
+ * Canonical list order — the same comparators the entity adapters sort with.
+ *
+ * The page reads its library out of RTK adapters, which sort on `sortComparer`,
+ * while a library read off disk arrives in whatever order it was written. If
+ * `normalizeLibrary` kept the file order, the two would never be equal for the
+ * same data: every save would come back "different", get merged back into the
+ * page, and schedule the next save — an endless `syncStarted → syncSucceeded →
+ * remoteMerged → remoteApplied` cycle. Sorting here makes both sides agree.
+ */
+export const byOrderThenCreated = <T extends { order: number; createdAt: string }>(a: T, b: T) =>
+  a.order - b.order || a.createdAt.localeCompare(b.createdAt)
+
+export const byOrderThenTitle = <T extends { order: number; title: string }>(a: T, b: T) =>
+  a.order - b.order || a.title.localeCompare(b.title)
+
+export const byMemoOrder = (a: Memo, b: Memo) =>
+  Number(b.pinned) - Number(a.pinned) || a.order - b.order || a.createdAt.localeCompare(b.createdAt)
+
 type AnyRecord = Record<string, unknown>
 
 function str(value: unknown, fallback = ''): string {
@@ -213,12 +232,12 @@ export function normalizeLibrary(raw: unknown): Library {
 
   return {
     version: LIBRARY_VERSION,
-    tasks: pruneTombstones(tasks),
-    memos: pruneTombstones(memos),
-    projects: pruneTombstones(projects),
-    areas: pruneTombstones(areas),
-    tags: pruneTombstones(tags),
-    skillLinks: pruneTombstones(skillLinks),
+    tasks: pruneTombstones(tasks).sort(byOrderThenCreated),
+    memos: pruneTombstones(memos).sort(byMemoOrder),
+    projects: pruneTombstones(projects).sort(byOrderThenCreated),
+    areas: pruneTombstones(areas).sort(byOrderThenCreated),
+    tags: pruneTombstones(tags).sort(byOrderThenTitle),
+    skillLinks: pruneTombstones(skillLinks).sort(byOrderThenCreated),
     updatedAt: isoOrNow(raw.updatedAt),
   }
 }
