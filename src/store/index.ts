@@ -3,6 +3,7 @@ import { createLogger } from 'redux-logger'
 import { entitiesReducer } from './librarySlice'
 import { syncReducer } from './syncSlice'
 import { uiReducer } from './uiSlice'
+import { projectView } from './projectView'
 
 /**
  * State logging.
@@ -74,9 +75,13 @@ export const store = configureStore({
     sync: syncReducer,
   },
   middleware: (getDefaultMiddleware) => {
-    const chain = getDefaultMiddleware()
+    // The project-view snapshot rides alongside the logger: it is what makes the
+    // flat entity tree readable in the console (`__projectView`).
+    const chain = getDefaultMiddleware().concat(import.meta.env.DEV ? [projectView] : [])
     if (!loggingEnabled()) return chain
-    return chain.concat(terminalLog, createLogger({
+    return chain.concat([
+      terminalLog,
+      createLogger({
         collapsed: true,
         duration: true,
         timestamp: true,
@@ -91,7 +96,7 @@ export const store = configureStore({
           error: () => '#ff453a',
         },
       }),
-    )
+    ])
   },
 })
 

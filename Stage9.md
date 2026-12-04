@@ -228,3 +228,28 @@ DSH 的方案把 `taskIds` 塞进 Project 实体里（聚合根）。在本项�
 vite 的 transform 缓存会按 `?t=` 记住**已删除文件**的解析结果：删掉 `src/store/selectors.ts` 换成目录后，
 旧的孤儿 vite 进程仍在把 `import '@/store/selectors'` 解析成 `selectors.ts`，浏览器 404 → 白屏、且没有报错。
 `pkill -f "node_modules/.bin/vite"` 后重新 `tinyjs dev` 即恢复。**改文件名/目录后必须重启 vite，不能只靠 HMR。**
+
+### 中间件：把"项目视图"放进 devtools（但不进 store）
+
+`src/store/projectView.ts` 是**只在 DEV 生效**的中间件，挂在 `store/index.ts` 的中间件链里
+（与 redux-logger 无关，关掉 logger 也还在）。它做一件事：
+
+- 监听 `entities/*`、`sync/*` 和 `ui/setView`，用 microtask 合并同一批 dispatch（一次合并会派发几十个实体 action），
+  然后调用 `selectProjectWorkspace` 把结果发布到 `window.__projectView`：
+
+```js
+__projectView
+├─ focused: "proj_…"            // 当前 UI 聚焦的项目/领域/标签
+├─ at: "2026-12-04T07:03:12Z"   // 上次重建时间
+└─ projects
+   └─ "proj_…"  { id, key, title, area, counts{open,done,today,overdue,someday},
+                  openTasks[{id,title,stage,when,priority}], doneTasks[…],
+                  memoCount, skills[skillId], repo }
+```
+
+- 另一个入口 `__projectViewOf('tiny-todo')`：按 **id / key / 标题** 解析（和 MCP 工具同一套 handle），
+  直接从当前 store 算一次作用域，用来在控制台追问单个项目。
+- 首次发布时 `console.info` 一行用法提示，并同步 `tiny.log` 到 `tinyjs dev` 的终端。
+
+为什么不写进 store：写进去就是"同一份数据两份存"，合并/撤销时必然出现两份不一致；
+而且它现在的成本是每次相关 dispatch 后 O(项目数) 次记忆化选择器调用，本来就是算得出来的东西。
