@@ -364,7 +364,7 @@ function Checklist({ task }: { task: Task }) {
               }
               className={cn(
                 'flex size-[15px] shrink-0 items-center justify-center rounded-full border transition-colors',
-                item.done ? 'border-accent bg-accent text-white' : 'border-line-strong hover:border-accent',
+                item.done ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong hover:border-accent',
               )}
             >
               {item.done ? <Check className="size-2.5" strokeWidth={3.5} /> : null}

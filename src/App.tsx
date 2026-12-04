@@ -35,7 +35,9 @@ const VIEW_KEYS = [
 export default function App() {
   const dispatch = useAppDispatch()
   const theme = useAppSelector((state) => state.ui.theme)
+  const palette = useAppSelector((state) => state.ui.palette)
   const [themeReady, setThemeReady] = useState(false)
+  const [paletteReady, setPaletteReady] = useState(false)
   const language = useAppSelector((state) => state.ui.language)
   const systemLanguage = useAppSelector((state) => state.ui.systemLanguage)
   const [languageReady, setLanguageReady] = useState(false)
@@ -68,6 +70,33 @@ export default function App() {
     }
   }, [dispatch])
 
+  // Restore the saved palette once (it is independent of light / dark).
+  useEffect(() => {
+    const apply = (value: unknown) => {
+      if (value === 'violet' || value === 'sand') dispatch(uiActions.setPalette(value))
+      setPaletteReady(true)
+    }
+    if (isDesktop) {
+      void tiny.store.get('palette').then(apply, () => apply(null))
+    } else {
+      apply(localStorage.getItem('todo.palette'))
+    }
+  }, [dispatch])
+
+  // The palette is a data attribute on <html>; `index.css` maps every token
+  // from it, so a switch repaints without touching a single component. Applied
+  // immediately, persisted only after the saved value has been read (otherwise
+  // the first render would write the default over it).
+  useEffect(() => {
+    document.documentElement.dataset.palette = palette
+  }, [palette])
+
+  useEffect(() => {
+    if (!paletteReady) return
+    if (isDesktop) void tiny.store.set('palette', palette)
+    else localStorage.setItem('todo.palette', palette)
+  }, [palette, paletteReady])
+
   // Apply light / dark / system — no persistence here.
   useEffect(() => {
     const root = document.documentElement
@@ -82,20 +111,32 @@ export default function App() {
       return
     }
 
+    // Every later callback is gated on `live`: a pending native call that
+    // resolves after the user picked light / dark must not repaint the window.
+    let live = true
+    const follow = (dark: boolean) => {
+      if (live) apply(dark)
+    }
     const media = window.matchMedia('(prefers-color-scheme: dark)')
-    apply(media.matches)
+    follow(media.matches)
 
     if (isDesktop) {
-      let disposed = false
       void tiny.theme.get().then((result) => {
-        if (!disposed && result) apply(result.dark)
+        if (result) follow(result.dark)
       })
-      return tiny.theme.on((dark) => apply(dark))
+      const off = tiny.theme.on((dark) => follow(dark))
+      return () => {
+        live = false
+        off()
+      }
     }
 
-    const handler = (event: MediaQueryListEvent) => apply(event.matches)
+    const handler = (event: MediaQueryListEvent) => follow(event.matches)
     media.addEventListener('change', handler)
-    return () => media.removeEventListener('change', handler)
+    return () => {
+      live = false
+      media.removeEventListener('change', handler)
+    }
   }, [theme, dispatch])
 
   // Persist only after the saved preference has been read.

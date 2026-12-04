@@ -42,7 +42,7 @@ export function TodoCheckbox({
           <motion.svg
             key="check"
             viewBox="0 0 18 18"
-            className="size-[13px] text-white"
+            className="size-[13px] text-accent-fg"
             initial={{ opacity: 0, scale: 0.6 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.6 }}

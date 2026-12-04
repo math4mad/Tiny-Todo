@@ -195,7 +195,7 @@ export function Sidebar() {
       <div data-tiny-drag className="h-[42px] shrink-0" />
 
       <div data-tiny-drag className="flex items-center gap-2 px-3 pb-3">
-        <div className="flex size-[26px] items-center justify-center rounded-[7px] bg-gradient-to-br from-[#8a7dff] to-[#5a49f5] text-white shadow-sm">
+        <div className="flex size-[26px] items-center justify-center rounded-[7px] bg-gradient-to-br from-accent to-accent-strong text-accent-fg shadow-sm">
           <svg viewBox="0 0 20 20" className="size-[15px]" fill="none">
             <path d="M4.5 10.4 8 13.9 15.6 6.3" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

@@ -250,7 +250,7 @@ export function GitTree({ projectId }: { projectId: string }) {
                             key={`${ref.kind}-${ref.name}`}
                             className={cn(
                               'shrink-0 truncate rounded-full px-1.5 text-[10px] leading-[15px]',
-                              ref.kind === 'head' && 'bg-accent text-white',
+                              ref.kind === 'head' && 'bg-accent text-accent-fg',
                               ref.kind === 'branch' && 'border border-accent/40 text-accent',
                               ref.kind === 'remote' && 'border border-line text-muted',
                               ref.kind === 'tag' && 'border border-line text-soft',

@@ -85,7 +85,7 @@ export function Dock() {
             className={cn(
               'relative flex size-8 items-center justify-center rounded-xl transition-all duration-150',
               item.active
-                ? 'bg-accent text-white shadow-sm'
+                ? 'bg-accent text-accent-fg shadow-sm'
                 : 'text-soft hover:bg-hover hover:text-fg',
               item.reserved && !item.active && 'text-muted/70',
             )}

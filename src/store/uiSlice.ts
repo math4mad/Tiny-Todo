@@ -28,6 +28,15 @@ export interface Toast {
 }
 
 export type ThemeMode = 'system' | 'light' | 'dark'
+
+/**
+ * Colour palettes (Stage 8). Each palette carries a light and a dark set of
+ * tokens, so “system / light / dark” and the palette stay independent choices:
+ * two palettes × two tones = two light themes and two dark themes.
+ */
+export type PaletteId = 'violet' | 'sand'
+
+export const PALETTES: PaletteId[] = ['violet', 'sand']
 export type LanguageMode = 'system' | Lang
 
 export interface UiState {
@@ -41,6 +50,7 @@ export interface UiState {
   paletteOpen: boolean
   settingsOpen: boolean
   theme: ThemeMode
+  palette: PaletteId
   isDark: boolean
   language: LanguageMode
   systemLanguage: Lang
@@ -57,6 +67,7 @@ const initialState: UiState = {
   paletteOpen: false,
   settingsOpen: false,
   theme: 'system',
+  palette: 'violet',
   isDark: false,
   language: 'system',
   systemLanguage: typeof navigator === 'undefined' ? 'en' : detectLang(navigator.language),
@@ -103,6 +114,9 @@ const uiSlice = createSlice({
     },
     setTheme(state, action: PayloadAction<ThemeMode>) {
       state.theme = action.payload
+    },
+    setPalette(state, action: PayloadAction<PaletteId>) {
+      state.palette = action.payload
     },
     setLanguage(state, action: PayloadAction<LanguageMode>) {
       state.language = action.payload

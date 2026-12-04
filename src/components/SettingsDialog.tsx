@@ -15,13 +15,65 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { uiActions, type LanguageMode, type ThemeMode } from '@/store/uiSlice'
+import { uiActions, type LanguageMode, type PaletteId, type ThemeMode } from '@/store/uiSlice'
+import { PALETTES } from '@/store/uiSlice'
+import { PALETTE_PREVIEW } from '@/lib/palettes'
 import { selectCounts, selectTags, selectProjects } from '@/store/selectors'
 import { syncNow } from '@/lib/sync'
 import { isDesktop, call, on, openExternal } from '@/lib/bridge'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
 import { useT } from '@/i18n'
+
+function PalettePicker({ value, onChange }: { value: PaletteId; onChange: (value: PaletteId) => void }) {
+  const { t } = useT()
+  return (
+    <div className="grid grid-cols-2 gap-1.5">
+      {PALETTES.map((id) => {
+        const preview = PALETTE_PREVIEW[id]
+        const active = value === id
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={() => onChange(id)}
+            className={cn(
+              'group flex items-center gap-2 rounded-lg border p-1.5 text-left transition-colors',
+              active ? 'border-accent/60 bg-accent-soft' : 'border-line hover:bg-hover',
+            )}
+          >
+            <span className="flex h-7 w-9 shrink-0 overflow-hidden rounded-[5px] border border-line">
+              <span
+                className="flex-1"
+                style={{ background: preview.light.bg }}
+                aria-hidden
+              >
+                <span
+                  className="m-auto mt-1.5 block size-1.5 rounded-full"
+                  style={{ background: preview.light.accent }}
+                />
+              </span>
+              <span
+                className="flex-1"
+                style={{ background: preview.dark.bg }}
+                aria-hidden
+              >
+                <span
+                  className="m-auto mt-1.5 block size-1.5 rounded-full"
+                  style={{ background: preview.dark.accent }}
+                />
+              </span>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[12px] font-medium">{t(preview.labelKey)}</span>
+            </span>
+            {active ? <Check className="size-3.5 shrink-0 text-accent" /> : null}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 function Segment({ value, onChange }: { value: ThemeMode; onChange: (value: ThemeMode) => void }) {
   const { t } = useT()
@@ -254,6 +306,7 @@ export function SettingsDialog() {
   const { locale, t, tn } = useT()
   const open = useAppSelector((state) => state.ui.settingsOpen)
   const theme = useAppSelector((state) => state.ui.theme)
+  const palette = useAppSelector((state) => state.ui.palette)
   const language = useAppSelector((state) => state.ui.language)
   const sync = useAppSelector((state) => state.sync)
   const counts = useAppSelector(selectCounts)
@@ -279,6 +332,12 @@ export function SettingsDialog() {
           <section className="space-y-2">
             <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{t('settings.appearance')}</div>
             <Segment value={theme} onChange={(value) => dispatch(uiActions.setTheme(value))} />
+          </section>
+
+          <section className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{t('settings.palette')}</div>
+            <PalettePicker value={palette} onChange={(value) => dispatch(uiActions.setPalette(value))} />
+            <p className="text-[10.5px] leading-relaxed text-muted/80">{t('settings.paletteHint')}</p>
           </section>
 
           <section className="space-y-2">
