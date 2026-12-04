@@ -24,7 +24,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectMemoById, selectProjectById, selectTaskById } from '@/store/selectors'
 import type { Memo } from '@/shared/types'
@@ -110,7 +110,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
     if (!dirty.current) return
     setSaving(true)
     const timer = setTimeout(() => {
-      dispatch(libraryActions.memoUpdated({ id: memo.id, patch: { title, body } }))
+      dispatch(entitiesActions.memoUpdated({ id: memo.id, patch: { title, body } }))
       dirty.current = false
       setSaving(false)
     }, 400)
@@ -122,7 +122,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
     () => () => {
       if (!dirty.current) return
       dirty.current = false
-      dispatch(libraryActions.memoUpdated({ id: memo.id, patch: latest.current }))
+      dispatch(entitiesActions.memoUpdated({ id: memo.id, patch: latest.current }))
     },
     [dispatch, memo.id],
   )
@@ -218,7 +218,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   }
 
   const remove = () => {
-    dispatch(libraryActions.memoDeleted(memo.id))
+    dispatch(entitiesActions.memoDeleted(memo.id))
     dispatch(uiActions.closeMemo())
     dispatch(uiActions.showToast({ message: t('memo.deleted'), memoId: memo.id }))
   }
@@ -234,7 +234,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   }
 
   const togglePin = () => {
-    dispatch(libraryActions.memoUpdated({ id: memo.id, patch: { pinned: !memo.pinned } }))
+    dispatch(entitiesActions.memoUpdated({ id: memo.id, patch: { pinned: !memo.pinned } }))
   }
 
   const updated = formatDateTime(memo.updatedAt, lang)

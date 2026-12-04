@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { selectKanbanColumns, selectProjects } from '@/store/selectors'
 import type { KanbanStage, Task } from '@/shared/types'
 import { useT, type MessageKey } from '@/i18n'
@@ -38,7 +38,7 @@ export function KanbanBoard() {
     const id = event.dataTransfer.getData('text/task-id') || dragging
     setOver(null)
     setDragging(null)
-    if (id) dispatch(libraryActions.taskStageChanged({ id, stage }))
+    if (id) dispatch(entitiesActions.taskStageChanged({ id, stage }))
   }
 
   return (

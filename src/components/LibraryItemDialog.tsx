@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { store } from '@/store'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { selectAreas, selectProjectById, selectAreaById, selectTagById } from '@/store/selectors'
 import { makeArea, makeProject, makeTag } from '@/lib/tasks'
 import { PROJECT_COLORS } from '@/shared/types'
@@ -76,7 +76,7 @@ export function LibraryItemDialog({
     if (existing) {
       if (kind === 'project') {
         dispatch(
-          libraryActions.projectUpdated({
+          entitiesActions.projectUpdated({
             id: existing.id,
             patch: {
               title: name,
@@ -87,20 +87,20 @@ export function LibraryItemDialog({
           }),
         )
       } else if (kind === 'area') {
-        dispatch(libraryActions.areaUpdated({ id: existing.id, patch: { title: name, color } }))
+        dispatch(entitiesActions.areaUpdated({ id: existing.id, patch: { title: name, color } }))
       } else {
-        dispatch(libraryActions.tagUpdated({ id: existing.id, patch: { title: name, color } }))
+        dispatch(entitiesActions.tagUpdated({ id: existing.id, patch: { title: name, color } }))
       }
     } else if (kind === 'project') {
       dispatch(
-        libraryActions.projectCreated(
+        entitiesActions.projectCreated(
           makeProject({ title: name, key: slugify(key || name), color, areaId: areaId === 'none' ? null : areaId }),
         ),
       )
     } else if (kind === 'area') {
-      dispatch(libraryActions.areaCreated(makeArea({ title: name, color })))
+      dispatch(entitiesActions.areaCreated(makeArea({ title: name, color })))
     } else {
-      dispatch(libraryActions.tagCreated(makeTag({ title: name, color })))
+      dispatch(entitiesActions.tagCreated(makeTag({ title: name, color })))
     }
     onOpenChange(false)
   }

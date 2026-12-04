@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { uiActions, type ViewKind } from '@/store/uiSlice'
 import { selectAreas, selectCounts, selectProjects, selectTags, selectView } from '@/store/selectors'
 import { syncNow } from '@/lib/sync'
@@ -285,7 +285,7 @@ export function Sidebar() {
                         </ContextMenu.Item>
                         <ContextMenu.Item
                           className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
-                          onSelect={() => dispatch(libraryActions.areaDeleted(area.id))}
+                          onSelect={() => dispatch(entitiesActions.areaDeleted(area.id))}
                         >
                           <Trash2 className="size-3.5" /> {t('sidebar.deleteArea')}
                         </ContextMenu.Item>
@@ -338,7 +338,7 @@ export function Sidebar() {
                                 </ContextMenu.Item>
                                 <ContextMenu.Item
                                   className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
-                                  onSelect={() => dispatch(libraryActions.projectDeleted(project.id))}
+                                  onSelect={() => dispatch(entitiesActions.projectDeleted(project.id))}
                                 >
                                   <Trash2 className="size-3.5" /> {t('sidebar.deleteProject')}
                                 </ContextMenu.Item>
@@ -405,7 +405,7 @@ export function Sidebar() {
                       </ContextMenu.Item>
                       <ContextMenu.Item
                         className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
-                        onSelect={() => dispatch(libraryActions.projectDeleted(project.id))}
+                        onSelect={() => dispatch(entitiesActions.projectDeleted(project.id))}
                       >
                         <Trash2 className="size-3.5" /> {t('sidebar.deleteProject')}
                       </ContextMenu.Item>
@@ -452,7 +452,7 @@ export function Sidebar() {
                     </ContextMenu.Item>
                     <ContextMenu.Item
                       className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
-                      onSelect={() => dispatch(libraryActions.tagDeleted(tag.id))}
+                      onSelect={() => dispatch(entitiesActions.tagDeleted(tag.id))}
                     >
                       <Trash2 className="size-3.5" /> {t('sidebar.deleteTag')}
                     </ContextMenu.Item>

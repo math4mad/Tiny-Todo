@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { BookOpen, CalendarDays, Columns3, Inbox, Layers, Link2, Search, Sun, Archive } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppSelector } from '@/store/hooks'
-import { selectProjects, selectSearchQuery, selectView, selectViewGroups } from '@/store/selectors'
+import { selectFocus, selectProjects, selectSearchQuery, selectView, selectViewGroups } from '@/store/selectors'
 import { useT, type MessageKey } from '@/i18n'
 import type { ViewKind } from '@/store/uiSlice'
 import { ProjectSkills } from './ProjectSkills'
@@ -31,10 +31,12 @@ export function TaskList() {
   const view = useAppSelector(selectView)
   const projects = useAppSelector(selectProjects)
   const query = useAppSelector(selectSearchQuery)
+  const focus = useAppSelector(selectFocus)
   const { t } = useT()
 
-  const currentProject =
-    view.kind === 'project' && view.id ? projects.find((item) => item.id === view.id) : undefined
+  const currentProject = focus.projectId
+    ? (projects.find((item) => item.id === focus.projectId) ?? undefined)
+    : undefined
   const total = groups.reduce((sum, group) => sum + group.tasks.length, 0)
   const empty = EMPTY_KEYS[view.kind]
   const EmptyIcon = empty.icon
@@ -47,10 +49,10 @@ export function TaskList() {
       <div className="mx-auto w-full max-w-[740px] px-5 pb-24 pt-1">
         {view.kind === 'logbook' ? null : <QuickAdd />}
 
-        {view.kind === 'project' && view.id ? (
+        {focus.projectId ? (
           <>
-            <GitTree projectId={view.id} />
-            <ProjectSkills projectId={view.id} projectTitle={currentProject?.title ?? ''} />
+            <GitTree projectId={focus.projectId} />
+            <ProjectSkills projectId={focus.projectId} projectTitle={currentProject?.title ?? ''} />
           </>
         ) : null}
 

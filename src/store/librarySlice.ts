@@ -62,7 +62,7 @@ export const linksAdapter = createEntityAdapter<WebLink, string>({
   sortComparer: byLinkOrder,
 })
 
-export interface LibraryState {
+export interface EntitiesState {
   tasks: EntityState<Task, string>
   memos: EntityState<Memo, string>
   projects: EntityState<Project, string>
@@ -76,7 +76,7 @@ export interface LibraryState {
   updatedAt: string
 }
 
-const initialState: LibraryState = {
+const initialState: EntitiesState = {
   tasks: tasksAdapter.getInitialState(),
   memos: memosAdapter.getInitialState(),
   projects: projectsAdapter.getInitialState(),
@@ -90,7 +90,7 @@ const initialState: LibraryState = {
   updatedAt: new Date(0).toISOString(),
 }
 
-function applyLibrary(state: LibraryState, raw: Library) {
+function applyLibrary(state: EntitiesState, raw: Library) {
   const library = normalizeLibrary(raw)
   state.tasks = tasksAdapter.setAll(state.tasks, library.tasks)
   state.memos = memosAdapter.setAll(state.memos, library.memos)
@@ -105,7 +105,7 @@ function applyLibrary(state: LibraryState, raw: Library) {
   state.loaded = true
 }
 
-function touch(state: LibraryState) {
+function touch(state: EntitiesState) {
   state.updatedAt = nowIso()
 }
 
@@ -155,7 +155,7 @@ function nextOccurrence(task: Task): Task | null {
 }
 
 const librarySlice = createSlice({
-  name: 'library',
+  name: 'entities',
   initialState,
   reducers: {
     hydrate(state, action: PayloadAction<Library>) {
@@ -490,6 +490,6 @@ const librarySlice = createSlice({
   },
 })
 
-export const libraryActions = librarySlice.actions
-export const libraryReducer = librarySlice.reducer
-export type { LibraryState as LibraryStoreState }
+export const entitiesActions = librarySlice.actions
+export const entitiesReducer = librarySlice.reducer
+export type { EntitiesState as LibraryStoreState }

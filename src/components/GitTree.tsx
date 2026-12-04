@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ChevronDown, FolderOpen, GitBranch, Loader2, Pencil, RefreshCw, TriangleAlert, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
+import { uiActions } from '@/store/uiSlice'
 import { selectProjectById } from '@/store/selectors'
 import type { GitGraph } from '@/shared/git'
 import { MAX_COMMITS, repoLabel } from '@/shared/git'
@@ -30,6 +31,7 @@ function repoKey(repo: RepoRef | null): string {
  * (`git:graph`); this file only lays the commits out in lanes and draws them.
  */
 export function GitTree({ projectId }: { projectId: string }) {
+  const dispatch = useAppDispatch()
   const { t } = useT()
   const project = useAppSelector((state) => selectProjectById(state, projectId))
   const repo = project?.repo ?? null
@@ -42,7 +44,11 @@ export function GitTree({ projectId }: { projectId: string }) {
   const [editOverride, setEditOverride] = useState<boolean | null>(null)
   const editing = editOverride ?? !repo
 
-  const [open, setOpen] = useState(false)
+  // The panel's open/closed state belongs to the project, not to this page:
+  // it lives in `ui.projectPanels[projectId]` so navigating away and back keeps it.
+  const open = useAppSelector((state) => state.ui.projectPanels[projectId]?.git ?? false)
+  const setOpen = (value: boolean) =>
+    dispatch(uiActions.setProjectPanel({ projectId, panel: 'git', open: value }))
   /** kept together with the repo it belongs to, so switching projects can't show stale commits */
   const [loaded, setLoaded] = useState<{ key: string; graph: GitGraph } | null>(null)
   const [loading, setLoading] = useState(false)
@@ -151,7 +157,7 @@ export function GitTree({ projectId }: { projectId: string }) {
                 variant="ghost"
                 size="icon-sm"
                 title={open ? t('common.dismiss') : t('git.showTree')}
-                onClick={() => setOpen((value) => !value)}
+                onClick={() => setOpen(!open)}
                 className="text-muted hover:text-fg"
               >
                 <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} />
@@ -306,13 +312,13 @@ function RepoForm({
   const save = () => {
     const value = target.trim()
     if (!value || !projectId) return
-    dispatch(libraryActions.projectUpdated({ id: projectId, patch: { repo: { kind, target: value } } }))
+    dispatch(entitiesActions.projectUpdated({ id: projectId, patch: { repo: { kind, target: value } } }))
     onSaved()
   }
 
   const disconnect = () => {
     if (!projectId) return
-    dispatch(libraryActions.projectUpdated({ id: projectId, patch: { repo: null } }))
+    dispatch(entitiesActions.projectUpdated({ id: projectId, patch: { repo: null } }))
     onDisconnected()
   }
 

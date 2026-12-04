@@ -1,7 +1,7 @@
 import { Plus, MoreHorizontal, PanelRight, Search, RefreshCw, Settings2, Trash2, Columns3, List } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
-import { selectCounts, selectProjectById, selectSearchQuery, selectView, selectViewTitle } from '@/store/selectors'
+import { selectCounts, selectFocus, selectProjectWorkspace, selectSearchQuery, selectView, selectViewTitle } from '@/store/selectors'
 import { syncNow } from '@/lib/sync'
 import { formatFullDate } from '@/shared/dates'
 import { useT } from '@/i18n'
@@ -27,7 +27,9 @@ export function Header() {
   const query = useAppSelector(selectSearchQuery)
   const detailOpen = useAppSelector((state) => state.ui.detailOpen)
   const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
-  const project = useAppSelector((state) => selectProjectById(state, view.kind === 'project' ? (view.id ?? null) : null))
+  const focus = useAppSelector(selectFocus)
+  // One project scope: its row, the live count and its notes, without filtering tasks here.
+  const workspace = useAppSelector((state) => selectProjectWorkspace(state, focus.projectId))
   const skillCount = currentSkillCatalog().skills.length
 
   let subtitle = ''
@@ -46,7 +48,7 @@ export function Header() {
   } else if (view.kind === 'kanban') {
     subtitle = tn('header.cards', counts.open)
   } else if (view.kind === 'project') {
-    subtitle = project?.notes || tn('header.todos', counts.projects[view.id ?? ''] ?? 0)
+    subtitle = workspace?.project.notes || tn('header.todos', workspace?.counts.open ?? 0)
   } else if (view.kind === 'area') {
     subtitle = tn('header.todos', counts.areas[view.id ?? ''] ?? 0)
   } else if (view.kind === 'tag') {

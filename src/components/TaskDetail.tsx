@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import {
   selectMemosForTask,
@@ -230,7 +230,7 @@ function RepeatPicker({ task }: { task: Task }) {
             type="button"
             onClick={() => {
               dispatch(
-                libraryActions.taskUpdated({
+                entitiesActions.taskUpdated({
                   id: task.id,
                   patch: { repeat: option.value ? { freq: option.value, interval: 1 } : null },
                 }),
@@ -259,15 +259,15 @@ function TagPicker({ task }: { task: Task }) {
     const next = task.tagIds.includes(tagId)
       ? task.tagIds.filter((id) => id !== tagId)
       : [...task.tagIds, tagId]
-    dispatch(libraryActions.taskUpdated({ id: task.id, patch: { tagIds: next } }))
+    dispatch(entitiesActions.taskUpdated({ id: task.id, patch: { tagIds: next } }))
   }
 
   const create = () => {
     const title = draft.trim()
     if (!title) return
     const tag = makeTag({ title })
-    dispatch(libraryActions.tagCreated(tag))
-    dispatch(libraryActions.taskUpdated({ id: task.id, patch: { tagIds: [...task.tagIds, tag.id] } }))
+    dispatch(entitiesActions.tagCreated(tag))
+    dispatch(entitiesActions.taskUpdated({ id: task.id, patch: { tagIds: [...task.tagIds, tag.id] } }))
     setDraft('')
   }
 
@@ -326,7 +326,7 @@ function Checklist({ task }: { task: Task }) {
   const pct = task.checklist.length === 0 ? 0 : (done / task.checklist.length) * 100
 
   const update = (items: Task['checklist']) => {
-    dispatch(libraryActions.taskUpdated({ id: task.id, patch: { checklist: items } }))
+    dispatch(entitiesActions.taskUpdated({ id: task.id, patch: { checklist: items } }))
   }
 
   return (
@@ -425,7 +425,7 @@ function MemoSection({ task }: { task: Task }) {
 
   const create = () => {
     const memo = makeMemo({ taskId: task.id })
-    dispatch(libraryActions.memoCreated(memo))
+    dispatch(entitiesActions.memoCreated(memo))
     dispatch(uiActions.openMemo(memo.id))
   }
 
@@ -515,7 +515,7 @@ export function TaskDetail() {
 
   const patch = (changes: Partial<Task>) => {
     if (!task) return
-    dispatch(libraryActions.taskUpdated({ id: task.id, patch: changes }))
+    dispatch(entitiesActions.taskUpdated({ id: task.id, patch: changes }))
   }
 
   const duplicate = () => {
@@ -531,10 +531,10 @@ export function TaskDetail() {
       checklist: task.checklist.map((item) => ({ ...item, id: `check_${Math.random().toString(36).slice(2, 10)}`, done: false })),
       repeat: task.repeat,
     })
-    dispatch(libraryActions.taskCreated(copy))
+    dispatch(entitiesActions.taskCreated(copy))
     for (const memo of memos) {
       dispatch(
-        libraryActions.memoCreated(
+        entitiesActions.memoCreated(
           makeMemo({ taskId: copy.id, title: memo.title, body: memo.body }),
         ),
       )
@@ -544,7 +544,7 @@ export function TaskDetail() {
 
   const remove = () => {
     if (!task) return
-    dispatch(libraryActions.taskDeleted(task.id))
+    dispatch(entitiesActions.taskDeleted(task.id))
     dispatch(uiActions.showToast({ message: t('task.deleted', { title: task.title }), taskId: task.id }))
     dispatch(uiActions.selectTask(null))
   }
@@ -587,7 +587,7 @@ export function TaskDetail() {
                 <TodoCheckbox
                   checked={task.status !== 'open'}
                   priority={task.priority}
-                  onToggle={() => dispatch(libraryActions.taskCompletionToggled(task.id))}
+                  onToggle={() => dispatch(entitiesActions.taskCompletionToggled(task.id))}
                   className="mt-[3px]"
                 />
                 <textarea

@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Plus, Sparkles, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectSkillLinksForProject } from '@/store/selectors'
 import { matchesSkill, skillById, type SkillCatalog } from '@/shared/skills'
@@ -57,12 +57,12 @@ export function ProjectSkills({ projectId, projectTitle }: { projectId: string; 
   }, [catalog, links, query])
 
   const attach = (skillId: string, name: string) => {
-    dispatch(libraryActions.skillLinked({ ...makeSkillLink(skillId, projectId) }))
+    dispatch(entitiesActions.skillLinked({ ...makeSkillLink(skillId, projectId) }))
     dispatch(uiActions.showToast({ message: t('skills.added', { skill: name, project: projectTitle }) }))
   }
 
   const detach = (linkId: string, name: string) => {
-    dispatch(libraryActions.skillUnlinked(linkId))
+    dispatch(entitiesActions.skillUnlinked(linkId))
     dispatch(uiActions.showToast({ message: t('skills.removed', { skill: name, project: projectTitle }) }))
   }
 

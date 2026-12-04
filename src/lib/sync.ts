@@ -4,7 +4,7 @@
  * wrote while we were open.
  */
 import { store } from '@/store'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { syncActions } from '@/store/syncSlice'
 import { selectCounts, selectLibrary } from '@/store/selectors'
 import type { Library } from '@/shared/types'
@@ -61,7 +61,7 @@ function applyRemote(
   initial = false,
 ) {
   suppressSubscription = true
-  store.dispatch(libraryActions.remoteMerged(library))
+  store.dispatch(entitiesActions.remoteMerged(library))
   store.dispatch(syncActions.remoteApplied({ mode, path, initial }))
   suppressSubscription = false
 }
@@ -169,7 +169,7 @@ export async function startSync() {
     } else {
       const library = emptyLibrary()
       suppressSubscription = true
-      store.dispatch(libraryActions.hydrate(library))
+      store.dispatch(entitiesActions.hydrate(library))
       suppressSubscription = false
       lastSerialized = serialize(selectLibrary(store.getState()))
       if (result) {
@@ -182,7 +182,7 @@ export async function startSync() {
   } catch (error) {
     store.dispatch(syncActions.syncFailed(error instanceof Error ? error.message : String(error)))
     suppressSubscription = true
-    store.dispatch(libraryActions.hydrate(emptyLibrary()))
+    store.dispatch(entitiesActions.hydrate(emptyLibrary()))
     suppressSubscription = false
     lastSerialized = serialize(selectLibrary(store.getState()))
   }

@@ -3,7 +3,7 @@ import * as ContextMenu from '@radix-ui/react-context-menu'
 import { AlignLeft, CalendarDays, Link2, MoreHorizontal, Repeat2, Trash2, CheckCircle2, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectTagMap } from '@/store/selectors'
 import type { Task } from '@/shared/types'
@@ -60,7 +60,7 @@ export const TaskRow = memo(function TaskRow({
   const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
   const tagMap = useAppSelector(selectTagMap)
   const project = useAppSelector((state) =>
-    task.projectId ? (state.library.projects.entities[task.projectId] ?? null) : null,
+    task.projectId ? (state.entities.projects.entities[task.projectId] ?? null) : null,
   )
   const selected = selectedId === task.id
   const done = task.status !== 'open'
@@ -73,20 +73,20 @@ export const TaskRow = memo(function TaskRow({
   }
 
   const remove = () => {
-    dispatch(libraryActions.taskDeleted(task.id))
+    dispatch(entitiesActions.taskDeleted(task.id))
     dispatch(uiActions.showToast({ message: t('task.deleted', { title: task.title }), taskId: task.id }))
     if (selected) dispatch(uiActions.selectTask(null))
   }
 
   const schedule = (when: string | null) => {
-    dispatch(libraryActions.taskUpdated({ id: task.id, patch: { when } }))
+    dispatch(entitiesActions.taskUpdated({ id: task.id, patch: { when } }))
   }
 
   const menuItems = (
     <>
       <ContextMenu.Item
         className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
-        onSelect={() => dispatch(libraryActions.taskCompletionToggled(task.id))}
+        onSelect={() => dispatch(entitiesActions.taskCompletionToggled(task.id))}
       >
         {done ? <Circle className="size-3.5 text-muted" /> : <CheckCircle2 className="size-3.5 text-muted" />}
         {done ? t('task.incomplete') : t('task.complete')}
@@ -150,7 +150,7 @@ export const TaskRow = memo(function TaskRow({
           <TodoCheckbox
             checked={done}
             priority={task.priority}
-            onToggle={() => dispatch(libraryActions.taskCompletionToggled(task.id))}
+            onToggle={() => dispatch(entitiesActions.taskCompletionToggled(task.id))}
           />
 
           <div className="min-w-0 flex-1 pt-px">
@@ -215,7 +215,7 @@ export const TaskRow = memo(function TaskRow({
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => dispatch(libraryActions.taskCompletionToggled(task.id))}>
+                  <DropdownMenuItem onSelect={() => dispatch(entitiesActions.taskCompletionToggled(task.id))}>
                     {done ? t('task.incomplete') : t('task.complete')}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />

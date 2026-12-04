@@ -39,6 +39,9 @@ export type PaletteId = 'violet' | 'sand'
 export const PALETTES: PaletteId[] = ['violet', 'sand']
 export type LanguageMode = 'system' | Lang
 
+/** Panels on a project's page, remembered *per project* (Stage 9). */
+export type ProjectPanel = 'git'
+
 export interface UiState {
   view: View
   selectedTaskId: string | null
@@ -56,6 +59,13 @@ export interface UiState {
   systemLanguage: Lang
   toast: Toast | null
   detailOpen: boolean
+  /**
+   * Per-project page state, keyed by project id. A project is a workspace, so
+   * “the git tree was open” belongs to that project, not to the page: leaving
+   * and coming back should show the same thing, and another project opens with
+   * its own layout.
+   */
+  projectPanels: Record<string, Partial<Record<ProjectPanel, boolean>>>
 }
 
 const initialState: UiState = {
@@ -73,6 +83,7 @@ const initialState: UiState = {
   systemLanguage: typeof navigator === 'undefined' ? 'en' : detectLang(navigator.language),
   toast: null,
   detailOpen: true,
+  projectPanels: {},
 }
 
 const uiSlice = createSlice({
@@ -114,6 +125,15 @@ const uiSlice = createSlice({
     },
     setTheme(state, action: PayloadAction<ThemeMode>) {
       state.theme = action.payload
+    },
+    setProjectPanel(
+      state,
+      action: PayloadAction<{ projectId: string; panel: ProjectPanel; open: boolean }>,
+    ) {
+      const { projectId, panel, open } = action.payload
+      const row = state.projectPanels[projectId] ?? {}
+      row[panel] = open
+      state.projectPanels[projectId] = row
     },
     setPalette(state, action: PayloadAction<PaletteId>) {
       state.palette = action.payload

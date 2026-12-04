@@ -1,6 +1,6 @@
 import { configureStore, type Middleware } from '@reduxjs/toolkit'
 import { createLogger } from 'redux-logger'
-import { libraryReducer } from './librarySlice'
+import { entitiesReducer } from './librarySlice'
 import { syncReducer } from './syncSlice'
 import { uiReducer } from './uiSlice'
 
@@ -69,7 +69,7 @@ const terminalLog: Middleware = () => (next) => (action) => {
 
 export const store = configureStore({
   reducer: {
-    library: libraryReducer,
+    entities: entitiesReducer,
     ui: uiReducer,
     sync: syncReducer,
   },
@@ -80,7 +80,7 @@ export const store = configureStore({
         collapsed: true,
         duration: true,
         timestamp: true,
-        // The library carries the whole task tree; a diff is what makes an
+        // `entities` carries the whole task tree; a diff is what makes an
         // action readable — one changed field instead of 60 tasks.
         diff: true,
         colors: {

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectLanguage, selectProjects, selectSkillLinksForSkill } from '@/store/selectors'
 import { skillUri, type SkillEntry } from '@/shared/skills'
@@ -65,7 +65,7 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
     .filter((project): project is NonNullable<typeof project> => Boolean(project))
 
   const attach = (projectId: string) => {
-    dispatch(libraryActions.skillLinked({ ...makeSkillLink(skill.id, projectId) }))
+    dispatch(entitiesActions.skillLinked({ ...makeSkillLink(skill.id, projectId) }))
     const project = projects.find((item) => item.id === projectId)
     dispatch(
       uiActions.showToast({
@@ -75,7 +75,7 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
   }
 
   const detach = (linkId: string, projectTitle: string) => {
-    dispatch(libraryActions.skillUnlinked(linkId))
+    dispatch(entitiesActions.skillUnlinked(linkId))
     dispatch(
       uiActions.showToast({
         message: t('skills.removed', { skill: skill.name, project: projectTitle }),

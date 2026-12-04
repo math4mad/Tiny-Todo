@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectLinkCategories } from '@/store/selectors'
 import { PROJECT_COLORS, type LinkCategory } from '@/shared/types'
@@ -34,11 +34,11 @@ export function LinkCategoryDialog({
     const name = title.trim()
     if (!name) return
     if (editing) {
-      dispatch(libraryActions.linkCategoryUpdated({ id: editing.id, patch: { title: name } }))
+      dispatch(entitiesActions.linkCategoryUpdated({ id: editing.id, patch: { title: name } }))
       dispatch(uiActions.showToast({ message: t('links.categoryRenamed', { title: name }) }))
     } else {
       dispatch(
-        libraryActions.linkCategoryCreated(
+        entitiesActions.linkCategoryCreated(
           makeLinkCategory({ title: name, color: PROJECT_COLORS[categories.length % PROJECT_COLORS.length] }),
         ),
       )
@@ -48,7 +48,7 @@ export function LinkCategoryDialog({
 
   const remove = () => {
     if (!editing) return
-    dispatch(libraryActions.linkCategoryDeleted(editing.id))
+    dispatch(entitiesActions.linkCategoryDeleted(editing.id))
     dispatch(uiActions.showToast({ message: t('links.categoryDeleted', { title: editing.title }) }))
     onOpenChange(false)
   }

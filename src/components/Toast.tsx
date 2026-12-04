@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Undo2, X } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { useT } from '@/i18n'
 
@@ -34,8 +34,8 @@ export function Toast() {
               <button
                 type="button"
                 onClick={() => {
-                  if (toast.taskId) dispatch(libraryActions.taskRestored(toast.taskId))
-                  if (toast.memoId) dispatch(libraryActions.memoRestored(toast.memoId))
+                  if (toast.taskId) dispatch(entitiesActions.taskRestored(toast.taskId))
+                  if (toast.memoId) dispatch(entitiesActions.memoRestored(toast.memoId))
                   dispatch(uiActions.dismissToast())
                 }}
                 className="flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft"

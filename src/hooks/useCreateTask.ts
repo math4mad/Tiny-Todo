@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { selectProjects, selectTags, selectView } from '@/store/selectors'
 import type { Task, When } from '@/shared/types'
 import { dayKey } from '@/shared/dates'
@@ -37,7 +37,7 @@ export function useCreateTask() {
 
       const newTagIds = parsed.newTags.map((title) => {
         const tag = makeTag({ title })
-        dispatch(libraryActions.tagCreated(tag))
+        dispatch(entitiesActions.tagCreated(tag))
         return tag.id
       })
 
@@ -52,7 +52,7 @@ export function useCreateTask() {
         ...overrides,
         tagIds: overrides.tagIds ?? tagIds,
       })
-      dispatch(libraryActions.taskCreated(task))
+      dispatch(entitiesActions.taskCreated(task))
       return task
     },
     [dispatch, projects, tags, view, t],

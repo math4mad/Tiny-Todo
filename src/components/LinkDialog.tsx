@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectLinkCategories } from '@/store/selectors'
 import type { LinkAccessMode, WebLink } from '@/shared/types'
@@ -64,10 +64,10 @@ export function LinkDialog({
       accessMode,
     }
     if (editing) {
-      dispatch(libraryActions.linkUpdated({ id: editing.id, patch }))
+      dispatch(entitiesActions.linkUpdated({ id: editing.id, patch }))
       dispatch(uiActions.showToast({ message: t('links.saved', { title: patch.title }) }))
     } else {
-      dispatch(libraryActions.linkCreated(makeLink(patch)))
+      dispatch(entitiesActions.linkCreated(makeLink(patch)))
       dispatch(uiActions.showToast({ message: t('links.added', { title: patch.title }) }))
     }
     onOpenChange(false)

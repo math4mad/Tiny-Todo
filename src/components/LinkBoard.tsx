@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { libraryActions } from '@/store/librarySlice'
+import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import {
   selectLinkCategories,
@@ -187,7 +187,7 @@ export function LinkBoard() {
   const links = useAppSelector(selectLinks)
   const categories = useAppSelector(selectLinkCategories)
   const seededAt = useAppSelector(selectLinksSeededAt)
-  const loaded = useAppSelector((state) => state.library.loaded)
+  const loaded = useAppSelector((state) => state.entities.loaded)
   const query = useAppSelector(selectSearchQuery)
 
   const [filter, setFilter] = useState<Filter>('all')
@@ -226,7 +226,7 @@ export function LinkBoard() {
         deletedAt: null,
       }
     })
-    dispatch(libraryActions.linksSeeded({ categories: seedCategories, links: seedLinks }))
+    dispatch(entitiesActions.linksSeeded({ categories: seedCategories, links: seedLinks }))
   }, [loaded, seededAt, dispatch])
 
   const categoryById = useMemo(
@@ -353,7 +353,7 @@ export function LinkBoard() {
                     <DropdownMenuItem
                       className="text-danger"
                       onSelect={() => {
-                        dispatch(libraryActions.linkCategoryDeleted(category.id))
+                        dispatch(entitiesActions.linkCategoryDeleted(category.id))
                         if (filter === category.id) setFilter('all')
                         dispatch(
                           uiActions.showToast({
@@ -440,9 +440,9 @@ export function LinkBoard() {
                       onOpenExternal={() => openExternal(link.url)}
                       onEdit={() => startEdit(link)}
                       onTogglePin={() =>
-                        dispatch(libraryActions.linkUpdated({ id: link.id, patch: { pinned: !link.pinned } }))
+                        dispatch(entitiesActions.linkUpdated({ id: link.id, patch: { pinned: !link.pinned } }))
                       }
-                      onDelete={() => dispatch(libraryActions.linkDeleted(link.id))}
+                      onDelete={() => dispatch(entitiesActions.linkDeleted(link.id))}
                     />
                   </motion.div>
                 ))}
