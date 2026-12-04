@@ -424,6 +424,16 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         void app.store.set('mcp.port', mcpPort)
       }
       const descriptor = await writeMcpDescriptor(app)
+      // Keep the library's builtin MCP row pointing at the live URL: the port
+      // moves, and a stale endpoint in the copied agent config is a silent trap.
+      void mutateLibrary(app, (library) => ({
+        ...library,
+        mcpServers: library.mcpServers.map((server) =>
+          server.builtin && !server.deletedAt
+            ? { ...server, endpoint: mcp!.url, updatedAt: new Date().toISOString() }
+            : server,
+        ),
+      }))
       app.push('mcp:status', mcpStatus())
       console.log(`todo mcp: listening on ${mcp.url}`)
       if (descriptor) console.log(`todo mcp: connection details in ${descriptor}`)

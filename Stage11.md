@@ -143,3 +143,55 @@ DeepSeek 的计费标签从 `free` 改成 `paid`（它是付费 API，之前标�
 - 单轮派发，没有工具调用循环（agent 不会自己读文件/跑命令）——这是 Stage 12 的事，和 MeetingRoom 一起。
 - 没有成本/ token 聚合：provider 响应里有 usage，但现在只记耗时与输出。
 - 运行没有真正的"取消"：`canceled` 状态在类型里，UI 也认，但后端还没接中断（`AbortSignal` 已到位，下一步接）。
+
+---
+
+### 跟进：接入 Ollama MCP（stdio 的第一个真实用例）
+
+https://github.com/paolodalprato/ollama-mcp-server —— 本地 Ollama 的管理/对话 MCP（Python，MIT）。
+
+**装在哪、怎么装**（踩了两个坑，记下来）
+
+```bash
+DIR="$HOME/Library/Application Support/com.todo.desktop/mcp-servers/ollama-mcp"
+# 源码用 gh api 逐文件取（本机 git clone github.com 会超时）
+python3 -m venv "$DIR/.venv"
+"$DIR/.venv/bin/pip" install -e "$DIR"      # 会拉 mcp / ollama / psutil / aiofiles / PyYAML
+"$DIR/.venv/bin/pip" install "mcp<2"        # ★ 关键：mcp 2.x 删了 Server.list_tools 装饰器
+```
+
+- 坑 1：仓库声明的 `mcp>=1.0.0` 会装到 **2.3.0**，启动即
+  `'Server' object has no attribute 'list_tools'`，退化成 0 个工具的 fallback server。**必须 `mcp<2`**（现装 1.30.0）。
+- 坑 2：按 README 用 `python` 跑会用到系统解释器（没装依赖）；用 venv 的绝对路径才稳。
+
+**注册到 app 的 MCP 面板**（stdio 行）
+
+| 字段 | 值 |
+|---|---|
+| transport | `stdio` |
+| endpoint | `<app data>/mcp-servers/ollama-mcp/.venv/bin/python` |
+| args | `["<app data>/mcp-servers/ollama-mcp/src/ollama_mcp/server.py"]` |
+
+MCP 面板「复制 Agent 配置」会输出 `{ "command": "<venv python>", "args": ["…/server.py"] }`，可直接给 pi / Claude / Codex。
+
+**它提供的 9 个工具**：`list_local_models`、`local_llm_chat`、`remove_model`、`suggest_models`、
+`start_ollama_server`、`ollama_health_check`、`system_resource_check`、`test_model_responsiveness`、`select_chat_model`。
+
+**顺带把本地模型接进 dispatch**
+
+Ollama 走 `http://127.0.0.1:11434/v1` 就是 OpenAI 兼容端点，所以 provider 表里那条 `ollama` 直接可用。
+现在两个 worker 是**真异构**：
+
+| agent | 模型 | 位置 | 实测 |
+|---|---|---|---|
+| Owly | `deepseek/deepseek-chat` | 云端 | 820ms |
+| Falcon | `ollama/qwen2.5-coder:7b` | 本机（7 个本地模型之一） | 3958ms |
+
+一次 `dispatch_agent {role: "worker"}` 两路并行，总耗时 4.0s，两份答案措辞不同（这正是 HMDD 想要的）。
+
+**顺手修的一个坑**：内置 `todo` MCP 行的 endpoint 之前是写死的 `7317`，而实际端口会变
+（现在是 50813）——复制出来的配置就是错的。现在后端每次启动都会把 builtin 行的 endpoint
+同步成实时 URL；手工加的那条重复行已软删除。
+
+**尚未做**：app 只“存/复制” stdio MCP 配置，还不会自己去拉起并列出这些 server 的工具
+（`list_mcp_servers` 只回配置）。真要做「app 内直连任意 MCP」，需要在 backend 起 stdio 子进程 + 握手缓存。
