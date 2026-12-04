@@ -253,3 +253,48 @@ __projectView
 
 为什么不写进 store：写进去就是"同一份数据两份存"，合并/撤销时必然出现两份不一致；
 而且它现在的成本是每次相关 dispatch 后 O(项目数) 次记忆化选择器调用，本来就是算得出来的东西。
+
+### 跟进：跨页面按项目筛选
+
+聚焦点从 task 移到 project 之后，跨项目的页面（看板、今天、随时、日志…）都需要先回答"看哪个项目"。
+
+**模型**（`src/shared/filters.ts`，与视图无关）
+
+```ts
+type FilterScope =
+  | { kind: 'all' }              // 全部（含无项目任务）
+  | { kind: 'unassigned' }       // 只无项目（收件箱那类）
+  | { kind: 'project'; id: Id }  // 某一个项目
+interface TaskFilter { scope: FilterScope }
+```
+
+用可辨识联合而不是 `projectId | null` 哨兵：`无项目` 是真实情况（不是魔法字符串），以后加 `area`/`tag` scope 也不用改调用点。
+
+**状态**：`ui.filter` + `setFilterScope` / `clearFilter`。`setView` 打开 project / area / tag 时会自动清空——
+作用域视图自带筛选，留一个"静默不生效"的筛选比没有筛选更糟。
+
+**选择器**（`selectors/filters.ts`）
+
+| 选择器 | 用途 |
+|---|---|
+| `selectFilter` / `selectFilterScope` / `selectFilterActive` | 读当前筛选 |
+| `selectFilterProject` | 筛到某个项目时的 Project 行（用于标签、快速新建的默认项目） |
+| `selectFilterOptions` | 选择器选项：有未完成任务的每个项目（带计数）+ 有收件箱任务时的"无项目" |
+| `selectFilteredTasks` | 全量任务过筛（记忆化，未筛选时返回原数组） |
+| `selectProjectMap` | `projectId → Project`，看板卡片标签不再每张卡 `find()` |
+
+`selectKanbanColumns` 和 `selectViewGroups` 都基于它，所以**筛选逻辑只有一份**；
+`selectFilteredCounts` 与 `selectCounts` 共用 `countTasks()`，Header 在筛选时用前者（列表和标题数字不会打架）。
+
+**接入**
+
+- 看板：顶部工具条 `<FilterBar />`（列数、卡片、空态都跟着筛）。
+- 跨项目列表：`TaskList` 里 `viewIsFilterable(view.kind)` 决定渲染 `<FilterBar />`（inbox / today / upcoming / anytime / someday / logbook / kanban）。
+- 作用域视图（project / area / tag / skills / links）不显示。
+- `useCreateTask`：筛选到项目时，新建任务默认落到该项目（筛选 = 你正在看的工作台）。
+- **给新页面预留**：渲染一行 `<FilterBar />`，数据侧用 `selectFilteredTasks`（或把 `filter` 传给分组函数）即可，不需要写任何新的筛选代码。
+
+**顺手修的 bug**：日志视图里 `completedAt` 为空的任务会走 `formatLongDay('unknown')` → Intl 抛
+`RangeError: Invalid time value` → **整页白屏**（MCP/导入产生的已完成任务就可能没有时间戳）。
+`shared/dates.ts` 新增 `isDayKey()` 守卫，`formatDay` / `formatLongDay` 遇到非日期键原样返回；
+日志分组对 `unknown` 桶单独用 `group.unknown`（日期未知）。

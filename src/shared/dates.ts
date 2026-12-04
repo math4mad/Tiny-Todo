@@ -13,6 +13,12 @@ export function parseDayKey(key: string): Date {
   return new Date(y, (m ?? 1) - 1, d ?? 1)
 }
 
+/** `YYYY-MM-DD` and nothing else. Anything else (e.g. a bucket key like
+ * `unknown`) must never reach Intl, which throws `Invalid time value`. */
+export function isDayKey(key: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(key) && !Number.isNaN(parseDayKey(key).getTime())
+}
+
 export function addDays(key: string, days: number): string {
   const date = parseDayKey(key)
   date.setDate(date.getDate() + days)
@@ -75,6 +81,7 @@ const formatters = {
 
 /** "Today", "Tomorrow", "Mon", "Apr 8" */
 export function formatDay(key: string, lang: Lang = 'en'): string {
+  if (!isDayKey(key)) return key
   const delta = daysFromToday(key)
   if (delta === 0) return translate(lang, 'date.today')
   if (delta === 1) return translate(lang, 'date.tomorrow')
@@ -87,6 +94,7 @@ export function formatDay(key: string, lang: Lang = 'en'): string {
 
 /** "Today", "Tomorrow", or a full localized date. */
 export function formatLongDay(key: string, lang: Lang = 'en'): string {
+  if (!isDayKey(key)) return key
   const delta = daysFromToday(key)
   if (delta === 0) return translate(lang, 'date.today')
   if (delta === 1) return translate(lang, 'date.tomorrow')

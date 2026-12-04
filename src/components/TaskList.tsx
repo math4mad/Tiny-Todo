@@ -4,7 +4,9 @@ import { cn } from '@/lib/utils'
 import { useAppSelector } from '@/store/hooks'
 import { selectFocus, selectProjects, selectSearchQuery, selectView, selectViewGroups } from '@/store/selectors'
 import { useT, type MessageKey } from '@/i18n'
+import { viewIsFilterable } from '@/store/uiSlice'
 import type { ViewKind } from '@/store/uiSlice'
+import { FilterBar } from './FilterBar'
 import { ProjectSkills } from './ProjectSkills'
 import { GitTree } from './GitTree'
 import { QuickAdd } from './QuickAdd'
@@ -48,6 +50,9 @@ export function TaskList() {
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-[740px] px-5 pb-24 pt-1">
         {view.kind === 'logbook' ? null : <QuickAdd />}
+
+        {/* Cross-project pages narrow by project; scoped pages already are one. */}
+        {viewIsFilterable(view.kind) ? <FilterBar /> : null}
 
         {focus.projectId ? (
           <>

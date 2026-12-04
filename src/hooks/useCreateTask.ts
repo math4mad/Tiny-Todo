@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
-import { selectProjects, selectTags, selectView } from '@/store/selectors'
+import { selectFilterProject, selectProjects, selectTags, selectView } from '@/store/selectors'
 import type { Task, When } from '@/shared/types'
 import { dayKey } from '@/shared/dates'
 import { makeTag, makeTask, parseQuickAdd } from '@/lib/tasks'
@@ -13,6 +13,7 @@ export function useCreateTask() {
   const projects = useAppSelector(selectProjects)
   const tags = useAppSelector(selectTags)
   const view = useAppSelector(selectView)
+  const filterProject = useAppSelector(selectFilterProject)
 
   return useCallback(
     (input: string, overrides: Partial<Task> = {}) => {
@@ -22,7 +23,8 @@ export function useCreateTask() {
             ? (view.id ?? null)
             : view.kind === 'area'
               ? (projects.find((project) => project.areaId === view.id)?.id ?? null)
-              : null,
+              : // a filtered cross-project page adds into the project it is showing
+                (filterProject?.id ?? null),
         defaultWhen:
           view.kind === 'today'
             ? dayKey()
@@ -55,6 +57,6 @@ export function useCreateTask() {
       dispatch(entitiesActions.taskCreated(task))
       return task
     },
-    [dispatch, projects, tags, view, t],
+    [dispatch, projects, tags, view, filterProject?.id, t],
   )
 }

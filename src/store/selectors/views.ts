@@ -13,7 +13,10 @@ import { translate, type Lang } from '@/i18n/translations'
 import type { View } from '../uiSlice'
 import { isOpenTask, taskIsToday } from '../predicates'
 import { selectProjects, selectTasks } from './entities'
+import { selectFilteredTasks } from './filters'
+import { selectFilter } from './filters'
 import { selectWorkspaceIndex, type WorkspaceIndex } from './workspace'
+import { ALL_TASKS, applyTaskFilter, type TaskFilter } from '@/shared/filters'
 
 export const selectView = (state: RootState): View => state.ui.view
 export const selectSearchQuery = (state: RootState): string => state.ui.searchQuery
@@ -66,13 +69,22 @@ const groupByDay = (tasks: Task[], keyOf: (task: Task) => string, lang: Lang): T
 }
 
 export const selectViewGroups = createSelector(
-  [selectWorkspaceIndex, selectView, selectSearchQuery, selectLanguage],
-  (index, view, query, lang): TaskGroup[] =>
-    buildGroups(index, view, query, lang).filter((group) => group.tasks.length > 0),
+  [selectWorkspaceIndex, selectView, selectSearchQuery, selectLanguage, selectFilter],
+  (index, view, query, lang, filter): TaskGroup[] =>
+    buildGroups(index, view, query, lang, filter).filter((group) => group.tasks.length > 0),
 )
 
-function buildGroups(index: WorkspaceIndex, view: View, query: string, lang: Lang): TaskGroup[] {
-  const { tasks, projectById } = index
+function buildGroups(
+  index: WorkspaceIndex,
+  view: View,
+  query: string,
+  lang: Lang,
+  filter: TaskFilter = ALL_TASKS,
+): TaskGroup[] {
+  const { projectById } = index
+  // The cross-project views narrow here, once; scoped views read their own
+  // slice of the index below and ignore the filter.
+  const tasks = applyTaskFilter(index.tasks, filter)
   const clean = query.trim().toLowerCase()
 
   if (clean) {
@@ -159,7 +171,8 @@ function buildGroups(index: WorkspaceIndex, view: View, query: string, lang: Lan
       }
       return [...groups.entries()].map(([key, items]) => ({
         key,
-        label: formatLongDay(key, lang),
+        // imported / agent-created rows can be completed without a timestamp
+        label: key === 'unknown' ? translate(lang, 'group.unknown') : formatLongDay(key, lang),
         tasks: items,
       }))
     }
@@ -194,7 +207,7 @@ export interface KanbanColumn {
 }
 
 export const selectKanbanColumns = createSelector(
-  [selectTasks, selectSearchQuery],
+  [selectFilteredTasks, selectSearchQuery],
   (tasks, query): KanbanColumn[] => {
     const clean = query.trim().toLowerCase()
     const visible = clean
@@ -226,7 +239,15 @@ export interface Counts {
   overdue: number
 }
 
-export const selectCounts = createSelector([selectTasks, selectProjects], (tasks, projects): Counts => {
+export const selectCounts = createSelector([selectTasks, selectProjects], countTasks)
+
+/** The same counters over the filtered tasks — what the header must show while a filter is on. */
+export const selectFilteredCounts = createSelector(
+  [selectFilteredTasks, selectProjects],
+  (tasks, projects): Counts => countTasks(tasks, projects),
+)
+
+function countTasks(tasks: Task[], projects: Project[]): Counts {
   const counts: Counts = {
     inbox: 0,
     today: 0,
@@ -266,7 +287,7 @@ export const selectCounts = createSelector([selectTasks, selectProjects], (tasks
     for (const tagId of task.tagIds) counts.tags[tagId] = (counts.tags[tagId] ?? 0) + 1
   }
 
-  for (const project of projects as Project[]) {
+  for (const project of projects) {
     if (project.areaId) {
       counts.areas[project.areaId] =
         (counts.areas[project.areaId] ?? 0) + (counts.projects[project.id] ?? 0)
@@ -274,7 +295,7 @@ export const selectCounts = createSelector([selectTasks, selectProjects], (tasks
   }
 
   return counts
-})
+}
 
 export const selectViewTitle = createSelector(
   [selectWorkspaceIndex, selectView, selectLanguage],

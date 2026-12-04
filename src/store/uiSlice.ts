@@ -1,5 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { detectLang, type Lang } from '@/i18n/translations'
+import { ALL_TASKS, type FilterScope, type TaskFilter } from '@/shared/filters'
 
 export type ViewKind =
   | 'inbox'
@@ -66,6 +67,27 @@ export interface UiState {
    * its own layout.
    */
   projectPanels: Record<string, Partial<Record<ProjectPanel, boolean>>>
+  /**
+   * Cross-project pages narrow to one project with this. Scoped views (project,
+   * area, tag) already carry their scope in `view`, so opening one clears it —
+   * a filter that silently does nothing is worse than no filter.
+   */
+  filter: TaskFilter
+}
+
+/** Views that list tasks across projects, i.e. where the filter applies. */
+export const FILTERABLE_VIEWS: ViewKind[] = [
+  'inbox',
+  'today',
+  'upcoming',
+  'anytime',
+  'someday',
+  'logbook',
+  'kanban',
+]
+
+export function viewIsFilterable(kind: ViewKind): boolean {
+  return FILTERABLE_VIEWS.includes(kind)
 }
 
 const initialState: UiState = {
@@ -84,6 +106,7 @@ const initialState: UiState = {
   toast: null,
   detailOpen: true,
   projectPanels: {},
+  filter: ALL_TASKS,
 }
 
 const uiSlice = createSlice({
@@ -96,6 +119,15 @@ const uiSlice = createSlice({
       state.selectedTaskId = null
       state.selectedSkillId = null
       state.memoId = null
+      // A scoped view is its own filter.
+      if (!viewIsFilterable(action.payload.kind)) state.filter = ALL_TASKS
+    },
+    /** The cross-project pages all narrow through this one action. */
+    setFilterScope(state, action: PayloadAction<FilterScope>) {
+      state.filter = { scope: action.payload }
+    },
+    clearFilter(state) {
+      state.filter = ALL_TASKS
     },
     selectSkill(state, action: PayloadAction<string | null>) {
       state.selectedSkillId = action.payload

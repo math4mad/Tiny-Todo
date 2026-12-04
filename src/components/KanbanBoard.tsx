@@ -4,10 +4,11 @@ import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
-import { selectKanbanColumns, selectProjects } from '@/store/selectors'
+import { selectKanbanColumns, selectProjectMap } from '@/store/selectors'
 import type { KanbanStage, Task } from '@/shared/types'
 import { useT, type MessageKey } from '@/i18n'
 import { useCreateTask } from '@/hooks/useCreateTask'
+import { FilterBar } from './FilterBar'
 import { TaskRow } from './TaskRow'
 
 const STAGE_LABEL: Record<KanbanStage, MessageKey> = {
@@ -28,7 +29,7 @@ export function KanbanBoard() {
   const dispatch = useAppDispatch()
   const { t } = useT()
   const columns = useAppSelector(selectKanbanColumns)
-  const projects = useAppSelector(selectProjects)
+  const projectMap = useAppSelector(selectProjectMap)
   const createTask = useCreateTask()
   const [dragging, setDragging] = useState<string | null>(null)
   const [over, setOver] = useState<KanbanStage | null>(null)
@@ -42,8 +43,13 @@ export function KanbanBoard() {
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden">
-      <div className="flex h-full min-w-max gap-3 px-4 pb-24 pt-2">
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* The board is cross-project, so the project filter is the first thing it offers. */}
+      <div className="flex shrink-0 items-center gap-2 px-4 pt-2">
+        <FilterBar className="mb-0" />
+      </div>
+      <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden">
+        <div className="flex h-full min-w-max gap-3 px-4 pb-24 pt-2">
         {columns.map((column) => {
           const active = over === column.stage
           return (
@@ -89,16 +95,8 @@ export function KanbanBoard() {
                       task={task}
                       index={index}
                       dragging={dragging === task.id}
-                      projectTitle={
-                        task.projectId
-                          ? projects.find((project) => project.id === task.projectId)?.title
-                          : undefined
-                      }
-                      projectColor={
-                        task.projectId
-                          ? projects.find((project) => project.id === task.projectId)?.color
-                          : undefined
-                      }
+                      projectTitle={task.projectId ? projectMap.get(task.projectId)?.title : undefined}
+                      projectColor={task.projectId ? projectMap.get(task.projectId)?.color : undefined}
                       onDragStart={(event) => {
                         event.dataTransfer.setData('text/task-id', task.id)
                         event.dataTransfer.effectAllowed = 'move'
@@ -121,6 +119,7 @@ export function KanbanBoard() {
             </section>
           )
         })}
+        </div>
       </div>
     </div>
   )

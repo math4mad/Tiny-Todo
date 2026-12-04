@@ -227,6 +227,7 @@ const en = {
   'repeat.yearlyShort': 'Yearly',
 
   'group.overdue': 'Overdue',
+  'group.unknown': 'Unknown date',
   'group.completed': 'Completed',
   'group.other': 'Other',
 
@@ -398,6 +399,11 @@ const en = {
   'skills.projectEmpty': 'No skills attached to this project yet.',
   'skills.projectSearch': 'Search {{n}} skills…',
   'skills.projectNoMatch': 'No matching skill',
+
+  'filter.all': 'All projects',
+  'filter.unassigned': 'No project',
+  'filter.clear': 'Clear filter',
+  'filter.label': 'Project',
 
   'git.title': 'Git',
   'git.connect': 'Connect a repository',
@@ -645,6 +651,7 @@ const zh: Record<MessageKey, string> = {
   'repeat.yearlyShort': '每年',
 
   'group.overdue': '已逾期',
+  'group.unknown': '日期未知',
   'group.completed': '已完成',
   'group.other': '其他',
 
@@ -816,6 +823,11 @@ const zh: Record<MessageKey, string> = {
   'skills.projectEmpty': '这个项目还没有关联技能。',
   'skills.projectSearch': '搜索 {{n}} 个技能…',
   'skills.projectNoMatch': '没有匹配的技能',
+
+  'filter.all': '全部项目',
+  'filter.unassigned': '无项目',
+  'filter.clear': '清除筛选',
+  'filter.label': '项目',
 
   'git.title': 'Git',
   'git.connect': '关联仓库',

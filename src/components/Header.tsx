@@ -1,7 +1,16 @@
 import { Plus, MoreHorizontal, PanelRight, Search, RefreshCw, Settings2, Trash2, Columns3, List } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
-import { selectCounts, selectFocus, selectProjectWorkspace, selectSearchQuery, selectView, selectViewTitle } from '@/store/selectors'
+import {
+  selectCounts,
+  selectFilterActive,
+  selectFilteredCounts,
+  selectFocus,
+  selectProjectWorkspace,
+  selectSearchQuery,
+  selectView,
+  selectViewTitle,
+} from '@/store/selectors'
 import { syncNow } from '@/lib/sync'
 import { formatFullDate } from '@/shared/dates'
 import { useT } from '@/i18n'
@@ -23,7 +32,11 @@ export function Header() {
   const { lang, t, tn } = useT()
   const view = useAppSelector(selectView)
   const title = useAppSelector(selectViewTitle)
-  const counts = useAppSelector(selectCounts)
+  // While a project filter is on, the header must count what the page shows.
+  const allCounts = useAppSelector(selectCounts)
+  const filteredCounts = useAppSelector(selectFilteredCounts)
+  const filterActive = useAppSelector(selectFilterActive)
+  const counts = filterActive ? filteredCounts : allCounts
   const query = useAppSelector(selectSearchQuery)
   const detailOpen = useAppSelector((state) => state.ui.detailOpen)
   const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
