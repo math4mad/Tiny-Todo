@@ -6,7 +6,7 @@
  * entity, by `updatedAt`).
  */
 
-export const LIBRARY_VERSION = 4
+export const LIBRARY_VERSION = 5
 
 export type Id = string
 
@@ -88,6 +88,21 @@ export interface Memo {
   deletedAt: string | null
 }
 
+/**
+ * Where a project's source lives (Stage 7). `local` is an absolute folder path
+ * on this machine; `remote` is a git URL the backend clones into the app cache
+ * the first time the graph is opened.
+ */
+export type RepoKind = 'local' | 'remote'
+
+export const REPO_KINDS: RepoKind[] = ['local', 'remote']
+
+export interface RepoRef {
+  kind: RepoKind
+  /** absolute folder path (`local`) or a git URL such as https://…/repo.git (`remote`) */
+  target: string
+}
+
 export interface Project {
   id: Id
   /** stable, human-typable handle used by `tiny-todo://projects/<key>` */
@@ -97,6 +112,8 @@ export interface Project {
   areaId: Id | null
   color: string
   icon: string
+  /** null = this project has no git repo, so no git tree is shown */
+  repo: RepoRef | null
   order: number
   createdAt: string
   updatedAt: string

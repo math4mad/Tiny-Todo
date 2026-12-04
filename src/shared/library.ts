@@ -7,6 +7,7 @@ import {
   type Memo,
   type Priority,
   type Project,
+  type RepoRef,
   type SkillLink,
   type Tag,
   type Task,
@@ -185,6 +186,14 @@ export function normalizeWebLink(raw: AnyRecord, index = 0): WebLink {
   }
 }
 
+export function normalizeRepo(raw: unknown): RepoRef | null {
+  if (!raw || typeof raw !== 'object') return null
+  const record = raw as AnyRecord
+  const target = str(record.target).trim()
+  if (!target) return null
+  return { kind: record.kind === 'remote' ? 'remote' : 'local', target }
+}
+
 export function normalizeProject(raw: AnyRecord, index = 0): Project {
   const id = str(raw.id)
   return {
@@ -195,6 +204,7 @@ export function normalizeProject(raw: AnyRecord, index = 0): Project {
     areaId: nullableStr(raw.areaId),
     color: str(raw.color, '#6d5efc'),
     icon: str(raw.icon, 'list'),
+    repo: normalizeRepo(raw.repo),
     order: num(raw.order, index),
     createdAt: isoOrNow(raw.createdAt),
     updatedAt: isoOrNow(raw.updatedAt),

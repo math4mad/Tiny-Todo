@@ -1,0 +1,83 @@
+/**
+ * Stage 7 — git tree payloads shared by the page and the backend.
+ *
+ * The page never touches git: it asks the backend for one bounded slice of
+ * history (`MAX_COMMITS`) and gets back plain JSON, so the graph is drawn from
+ * data that also survives a browser-only `npm run dev` (where the call fails
+ * with a readable message instead of a stack trace).
+ */
+import type { RepoKind, RepoRef } from './types'
+
+export type CommitRefKind = 'head' | 'branch' | 'remote' | 'tag'
+
+/** One decoration on a commit, e.g. `main`, `origin/main`, `v1.2.0`. */
+export interface CommitRef {
+  name: string
+  kind: CommitRefKind
+}
+
+export interface GitCommit {
+  hash: string
+  parents: string[]
+  author: string
+  email: string
+  /** unix seconds */
+  time: number
+  subject: string
+  refs: CommitRef[]
+}
+
+/** Result of `git:graph` — `ok: false` carries a message for the UI to show. */
+export interface GitGraph {
+  ok: boolean
+  error?: string
+  kind: RepoKind
+  target: string
+  /** resolved repo directory git actually read */
+  path?: string
+  /** current branch, or null for a detached HEAD */
+  branch?: string | null
+  commits: GitCommit[]
+  /** true when the backend fetched / cloned on this call */
+  synced?: boolean
+  fetchedAt?: string
+}
+
+/** History window per request — enough to read a project's shape, cheap to send. */
+export const MAX_COMMITS = 250
+
+export function emptyGraph(repo: RepoRef, error: string): GitGraph {
+  return { ok: false, error, kind: repo.kind, target: repo.target, commits: [] }
+}
+
+/** `~/Projects/x` for local repos, `github.com/a/b` for remote ones. */
+export function repoLabel(repo: RepoRef): string {
+  if (repo.kind === 'local') return repo.target.replace(/\/+$/, '')
+  return repo.target
+    .replace(/^[a-z+]+:\/\//i, '')
+    .replace(/^git@([^:]+):/i, '$1/')
+    .replace(/\.git$/i, '')
+    .replace(/^.*@/, '')
+}
+
+/** Short, stable identity for a remote URL — used for the clone cache folder. */
+export function repoSyncKey(repo: RepoRef): string {
+  const source = `${repo.kind}:${repo.target}`
+  let hash = 2166136261
+  for (let i = 0; i < source.length; i += 1) {
+    hash ^= source.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  const slug = repoTargetSlug(repo.target)
+  return `${slug}-${(hash >>> 0).toString(36)}`
+}
+
+function repoTargetSlug(target: string): string {
+  const tail = target
+    .replace(/\/+$/, '')
+    .replace(/\.git$/i, '')
+    .split(/[/:]/)
+    .filter(Boolean)
+    .pop()
+  return (tail ?? 'repo').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(0, 40) || 'repo'
+}

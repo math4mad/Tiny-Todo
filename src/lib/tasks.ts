@@ -66,6 +66,7 @@ export function makeProject(fields: Partial<Project> & Pick<Project, 'title'>): 
     areaId: null,
     color: '#6d5efc',
     icon: 'list',
+    repo: null,
     order: Date.now(),
     createdAt: stamp,
     updatedAt: stamp,

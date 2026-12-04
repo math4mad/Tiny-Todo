@@ -2,8 +2,9 @@
 // Owns the iCloud Drive file, the menu bar, and the tray.
 import { mergeLibraries, normalizeLibrary } from '../src/shared/library'
 import { normalizeCatalog } from '../src/shared/skills'
-import type { Library } from '../src/shared/types'
+import type { Library, RepoRef } from '../src/shared/types'
 import { createMcpServer, type McpServerHandle } from './mcp'
+import { gitGraph } from './git'
 
 const FILE_NAME = 'todo.json'
 const FOLDER_NAME = 'Todo'
@@ -585,6 +586,13 @@ export const api: Record<string, TinyApiHandler> = {
     if (!path) return false
     await app.shell.reveal(path)
     return true
+  },
+
+  /** Stage 7 — one bounded slice of a project's git history for the graph. */
+  'git:graph': async ({ repo }: { repo: RepoRef }, app: TinyApp) => {
+    const paths = await app.paths()
+    const kind = repo?.kind === 'remote' ? 'remote' : 'local'
+    return gitGraph({ kind, target: String(repo?.target ?? '') }, paths.cache, paths.home)
   },
 
   /** Point the catalog at another SKILL-ROUTE checkout. */

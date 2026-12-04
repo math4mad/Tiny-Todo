@@ -6,6 +6,7 @@ import { selectProjects, selectSearchQuery, selectView, selectViewGroups } from 
 import { useT, type MessageKey } from '@/i18n'
 import type { ViewKind } from '@/store/uiSlice'
 import { ProjectSkills } from './ProjectSkills'
+import { GitTree } from './GitTree'
 import { QuickAdd } from './QuickAdd'
 import { TaskRow } from './TaskRow'
 import { KanbanBoard } from './KanbanBoard'
@@ -47,7 +48,10 @@ export function TaskList() {
         {view.kind === 'logbook' ? null : <QuickAdd />}
 
         {view.kind === 'project' && view.id ? (
-          <ProjectSkills projectId={view.id} projectTitle={currentProject?.title ?? ''} />
+          <>
+            <GitTree projectId={view.id} />
+            <ProjectSkills projectId={view.id} projectTitle={currentProject?.title ?? ''} />
+          </>
         ) : null}
 
         {total === 0 ? (

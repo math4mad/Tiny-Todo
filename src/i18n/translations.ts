@@ -394,6 +394,24 @@ const en = {
   'skills.projectEmpty': 'No skills attached to this project yet.',
   'skills.projectSearch': 'Search {{n}} skills…',
   'skills.projectNoMatch': 'No matching skill',
+
+  'git.title': 'Git',
+  'git.connect': 'Connect a repository',
+  'git.local': 'Local',
+  'git.remote': 'Remote',
+  'git.localPlaceholder': '~/Projects/my-repo',
+  'git.remotePlaceholder': 'https://github.com/you/my-repo.git',
+  'git.browse': 'Choose folder…',
+  'git.edit': 'Change repository',
+  'git.disconnect': 'Disconnect',
+  'git.refresh': 'Refresh tree',
+  'git.showTree': 'Show git tree',
+  'git.hint': 'Local folders are read in place; remote repos are cloned into the app cache once.',
+  'git.loading': 'Reading history…',
+  'git.empty': 'No commits yet',
+  'git.commits': '{{n}} commits',
+  'git.truncated': 'Newest {{n}} commits of the log',
+  'git.needDesktop': 'The git tree reads repositories in the desktop app.',
 } as const
 
 export type MessageKey = keyof typeof en
@@ -790,6 +808,24 @@ const zh: Record<MessageKey, string> = {
   'skills.projectEmpty': '这个项目还没有关联技能。',
   'skills.projectSearch': '搜索 {{n}} 个技能…',
   'skills.projectNoMatch': '没有匹配的技能',
+
+  'git.title': 'Git',
+  'git.connect': '关联仓库',
+  'git.local': '本地',
+  'git.remote': '远程',
+  'git.localPlaceholder': '~/Projects/my-repo',
+  'git.remotePlaceholder': 'https://github.com/you/my-repo.git',
+  'git.browse': '选择文件夹…',
+  'git.edit': '更换仓库',
+  'git.disconnect': '断开',
+  'git.refresh': '刷新分支图',
+  'git.showTree': '展开 git 分支图',
+  'git.hint': '本地目录直接读取；远程仓库首次会克隆到 app 缓存。',
+  'git.loading': '正在读取历史…',
+  'git.empty': '还没有提交',
+  'git.commits': '{{n}} 个提交',
+  'git.truncated': '仅显示最新 {{n}} 个提交',
+  'git.needDesktop': 'git 分支图需要在桌面 app 里读取仓库。',
 }
 
 export const messages: Record<Lang, Record<MessageKey, string>> = { en, zh }

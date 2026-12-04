@@ -12,7 +12,7 @@
  * merged item-by-item with what is on disk, and is pushed back to the page
  * as `sync:remote` so the window updates live.
  */
-import { createId, type Library, type LinkCategory, type Memo, type Priority, type Project, type SkillLink, type Task, type WebLink } from '../src/shared/types'
+import { createId, type Library, type LinkCategory, type Memo, type Priority, type Project, type RepoRef, type SkillLink, type Task, type WebLink } from '../src/shared/types'
 import { fetchLinkContent } from './linkContent'
 import { memoUri, parseTodoUri, projectRef, projectUri, slugify, taskUri } from '../src/shared/uri'
 import { skillUri, type SkillCatalog, type SkillEntry } from '../src/shared/skills'
@@ -253,6 +253,16 @@ const TOOLS = [
         notes: { type: 'string' },
         area: { type: 'string' },
         color: { type: 'string' },
+        repo: {
+          type: 'object',
+          description:
+            'Git repository for this project, so its git tree can be drawn. A plain string is also accepted (a path or a git URL).',
+          properties: {
+            kind: { type: 'string', enum: ['local', 'remote'] },
+            target: { type: 'string', description: 'absolute folder path, or a git URL' },
+          },
+          required: ['target'],
+        },
       },
       required: ['title'],
     },
@@ -270,6 +280,15 @@ const TOOLS = [
         notes: { type: 'string' },
         area: { type: 'string' },
         color: { type: 'string' },
+        repo: {
+          type: 'object',
+          description: 'Git repository for this project (local folder or remote URL).',
+          properties: {
+            kind: { type: 'string', enum: ['local', 'remote'] },
+            target: { type: 'string' },
+          },
+          required: ['target'],
+        },
       },
       required: ['key'],
     },
@@ -553,12 +572,37 @@ function presentLink(library: Library, link: WebLink) {
   }
 }
 
+/** A git URL rather than a folder — the discriminator for a repo target. */
+function looksRemote(target: string): boolean {
+  return /^(https?|git|ssh):\/\//i.test(target) || /^[^\s/]+@[^\s:]+:/.test(target)
+}
+
+/**
+ * `repo` tool argument → `RepoRef | null`; `undefined` means “argument absent”.
+ * Accepts `{ kind, target }`, a bare string, or `{ path | url }`.
+ */
+function parseRepoArg(value: unknown): RepoRef | null | undefined {
+  if (value === undefined) return undefined
+  if (value === null) return null
+  if (typeof value === 'string') {
+    const target = value.trim()
+    return target ? { kind: looksRemote(target) ? 'remote' : 'local', target } : null
+  }
+  if (typeof value !== 'object') return undefined
+  const record = value as Record<string, unknown>
+  const target = String(record.target ?? record.path ?? record.url ?? '').trim()
+  if (!target) return null
+  const declared = record.kind === 'remote' || record.kind === 'local' ? record.kind : null
+  return { kind: declared ?? (record.url || looksRemote(target) ? 'remote' : 'local'), target }
+}
+
 function presentProject(library: Library, project: Project) {
   return {
     id: project.id,
     key: projectRef(project),
     title: project.title,
     notes: project.notes,
+    repo: project.repo ?? null,
     area: project.areaId
       ? (library.areas.find((area) => area.id === project.areaId && !area.deletedAt)?.title ?? null)
       : null,
@@ -969,6 +1013,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             areaId: area ? area.id : null,
             color: typeof args.color === 'string' ? args.color : '#6d5efc',
             icon: 'list',
+            repo: parseRepoArg(args.repo) ?? null,
             order: Date.now(),
             createdAt: stamp,
             updatedAt: stamp,
@@ -1002,9 +1047,12 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           if (areaRef && !area) throw new RpcToolError(`No area matching “${areaRef}”`)
 
           if (existing) {
-            if (existing.key !== requestedKey) {
+            const repo = parseRepoArg(args.repo)
+            if (existing.key !== requestedKey || repo !== undefined) {
               lib.projects = lib.projects.map((item) =>
-                item.id === existing.id ? { ...item, key: requestedKey, updatedAt: stamp } : item,
+                item.id === existing.id
+                  ? { ...item, key: requestedKey, ...(repo !== undefined ? { repo } : {}), updatedAt: stamp }
+                  : item,
               )
             }
             return lib
@@ -1018,6 +1066,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             areaId: area ? area.id : null,
             color: typeof args.color === 'string' ? args.color : '#6d5efc',
             icon: 'list',
+            repo: parseRepoArg(args.repo) ?? null,
             order: Date.now(),
             createdAt: stamp,
             updatedAt: stamp,
