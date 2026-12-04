@@ -204,6 +204,12 @@ tinyjs build     # dist/Todo.app (ad-hoc signed)
   extension, which is why the logger is in the app).
 - **The store, from the console.** `__store.getState()` / `__store.dispatch(…)`
   in dev.
+- **From the terminal.** In dev every action is also mirrored to the terminal
+  running `tinyjs dev` as one `action ui/setView` line (`tiny.log`), so you can
+  watch a loop without keeping the devtools window open. When the same action
+  fires 20× inside a second, a `[store] … probable loop` warning is printed with
+  the dispatch stack — that is the fastest way to find which effect is
+  re-dispatching.
 
 ## iCloud sync
 

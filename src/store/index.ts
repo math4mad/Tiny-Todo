@@ -1,4 +1,4 @@
-import { configureStore } from '@reduxjs/toolkit'
+import { configureStore, type Middleware } from '@reduxjs/toolkit'
 import { createLogger } from 'redux-logger'
 import { libraryReducer } from './librarySlice'
 import { syncReducer } from './syncSlice'
@@ -24,6 +24,49 @@ function loggingEnabled(): boolean {
   }
 }
 
+/**
+ * Mirror the action type into the terminal running `tinyjs dev` (`tiny.log`),
+ * and shout when one action type starts repeating — the library, sync and UI
+ * slices all react to each other, so "which action is looping, and from where?"
+ * is the question this answers. Dev only.
+ */
+const HOT_LOOP_COUNT = 20
+const HOT_LOOP_SPAN = 1000
+const actionWindows = new Map<string, { count: number; since: number; warned: boolean }>()
+
+function noteHotLoop(type: string): void {
+  const now = Date.now()
+  const entry = actionWindows.get(type)
+  if (!entry || now - entry.since > HOT_LOOP_SPAN) {
+    actionWindows.set(type, { count: 1, since: now, warned: false })
+    return
+  }
+  entry.count += 1
+  if (entry.count !== HOT_LOOP_COUNT || entry.warned) return
+  entry.warned = true
+  const frames = (new Error('dispatch loop').stack ?? '').split('\n').slice(2, 6).join('\n')
+  const message = `[store] ${type} dispatched ${HOT_LOOP_COUNT}× in ${HOT_LOOP_SPAN}ms — probable loop\n${frames}`
+  console.warn(message)
+  try {
+    ;(window as unknown as { tiny?: { log?: (m: string) => void } }).tiny?.log?.(message)
+  } catch {
+    // ignore
+  }
+}
+
+const terminalLog: Middleware = () => (next) => (action) => {
+  const result = next(action)
+  const type = (action as { type?: string }).type ?? '?'
+  noteHotLoop(type)
+  try {
+    const tiny = (window as unknown as { tiny?: { log?: (message: string) => void } }).tiny
+    tiny?.log?.(`action ${type}`)
+  } catch {
+    // logging must never break the app
+  }
+  return result
+}
+
 export const store = configureStore({
   reducer: {
     library: libraryReducer,
@@ -33,8 +76,7 @@ export const store = configureStore({
   middleware: (getDefaultMiddleware) => {
     const chain = getDefaultMiddleware()
     if (!loggingEnabled()) return chain
-    return chain.concat(
-      createLogger({
+    return chain.concat(terminalLog, createLogger({
         collapsed: true,
         duration: true,
         timestamp: true,
