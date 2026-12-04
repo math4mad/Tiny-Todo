@@ -349,6 +349,11 @@ const en = {
   'skills.pathCopied': 'Path copied',
   'skills.added': 'Added {{skill}} to “{{project}}”',
   'skills.removed': 'Removed {{skill}} from “{{project}}”',
+  'skills.projectSection': 'Skills',
+  'skills.projectAdd': 'Add skill',
+  'skills.projectEmpty': 'No skills attached to this project yet.',
+  'skills.projectSearch': 'Search {{n}} skills…',
+  'skills.projectNoMatch': 'No matching skill',
 } as const
 
 export type MessageKey = keyof typeof en
@@ -700,6 +705,11 @@ const zh: Record<MessageKey, string> = {
   'skills.pathCopied': '路径已复制',
   'skills.added': '已把 {{skill}} 加入“{{project}}”',
   'skills.removed': '已把 {{skill}} 从“{{project}}”移除',
+  'skills.projectSection': '技能',
+  'skills.projectAdd': '添加技能',
+  'skills.projectEmpty': '这个项目还没有关联技能。',
+  'skills.projectSearch': '搜索 {{n}} 个技能…',
+  'skills.projectNoMatch': '没有匹配的技能',
 }
 
 export const messages: Record<Lang, Record<MessageKey, string>> = { en, zh }

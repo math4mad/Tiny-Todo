@@ -225,7 +225,9 @@ The dock's ✨ item (⌘8, or View → Skills) opens a browser over the
 - **Per project** — “Add to project” attaches the skill to any project; the rail
   filters by “In a project”, cards show the projects they belong to, and the
   attachment syncs through iCloud as a `SkillLink` (tombstoned on removal).
-  Agents can do the same over MCP with `add_skill_to_project`.
+  Agents can do the same over MCP with `add_skill_to_project`. The project page
+  lists the same attachments above its tasks — chips open the skill, × detaches,
+  and “Add skill” searches the catalog in place.
 - **Links** — `tiny-todo://skills/<skill-id>` opens the browser on that skill.
 
 Refreshing the bundled snapshot after a scan:

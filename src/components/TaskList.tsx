@@ -5,6 +5,7 @@ import { useAppSelector } from '@/store/hooks'
 import { selectProjects, selectSearchQuery, selectView, selectViewGroups } from '@/store/selectors'
 import { useT, type MessageKey } from '@/i18n'
 import type { ViewKind } from '@/store/uiSlice'
+import { ProjectSkills } from './ProjectSkills'
 import { QuickAdd } from './QuickAdd'
 import { TaskRow } from './TaskRow'
 import { KanbanBoard } from './KanbanBoard'
@@ -30,6 +31,8 @@ export function TaskList() {
   const query = useAppSelector(selectSearchQuery)
   const { t } = useT()
 
+  const currentProject =
+    view.kind === 'project' && view.id ? projects.find((item) => item.id === view.id) : undefined
   const total = groups.reduce((sum, group) => sum + group.tasks.length, 0)
   const empty = EMPTY_KEYS[view.kind]
   const EmptyIcon = empty.icon
@@ -41,6 +44,10 @@ export function TaskList() {
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-[740px] px-5 pb-24 pt-1">
         {view.kind === 'logbook' ? null : <QuickAdd />}
+
+        {view.kind === 'project' && view.id ? (
+          <ProjectSkills projectId={view.id} projectTitle={currentProject?.title ?? ''} />
+        ) : null}
 
         {total === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 pb-10 pt-24 text-center">

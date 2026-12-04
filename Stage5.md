@@ -62,6 +62,9 @@ todo.json ── skillLinks[] ──▶ 哪个 skill 属于哪个项目（iCloud
   上限 400 KB），加载失败时退回大纲。
 - **刷新**：右上「刷新」按钮重新调用 `skills:load`；桌面读 SKILL-ROUTE 实时文件，
   浏览器回退到快照并提示。
+- **项目页**：`ProjectSkills` 把 `skillLinks` 里属于这个项目的技能放在任务上方——
+  标题带计数、chip 点开技能页、× 移除、「添加技能」气泡里直接搜索 catalog 挂载；
+  增删与技能页共用同一组 action 与 toast。
 - **深链接**：`tiny-todo://skills/<id>` 打开浏览器并选中该 skill。
 
 ## 后端
@@ -100,6 +103,9 @@ iCloud 未下载 / 缺「文件与文件夹」权限（EPERM）时退回 app dat
   「已加入项目 1」和卡片上的 `✓ TinyTodo` 徽章；`list_skills {project:"tiny-todo"}`
   只返回它；`remove_skill_from_project` 后徽章消失。
 - 老数据（version 2）打开后自动升级为 version 3，任务/备忘录/项目/标签不变。
+- 项目页技能小节：`TinyTodo` 显示「技能 1」与 `tinyjs` chip；「添加技能」里点
+  `ask-matt` → 计数变 2、chip 出现、toast「已把 ask-matt 加入“TinyTodo”」；
+  chip 上的 × → 计数回到 1、toast 提示移除；点 chip 跳到技能页并选中该技能。
 
 ## 已知边界 / 下一步
 
@@ -107,4 +113,3 @@ iCloud 未下载 / 缺「文件与文件夹」权限（EPERM）时退回 app dat
 - 刷新只会重读 `data/skills.json`，不会代跑 SKILL-ROUTE 的扫描/分类（那需要
   模型或 Ollama），需要时在那边 `node src/cli.mjs refresh`。
 - 快照需要手动 `npm run skills:sync`；接入 CI 时可加在构建前。
-- 项目页还没有「这个项目用到的技能」小节，目前只能在技能页按项目筛选。
