@@ -34,8 +34,9 @@ todo.json ── linkCategories[] / links[] / linksSeededAt ──▶ iCloud 同
 ## 页面
 
 - **入口**：Dock 第三项 🔗（⌘9 / 菜单「视图 → 链接」）。
-- **左栏**：全部 / 各分类（带计数）/ 未分类，底部「新建分类」（Popover 输入框）和
-  「添加链接」。分类删除时其链接回到「未分类」（reducer 里顺手改 `categoryId`）。
+- **左栏**：全部 / 各分类（带计数）/ 未分类，底部「新建分类」和「添加链接」。
+  分类行悬停出现 ⋯ → 「重命名分类 / 删除分类」；删除时其链接回到「未分类」
+  （reducer 里顺手改 `categoryId`，不删链接）。
 - **卡片**：字母占位 + 站点 favicon（DuckDuckGo 图标接口，失败/离线就保留字母）、
   标题（两行截断）、host、分类色签、备注；置顶的卡片带 ⭐ 并排在分类最前。
   悬停显示 ↗（外部浏览器）和 ⋯（编辑 / 置顶 / 删除）。
@@ -68,10 +69,16 @@ todo.json ── linkCategories[] / links[] / linksSeededAt ──▶ iCloud 同
 - dev app 里：⌘9 打开链接页，左栏 5 个分类计数 6/7/5/6/6 = 30，卡片渲染正常
   （字母占位 + 分类色签），Header 标题显示「链接」；`todo.json` 落盘为
   version 4 + 30 条链接 + `linksSeededAt`，18 条任务原样保留。
+- MCP（端口 52711，`list_links` / `add_link` / `delete_link`）：26 个工具；
+  `list_links {category:"LLM", limit:3}` 返回 3 条 + 5 个分类计数；
+  `add_link` 带新分类「Design」→ `created: true` 并自动建分类；同 URL 再发 →
+  `created: false`（幂等）；`javascript:alert(1)` → 拒绝，报
+  "`url` must be an http(s) URL"。
 
 ## 已知边界 / 下一步
 
 - 没有 `tiny-todo://links/<id>` 深链；要的话照 `skills/<id>` 加一行即可。
 - 没有拖拽排序 / 拖到别的分类；顺序目前是「置顶 → order → 标题」。
+- 分类只能改名/删除，不能改颜色（种子色按创建顺序从调色板取）。
 - favicon 走 DuckDuckGo 的公共接口，离线或内网时会一直是字母占位（不报错）。
 - 链接页还没接进 ⌘K 面板；技能页也未接，两处可以一起加。

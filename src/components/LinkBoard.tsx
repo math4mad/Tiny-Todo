@@ -15,19 +15,19 @@ import {
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { libraryActions } from '@/store/librarySlice'
+import { uiActions } from '@/store/uiSlice'
 import {
   selectLinkCategories,
   selectLinks,
   selectLinksSeededAt,
   selectSearchQuery,
 } from '@/store/selectors'
-import { PROJECT_COLORS, type LinkCategory, type WebLink } from '@/shared/types'
-import { hostOf, makeLinkCategory, matchesLink, normalizeUrl } from '@/lib/links'
+import { type LinkCategory, type WebLink } from '@/shared/types'
+import { hostOf, matchesLink, normalizeUrl } from '@/lib/links'
 import { SEED_CATEGORIES, SEED_LINKS, seedCategoryId, seedLinkId } from '@/lib/linkDefaults'
 import { openExternal, openInWindow } from '@/lib/bridge'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
-import { Input } from './ui/input'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,8 +35,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { LinkDialog } from './LinkDialog'
+import { LinkCategoryDialog } from './LinkCategoryDialog'
 
 type Filter = 'all' | 'none' | string
 
@@ -177,8 +177,8 @@ export function LinkBoard() {
   const [filter, setFilter] = useState<Filter>('all')
   const [editing, setEditing] = useState<WebLink | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [newCategory, setNewCategory] = useState('')
   const [categoryOpen, setCategoryOpen] = useState(false)
+  const [editingCategory, setEditingCategory] = useState<LinkCategory | null>(null)
 
   // First run: lay down the starter catalog once (the reducer is a no-op after).
   useEffect(() => {
@@ -247,18 +247,8 @@ export function LinkBoard() {
   }
 
   const addCategory = () => {
-    const title = newCategory.trim()
-    if (!title) return
-    dispatch(
-      libraryActions.linkCategoryCreated(
-        makeLinkCategory({
-          title,
-          color: PROJECT_COLORS[categories.length % PROJECT_COLORS.length],
-        }),
-      ),
-    )
-    setNewCategory('')
-    setCategoryOpen(false)
+    setEditingCategory(null)
+    setCategoryOpen(true)
   }
 
   const startCreate = () => {
@@ -293,71 +283,85 @@ export function LinkBoard() {
         </p>
         {navItems.map((item) => {
           const active = filter === item.id
+          const category = 'category' in item ? item.category : null
           return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setFilter(item.id)}
-              className={cn(
-                'group/row flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] transition-colors',
-                active ? 'bg-accent-soft font-medium text-accent' : 'text-soft hover:bg-hover',
-              )}
-            >
-              {'color' in item && item.color ? (
-                <span
-                  className="size-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: item.color }}
-                />
-              ) : (
-                <Link2 className="size-3.5 shrink-0 opacity-60" />
-              )}
-              <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
-              <span
+            <div key={item.id} className="group/row relative">
+              <button
+                type="button"
+                onClick={() => setFilter(item.id)}
                 className={cn(
-                  'text-[10.5px] tabular-nums',
-                  active ? 'text-accent/70' : 'text-muted/70',
+                  'flex h-7 w-full items-center gap-1.5 rounded-md px-2 pr-7 text-[12px] transition-colors',
+                  active ? 'bg-accent-soft font-medium text-accent' : 'text-soft hover:bg-hover',
                 )}
               >
-                {item.count}
-              </span>
-            </button>
+                {category ? (
+                  <span
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: category.color }}
+                  />
+                ) : (
+                  <Link2 className="size-3.5 shrink-0 opacity-60" />
+                )}
+                <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
+                <span
+                  className={cn(
+                    'text-[10.5px] tabular-nums group-hover/row:hidden',
+                    active ? 'text-accent/70' : 'text-muted/70',
+                  )}
+                >
+                  {item.count}
+                </span>
+              </button>
+              {category ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      title={t('links.more')}
+                      className="absolute right-1 top-1/2 hidden size-5 -translate-y-1/2 items-center justify-center rounded text-muted hover:bg-hover hover:text-fg group-hover/row:flex"
+                    >
+                      <MoreHorizontal className="size-3.5" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-[168px]">
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        setEditingCategory(category)
+                        setCategoryOpen(true)
+                      }}
+                    >
+                      <Pencil className="size-3.5 text-muted" /> {t('links.renameCategory')}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-danger"
+                      onSelect={() => {
+                        dispatch(libraryActions.linkCategoryDeleted(category.id))
+                        if (filter === category.id) setFilter('all')
+                        dispatch(
+                          uiActions.showToast({
+                            message: t('links.categoryDeleted', { title: category.title }),
+                          }),
+                        )
+                      }}
+                    >
+                      <Trash2 className="size-3.5" /> {t('links.deleteCategory')}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+            </div>
           )
         })}
 
-        <Popover open={categoryOpen} onOpenChange={setCategoryOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className={cn(
-                'mt-1 flex h-7 items-center gap-1.5 rounded-md px-2 text-[11.5px] transition-colors',
-                categoryOpen ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-fg',
-              )}
-            >
-              <Plus className="size-3.5" />
-              {t('links.newCategory')}
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-[220px] p-2">
-            <Input
-              autoFocus
-              value={newCategory}
-              onChange={(event) => setNewCategory(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') addCategory()
-              }}
-              placeholder={t('links.categoryName')}
-              className="h-7 text-[12px]"
-            />
-            <div className="mt-2 flex justify-end gap-1.5">
-              <Button variant="ghost" size="sm" className="h-6 px-2 text-[11.5px]" onClick={() => setCategoryOpen(false)}>
-                {t('common.cancel')}
-              </Button>
-              <Button size="sm" className="h-6 px-2 text-[11.5px]" onClick={addCategory} disabled={!newCategory.trim()}>
-                {t('common.add')}
-              </Button>
-            </div>
-          </PopoverContent>
-        </Popover>
+        <button
+          type="button"
+          onClick={addCategory}
+          className="mt-1 flex h-7 items-center gap-1.5 rounded-md px-2 text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg"
+        >
+          <Plus className="size-3.5" />
+          {t('links.newCategory')}
+        </button>
 
         <button
           type="button"
@@ -431,7 +435,20 @@ export function LinkBoard() {
         </div>
       </section>
 
-      <LinkDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} defaultCategoryId={filter === 'all' || filter === 'none' ? null : filter} />
+      <LinkDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        editing={editing}
+        defaultCategoryId={filter === 'all' || filter === 'none' ? null : filter}
+      />
+      <LinkCategoryDialog
+        open={categoryOpen}
+        onOpenChange={(next) => {
+          setCategoryOpen(next)
+          if (!next) setEditingCategory(null)
+        }}
+        editing={editingCategory}
+      />
     </div>
   )
 }
