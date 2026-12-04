@@ -145,6 +145,16 @@ export interface SkillLink {
 }
 
 /**
+ * How a shelf link may be consumed. `human-only` keeps it out of agent reach
+ * (a login wall, a site that forbids scraping); `mcp-proxy` lets the backend
+ * fetch and clean the page; `api-endpoint` says the URL already returns data an
+ * agent can read verbatim (JSON, plain text).
+ */
+export type LinkAccessMode = 'human-only' | 'mcp-proxy' | 'api-endpoint'
+
+export const LINK_ACCESS_MODES: LinkAccessMode[] = ['human-only', 'mcp-proxy', 'api-endpoint']
+
+/**
  * A dev web link kept in the dock's link shelf (Stage 6).
  *
  * Both the link and its category live in the library so they sync through
@@ -158,6 +168,8 @@ export interface WebLink {
   title: string
   url: string
   notes: string
+  /** how an agent may read it — see `LinkAccessMode` */
+  accessMode: LinkAccessMode
   /** stuck to the top of its category */
   pinned: boolean
   order: number

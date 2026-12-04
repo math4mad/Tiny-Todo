@@ -5,7 +5,8 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { libraryActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectLinkCategories } from '@/store/selectors'
-import type { WebLink } from '@/shared/types'
+import type { LinkAccessMode, WebLink } from '@/shared/types'
+import { LINK_ACCESS_MODES } from '@/shared/types'
 import { makeLink, normalizeUrl, titleForUrl } from '@/lib/links'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
@@ -36,6 +37,7 @@ export function LinkDialog({
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
   const [categoryId, setCategoryId] = useState<string>('none')
+  const [accessMode, setAccessMode] = useState<LinkAccessMode>('mcp-proxy')
   const [valid, setValid] = useState(true)
 
   useEffect(() => {
@@ -44,6 +46,7 @@ export function LinkDialog({
     setTitle(editing?.title ?? '')
     setNotes(editing?.notes ?? '')
     setCategoryId(editing?.categoryId ?? defaultCategoryId ?? 'none')
+    setAccessMode(editing?.accessMode ?? 'mcp-proxy')
     setValid(true)
   }, [open, editing, defaultCategoryId])
 
@@ -58,6 +61,7 @@ export function LinkDialog({
       title: title.trim() || titleForUrl(normalized),
       notes: notes.trim(),
       categoryId: categoryId === 'none' ? null : categoryId,
+      accessMode,
     }
     if (editing) {
       dispatch(libraryActions.linkUpdated({ id: editing.id, patch }))
@@ -145,6 +149,33 @@ export function LinkDialog({
                 },
               )}
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-muted">
+              {t('links.agentAccess')}
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              {LINK_ACCESS_MODES.map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setAccessMode(mode)}
+                  aria-pressed={accessMode === mode}
+                  className={cn(
+                    'rounded-md border px-1.5 py-1 text-[11px] transition-colors',
+                    accessMode === mode
+                      ? 'border-accent/60 bg-accent-soft font-medium text-accent'
+                      : 'border-line text-soft hover:bg-hover',
+                  )}
+                >
+                  {t(`links.access.${mode}`)}
+                </button>
+              ))}
+            </div>
+            <p className="text-[10.5px] leading-relaxed text-muted/80">
+              {t(`links.accessHint.${accessMode}`)}
+            </p>
           </div>
 
           <div className="space-y-1.5">

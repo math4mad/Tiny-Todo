@@ -12,17 +12,8 @@
  * merged item-by-item with what is on disk, and is pushed back to the page
  * as `sync:remote` so the window updates live.
  */
-import {
-  createId,
-  type Library,
-  type LinkCategory,
-  type Memo,
-  type Priority,
-  type Project,
-  type SkillLink,
-  type Task,
-  type WebLink,
-} from '../src/shared/types'
+import { createId, type Library, type LinkCategory, type Memo, type Priority, type Project, type SkillLink, type Task, type WebLink } from '../src/shared/types'
+import { fetchLinkContent } from './linkContent'
 import { memoUri, parseTodoUri, projectRef, projectUri, slugify, taskUri } from '../src/shared/uri'
 import { skillUri, type SkillCatalog, type SkillEntry } from '../src/shared/skills'
 
@@ -445,6 +436,11 @@ const TOOLS = [
         category: { type: 'string', description: 'Category title or id; omitted = uncategorized' },
         notes: { type: 'string' },
         pinned: { type: 'boolean' },
+        accessMode: {
+          type: 'string',
+          enum: ['human-only', 'mcp-proxy', 'api-endpoint'],
+          description: 'How agents may read it (default mcp-proxy)',
+        },
       },
       required: ['url'],
     },
@@ -456,6 +452,20 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: { link: { type: 'string', description: 'Link id, URL or title' } },
+      required: ['link'],
+    },
+  },
+  {
+    name: 'fetch_link_content',
+    title: 'Read a saved link',
+    description:
+      'Fetch a shelf link and return clean text instead of HTML: docs pages come back as markdown (headings, lists, code, links), `api-endpoint` links verbatim. Bounded to ~40k characters and 10s. Refuses `human-only` links — respect that.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        link: { type: 'string', description: 'Link id, URL or title' },
+        maxChars: { type: 'number', description: 'Trim the text to this many characters (default/max 40000)' },
+      },
       required: ['link'],
     },
   },
@@ -531,8 +541,11 @@ function presentLink(library: Library, link: WebLink) {
     id: link.id,
     title: link.title,
     url: link.url,
+    domain: host,
     host,
+    favicon: `https://icons.duckduckgo.com/ip3/${encodeURIComponent(host)}.ico`,
     notes: link.notes,
+    accessMode: link.accessMode,
     pinned: link.pinned,
     category: category ? { id: category.id, title: category.title } : null,
     createdAt: link.createdAt,
@@ -1352,6 +1365,9 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         const title = typeof args.title === 'string' ? args.title.trim() : ''
         const notes = typeof args.notes === 'string' ? args.notes : ''
         const pinned = Boolean(args.pinned)
+        const modeArg = typeof args.accessMode === 'string' ? args.accessMode : ''
+        const accessMode: WebLink['accessMode'] =
+          modeArg === 'human-only' || modeArg === 'api-endpoint' ? modeArg : 'mcp-proxy'
         const categoryRef = typeof args.category === 'string' ? args.category.trim() : ''
 
         let created = false
@@ -1391,6 +1407,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             title: title || url.replace(/^https?:\/\//, '').replace(/\/$/, ''),
             url,
             notes,
+            accessMode,
             pinned,
             order: Date.now(),
             createdAt: stamp,
@@ -1425,6 +1442,40 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         })
         options.onActivity?.({ tool: name, at: stamp })
         return text({ ok: true, deleted: true, link: presentLink(next, target) })
+      }
+
+      case 'fetch_link_content': {
+        const ref = String(args.link ?? '')
+        const target = findLink(library, ref)
+        if (!target) throw new RpcToolError(`No link matching “${ref}”`)
+        if (target.accessMode === 'human-only') {
+          throw new RpcToolError(
+            `“${target.title}” is marked human-only — open it yourself instead of reading it here`,
+          )
+        }
+        let fetched
+        try {
+          fetched = await fetchLinkContent(target.url, target.accessMode)
+        } catch (error) {
+          throw new RpcToolError(
+            `Could not fetch “${target.title}”: ${error instanceof Error ? error.message : String(error)}`,
+          )
+        }
+        const limit = Math.min(Math.max(Number(args.maxChars) || 40_000, 500), 40_000)
+        const body = fetched.text.slice(0, limit)
+        options.onActivity?.({ tool: name, at: stamp })
+        return text({
+          ok: fetched.status >= 200 && fetched.status < 400,
+          link: presentLink(library, target),
+          status: fetched.status,
+          contentType: fetched.contentType,
+          pageTitle: fetched.title || null,
+          finalUrl: fetched.finalUrl,
+          bytes: fetched.bytes,
+          chars: body.length,
+          truncated: fetched.truncated || body.length < fetched.text.length,
+          text: body,
+        })
       }
 
       default:

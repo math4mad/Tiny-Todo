@@ -42,7 +42,7 @@ todo.json ── linkCategories[] / links[] / linksSeededAt ──▶ iCloud 同
   悬停显示 ↗（外部浏览器）和 ⋯（编辑 / 置顶 / 删除）。
 - **打开**：卡片点击 = `tiny.win.open('link-<id>', { page: url, size: '1120x820' })`，
   同一个链接再点会聚焦已有窗口而不是再开一个；↗ 或鼠标中键 = `tiny.app.shell.open`。
-- **添加 / 编辑**：`LinkDialog` 一个表单搞定（网址、名称、分类、备注）。
+- **添加 / 编辑**：`LinkDialog` 一个表单搞定（网址、名称、分类、备注、Agent 读取方式）。
   `example.com/docs` 自动补 `https://`，名称留空则从路径推导
   （`/docs` → `Docs · example.com`）。非法协议（`javascript:` 等）拒绝保存。
 - **搜索**：沿用 Header 的全局搜索框，匹配标题 / URL / host / 备注 / 分类名。
@@ -51,9 +51,24 @@ todo.json ── linkCategories[] / links[] / linksSeededAt ──▶ iCloud 同
 
 | 工具 | 说明 |
 | --- | --- |
-| `list_links` | `category` / `query` / `limit`；返回分类计数与总数 |
-| `add_link` | `url`（缺协议自动补）、`title`、`category`（不存在则创建）、`notes`、`pinned`；同 URL 幂等 |
+| `list_links` | `category` / `query` / `limit`；返回分类计数、`domain`、`favicon`、`accessMode` |
+| `add_link` | `url`（缺协议自动补）、`title`、`category`（不存在则创建）、`notes`、`pinned`、`accessMode`；同 URL 幂等 |
 | `delete_link` | 按 id / URL / 标题软删除 |
+| `fetch_link_content` | 按 id / URL / 标题代抓正文，HTML→markdown（标题、列表、代码、链接），上限 40k 字符 / 10s；`human-only` 直接拒绕 |
+
+### Agent 读取方式（`accessMode`）
+
+反馈里提到的「链接即外部脑库」落成了三个档位：
+
+- `human-only` — `fetch_link_content` 直接报错退回，适合要登录的页或不该被抓的页。
+- `mcp-proxy`（默认）— 由 `backend/linkContent.ts` 在本地抓取并清洗：
+  剔 `script/style/nav/footer/aside`，标题→`#`，列表→`-`，代码块→围栏，
+  正文→段落，链接→`[text](url)`，实体最后再解码（所以代码里的 `<` 不会被
+  当成标签吃掉）。模型拿到的是 5k 级别的干净文本，而不是几百 KB 的 HTML。
+- `api-endpoint` — 原样返回（GitHub API 这类本来就给 JSON 的 URL）。
+
+抓取在 tinyjs 后端进程里跑（`fetch` + 10s 超时 + 512KB 读盘上限），
+页面侧从不为了渲染卡片去请求外网。
 
 后端没有新增 IPC：打开窗口用的是 tinyjs 自带的 `tiny.win.open`，外部浏览器用
 `tiny.app.shell.open`，两者都在页面侧调用（`src/lib/bridge.ts`）。
@@ -69,11 +84,20 @@ todo.json ── linkCategories[] / links[] / linksSeededAt ──▶ iCloud 同
 - dev app 里：⌘9 打开链接页，左栏 5 个分类计数 6/7/5/6/6 = 30，卡片渲染正常
   （字母占位 + 分类色签），Header 标题显示「链接」；`todo.json` 落盘为
   version 4 + 30 条链接 + `linksSeededAt`，18 条任务原样保留。
-- MCP（端口 52711，`list_links` / `add_link` / `delete_link`）：26 个工具；
-  `list_links {category:"LLM", limit:3}` 返回 3 条 + 5 个分类计数；
+- MCP（端口 52711，`list_links` / `add_link` / `delete_link` / `fetch_link_content`）：
+  26 个工具；`list_links {category:"LLM", limit:3}` 返回 3 条 + 5 个分类计数；
   `add_link` 带新分类「Design」→ `created: true` 并自动建分类；同 URL 再发 →
   `created: false`（幂等）；`javascript:alert(1)` → 拒绝，报
   "`url` must be an http(s) URL"。
+- 内容代读实测：`fetch_link_content {link:"TypeScript Handbook", maxChars:700}`
+  → `status 200`、`pageTitle: TypeScript: Handbook - The TypeScript Handbook`、
+  700 字符 markdown（以 `# The TypeScript Handbook` 开头）；
+  `api-endpoint` 链接（GitHub repo API）→ `contentType: application/json`，
+  正文原样 `{"id":20929025,…}`；`human-only` 链接（GitHub tokens 页）→
+  「marked human-only — open it yourself」拒绝。测试用的两条链接已删除。
+- `htmlToText` 单测式验证：`<pre><code>const x = 1 &lt; 2</code></pre>` 输出
+  围栏代码块且保留 `<`，`<nav>/<footer>/<script>/<style>` 被剔除，
+  `&amp;` 正确解码。
 
 ## 已知边界 / 下一步
 
@@ -82,3 +106,9 @@ todo.json ── linkCategories[] / links[] / linksSeededAt ──▶ iCloud 同
 - 分类只能改名/删除，不能改颜色（种子色按创建顺序从调色板取）。
 - favicon 走 DuckDuckGo 的公共接口，离线或内网时会一直是字母占位（不报错）。
 - 链接页还没接进 ⌘K 面板；技能页也未接，两处可以一起加。
+- 反馈里的 `KnowledgeLink.linkedKnowledge`（把链接挂到 AcademyAgent 上）和
+  `get_agent_knowledge` 还未做：Agent/Academy 实体本身还没落地，等那边有了
+  再加一层「链接 ↔ Agent」关联与 `contextHint`。当前 Agent 侧的能力是：
+  `list_links` 自己挑分类 + `fetch_link_content` 按需代读。
+- 代读没有缓存：同一页反复读会重复下载（后续可按 `hash(url + day)` 存一份）。
+- `fetch` 只跟 GET，不处理登录态/Cookie；需要登录的页就该是 `human-only`。

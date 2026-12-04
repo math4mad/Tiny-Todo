@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   ExternalLink,
+  Globe,
   Link2,
+  Lock,
   MoreHorizontal,
   Pencil,
   Pin,
@@ -118,6 +120,20 @@ function LinkTile({
             {category.title}
           </span>
         ) : null}
+        {/* how an agent may read it */}
+        <span
+          className="inline-flex h-[17px] items-center gap-0.5 rounded-full px-1 text-[9.5px] text-muted/80"
+          title={t(`links.accessHint.${link.accessMode}`)}
+        >
+          {link.accessMode === 'human-only' ? (
+            <Lock className="size-2.5" />
+          ) : link.accessMode === 'api-endpoint' ? (
+            <Globe className="size-2.5" />
+          ) : (
+            <span aria-hidden className="font-mono text-[9px]">{'{}'}</span>
+          )}
+          {t(`links.access.${link.accessMode}`)}
+        </span>
         <div className="ml-auto flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
           <button
             type="button"
@@ -202,6 +218,7 @@ export function LinkBoard() {
         title: link.title,
         url,
         notes: link.notes ?? '',
+        accessMode: 'mcp-proxy' as const,
         pinned: false,
         order: category * 100 + index,
         createdAt: stamp,

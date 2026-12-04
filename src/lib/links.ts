@@ -53,6 +53,7 @@ export function makeLink(fields: Partial<WebLink> & Pick<WebLink, 'url'>): WebLi
     id: createId('link'),
     categoryId: null,
     notes: '',
+    accessMode: 'mcp-proxy',
     pinned: false,
     order: Date.now(),
     createdAt: stamp,

@@ -281,8 +281,14 @@ coming back to:
   `example.com/docs` is normalized to `https://…`, and an empty title is derived
   from the path. Everything lives in the library, so the shelf syncs through
   iCloud like tasks do (`LIBRARY_VERSION = 4`).
-- **Agents** — `list_links`, `add_link` and `delete_link` over MCP; `add_link`
-  creates the category when the name is new.
+- **Agents** — `list_links`, `add_link`, `delete_link` and `fetch_link_content`
+  over MCP. Every link carries an `accessMode`: `human-only` (agents are refused),
+  `mcp-proxy` (default — the backend fetches the page and hands over clean
+  markdown: headings, lists, code, links, capped at ~40k chars) or
+  `api-endpoint` (the URL already returns JSON/text, passed through verbatim).
+  `fetch_link_content` is what makes the shelf an agent's external memory: no
+  raw HTML reaches the model, and the request/parsing happen in local code.
+  `add_link` creates the category when the name is new.
 
 ## Layout
 

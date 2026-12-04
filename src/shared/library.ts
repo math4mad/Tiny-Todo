@@ -166,12 +166,17 @@ export function normalizeLinkCategory(raw: AnyRecord, index = 0): LinkCategory {
 }
 
 export function normalizeWebLink(raw: AnyRecord, index = 0): WebLink {
+  const accessMode: WebLink['accessMode'] =
+    raw.accessMode === 'human-only' || raw.accessMode === 'api-endpoint'
+      ? raw.accessMode
+      : 'mcp-proxy'
   return {
     id: str(raw.id),
     categoryId: nullableStr(raw.categoryId),
     title: str(raw.title, 'Untitled link'),
     url: str(raw.url),
     notes: str(raw.notes),
+    accessMode,
     pinned: boolean(raw.pinned),
     order: num(raw.order, index),
     createdAt: isoOrNow(raw.createdAt),
