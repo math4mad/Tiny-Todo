@@ -42,6 +42,8 @@ export interface McpOptions {
   token: string
   port: number
   version: string
+  /** Where the token can be found, shown to clients that forget it. */
+  tokenHint?: string
   /** Called after every successful tool call / resource read. */
   onActivity?: (info: { tool: string; at: string }) => void
   onLog?: (message: string) => void
@@ -1938,8 +1940,18 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
     }
 
     if (!authorize(request)) {
+      const hint = options.tokenHint
+        ? `send 'Authorization: Bearer <token>' (or ?token=<token>). The token is in Todo → Settings → MCP`
+        : 'send the token in the Authorization header'
       return json(
-        { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Unauthorized' } },
+        {
+          jsonrpc: '2.0',
+          id: null,
+          error: {
+            code: -32001,
+            message: `Unauthorized — ${hint}${options.tokenHint ? `, also written to ${options.tokenHint}` : ''}`,
+          },
+        },
         401,
         { 'www-authenticate': 'Bearer' },
       )

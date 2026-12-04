@@ -79,3 +79,16 @@ Dock 多了两个 item：**智能体**（Bot）与 **MCP**（Plug，直接落到
 - MeetingRoom（多 Agent 头脑风暴）按要求暂缓；`discussant / brainstorm-reviewer / summarizer`
   三个角色与对应任务类型已预留，接入时按 Project 归属即可。
 - 模型"付费/免费"是人工标注的字段，没有按 provider 账单校验。
+
+### 让别的 agent 连上这个 MCP（排障）
+
+服务只监听 `127.0.0.1`，并且**每次启动可能换端口、在设置里"重新生成令牌"会换 token**，
+所以外部 agent 最常见的失败就是「端口/令牌过期」→ 401 或连不上。现在：
+
+- 启动/轮换令牌后会把连接信息写到
+  `~/Library/Application Support/com.todo.desktop/mcp.json`：
+  `{ url, sseUrl, token, authorization, health, config }`（`config` 可直接粘进客户端的 `mcpServers`）。
+- `GET /health` 不需要鉴权，用来判断"服务到底活着没"。
+- 401 的响应体现在会直接告诉你该去哪拿令牌。
+- 两种鉴权都支持：`Authorization: Bearer <token>` 或 URL 上的 `?token=<token>`；
+  传输也给了两条：streamable HTTP（`/mcp`）与旧的 SSE（`/sse` + `/messages`）。

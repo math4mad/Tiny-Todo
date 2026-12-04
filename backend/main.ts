@@ -249,6 +249,37 @@ function mcpStatus() {
   }
 }
 
+/**
+ * Stage 10 — hand other agents the connection details.
+ *
+ * Agents and MCP clients cannot read the app's store, so the live URL + token
+ * are mirrored to a file next to the app data whenever the server starts or its
+ * token is rotated. That is the file to point a new client at instead of
+ * copy-pasting a token that may have changed since.
+ */
+async function writeMcpDescriptor(app: TinyApp): Promise<string | null> {
+  if (!mcp) return null
+  try {
+    const paths = await app.paths()
+    const file = `${paths.data}/mcp.json`
+    const body = {
+      name: 'todo',
+      transport: 'http',
+      url: mcp.url,
+      sseUrl: mcp.sseUrl,
+      authorization: `Bearer ${mcpToken}`,
+      token: mcpToken,
+      health: `${mcp.url.replace(/\/mcp$/, '')}/health`,
+      updatedAt: new Date().toISOString(),
+      config: mcpStatus().config,
+    }
+    await tjs.writeFile(file, JSON.stringify(body, null, 2))
+    return file
+  } catch {
+    return null
+  }
+}
+
 async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
   if (mcp) return mcp
   if (!mcpEnabled) return null
@@ -270,6 +301,7 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
           app.push('mcp:activity', { tool, at, calls: mcpCalls })
         },
         onLog: (message) => console.log(`todo mcp: ${message}`),
+        tokenHint: `${(await app.paths()).data}/mcp.json`,
         catalog: async () => (await readSkillCatalog()).catalog,
         // Stage 10: the agent panel and `provider_status` ask this, never for keys.
         testAgent: async (id: string) => {
@@ -298,8 +330,10 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         mcpPort = mcp.port
         void app.store.set('mcp.port', mcpPort)
       }
+      const descriptor = await writeMcpDescriptor(app)
       app.push('mcp:status', mcpStatus())
       console.log(`todo mcp: listening on ${mcp.url}`)
+      if (descriptor) console.log(`todo mcp: connection details in ${descriptor}`)
       return mcp
     } catch (error) {
       mcpError = error instanceof Error ? error.message : String(error)
@@ -658,6 +692,7 @@ export const api: Record<string, TinyApiHandler> = {
     const wasRunning = Boolean(mcp)
     await stopMcp(app)
     if (wasRunning) await startMcp(app)
+    await writeMcpDescriptor(app)
     return mcpStatus()
   },
 }
