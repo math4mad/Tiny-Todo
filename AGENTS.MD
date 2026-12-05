@@ -10,6 +10,9 @@
 4. sync with icloud
 5. add transition
 
+Stage 文档都在 [`Stage/`](Stage/)（`StageN.md` 是第 N 阶段的讨论 + 实现 + 验证记录）；
+根目录只放代码与配置。
+
 ## Todo link (human ↔ agent)
 
 This project is tracked by the Todo app under a reserved project key.
