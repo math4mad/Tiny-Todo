@@ -35,6 +35,11 @@ every state change with Motion.
   project page is a small workspace with feature tabs — **List**, **Board** and
   **Git** (the repository tree moved out of the list into its own page) — and the
   tab bar is data-driven, so another page is one row plus one branch
+- **Project overview (Stage 15)** — a project page reads its folder: `README.md`,
+  `AGENTS.md`, every `Stage/*.md` (rendered inline), the skills and MCP servers it
+  uses, and a `Snapshot/` gallery. New here? See
+  [docs/for-agents.md](docs/for-agents.md) for the folder convention and the MCP call
+  that registers a project.
 - **Rich to-dos** — notes, deadlines, scheduled days, priorities, repeat rules,
   checklists and tag chips
 - **Quick add with a tiny grammar** — `Book flights tomorrow #Travel @errand !!`

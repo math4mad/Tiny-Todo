@@ -50,8 +50,8 @@ export type ProjectPanel = 'git'
  * new page is one row here plus one branch in `ProjectView` — the layout does
  * not need to change.
  */
-export type ProjectTab = 'list' | 'board' | 'git'
-export const PROJECT_TABS: ProjectTab[] = ['list', 'board', 'git']
+export type ProjectTab = 'home' | 'list' | 'board' | 'git'
+export const PROJECT_TABS: ProjectTab[] = ['home', 'list', 'board', 'git']
 
 /** Agent Academy sections: configuration first, then what agents may call. */
 export type AgentTab = 'providers' | 'models' | 'agents' | 'mcp' | 'runs'

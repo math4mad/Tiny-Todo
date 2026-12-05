@@ -10,6 +10,7 @@
 4. sync with icloud
 5. add transition
 
+Agent 入场说明（目录约定 + MCP 建项目）在 [`docs/for-agents.md`](docs/for-agents.md)。
 Stage 文档都在 [`Stage/`](Stage/)（`StageN.md` 是第 N 阶段的讨论 + 实现 + 验证记录）；
 根目录只放代码与配置。
 

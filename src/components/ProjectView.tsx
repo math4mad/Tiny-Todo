@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { Columns3, GitBranch, List, type LucideIcon } from 'lucide-react'
+import { Columns3, GitBranch, House, List, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions, type ProjectTab } from '@/store/uiSlice'
@@ -7,6 +7,7 @@ import { selectView } from '@/store/selectors'
 import { useT, type MessageKey } from '@/i18n'
 import { GitTree } from './GitTree'
 import { KanbanBoard } from './KanbanBoard'
+import { ProjectOverview } from './ProjectOverview'
 import { TaskListBody } from './TaskList'
 
 /**
@@ -21,6 +22,7 @@ import { TaskListBody } from './TaskList'
  * (`ui.projectTabs`), so leaving and coming back shows the same page.
  */
 const TABS: { id: ProjectTab; icon: LucideIcon; label: MessageKey }[] = [
+  { id: 'home', icon: House, label: 'project.tab.home' },
   { id: 'list', icon: List, label: 'project.tab.list' },
   { id: 'board', icon: Columns3, label: 'project.tab.board' },
   { id: 'git', icon: GitBranch, label: 'project.tab.git' },
@@ -30,7 +32,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
   const dispatch = useAppDispatch()
   const { t } = useT()
   const view = useAppSelector(selectView)
-  const tab = useAppSelector((state) => state.ui.projectTabs[projectId] ?? 'list')
+  const tab = useAppSelector((state) => state.ui.projectTabs[projectId] ?? 'home')
 
   const select = (next: ProjectTab) => {
     if (next === tab) return
@@ -72,7 +74,11 @@ export function ProjectView({ projectId }: { projectId: string }) {
         })}
       </div>
 
-      {tab === 'board' ? (
+      {tab === 'home' ? (
+        // Keyed per project: which sections are collapsed belongs to one
+        // project's documents, not to whichever project was open last.
+        <ProjectOverview key={projectId} projectId={projectId} />
+      ) : tab === 'board' ? (
         <KanbanBoard projectId={projectId} />
       ) : tab === 'git' ? (
         <div className="min-h-0 flex-1 overflow-y-auto">

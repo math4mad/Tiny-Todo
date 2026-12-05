@@ -6,6 +6,7 @@ import { normalizeCatalog } from '../src/shared/skills'
 import type { AgentModel, AgentProvider, Library, RepoRef } from '../src/shared/types'
 import { createMcpServer, type McpServerHandle } from './mcp'
 import { openDb, type TodoDb } from './db'
+import { projectDocs, projectImage } from './docs'
 import { gitCommitDetail, gitGraph } from './git'
 import { keyFor, loadEnv, providerStatuses, testModel } from './agents'
 import {
@@ -890,6 +891,20 @@ export const api: Record<string, TinyApiHandler> = {
     const paths = await app.paths()
     const kind = repo?.kind === 'remote' ? 'remote' : 'local'
     return gitCommitDetail({ kind, target: String(repo?.target ?? '') }, hash, paths.cache, paths.home)
+  },
+
+  /** Stage 15 — README / AGENTS / Stage / Snapshot of a project's folder. */
+  'project:docs': async ({ repo }: { repo: RepoRef }, app: TinyApp) => {
+    const paths = await app.paths()
+    const kind = repo?.kind === 'remote' ? 'remote' : 'local'
+    return projectDocs({ kind, target: String(repo?.target ?? '') }, paths.home)
+  },
+
+  /** Stage 15 — one snapshot as a data URL (the webview cannot read file://). */
+  'project:image': async ({ repo, rel }: { repo: RepoRef; rel: string }, app: TinyApp) => {
+    const paths = await app.paths()
+    const kind = repo?.kind === 'remote' ? 'remote' : 'local'
+    return projectImage({ kind, target: String(repo?.target ?? '') }, rel, paths.home)
   },
 
   /** Point the catalog at another SKILL-ROUTE checkout. */
