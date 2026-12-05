@@ -12,6 +12,10 @@ every state change with Motion.
   per-column quick add, springs and layout animation; the list and the board are
   two views of the same tasks (`stage` is stored with the task and synced). Every
   project has its own board too, on the project page's **Board** tab
+- **Commit → to-do** — a to-do records the commit its work landed in (plus the
+  model and the machine that did it, `本机` fills the hostname). Clicking a commit
+  in a project's **Git** tab lists the to-dos linked to it, matched by sha prefix;
+  commits from before this field existed simply show an empty state
 - **Dock** — a floating dock for the integrated mini-OS: the board, the Skill
   browser and the link shelf are live; the folder / book shortcuts are reserved
   for later
