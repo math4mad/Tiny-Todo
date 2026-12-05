@@ -46,6 +46,33 @@ export interface GitGraph {
 /** History window per request — enough to read a project's shape, cheap to send. */
 export const MAX_COMMITS = 250
 
+/** One file of a commit's diff, as `git show` reports it. */
+export interface GitCommitFile {
+  path: string
+  /** `git --name-status` letter: A / M / D / R (renames keep the old path) */
+  status: 'added' | 'modified' | 'deleted' | 'renamed' | 'unknown'
+  additions: number
+  deletions: number
+  /** binary files report `-` instead of line counts */
+  binary?: boolean
+}
+
+/**
+ * Result of `git:commit` — one commit in full for the right-hand pane: the
+ * graph only carries what a row needs, so the body and the diff are fetched
+ * when a commit is actually opened.
+ */
+export interface GitCommitDetail {
+  ok: boolean
+  error?: string
+  commit?: GitCommit
+  /** commit message body without the subject line */
+  body?: string
+  files: GitCommitFile[]
+  additions: number
+  deletions: number
+}
+
 export function emptyGraph(repo: RepoRef, error: string): GitGraph {
   return { ok: false, error, kind: repo.kind, target: repo.target, commits: [] }
 }

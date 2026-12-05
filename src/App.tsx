@@ -9,6 +9,7 @@ import { LinkBoard } from '@/components/LinkBoard'
 import { AgentAcademy } from '@/components/AgentAcademy'
 import { Dock } from '@/components/Dock'
 import { TaskDetail } from '@/components/TaskDetail'
+import { CommitDetail } from '@/components/CommitDetail'
 import { MemoEditor } from '@/components/MemoEditor'
 import { CommandPalette } from '@/components/CommandPalette'
 import { SettingsDialog } from '@/components/SettingsDialog'
@@ -52,6 +53,7 @@ export default function App() {
   const systemLanguage = useAppSelector((state) => state.ui.systemLanguage)
   const [languageReady, setLanguageReady] = useState(false)
   const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
+  const selectedCommit = useAppSelector((state) => state.ui.selectedCommit)
   const selectedSkillId = useAppSelector((state) => state.ui.selectedSkillId)
   const detailOpen = useAppSelector((state) => state.ui.detailOpen)
   const memoId = useAppSelector((state) => state.ui.memoId)
@@ -375,7 +377,9 @@ export default function App() {
           ) : (
             <>
               <TaskList />
-              <TaskDetail />
+              {/* One detail pane at a time: a picked commit wins, because it was
+                  picked on purpose and keeps the to-do as its link target. */}
+              {selectedCommit ? <CommitDetail /> : <TaskDetail />}
             </>
           )}
         </div>

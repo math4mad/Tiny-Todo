@@ -6,7 +6,7 @@ import { normalizeCatalog } from '../src/shared/skills'
 import type { AgentModel, AgentProvider, Library, RepoRef } from '../src/shared/types'
 import { createMcpServer, type McpServerHandle } from './mcp'
 import { openDb, type TodoDb } from './db'
-import { gitGraph } from './git'
+import { gitCommitDetail, gitGraph } from './git'
 import { keyFor, loadEnv, providerStatuses, testModel } from './agents'
 import {
   blockedRun,
@@ -883,6 +883,13 @@ export const api: Record<string, TinyApiHandler> = {
     const paths = await app.paths()
     const kind = repo?.kind === 'remote' ? 'remote' : 'local'
     return gitGraph({ kind, target: String(repo?.target ?? '') }, paths.cache, paths.home)
+  },
+
+  /** Stage 14 — one commit in full, for the right-hand pane on the Git tab. */
+  'git:commit': async ({ repo, hash }: { repo: RepoRef; hash: string }, app: TinyApp) => {
+    const paths = await app.paths()
+    const kind = repo?.kind === 'remote' ? 'remote' : 'local'
+    return gitCommitDetail({ kind, target: String(repo?.target ?? '') }, hash, paths.cache, paths.home)
   },
 
   /** Point the catalog at another SKILL-ROUTE checkout. */

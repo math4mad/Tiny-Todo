@@ -60,6 +60,12 @@ export const AGENT_TABS: AgentTab[] = ['providers', 'models', 'agents', 'mcp', '
 export interface UiState {
   view: View
   selectedTaskId: string | null
+  /**
+   * Commit open in the right-hand pane (Stage 14). It is a pair, not a hash:
+   * the same sha can exist in two projects, and the pane needs to know which
+   * history — and which project's to-dos — it is showing.
+   */
+  selectedCommit: { projectId: string; hash: string } | null
   /** skill open in the Skill browser's detail column */
   selectedSkillId: string | null
   /** memo open in the markdown editor; null shows the list/detail layout */
@@ -111,6 +117,7 @@ export function viewIsFilterable(kind: ViewKind): boolean {
 const initialState: UiState = {
   view: { kind: 'today' },
   selectedTaskId: null,
+  selectedCommit: null,
   selectedSkillId: null,
   memoId: null,
   agentsTab: 'providers',
@@ -142,6 +149,7 @@ const uiSlice = createSlice({
       state.searchQuery = ''
       state.selectedTaskId = null
       state.selectedSkillId = null
+      state.selectedCommit = null
       state.memoId = null
       // A scoped view is its own filter.
       if (!viewIsFilterable(action.payload.kind)) state.filter = ALL_TASKS
@@ -156,6 +164,7 @@ const uiSlice = createSlice({
     selectSkill(state, action: PayloadAction<string | null>) {
       state.selectedSkillId = action.payload
       state.selectedTaskId = null
+      state.selectedCommit = null
       state.memoId = null
     },
     openMemo(state, action: PayloadAction<string>) {
@@ -166,8 +175,20 @@ const uiSlice = createSlice({
     },
     selectTask(state, action: PayloadAction<string | null>) {
       state.selectedTaskId = action.payload
+      // Picking a to-do leaves whatever commit was open: the pane shows one
+      // thing, and the to-do is the more specific answer.
+      state.selectedCommit = null
       // Picking a to-do always leaves the memo editor; `openMemo` is dispatched
       // after `selectTask` when a link wants both.
+      state.memoId = null
+    },
+    /**
+     * Stage 14 — clicking a commit in the tree opens its detail pane. The
+     * selected to-do is kept on purpose: with a to-do open, the pane can offer
+     * to link it to this commit in one click.
+     */
+    selectCommit(state, action: PayloadAction<{ projectId: string; hash: string } | null>) {
+      state.selectedCommit = action.payload
       state.memoId = null
     },
     setSearch(state, action: PayloadAction<string>) {
