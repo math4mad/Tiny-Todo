@@ -6,7 +6,7 @@
  * entity, by `updatedAt`).
  */
 
-export const LIBRARY_VERSION = 8
+export const LIBRARY_VERSION = 9
 
 export type Id = string
 
@@ -63,6 +63,16 @@ export interface Task {
   repeat: RepeatRule | null
   /** manual ordering inside a list */
   order: number
+  /**
+   * Stage 12 — where the work landed. `commit` is a git rev (usually the short
+   * sha shown in the tree) and is matched by prefix, so a 7-char hash still
+   * finds its todo; old libraries get `''` and simply never match a commit.
+   */
+  commit: string
+  /** the machine that did the work, e.g. `mac-mini.local` */
+  machine: string
+  /** the model that did the work — a model id from the Academy, or any label */
+  model: string
   createdAt: string
   updatedAt: string
   completedAt: string | null

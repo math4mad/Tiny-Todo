@@ -50,11 +50,20 @@ export function QuickAdd() {
   return (
     <div
       className={cn(
-        'mt-1 flex h-9 items-center gap-2 rounded-lg px-2 transition-colors duration-200',
-        focused ? 'bg-panel shadow-[0_0_0_1px_var(--line),0_1px_4px_rgba(0,0,0,0.04)]' : 'hover:bg-hover/60',
+        'mb-1 mt-1 flex h-10 items-center gap-2.5 rounded-[10px] px-2.5 transition-all duration-200',
+        focused
+          ? 'bg-panel shadow-[0_0_0_1px_color-mix(in_oklab,var(--accent)_30%,transparent),0_2px_10px_hsl(var(--shadow-color)/0.07)]'
+          : 'hover:bg-hover/55',
       )}
     >
-      <Plus className={cn('size-4 shrink-0 transition-colors', focused ? 'text-accent' : 'text-muted/70')} />
+      <span
+        className={cn(
+          'flex size-[20px] shrink-0 items-center justify-center rounded-full border border-dashed transition-colors',
+          focused ? 'border-accent/50 bg-accent-soft text-accent' : 'border-line-strong text-muted/70',
+        )}
+      >
+        <Plus className="size-3.5" strokeWidth={2.2} />
+      </span>
       <input
         ref={inputRef}
         value={value}
@@ -73,7 +82,7 @@ export function QuickAdd() {
             inputRef.current?.blur()
           }
         }}
-        className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-fg outline-none placeholder:text-muted/70"
+        className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] text-fg outline-none placeholder:text-muted/65"
       />
       {focused || value ? (
         <span className="flex items-center gap-1 text-[10px] text-muted/80">

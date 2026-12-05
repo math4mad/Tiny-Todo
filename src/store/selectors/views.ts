@@ -208,22 +208,61 @@ export interface KanbanColumn {
 
 export const selectKanbanColumns = createSelector(
   [selectFilteredTasks, selectSearchQuery],
-  (tasks, query): KanbanColumn[] => {
-    const clean = query.trim().toLowerCase()
-    const visible = clean
-      ? tasks.filter(
-          (task) =>
-            task.title.toLowerCase().includes(clean) ||
-            task.notes.toLowerCase().includes(clean) ||
-            task.checklist.some((item) => item.title.toLowerCase().includes(clean)),
-        )
-      : tasks
-    return (['inbox', 'todo', 'doing', 'done'] as KanbanStage[]).map((stage) => ({
-      stage,
-      tasks: sortByOrder(visible.filter((task) => task.stage === stage)),
-    }))
+  (tasks, query): KanbanColumn[] => kanbanColumns(tasks, query),
+)
+
+/**
+ * The same board, scoped to one project (Stage 12). The project page owns its
+ * tasks (`index.tasksByProject`, every stage), so this is a map lookup rather
+ * than a filter over the whole pool, and it ignores the cross-project filter —
+ * a project page is already its own scope.
+ */
+export const selectProjectKanbanColumns = createSelector(
+  [selectWorkspaceIndex, selectSearchQuery, (_state: RootState, projectId: string) => projectId],
+  (index, query, projectId): KanbanColumn[] =>
+    kanbanColumns(index.tasksByProject.get(projectId) ?? [], query),
+)
+
+/**
+ * Stage 12 — the to-dos a commit brought in. Both sides are free text (a task
+ * usually carries the 7-char sha the tree shows), so the match is by prefix in
+ * either direction: `abc1234` finds a task with `abc1234` or with the full
+ * `abc1234def…`. Libraries written before this field existed have `commit: ''`
+ * and simply never match, which is why old commits need no backfill.
+ */
+export const selectProjectTasksByCommit = createSelector(
+  [
+    selectWorkspaceIndex,
+    (_state: RootState, projectId: string) => projectId,
+    (_state: RootState, _projectId: string, ref: string) => ref.trim().toLowerCase(),
+  ],
+  (index, projectId, ref): Task[] => {
+    if (!ref) return []
+    const tasks = index.tasksByProject.get(projectId) ?? []
+    return sortByOrder(
+      tasks.filter((task) => {
+        const value = task.commit.trim().toLowerCase()
+        return Boolean(value) && (value.startsWith(ref) || ref.startsWith(value))
+      }),
+    )
   },
 )
+
+function kanbanColumns(tasks: Task[], query: string): KanbanColumn[] {
+  const clean = query.trim().toLowerCase()
+  const visible = clean
+    ? tasks.filter(
+        (task) =>
+          task.title.toLowerCase().includes(clean) ||
+          task.notes.toLowerCase().includes(clean) ||
+          task.checklist.some((item) => item.title.toLowerCase().includes(clean)),
+      )
+    : tasks
+  return (['inbox', 'todo', 'doing', 'done'] as KanbanStage[]).map((stage) => ({
+    stage,
+    tasks: sortByOrder(visible.filter((task) => task.stage === stage)),
+  }))
+}
 
 export interface Counts {
   inbox: number

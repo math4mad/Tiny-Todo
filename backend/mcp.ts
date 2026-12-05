@@ -162,6 +162,9 @@ function presentTask(library: Library, task: Task) {
     priority: task.priority,
     checklist: task.checklist,
     repeat: task.repeat,
+    commit: task.commit,
+    machine: task.machine,
+    model: task.model,
     memoCount: library.memos.filter((memo) => memo.taskId === task.id && !memo.deletedAt).length,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
@@ -202,7 +205,7 @@ const TOOLS = [
     name: 'create_task',
     title: 'Create a to-do',
     description:
-      'Create a to-do. `when` accepts today/tomorrow/someday/YYYY-MM-DD. `project` and `tags` accept titles (new tags are created).',
+      'Create a to-do. `when` accepts today/tomorrow/someday/YYYY-MM-DD. `project` and `tags` accept titles (new tags are created). `commit`, `machine` and `model` record what the work landed in — the Git tab matches a to-do to a commit by prefix.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -215,6 +218,9 @@ const TOOLS = [
         projectId: { type: 'string' },
         tags: { type: 'array', items: { type: 'string' } },
         stage: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done'] },
+        commit: { type: 'string', description: 'git sha the work landed in (short is fine)' },
+        machine: { type: 'string', description: 'machine that did the work' },
+        model: { type: 'string', description: 'model that did the work' },
       },
       required: ['title'],
     },
@@ -223,7 +229,7 @@ const TOOLS = [
     name: 'update_task',
     title: 'Update a to-do',
     description:
-      'Update fields of a to-do. Pass `project: null` to move it to Inbox, `when: null` to clear the schedule. Setting stage=done completes it.',
+      'Update fields of a to-do. Pass `project: null` to move it to Inbox, `when: null` to clear the schedule. Setting stage=done completes it. `commit`/`machine`/`model` record where the work landed (empty string clears one).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -237,6 +243,9 @@ const TOOLS = [
         projectId: { type: ['string', 'null'] },
         tags: { type: 'array', items: { type: 'string' } },
         stage: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done'] },
+        commit: { type: ['string', 'null'] },
+        machine: { type: ['string', 'null'] },
+        model: { type: ['string', 'null'] },
       },
       required: ['id'],
     },
@@ -986,6 +995,9 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             checklist: [],
             repeat: null,
             order: Date.now(),
+            commit: typeof args.commit === 'string' ? args.commit.trim() : '',
+            machine: typeof args.machine === 'string' ? args.machine.trim() : '',
+            model: typeof args.model === 'string' ? args.model.trim() : '',
             createdAt: stamp,
             updatedAt: stamp,
             completedAt: null,
@@ -1027,6 +1039,12 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           if (Array.isArray(args.tags)) {
             const titles = args.tags.filter((item): item is string => typeof item === 'string')
             patch.tagIds = ensureTags(lib, titles, stamp)
+          }
+          for (const key of ['commit', 'machine', 'model'] as const) {
+            if (!(key in args)) continue
+            const value = args[key]
+            if (value === null) patch[key] = ''
+            else if (typeof value === 'string') patch[key] = value.trim()
           }
 
           const merged: Task = { ...task, ...patch }

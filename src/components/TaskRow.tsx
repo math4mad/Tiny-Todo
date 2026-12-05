@@ -21,9 +21,9 @@ import {
 
 function DeadlineChip({ date, lang }: { date: string; lang: 'en' | 'zh' }) {
   const delta = daysFromToday(date)
-  const tone = delta < 0 ? 'text-danger bg-danger/10' : delta === 0 ? 'text-[#ff9f0a] bg-[#ff9f0a]/12' : 'text-muted'
+  const tone = delta < 0 ? 'text-danger bg-danger/[0.09]' : delta === 0 ? 'text-[#c77700] dark:text-[#ffb340] bg-[#ff9f0a]/10' : 'text-muted'
   return (
-    <span className={cn('inline-flex h-[19px] items-center gap-1 rounded-full px-1.5 text-[11px] font-medium', tone)}>
+    <span className={cn('inline-flex h-[20px] items-center gap-1 rounded-md px-1.5 text-[11px] font-medium', tone)}>
       <CalendarDays className="size-3" />
       {formatDay(date, lang)}
     </span>
@@ -32,7 +32,7 @@ function DeadlineChip({ date, lang }: { date: string; lang: 'en' | 'zh' }) {
 
 function WhenChip({ when, lang }: { when: string; lang: 'en' | 'zh' }) {
   return (
-    <span className="inline-flex h-[19px] items-center gap-1 rounded-full bg-hover px-1.5 text-[11px] font-medium text-muted">
+    <span className="inline-flex h-[20px] items-center gap-1 rounded-md bg-hover px-1.5 text-[11px] font-medium text-muted">
       <CalendarDays className="size-3" />
       {formatDay(when, lang)}
     </span>
@@ -142,9 +142,11 @@ export const TaskRow = memo(function TaskRow({
         <div
           onClick={select}
           className={cn(
-            'group relative flex cursor-default items-start gap-2.5 rounded-xl px-2.5 py-[9px] text-left outline-none transition-colors duration-150',
-            selected ? 'bg-accent-soft' : 'hover:bg-hover/80',
-            done && 'opacity-60',
+            'group relative flex cursor-default items-start gap-3 rounded-[10px] px-3 py-[8px] text-left outline-none transition-[background-color,box-shadow,opacity] duration-150',
+            selected
+              ? 'bg-accent-soft/80 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--accent)_12%,transparent)]'
+              : 'hover:bg-hover/65',
+            done && 'opacity-55',
           )}
         >
           <TodoCheckbox
@@ -163,7 +165,7 @@ export const TaskRow = memo(function TaskRow({
                   select()
                 }}
                 className={cn(
-                  'min-w-0 text-left text-[13.5px] leading-[19px] tracking-[-0.01em]',
+                  'min-w-0 text-left text-[14px] leading-[22px] tracking-[-0.012em]',
                   compact ? 'line-clamp-2' : 'truncate',
                   done && 'line-through decoration-1',
                 )}
@@ -179,7 +181,7 @@ export const TaskRow = memo(function TaskRow({
             tags.length > 0 ||
             task.notes ||
             task.checklist.length > 0 ? (
-              <div className="mt-[3px] flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
+              <div className="mt-[2px] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted/90">
                 {showProject && projectTitle ? (
                   <span className="inline-flex items-center gap-1">
                     <span className="size-[6px] rounded-full" style={{ backgroundColor: projectColor ?? '#8e8e93' }} />

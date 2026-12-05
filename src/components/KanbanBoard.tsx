@@ -4,8 +4,9 @@ import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
-import { selectKanbanColumns, selectProjectMap } from '@/store/selectors'
+import { selectKanbanColumns, selectProjectKanbanColumns, selectProjectMap } from '@/store/selectors'
 import type { KanbanStage, Task } from '@/shared/types'
+import type { KanbanColumn } from '@/store/selectors'
 import { useT, type MessageKey } from '@/i18n'
 import { useCreateTask } from '@/hooks/useCreateTask'
 import { FilterBar } from './FilterBar'
@@ -25,10 +26,22 @@ const STAGE_DOT: Record<KanbanStage, string> = {
   done: '#30d158',
 }
 
-export function KanbanBoard() {
+/** Stable identity for the project-scoped selector while no project is passed. */
+const EMPTY_COLUMNS: KanbanColumn[] = []
+
+/**
+ * The board. Without a `projectId` it is the cross-project page (filter bar on
+ * top); with one it is a project's own board (Stage 12), scoped by the project
+ * and offering no project filter — the page is already the scope.
+ */
+export function KanbanBoard({ projectId }: { projectId?: string }) {
   const dispatch = useAppDispatch()
   const { t } = useT()
-  const columns = useAppSelector(selectKanbanColumns)
+  const projectColumns = useAppSelector((state) =>
+    projectId ? selectProjectKanbanColumns(state, projectId) : EMPTY_COLUMNS,
+  )
+  const allColumns = useAppSelector(selectKanbanColumns)
+  const columns = projectId ? projectColumns : allColumns
   const projectMap = useAppSelector(selectProjectMap)
   const createTask = useCreateTask()
   const [dragging, setDragging] = useState<string | null>(null)
@@ -44,10 +57,12 @@ export function KanbanBoard() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* The board is cross-project, so the project filter is the first thing it offers. */}
-      <div className="flex shrink-0 items-center gap-2 px-4 pt-2">
-        <FilterBar className="mb-0" />
-      </div>
+      {/* The cross-project board is the only one that needs the project filter. */}
+      {projectId ? null : (
+        <div className="flex shrink-0 items-center gap-2 px-4 pt-2">
+          <FilterBar className="mb-0" />
+        </div>
+      )}
       <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden">
         <div className="flex h-full min-w-max gap-3 px-4 pb-24 pt-2">
         {columns.map((column) => {
@@ -64,7 +79,7 @@ export function KanbanBoard() {
               }}
               onDrop={(event) => drop(column.stage, event)}
               className={cn(
-                'group flex h-full w-[262px] shrink-0 flex-col rounded-2xl border border-transparent bg-sidebar/60 transition-colors duration-150',
+                'group flex h-full w-[268px] shrink-0 flex-col rounded-[14px] border border-line/60 bg-sidebar/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-colors duration-150',
                 active && 'border-accent/40 bg-accent-soft/60',
               )}
             >
@@ -159,7 +174,7 @@ function KanbanCard({
           delay: Math.min(index * 0.012, 0.12),
           layout: { type: 'spring', stiffness: 500, damping: 40 },
         }}
-        className="rounded-xl border border-line/70 bg-panel shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+        className="rounded-[11px] border border-line/70 bg-panel shadow-[0_1px_2px_hsl(var(--shadow-color)/0.05),0_3px_10px_hsl(var(--shadow-color)/0.035)] transition-shadow duration-150 hover:shadow-[0_2px_5px_hsl(var(--shadow-color)/0.07),0_6px_16px_hsl(var(--shadow-color)/0.05)]"
       >
         <TaskRow
           task={task}

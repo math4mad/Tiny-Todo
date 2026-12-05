@@ -1,14 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ChevronDown, FolderOpen, GitBranch, Loader2, Pencil, RefreshCw, TriangleAlert, X } from 'lucide-react'
+import {
+  ChevronDown,
+  FolderOpen,
+  GitBranch,
+  Loader2,
+  Monitor,
+  Pencil,
+  RefreshCw,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
-import { selectProjectById } from '@/store/selectors'
+import { selectProjectById, selectProjectTasksByCommit, selectTaskById } from '@/store/selectors'
 import type { GitGraph } from '@/shared/git'
 import { MAX_COMMITS, repoLabel } from '@/shared/git'
-import type { RepoKind, RepoRef } from '@/shared/types'
+import type { RepoKind, RepoRef, Task } from '@/shared/types'
 import { call, isDesktop } from '@/lib/bridge'
 import { commitAge, laneColor, layoutGitGraph } from '@/lib/gitGraph'
 import { useT } from '@/i18n'
@@ -18,6 +28,9 @@ import { Input } from './ui/input'
 const ROW_H = 26
 const LANE_W = 12
 const DOT_R = 3.2
+
+/** Stable identity for the selector while no commit is picked. */
+const EMPTY_TASKS: Task[] = []
 
 function repoKey(repo: RepoRef | null): string {
   return repo ? `${repo.kind}:${repo.target}` : ''
@@ -30,7 +43,18 @@ function repoKey(repo: RepoRef | null): string {
  * area, a tag or a task. The history itself comes from the backend
  * (`git:graph`); this file only lays the commits out in lanes and draws them.
  */
-export function GitTree({ projectId }: { projectId: string }) {
+export function GitTree({
+  projectId,
+  variant = 'panel',
+}: {
+  projectId: string
+  /**
+   * `panel` is the collapsible section above a task list; `page` is the Git tab
+   * of the project page (Stage 12) — always open, no collapse control, and a
+   * taller history, because it owns the whole view instead of sharing it.
+   */
+  variant?: 'panel' | 'page'
+}) {
   const dispatch = useAppDispatch()
   const { t } = useT()
   const project = useAppSelector((state) => selectProjectById(state, projectId))
@@ -46,13 +70,17 @@ export function GitTree({ projectId }: { projectId: string }) {
 
   // The panel's open/closed state belongs to the project, not to this page:
   // it lives in `ui.projectPanels[projectId]` so navigating away and back keeps it.
-  const open = useAppSelector((state) => state.ui.projectPanels[projectId]?.git ?? false)
+  const storedOpen = useAppSelector((state) => state.ui.projectPanels[projectId]?.git ?? false)
+  const page = variant === 'page'
+  const open = page || storedOpen
   const setOpen = (value: boolean) =>
     dispatch(uiActions.setProjectPanel({ projectId, panel: 'git', open: value }))
   /** kept together with the repo it belongs to, so switching projects can't show stale commits */
   const [loaded, setLoaded] = useState<{ key: string; graph: GitGraph } | null>(null)
   const [loading, setLoading] = useState(false)
   const request = useRef(0)
+  /** the commit whose to-dos are on screen (Stage 12) */
+  const [commitHash, setCommitHash] = useState<string | null>(null)
 
   const load = useCallback(
     async (ref: RepoRef) => {
@@ -97,6 +125,13 @@ export function GitTree({ projectId }: { projectId: string }) {
 
   const graph = loaded && loaded.key === repoKey(repo) ? loaded.graph : null
   const layout = useMemo(() => layoutGitGraph(graph?.commits ?? []), [graph?.commits])
+  // Derived, not stored: a reloaded or swapped history must not keep a hash that
+  // is no longer in it.
+  const commit = graph?.commits.find((item) => item.hash === commitHash) ?? null
+  const related = useAppSelector((state) =>
+    commit ? selectProjectTasksByCommit(state, projectId, commit.hash) : EMPTY_TASKS,
+  )
+  const selectedTask = useAppSelector((state) => selectTaskById(state, state.ui.selectedTaskId))
 
   const gutter = Math.max(26, layout.lanes * LANE_W + 10)
   const height = Math.max(ROW_H, layout.nodes.length * ROW_H)
@@ -106,7 +141,12 @@ export function GitTree({ projectId }: { projectId: string }) {
   if (!project) return null
 
   return (
-    <section className="mb-3 overflow-hidden rounded-xl border border-line/80 bg-panel/50">
+    <section
+      className={cn(
+        'overflow-hidden rounded-xl border border-line/80 bg-panel/50',
+        page ? 'rounded-2xl' : 'mb-3',
+      )}
+    >
       <header className="flex h-9 items-center gap-1.5 px-2.5">
         <GitBranch className="size-3.5 shrink-0 text-accent/80" />
         <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">{t('git.title')}</span>
@@ -153,15 +193,17 @@ export function GitTree({ projectId }: { projectId: string }) {
               >
                 <Pencil className="size-3.5" />
               </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title={open ? t('common.dismiss') : t('git.showTree')}
-                onClick={() => setOpen(!open)}
-                className="text-muted hover:text-fg"
-              >
-                <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} />
-              </Button>
+              {page ? null : (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  title={open ? t('common.dismiss') : t('git.showTree')}
+                  onClick={() => setOpen(!open)}
+                  className="text-muted hover:text-fg"
+                >
+                  <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} />
+                </Button>
+              )}
             </>
           ) : null}
         </div>
@@ -203,7 +245,7 @@ export function GitTree({ projectId }: { projectId: string }) {
             ) : layout.nodes.length === 0 ? (
               <p className="px-2.5 py-2 text-[11.5px] text-muted">{loading ? t('git.loading') : t('git.empty')}</p>
             ) : (
-              <div className="max-h-[330px] overflow-y-auto overflow-x-hidden">
+              <div className={cn('overflow-y-auto overflow-x-hidden', page ? 'max-h-[62vh]' : 'max-h-[330px]')}>
                 <div className="relative py-1.5">
                   <svg
                     aria-hidden
@@ -241,33 +283,44 @@ export function GitTree({ projectId }: { projectId: string }) {
                   </svg>
                   <ul>
                     {layout.nodes.map((node) => (
-                      <li
-                        key={node.commit.hash}
-                        className="flex h-[26px] items-center gap-2 pr-2.5 hover:bg-hover/60"
-                        style={{ paddingLeft: gutter + 10 }}
-                        title={`${node.commit.hash}\n${node.commit.author} · ${new Date(node.commit.time * 1000).toLocaleString()}\n\n${node.commit.subject}`}
-                      >
-                        <span className="shrink-0 font-mono text-[10.5px] text-muted/70">
-                          {node.commit.hash.slice(0, 7)}
-                        </span>
-                        <span className="min-w-0 truncate text-[12px] text-fg/90">{node.commit.subject}</span>
-                        {node.commit.refs.slice(0, 3).map((ref) => (
-                          <span
-                            key={`${ref.kind}-${ref.name}`}
-                            className={cn(
-                              'shrink-0 truncate rounded-full px-1.5 text-[10px] leading-[15px]',
-                              ref.kind === 'head' && 'bg-accent text-accent-fg',
-                              ref.kind === 'branch' && 'border border-accent/40 text-accent',
-                              ref.kind === 'remote' && 'border border-line text-muted',
-                              ref.kind === 'tag' && 'border border-line text-soft',
-                            )}
-                          >
-                            {ref.name}
+                      <li key={node.commit.hash}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCommitHash((current) =>
+                              current === node.commit.hash ? null : node.commit.hash,
+                            )
+                          }
+                          aria-pressed={commit?.hash === node.commit.hash}
+                          className={cn(
+                            'flex h-[26px] w-full items-center gap-2 pr-2.5 text-left transition-colors hover:bg-hover/60',
+                            commit?.hash === node.commit.hash && 'bg-accent-soft/70 hover:bg-accent-soft/80',
+                          )}
+                          style={{ paddingLeft: gutter + 10 }}
+                          title={`${node.commit.hash}\n${node.commit.author} · ${new Date(node.commit.time * 1000).toLocaleString()}\n\n${node.commit.subject}`}
+                        >
+                          <span className="shrink-0 font-mono text-[10.5px] text-muted/70">
+                            {node.commit.hash.slice(0, 7)}
                           </span>
-                        ))}
-                        <span className="ml-auto shrink-0 text-[10.5px] tabular-nums text-muted/55">
-                          {commitAge(node.commit.time)}
-                        </span>
+                          <span className="min-w-0 truncate text-[12px] text-fg/90">{node.commit.subject}</span>
+                          {node.commit.refs.slice(0, 3).map((ref) => (
+                            <span
+                              key={`${ref.kind}-${ref.name}`}
+                              className={cn(
+                                'shrink-0 truncate rounded-full px-1.5 text-[10px] leading-[15px]',
+                                ref.kind === 'head' && 'bg-accent text-accent-fg',
+                                ref.kind === 'branch' && 'border border-accent/40 text-accent',
+                                ref.kind === 'remote' && 'border border-line text-muted',
+                                ref.kind === 'tag' && 'border border-line text-soft',
+                              )}
+                            >
+                              {ref.name}
+                            </span>
+                          ))}
+                          <span className="ml-auto shrink-0 text-[10.5px] tabular-nums text-muted/55">
+                            {commitAge(node.commit.time)}
+                          </span>
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -278,6 +331,104 @@ export function GitTree({ projectId }: { projectId: string }) {
               <p className="border-t border-line/60 px-2.5 py-1 text-[10.5px] text-muted/70">
                 {t('git.truncated', { n: MAX_COMMITS })}
               </p>
+            ) : null}
+            {/*
+              Stage 12 — the to-dos this commit brought in. Only commits whose
+              work was annotated have any, which is the whole point: old history
+              shows the empty state instead of a backfill.
+            */}
+            {commit ? (
+              <div className="border-t border-line/70 bg-panel/70 px-2.5 py-2">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="shrink-0 font-mono text-[10.5px] text-accent">
+                    {commit.hash.slice(0, 7)}
+                  </span>
+                  <span className="min-w-0 truncate text-[11.5px] text-fg/90">{commit.subject}</span>
+                  <span className="ml-auto shrink-0 text-[10.5px] text-muted/70">
+                    {t('git.commitTodos', { n: related.length })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCommitHash(null)}
+                    className="rounded p-0.5 text-muted hover:bg-hover hover:text-fg"
+                    aria-label={t('common.dismiss')}
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
+
+                {related.length === 0 ? (
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-muted/80">{t('git.commitEmpty')}</p>
+                ) : (
+                  <ul className="mt-1.5 space-y-0.5">
+                    {related.map((task) => (
+                      <li key={task.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            dispatch(uiActions.selectTask(task.id))
+                            dispatch(uiActions.setDetailOpen(true))
+                          }}
+                          className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-hover"
+                        >
+                          <span
+                            className={cn(
+                              'size-1.5 shrink-0 rounded-full',
+                              task.status === 'open' ? 'bg-accent' : 'bg-muted/50',
+                            )}
+                          />
+                          <span
+                            className={cn(
+                              'min-w-0 flex-1 truncate text-[12px]',
+                              task.status === 'open' ? 'text-fg/90' : 'text-muted line-through',
+                            )}
+                          >
+                            {task.title}
+                          </span>
+                          {task.model ? (
+                            <span className="shrink-0 truncate rounded-full border border-line px-1.5 text-[10px] leading-[15px] text-muted">
+                              {task.model}
+                            </span>
+                          ) : null}
+                          {task.machine ? (
+                            <span className="flex shrink-0 items-center gap-0.5 text-[10px] text-muted/70">
+                              <Monitor className="size-2.5" />
+                              {task.machine}
+                            </span>
+                          ) : null}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {/* Attach the to-do the user is looking at, so annotating needs no typing. */}
+                {selectedTask && selectedTask.commit !== commit.hash.slice(0, 7) ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dispatch(
+                        entitiesActions.taskUpdated({
+                          id: selectedTask.id,
+                          patch: { commit: commit.hash.slice(0, 7) },
+                        }),
+                      )
+                      dispatch(
+                        uiActions.showToast({
+                          message: t('git.commitLinked', {
+                            task: selectedTask.title,
+                            commit: commit.hash.slice(0, 7),
+                          }),
+                        }),
+                      )
+                    }}
+                    className="mt-1.5 flex items-center gap-1 rounded-md border border-line bg-panel px-2 py-1 text-[11px] text-muted transition-colors hover:border-accent/40 hover:text-accent"
+                  >
+                    <GitBranch className="size-3" />
+                    {t('git.commitLinkTask', { task: selectedTask.title })}
+                  </button>
+                ) : null}
+              </div>
             ) : null}
           </motion.div>
         ) : null}

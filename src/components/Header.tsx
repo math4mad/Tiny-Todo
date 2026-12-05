@@ -73,34 +73,34 @@ export function Header() {
   return (
     <header
       data-tiny-drag
-      className="flex h-[54px] shrink-0 items-center gap-3 border-b border-line px-5"
+      className="flex h-[62px] shrink-0 items-center gap-4 border-b border-line/80 bg-bg/80 px-6 backdrop-blur-xl"
     >
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[16px] font-semibold leading-tight tracking-[-0.015em]">{title}</h1>
-        <p className="truncate text-[11px] leading-tight text-muted">{subtitle}</p>
+        <h1 className="truncate text-[21px] font-bold leading-[1.15] tracking-[-0.035em]">{title}</h1>
+        <p className="mt-0.5 truncate text-[11px] leading-tight text-muted">{subtitle}</p>
       </div>
 
-      <div className="no-drag flex items-center gap-1.5">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted/70" />
+      <div className="no-drag flex items-center gap-1">
+        <div className="relative mr-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-[15px] -translate-y-1/2 text-muted/65" />
           <Input
             id="todo-search"
             value={query}
             onChange={(event) => dispatch(uiActions.setSearch(event.target.value))}
             placeholder={t('header.search')}
-            className="h-7 w-[150px] border-transparent bg-hover/70 pl-7 text-[12px] focus:w-[200px] focus:border-accent/50 focus:bg-panel"
-            style={{ transition: 'width 180ms ease, border-color 150ms ease, background-color 150ms ease' }}
+            className="h-8 w-[158px] rounded-lg border-transparent bg-hover/70 pl-8 text-[12px] shadow-none focus:w-[210px] focus:border-accent/40 focus:bg-panel focus:ring-[3px] focus:ring-accent/10"
+            style={{ transition: 'width 200ms cubic-bezier(0.25,0.1,0.25,1), border-color 150ms ease, background-color 150ms ease' }}
           />
         </div>
 
-        <Button variant="ghost" size="icon-sm" className="text-muted" onClick={focusQuickAdd} title={t('header.newTodo')}>
-          <Plus className="size-4" />
+        <Button variant="ghost" size="icon-sm" className="size-8 rounded-lg text-muted" onClick={focusQuickAdd} title={t('header.newTodo')}>
+          <Plus className="size-[17px]" />
         </Button>
 
         <Button
           variant="ghost"
           size="icon-sm"
-          className={view.kind === 'kanban' ? 'text-accent' : 'text-muted'}
+          className={view.kind === 'kanban' ? 'size-8 rounded-lg text-accent' : 'size-8 rounded-lg text-muted'}
           onClick={() =>
             dispatch(uiActions.setView({ kind: view.kind === 'kanban' ? 'today' : 'kanban' }))
           }
@@ -117,7 +117,7 @@ export function Header() {
           title={t('header.toggleDetails')}
           disabled={!selectedId}
         >
-          <PanelRight className="size-4" />
+          <PanelRight className="size-[17px]" />
         </Button>
 
         <DropdownMenu>

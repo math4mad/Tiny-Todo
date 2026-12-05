@@ -93,7 +93,7 @@ export function Dock() {
     <div className="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex justify-center">
       <nav
         aria-label={t('dock.label')}
-        className="pointer-events-auto flex items-center gap-1 rounded-2xl border border-line bg-panel/85 p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] backdrop-blur-xl"
+        className="pointer-events-auto flex items-center gap-0.5 rounded-[16px] border border-white/[0.12] bg-[color-mix(in_oklab,var(--panel)_82%,transparent)] p-1.5 shadow-[0_10px_36px_hsl(var(--shadow-color)/0.18),0_1px_2px_hsl(var(--shadow-color)/0.08),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-2xl"
       >
         {items.map((item) => (
           <button
@@ -104,9 +104,9 @@ export function Dock() {
             aria-current={item.active ? 'page' : undefined}
             onClick={item.onClick}
             className={cn(
-              'relative flex size-8 items-center justify-center rounded-xl transition-all duration-150',
+              'relative flex size-[34px] items-center justify-center rounded-[11px] transition-all duration-150 active:scale-95',
               item.active
-                ? 'bg-accent text-accent-fg shadow-sm'
+                ? 'bg-accent text-accent-fg shadow-[0_2px_7px_color-mix(in_oklab,var(--accent)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.22)]'
                 : 'text-soft hover:bg-hover hover:text-fg',
               item.reserved && !item.active && 'text-muted/70',
             )}

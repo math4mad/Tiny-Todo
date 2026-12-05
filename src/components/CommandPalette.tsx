@@ -10,7 +10,7 @@ import {
   Plus,
   Search,
   Sparkles,
-  Sun,
+  Star,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -61,7 +61,7 @@ export function CommandPalette() {
 
     const lists: Item[] = [
       { id: 'inbox', label: t('view.inbox'), icon: Inbox, section: t('palette.lists'), run: () => go({ kind: 'inbox' }) },
-      { id: 'today', label: t('view.today'), icon: Sun, section: t('palette.lists'), run: () => go({ kind: 'today' }) },
+      { id: 'today', label: t('view.today'), icon: Star, section: t('palette.lists'), run: () => go({ kind: 'today' }) },
       { id: 'upcoming', label: t('view.upcoming'), icon: CalendarDays, section: t('palette.lists'), run: () => go({ kind: 'upcoming' }) },
       { id: 'anytime', label: t('view.anytime'), icon: Layers, section: t('palette.lists'), run: () => go({ kind: 'anytime' }) },
       { id: 'someday', label: t('view.someday'), icon: Archive, section: t('palette.lists'), run: () => go({ kind: 'someday' }) },

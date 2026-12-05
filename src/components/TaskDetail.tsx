@@ -5,7 +5,10 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Cpu,
   Flag,
+  GitBranch,
+  Monitor,
   NotebookPen,
   Pin,
   Plus,
@@ -32,6 +35,7 @@ import {
 } from '@/shared/types'
 import { dayKey, formatDay, formatDateTime } from '@/shared/dates'
 import { makeMemo, makeTag, makeTask } from '@/lib/tasks'
+import { currentMachine } from '@/lib/env'
 import { markdown } from '@/lib/markdown'
 import { useT, type MessageKey } from '@/i18n'
 import { TodoCheckbox, PriorityFlag, TagChip } from './bits'
@@ -39,6 +43,7 @@ import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { Textarea } from './ui/input'
+import { Input } from './ui/input'
 
 const Pill = forwardRef<
   HTMLButtonElement,
@@ -51,10 +56,10 @@ const Pill = forwardRef<
       ref={ref}
       type="button"
       className={cn(
-        'inline-flex h-[26px] items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors',
+        'inline-flex h-[27px] items-center gap-1.5 rounded-[8px] border px-2.5 text-[11.5px] font-medium transition-all duration-150 active:scale-[0.98]',
         active
-          ? 'border-accent/30 bg-accent-soft text-accent'
-          : 'border-line bg-panel text-soft hover:border-line-strong hover:bg-hover',
+          ? 'border-accent/20 bg-accent-soft text-accent'
+          : 'border-line bg-panel/80 text-soft shadow-[0_1px_1px_hsl(var(--shadow-color)/0.03)] hover:border-line-strong hover:bg-hover',
         className,
       )}
       {...props}
@@ -332,7 +337,7 @@ function Checklist({ task }: { task: Task }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+        <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.075em] text-muted/85">
           {t('detail.checklist')}
           {task.checklist.length > 0 ? (
             <span className="text-[10.5px] font-medium normal-case tracking-normal text-muted/80">
@@ -418,6 +423,85 @@ function Checklist({ task }: { task: Task }) {
   )
 }
 
+/**
+ * Stage 12 — where the work landed. Three free-text fields, not pickers: the
+ * commit is whatever hash the tree shows, the model may be one this machine has
+ * never configured, and the machine may be another Mac. `本机` fills this one.
+ */
+function WorkSection({ task, patch }: { task: Task; patch: (changes: Partial<Task>) => void }) {
+  const dispatch = useAppDispatch()
+  const { t } = useT()
+  const field =
+    'h-7 min-w-0 flex-1 rounded-md border border-transparent bg-hover/45 px-2 text-[12px] outline-none transition-colors placeholder:text-muted/50 focus:border-accent/30 focus:bg-panel'
+
+  return (
+    <div className="mt-5 border-t border-line pt-4">
+      <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.075em] text-muted/85">
+        {t('detail.work')}
+      </div>
+      <div className="space-y-1">
+        <div className="flex items-center gap-1.5">
+          <GitBranch className="size-3.5 shrink-0 text-muted/70" />
+          <Input
+            value={task.commit}
+            onChange={(event) => patch({ commit: event.target.value.trim() })}
+            placeholder={t('detail.commitPlaceholder')}
+            spellCheck={false}
+            className={cn(field, 'font-mono')}
+          />
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Cpu className="size-3.5 shrink-0 text-muted/70" />
+          <Input
+            value={task.model}
+            onChange={(event) => patch({ model: event.target.value })}
+            placeholder={t('detail.modelPlaceholder')}
+            className={field}
+          />
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Monitor className="size-3.5 shrink-0 text-muted/70" />
+          <Input
+            value={task.machine}
+            onChange={(event) => patch({ machine: event.target.value })}
+            placeholder={t('detail.machinePlaceholder')}
+            className={field}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              void currentMachine().then((name) => {
+                if (!name) {
+                  dispatch(uiActions.showToast({ message: t('detail.machineUnknown') }))
+                  return
+                }
+                patch({ machine: name })
+              })
+            }}
+          >
+            {t('detail.thisMachine')}
+          </Button>
+        </div>
+      </div>
+      {task.projectId ? (
+        <button
+          type="button"
+          onClick={() => {
+            dispatch(uiActions.setView({ kind: 'project', id: task.projectId ?? undefined }))
+            dispatch(uiActions.setProjectTab({ projectId: task.projectId ?? '', tab: 'git' }))
+            dispatch(uiActions.setDetailOpen(false))
+          }}
+          className="mt-1.5 flex items-center gap-1 text-[11px] text-muted transition-colors hover:text-accent"
+        >
+          <GitBranch className="size-3" />
+          {t('detail.openGit')}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 function MemoSection({ task }: { task: Task }) {
   const dispatch = useAppDispatch()
   const { t, tn, lang } = useT()
@@ -432,7 +516,7 @@ function MemoSection({ task }: { task: Task }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+        <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.075em] text-muted/85">
           {t('memo.memos')}
           {memos.length > 0 ? (
             <span className="text-[10.5px] font-medium normal-case tracking-normal text-muted/80">
@@ -555,13 +639,13 @@ export function TaskDetail() {
         <motion.aside
           key="detail"
           initial={{ width: 0, opacity: 0 }}
-          animate={{ width: 352, opacity: 1 }}
+          animate={{ width: 360, opacity: 1 }}
           exit={{ width: 0, opacity: 0 }}
           transition={{ duration: 0.24, ease: [0.25, 0.1, 0.25, 1] }}
-          className="relative shrink-0 overflow-hidden border-l border-line bg-panel/50"
+          className="relative shrink-0 overflow-hidden border-l border-line/80 bg-panel/65"
         >
-          <div className="flex h-full w-[352px] flex-col">
-            <div className="flex h-[54px] shrink-0 items-center gap-2 border-b border-line px-4">
+          <div className="flex h-full w-[360px] flex-col">
+            <div className="flex h-[62px] shrink-0 items-center gap-2 border-b border-line/80 px-5">
               <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">{t('detail.todo')}</span>
               <div className="ml-auto flex items-center gap-1">
                 <Button variant="ghost" size="icon-sm" className="text-muted" onClick={duplicate} title={t('detail.duplicate')}>
@@ -582,7 +666,7 @@ export function TaskDetail() {
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-10 pt-4">
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-12 pt-5">
               <div className="flex items-start gap-2.5">
                 <TodoCheckbox
                   checked={task.status !== 'open'}
@@ -602,13 +686,13 @@ export function TaskDetail() {
                     }
                   }}
                   className={cn(
-                    'min-h-[24px] w-full resize-none bg-transparent text-[15px] font-semibold leading-[22px] tracking-[-0.01em] outline-none',
+                    'min-h-[26px] w-full resize-none bg-transparent text-[18px] font-bold leading-[25px] tracking-[-0.028em] outline-none',
                     task.status !== 'open' && 'text-muted line-through',
                   )}
                 />
               </div>
 
-              <div className="mt-3.5 flex flex-wrap gap-1.5">
+              <div className="mt-4 flex flex-wrap gap-1.5">
                 <DatePicker
                   value={task.when}
                   onChange={(value) => patch({ when: value })}
@@ -627,12 +711,12 @@ export function TaskDetail() {
               </div>
 
               <div className="mt-4 space-y-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{t('detail.project')}</div>
+                <div className="text-[10.5px] font-semibold uppercase tracking-[0.075em] text-muted/85">{t('detail.project')}</div>
                 <Select
                   value={task.projectId ?? 'none'}
                   onValueChange={(value) => patch({ projectId: value === 'none' ? null : value })}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="h-9 rounded-[9px] bg-panel/80 shadow-[0_1px_2px_hsl(var(--shadow-color)/0.04)]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -665,16 +749,18 @@ export function TaskDetail() {
                 </div>
               ) : null}
 
-              <div className="mt-5">
-                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{t('detail.notes')}</div>
+              <div className="mt-4">
+                <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.075em] text-muted/85">{t('detail.notes')}</div>
                 <Textarea
                   value={task.notes}
                   onChange={(event) => patch({ notes: event.target.value })}
                   placeholder={t('detail.notesPlaceholder')}
                   rows={4}
-                  className="border-transparent bg-hover/40 focus:bg-panel"
+                  className="rounded-[10px] border-transparent bg-hover/45 px-3 py-2.5 text-[13px] leading-[1.65] shadow-none focus:border-accent/25 focus:bg-panel focus:ring-[3px] focus:ring-accent/[0.08]"
                 />
               </div>
+
+              <WorkSection task={task} patch={patch} />
 
               <div className="mt-5 border-t border-line pt-4">
                 <MemoSection task={task} />

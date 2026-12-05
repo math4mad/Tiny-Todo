@@ -10,7 +10,8 @@ every state change with Motion.
 - **Things-style lists** — Inbox, Today, Upcoming, Anytime, Someday, Logbook
 - **Kanban board** — Inbox / To do / Doing / Done columns, drag and drop cards,
   per-column quick add, springs and layout animation; the list and the board are
-  two views of the same tasks (`stage` is stored with the task and synced)
+  two views of the same tasks (`stage` is stored with the task and synced). Every
+  project has its own board too, on the project page's **Board** tab
 - **Dock** — a floating dock for the integrated mini-OS: the board, the Skill
   browser and the link shelf are live; the folder / book shortcuts are reserved
   for later
@@ -27,7 +28,10 @@ every state change with Motion.
 - **Markdown memos** — every to-do can own any number of markdown memos, edited
   in a split editor with live preview, autosaved and synced; to-dos and memos
   link both ways
-- **Areas, projects and tags** with colours, counts and per-project views
+- **Areas, projects and tags** with colours, counts and per-project views. A
+  project page is a small workspace with feature tabs — **List**, **Board** and
+  **Git** (the repository tree moved out of the list into its own page) — and the
+  tab bar is data-driven, so another page is one row plus one branch
 - **Rich to-dos** — notes, deadlines, scheduled days, priorities, repeat rules,
   checklists and tag chips
 - **Quick add with a tiny grammar** — `Book flights tomorrow #Travel @errand !!`

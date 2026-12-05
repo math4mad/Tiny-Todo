@@ -59,7 +59,7 @@ export function FilterBar({ className }: { className?: string }) {
         value={value}
         onValueChange={(next) => dispatch(uiActions.setFilterScope(scopeOf(next)))}
       >
-        <SelectTrigger className="h-7 w-auto min-w-[132px] max-w-[240px] gap-1.5 border-transparent bg-hover/70 px-2 text-[12px] hover:bg-hover">
+        <SelectTrigger className="h-7.5 w-auto min-w-[132px] max-w-[240px] gap-1.5 rounded-lg border-transparent bg-hover/55 px-2.5 text-[12px] shadow-none hover:bg-hover">
           <span className="flex min-w-0 items-center gap-1.5">
             {current?.kind === 'project' ? (
               <span className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: current.color }} />

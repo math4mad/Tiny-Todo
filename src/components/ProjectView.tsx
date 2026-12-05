@@ -1,0 +1,88 @@
+import { motion } from 'motion/react'
+import { Columns3, GitBranch, List, type LucideIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { uiActions, type ProjectTab } from '@/store/uiSlice'
+import { selectView } from '@/store/selectors'
+import { useT, type MessageKey } from '@/i18n'
+import { GitTree } from './GitTree'
+import { KanbanBoard } from './KanbanBoard'
+import { TaskListBody } from './TaskList'
+
+/**
+ * Stage 12 — a project is a workspace, so its page is a small shell with
+ * feature tabs instead of one long scroll. The git history and the board used
+ * to compete for the same column (the tree sat inline above the list, a board
+ * would have to replace it); as tabs they each get the full height.
+ *
+ * Adding a page: append to `PROJECT_TABS` in `store/uiSlice.ts`, one row to
+ * `TABS` below, and one branch in `content`. The bar scrolls horizontally, so
+ * it stays usable as the list grows. The chosen tab is stored per project
+ * (`ui.projectTabs`), so leaving and coming back shows the same page.
+ */
+const TABS: { id: ProjectTab; icon: LucideIcon; label: MessageKey }[] = [
+  { id: 'list', icon: List, label: 'project.tab.list' },
+  { id: 'board', icon: Columns3, label: 'project.tab.board' },
+  { id: 'git', icon: GitBranch, label: 'project.tab.git' },
+]
+
+export function ProjectView({ projectId }: { projectId: string }) {
+  const dispatch = useAppDispatch()
+  const { t } = useT()
+  const view = useAppSelector(selectView)
+  const tab = useAppSelector((state) => state.ui.projectTabs[projectId] ?? 'list')
+
+  const select = (next: ProjectTab) => {
+    if (next === tab) return
+    dispatch(uiActions.setProjectTab({ projectId, tab: next }))
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        role="tablist"
+        aria-label={t('project.tabs')}
+        className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line/60 px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {TABS.map(({ id, icon: Icon, label }) => {
+          const active = id === tab
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => select(id)}
+              className={cn(
+                'relative flex h-10 shrink-0 items-center gap-1.5 px-3 text-[12.5px] transition-colors',
+                active ? 'text-fg' : 'text-muted hover:text-fg/85',
+              )}
+            >
+              <Icon className={cn('size-3.5', active ? 'text-accent' : 'text-muted/70')} />
+              {t(label)}
+              {active ? (
+                <motion.span
+                  layoutId="project-tab-underline"
+                  className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-accent"
+                  transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+                />
+              ) : null}
+            </button>
+          )
+        })}
+      </div>
+
+      {tab === 'board' ? (
+        <KanbanBoard projectId={projectId} />
+      ) : tab === 'git' ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-[760px] px-7 pb-24 pt-4">
+            <GitTree projectId={projectId} variant="page" />
+          </div>
+        </div>
+      ) : (
+        <TaskListBody view={view} />
+      )}
+    </div>
+  )
+}

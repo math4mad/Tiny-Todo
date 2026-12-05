@@ -2,48 +2,48 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Violet — light (the original palette) */
+/* Things Blue — light. The `violet` id is kept for saved preferences. */
 :root,
 :root[data-palette='violet'] {
-  --bg: oklch(0.9886 0.0026 286.35);
-  --panel: oklch(1.0 0 0);
-  --sidebar: oklch(0.9633 0.0067 295.45);
-  --fg: oklch(0.2243 0.0096 285.6);
-  --fg-soft: oklch(0.4202 0.0165 285.67);
-  --muted: oklch(0.6103 0.0165 285.9);
-  --line: oklch(0.1993 0.0299 283.36 / 0.085);
-  --line-strong: oklch(0.1993 0.0299 283.36 / 0.13);
-  --accent: oklch(0.5878 0.2257 281.17);
-  --accent-strong: oklch(0.5371 0.2437 278.74);
-  --accent-soft: oklch(0.5878 0.2257 281.17 / 0.11);
-  --accent-fg: oklch(1.0 0 0);
-  --danger: oklch(0.6415 0.2081 17.46);
-  --hover: oklch(0.1993 0.0299 283.36 / 0.05);
-  --active: oklch(0.1993 0.0299 283.36 / 0.075);
-  --row: oklch(1.0 0 0);
-  --shadow-color: 240 20% 40%;
+  --bg: oklch(0.992 0.0025 250);
+  --panel: oklch(1 0 0);
+  --sidebar: oklch(0.968 0.0065 248);
+  --fg: oklch(0.238 0.008 256);
+  --fg-soft: oklch(0.442 0.014 256);
+  --muted: oklch(0.606 0.018 256);
+  --line: oklch(0.25 0.04 255 / 0.075);
+  --line-strong: oklch(0.25 0.04 255 / 0.13);
+  --accent: oklch(0.623 0.188 255);
+  --accent-strong: oklch(0.558 0.205 257);
+  --accent-soft: oklch(0.623 0.188 255 / 0.115);
+  --accent-fg: oklch(1 0 0);
+  --danger: oklch(0.635 0.213 25);
+  --hover: oklch(0.25 0.04 255 / 0.045);
+  --active: oklch(0.25 0.04 255 / 0.075);
+  --row: oklch(1 0 0);
+  --shadow-color: 220 25% 35%;
 }
 
-/* Violet — dark */
+/* Things Blue — dark */
 :root.dark,
 :root.dark[data-palette='violet'] {
-  --bg: oklch(0.2059 0.0059 285.87);
-  --panel: oklch(0.2367 0.0076 285.81);
-  --sidebar: oklch(0.2195 0.0077 285.74);
-  --fg: oklch(0.959 0.004 286.32);
-  --fg-soft: oklch(0.8168 0.0125 286.12);
-  --muted: oklch(0.6407 0.0177 285.89);
-  --line: oklch(1.0 0 0 / 0.085);
-  --line-strong: oklch(1.0 0 0 / 0.14);
-  --accent: oklch(0.6635 0.1864 284.65);
-  --accent-strong: oklch(0.7159 0.1556 286.38);
-  --accent-soft: oklch(0.6635 0.1864 284.65 / 0.16);
-  --accent-fg: oklch(0.2059 0.0059 285.87);
-  --danger: oklch(0.6989 0.1942 15.96);
-  --hover: oklch(1.0 0 0 / 0.055);
-  --active: oklch(1.0 0 0 / 0.085);
-  --row: oklch(0.2367 0.0076 285.81);
-  --shadow-color: 240 40% 2%;
+  --bg: oklch(0.198 0.006 255);
+  --panel: oklch(0.235 0.008 255);
+  --sidebar: oklch(0.213 0.007 255);
+  --fg: oklch(0.956 0.0035 255);
+  --fg-soft: oklch(0.812 0.011 255);
+  --muted: oklch(0.646 0.016 255);
+  --line: oklch(1 0 0 / 0.08);
+  --line-strong: oklch(1 0 0 / 0.135);
+  --accent: oklch(0.68 0.165 255);
+  --accent-strong: oklch(0.742 0.135 255);
+  --accent-soft: oklch(0.68 0.165 255 / 0.17);
+  --accent-fg: oklch(0.99 0 0);
+  --danger: oklch(0.704 0.18 22);
+  --hover: oklch(1 0 0 / 0.052);
+  --active: oklch(1 0 0 / 0.082);
+  --row: oklch(0.235 0.008 255);
+  --shadow-color: 225 40% 2%;
 }
 
 /* Sand — light: warm paper, clay accent */
@@ -170,6 +170,10 @@
     background: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
     overflow: hidden;
     user-select: none;
     cursor: default;

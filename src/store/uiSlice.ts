@@ -44,6 +44,15 @@ export type LanguageMode = 'system' | Lang
 /** Panels on a project's page, remembered *per project* (Stage 9). */
 export type ProjectPanel = 'git'
 
+/**
+ * Feature pages of a project (Stage 12): the task list, its board, and the git
+ * history that used to sit inline above the list. The bar is data-driven, so a
+ * new page is one row here plus one branch in `ProjectView` — the layout does
+ * not need to change.
+ */
+export type ProjectTab = 'list' | 'board' | 'git'
+export const PROJECT_TABS: ProjectTab[] = ['list', 'board', 'git']
+
 /** Agent Academy sections: configuration first, then what agents may call. */
 export type AgentTab = 'providers' | 'models' | 'agents' | 'mcp' | 'runs'
 export const AGENT_TABS: AgentTab[] = ['providers', 'models', 'agents', 'mcp', 'runs']
@@ -74,6 +83,8 @@ export interface UiState {
    * its own layout.
    */
   projectPanels: Record<string, Partial<Record<ProjectPanel, boolean>>>
+  /** which project page (list / board / git …) each project was left on */
+  projectTabs: Record<string, ProjectTab>
   /**
    * Cross-project pages narrow to one project with this. Scoped views (project,
    * area, tag) already carry their scope in `view`, so opening one clears it —
@@ -114,6 +125,7 @@ const initialState: UiState = {
   toast: null,
   detailOpen: true,
   projectPanels: {},
+  projectTabs: {},
   filter: ALL_TASKS,
 }
 
@@ -178,6 +190,9 @@ const uiSlice = createSlice({
       const row = state.projectPanels[projectId] ?? {}
       row[panel] = open
       state.projectPanels[projectId] = row
+    },
+    setProjectTab(state, action: PayloadAction<{ projectId: string; tab: ProjectTab }>) {
+      state.projectTabs[action.payload.projectId] = action.payload.tab
     },
     setPalette(state, action: PayloadAction<PaletteId>) {
       state.palette = action.payload

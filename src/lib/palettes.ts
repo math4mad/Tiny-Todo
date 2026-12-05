@@ -17,8 +17,8 @@ export interface PalettePreview {
 export const PALETTE_PREVIEW: Record<PaletteId, PalettePreview> = {
   violet: {
     labelKey: 'settings.paletteViolet',
-    light: { bg: 'oklch(0.9886 0.0026 286.35)', accent: 'oklch(0.5878 0.2257 281.17)', fg: 'oklch(0.2243 0.0096 285.6)' },
-    dark: { bg: 'oklch(0.2059 0.0059 285.87)', accent: 'oklch(0.6635 0.1864 284.65)', fg: 'oklch(0.959 0.004 286.32)' },
+    light: { bg: 'oklch(0.992 0.0025 250)', accent: 'oklch(0.623 0.188 255)', fg: 'oklch(0.238 0.008 256)' },
+    dark: { bg: 'oklch(0.198 0.006 255)', accent: 'oklch(0.68 0.165 255)', fg: 'oklch(0.956 0.0035 255)' },
   },
   sand: {
     labelKey: 'settings.paletteSand',
