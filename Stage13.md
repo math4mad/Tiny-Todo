@@ -174,6 +174,27 @@ page ⇄ tiny.api ⇄ SQLite(todo.db) ──(防抖导出)──► todo.json（
 5. 独立单测（tjs 直接跑打包后的 db.ts）：写→读回字段无损、`find` 用索引列、重开库数据在、故意写坏文件 → `openDb` 返回 `null`（触发重建）、丢掉一条后重写 → 行被删（pruning）。
 6. `npm run build` ✓ ｜ 后端 `tsc --noEmit` ✓ ｜ `oxlint` 0 error。
 
+## 验证结果（2026-12-05 真机，v0.76.1）
+
+按上表逐条跑了一遍，DB 与导出全程一致（tasks 38 / projects 11 / memos 7 / links 36 / linkCategories 8 /
+skillLinks 12 / tags 7 / agents 5 / agentModels 11 / agentProviders 5 / mcpServers 3 / runs 11 /
+areas 3），`pragma integrity_check` = ok，`journal_mode` = delete。
+
+| # | 项 | 结果 |
+|---|----|------|
+| 1 | 首次导入 | 把 `todo.db` 移走重启 → `todo: imported todo.json into todo.db`，重建后 13 张表行数与导出一致 |
+| 2 | 页面完成待办 | 未手动点（同一路径下的 MCP 写入已覆盖 `status/stage/completed_at` 落库） |
+| 3 | MCP create/delete | create 后行 + 索引列（project_id/stage/ord）与 `todo.json` 同时出现；delete 后行保留、`deleted_at` 置位且 tombstone 带 `deletedAt` 导出（跨机合并需要），live 行数 33→32 |
+| 4 | 外机改 todo.json | 手工插入 `machine=other-mac.local` 的任务 → 6 秒内出现在 `todo.db`，页面收到 `sync:remote`；Settings 显示 “3 updates merged from another device” |
+| 5 | 坏文件 | 用 4 KB 随机字节覆盖 `todo.db` 重启 → `todo: todo.db unreadable, rebuilt from the export .../todo.db.unusable-<ts>`，原文件保留、从导出重建、行数一致 |
+| 6 | `db:info` | Settings → iCloud Sync 显示 `SQLite · 160 rows · 256 KB` |
+| 7 | 构建 | `npm run build` ✓ ｜ 后端 `tsc --noEmit` ✓ ｜ `oxlint` 0 error（34 warnings，既有） |
+
+两处与文档不一致、值得记住：
+
+- **墓碑会导出**：`delete_task` 的行保留 `deleted_at`，导出的实体也带 `deletedAt`（不是被 `normalizeLibrary` 削掉）——否则别的机器无法知道“这条被删了”。所以导出里的任务数 ≥ live 任务数。
+- **真实 project key 是 `tinytodo`**，不是 `AGENTS.md` / `tiny-todo.json` 里写的 `tiny-todo`；按配置跑 `npm run todo:init` 会新建一个重复项目，而不是链到现有项目。
+
 **没做的（留给后面）**
 
 - CouchDB / Sync Gateway：接口都走 `db.ts`，将来加一个远端实现即可。
