@@ -5,6 +5,7 @@ import { createId } from '../src/shared/types'
 import { normalizeCatalog } from '../src/shared/skills'
 import type { AgentModel, AgentProvider, Library, RepoRef } from '../src/shared/types'
 import { createMcpServer, type McpServerHandle } from './mcp'
+import { openDb, type TodoDb } from './db'
 import { gitGraph } from './git'
 import { keyFor, loadEnv, providerStatuses, testModel } from './agents'
 import {
@@ -17,6 +18,8 @@ import {
 } from './dispatch'
 
 const FILE_NAME = 'todo.json'
+/** Stage 13 — the local source of truth, rebuilt from the export when unusable. */
+const DB_NAME = 'todo.db'
 const FOLDER_NAME = 'Todo'
 
 /** Default localhost port for the MCP endpoint. */
@@ -94,6 +97,9 @@ function detectNativeLang(tag?: string | null): NativeLang {
 let syncDir: string | null = null
 let syncFile: string | null = null
 let syncMode: SyncMode = 'local'
+/** the SQLite file lives beside the export, in the same synced folder */
+let dbFile: string | null = null
+let db: TodoDb | null = null
 let lastWritten = ''
 let watcher: { close: () => void } | null = null
 let remoteTimer: ReturnType<typeof setTimeout> | null = null
@@ -170,6 +176,7 @@ async function resolveStorage(app: TinyApp): Promise<void> {
   }
 
   syncFile = `${syncDir}/${FILE_NAME}`
+  dbFile = `${syncDir}/${DB_NAME}`
 }
 
 interface DiskRead {
@@ -178,7 +185,8 @@ interface DiskRead {
   corrupt: boolean
 }
 
-async function readDisk(): Promise<DiskRead> {
+/** The JSON export — the portable, per-device-mergeable copy of the library. */
+async function readExport(): Promise<DiskRead> {
   if (!syncFile || !(await exists(syncFile))) return { library: null, raw: '', corrupt: false }
   try {
     const raw = decode(await tjs.readFile(syncFile))
@@ -188,7 +196,7 @@ async function readDisk(): Promise<DiskRead> {
   }
 }
 
-async function writeDisk(library: Library): Promise<void> {
+async function writeExport(library: Library): Promise<void> {
   if (!syncFile) throw new Error('Storage is not ready yet')
   const json = JSON.stringify(library)
   const temp = `${syncFile}.tmp`
@@ -197,17 +205,71 @@ async function writeDisk(library: Library): Promise<void> {
   lastWritten = json
 }
 
-/** Freshest library: page state beats disk, but disk may hold another device's edits. */
+function hasRows(info: { rows: Record<string, number> }): boolean {
+  return Object.values(info.rows).some((count) => count > 0)
+}
+
+/**
+ * Open the database, and fall back to the export when the file is unusable.
+ *
+ * The `.db` is a cache of the JSON in exactly this sense: iCloud can hand over a
+ * truncated copy of a file another machine wrote, so a failed integrity check
+ * quarantines the file (`.unusable-<ts>`, never deleted) and the next start
+ * re-imports from `todo.json`. Nothing can be lost on the export side.
+ */
+async function openDatabase(): Promise<void> {
+  if (!dbFile) return
+  db = openDb(dbFile)
+  if (!db) {
+    const broken = `${dbFile}.unusable-${Date.now()}`
+    try {
+      await tjs.rename(dbFile, broken)
+      console.warn('todo: todo.db unreadable, rebuilt from the export', broken)
+    } catch {
+      // no file to move: openDb simply could not create one here
+    }
+    db = openDb(dbFile)
+  }
+  if (!db) {
+    console.error('todo: sqlite unavailable, falling back to the JSON export only')
+    return
+  }
+  const disk = await readExport()
+  if (disk.library && !hasRows(await db.info())) {
+    db.writeLibrary(disk.library)
+    lastKnown = disk.library
+    console.log('todo: imported todo.json into todo.db')
+  }
+}
+
+/**
+ * Freshest library: page state beats the database, but the export may hold
+ * another device's edits, so it is merged on top of every read.
+ */
 async function currentLibrary(): Promise<Library> {
-  const disk = await readDisk()
-  const base = lastKnown ?? disk.library
+  const disk = await readExport()
+  const stored = db ? db.readLibrary() : null
+  const base = lastKnown ?? stored
   if (base && disk.library) return mergeLibraries(base, disk.library)
   return base ?? disk.library ?? normalizeLibrary(null)
 }
 
+/** Persist to SQLite (one transaction) and then to the export others pull. */
+async function writeToStore(library: Library): Promise<void> {
+  db?.writeLibrary(library)
+  await writeExport(library)
+  lastKnown = library
+}
+
+/** Write, then tell the page (used when the *agent* changed something). */
+async function persist(app: TinyApp, library: Library): Promise<void> {
+  await writeToStore(library)
+  app.push('sync:remote', { library, path: syncFile, mode: syncMode, db: db?.path ?? null })
+}
+
 /**
- * Mutate the library from the MCP side: merge with disk, write, and push the
- * result to the page so the window reflects the agent's changes immediately.
+ * Mutate the library from the MCP side: merge, write database + export, and
+ * push the result to the page so the window reflects the agent's changes.
  */
 async function mutateLibrary(
   app: TinyApp,
@@ -218,11 +280,9 @@ async function mutateLibrary(
     const mutated = mutate(structuredCloneLike(before))
     const incoming = normalizeLibrary(mutated)
     incoming.updatedAt = new Date().toISOString()
-    const disk = await readDisk()
+    const disk = await readExport()
     const merged = disk.library ? mergeLibraries(disk.library, incoming) : incoming
-    await writeDisk(merged)
-    lastKnown = merged
-    app.push('sync:remote', { library: merged, path: syncFile, mode: syncMode })
+    await persist(app, merged)
     updateTray(app)
     return merged
   })
@@ -500,15 +560,16 @@ function beginWatching(app: TinyApp): void {
       if (remoteTimer) clearTimeout(remoteTimer)
       remoteTimer = setTimeout(() => {
         remoteTimer = null
-        void readDisk().then((disk) => {
+        // Another device wrote the export: merge it into the database so this
+        // machine keeps one row-level truth, then hand the page the result.
+        void readExport().then(async (disk) => {
           if (!disk.library) return
           if (disk.raw === lastWritten) return
           lastWritten = disk.raw
-          app.push('sync:remote', {
-            library: disk.library,
-            path: syncFile,
-            mode: syncMode,
-          })
+          const merged = lastKnown ? mergeLibraries(lastKnown, disk.library) : disk.library
+          db?.writeLibrary(merged)
+          lastKnown = merged
+          app.push('sync:remote', { library: merged, path: syncFile, mode: syncMode })
         })
       }, 200)
     })
@@ -685,32 +746,37 @@ async function readSkillDoc(path: string, home: string) {
 
 export const api: Record<string, TinyApiHandler> = {
   load: async () => {
-    const disk = await readDisk()
+    const disk = await readExport()
     if (disk.library && disk.raw) lastWritten = disk.raw
-    if (disk.library) lastKnown = disk.library
+    const library = await currentLibrary()
+    lastKnown = library
     return {
-      library: disk.library,
+      library,
       path: syncFile,
+      db: db?.path ?? null,
       mode: syncMode,
-      found: disk.library !== null,
+      found: Boolean(disk.library || library),
     }
   },
 
   pull: async () => {
-    const disk = await readDisk()
+    const disk = await readExport()
     if (disk.library && disk.raw) lastWritten = disk.raw
-    if (disk.library) lastKnown = disk.library
+    const library = await currentLibrary()
+    if (disk.library) db?.writeLibrary(library)
+    lastKnown = library
     return {
-      library: disk.library,
+      library,
       path: syncFile,
+      db: db?.path ?? null,
       mode: syncMode,
-      found: disk.library !== null,
+      found: Boolean(disk.library || library),
     }
   },
 
   save: async ({ library }: { library: Library }) =>
     enqueue(async () => {
-      const disk = await readDisk()
+      const disk = await readExport()
       if (disk.corrupt && syncFile) {
         try {
           await tjs.rename(syncFile, `${syncFile}.corrupt-${Date.now()}`)
@@ -720,15 +786,18 @@ export const api: Record<string, TinyApiHandler> = {
       }
       const incoming = normalizeLibrary(library)
       const merged = disk.library ? mergeLibraries(disk.library, incoming) : incoming
-      await writeDisk(merged)
-      lastKnown = merged
+      await writeToStore(merged)
       return {
         library: merged,
         path: syncFile,
+        db: db?.path ?? null,
         mode: syncMode,
         savedAt: new Date().toISOString(),
       }
     }),
+
+  /** Stage 13 — what the database holds, for the settings panel and for tests. */
+  'db:info': async () => (db ? await db.info() : null),
 
   setLocale: async ({ language }: { language: string }, app: TinyApp) => {
     const next = language === 'zh' ? 'zh' : 'en'
@@ -858,6 +927,7 @@ export async function init(app: TinyApp): Promise<void> {
   }
 
   await resolveStorage(app)
+  await openDatabase()
   await resolveSkillRoute(app)
   beginWatching(app)
 

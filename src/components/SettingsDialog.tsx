@@ -25,6 +25,15 @@ import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
 import { useT } from '@/i18n'
 
+/** Stage 13 — the payload of the backend's `db:info`. */
+interface DbInfo {
+  path: string
+  schema: number
+  rows: Record<string, number>
+  sizeBytes: number
+  journalMode: string
+}
+
 function PalettePicker({ value, onChange }: { value: PaletteId; onChange: (value: PaletteId) => void }) {
   const { t } = useT()
   return (
@@ -313,11 +322,28 @@ export function SettingsDialog() {
   const projects = useAppSelector(selectProjects)
   const tags = useAppSelector(selectTags)
   const [version, setVersion] = useState('0.1.0')
+  // Stage 13 — what SQLite actually holds; read when the panel opens.
+  const [db, setDb] = useState<DbInfo | null>(null)
 
   useEffect(() => {
     if (!isDesktop) return
     void tiny.app.info().then((info) => setVersion(info.version))
   }, [])
+
+  useEffect(() => {
+    if (!open) return
+    let live = true
+    void call<DbInfo | null>('db:info')
+      .then((info) => {
+        if (live) setDb(info ?? null)
+      })
+      .catch(() => {
+        if (live) setDb(null)
+      })
+    return () => {
+      live = false
+    }
+  }, [open])
 
   const reveal = () => {
     if (!sync.path) return
@@ -368,6 +394,14 @@ export function SettingsDialog() {
                   <div className="truncate text-[11px] text-muted" title={sync.path ?? undefined}>
                     {sync.path ?? t('settings.browserPreviewDesc')}
                   </div>
+                  {db ? (
+                    <div className="mt-0.5 truncate text-[10.5px] text-muted/80" title={db.path}>
+                      {t('settings.dbLine', {
+                        rows: Object.values(db.rows).reduce((sum, n) => sum + n, 0),
+                        kb: Math.max(1, Math.round(db.sizeBytes / 1024)),
+                      })}
+                    </div>
+                  ) : null}
                 </div>
                 {sync.mode === 'icloud' ? <Check className="size-4 text-[#30d158]" /> : null}
               </div>

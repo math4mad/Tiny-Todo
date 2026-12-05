@@ -9,6 +9,8 @@ import type { Library } from '@/shared/types'
 export interface SaveResult {
   library: Library
   path: string | null
+  /** Stage 13 — the SQLite file this went through (null when unusable). */
+  db?: string | null
   mode: 'icloud' | 'local' | 'browser'
   savedAt: string
 }
@@ -16,6 +18,8 @@ export interface SaveResult {
 export interface LoadResult {
   library: Library | null
   path: string | null
+  /** Stage 13 — the SQLite file behind this read (null in a plain browser). */
+  db?: string | null
   mode: 'icloud' | 'local' | 'browser'
   found: boolean
 }

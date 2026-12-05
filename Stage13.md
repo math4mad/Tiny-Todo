@@ -143,3 +143,39 @@ class SQLiteTaskRepository implements TaskRepository {
 **JSON 适合做配置，SQLite 才适合做状态。**
 
 立刻切换到 `tjs:sqlite`，把多 Agent 并发读写的问题交托给底层数据库引擎，你才能把精力集中在 HMDD 的并行探查、MCP 协议分发和异构图谱的构建上。这是你走向“小 OS”必须要打的底层基建。
+
+---
+
+## 实现（按讨论落地）
+
+**结论**：走 DSH 的路线，但把「Repository 模式」放在**后端边界**——页面完全不变，仍然收发一整份 `Library` JSON；变的是它落在哪里。
+
+```
+page ⇄ tiny.api ⇄ SQLite(todo.db) ──(防抖导出)──► todo.json（跨机合并用）
+```
+
+- **文件位置**（按选择）：同一个 synced 目录、并排；`todo.db` 是本地真相，`todo.json` 仍是可合并的便携副本。
+  - `~/Library/Mobile Documents/com~apple~CloudDocs/Todo/todo.db`
+  - `~/Library/Mobile Documents/com~apple~CloudDocs/Todo/todo.json`
+- **表结构**：一实体一表（tasks / projects / memos / links / agents / agent_runs …），常用筛选项单独成列并建索引（`project_id`、`stage`、`status`、`completed_at`、`when_key`、`ord`、`updated_at`、`deleted_at`），整个实体另存 `payload` JSON —— 加字段不用写迁移。
+- **新增 `backend/db.ts`**：`openDb()`（建表 + `integrity_check` + schema 版本）、`readLibrary()`（拼回 `Library` 并走 `normalizeLibrary`）、`writeLibrary()`（一个事务内 upsert；库中不再出现的 id 视为删除并删行——因为 `normalizeLibrary` 已削掉墓碑）、`readEntity()` / `find()`（按索引列取单实体/一组，给以后的局部更新用）、`info()`。
+- **写入路径**：页面 `save` → 合并磁盘导出 → 一个事务写库 → 原子写 `todo.json`（防抖、temp+rename）。
+- **远端路径**：watcher 看到别的机器改了 `todo.json` → 合并 → 写库 → `sync:remote` 推给页面。
+- **容错**：`.db` 在 iCloud 可能被截断，`PRAGMA integrity_check` 失败就把文件改名 `todo.db.unusable-<ts>`（不删），下次启动从 `todo.json` 重新导入；SQLite 完全打不开时退回只读写 JSON（老行为）。
+- **journal**：`DELETE` 而非 WAL —— iCloud 只同步 `.db` 单文件，`-wal`/`-shm` 不会被带过去。
+- **可观测**：后端 `db:info`（path / schema / 每表行数 / 大小 / journal），Settings → iCloud Sync 多一行 `SQLite · 147 rows · 240 KB`。
+
+**验证（真机）**
+
+1. 首次启动日志 `todo: imported todo.json into todo.db`；`todo.db` 里 tasks 30 / projects 10 / memos 7 / links 36 / agents 5 / runs 11，与导出一致。
+2. 页面点一个待办完成 → `todo.db` 对应行 `status=completed, stage=done, completed_at` 落库。
+3. MCP `create_task` → DB 行 + 索引列（project_id/stage）+ 导出同时出现；`delete_task` → 行保留但 `deleted_at` 置位（墓碑），live 行数减一。
+4. 模拟另一台机器直接改 `todo.json`（新增一条 `machine=other-mac.local`）→ 3 秒内该行出现在 `todo.db`，Settings 显示 "updates merged from another device"。
+5. 独立单测（tjs 直接跑打包后的 db.ts）：写→读回字段无损、`find` 用索引列、重开库数据在、故意写坏文件 → `openDb` 返回 `null`（触发重建）、丢掉一条后重写 → 行被删（pruning）。
+6. `npm run build` ✓ ｜ 后端 `tsc --noEmit` ✓ ｜ `oxlint` 0 error。
+
+**没做的（留给后面）**
+
+- CouchDB / Sync Gateway：接口都走 `db.ts`，将来加一个远端实现即可。
+- 局部更新 API：页面仍是整库保存（MCP 侧已是「读-改-写」），`readEntity`/`find` 已就位。
+- Git 作为导出载体：导出目前仍落在 iCloud（本次选择），`writeExport()` 是唯一出口，换路径只动一处。

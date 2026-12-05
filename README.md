@@ -8,8 +8,7 @@ every state change with Motion.
 ## Features
 
 - **Things-style lists** — Inbox, Today, Upcoming, Anytime, Someday, Logbook
-- **Kanban board** — Inbox / To do / Doing / Done columns, drag and drop cards,
-  per-column quick add, springs and layout animation; the list and the board are
+- **Kanban board** — Inbox / To do / Doing / Done columns, drag and drop cards,  per-column quick add, springs and layout animation; the list and the board are
   two views of the same tasks (`stage` is stored with the task and synced). Every
   project has its own board too, on the project page's **Board** tab
 - **Commit → to-do** — a to-do records the commit its work landed in (plus the
@@ -43,7 +42,11 @@ every state change with Motion.
 - **Command palette** — ⌘K to jump to any list, project, tag or to-do
 - **Menu bar + tray** — today count in the menu bar, tray menu for quick actions,
   Dock badge, native menu bar with keyboard shortcuts
-- **iCloud sync** — one JSON document in iCloud Drive, merged per item with
+- **SQLite storage (Stage 13)** — every entity lives in one `todo.db`
+  (`tjs:sqlite`, one table per entity + indexed columns + a JSON payload), so two
+  agents writing at once can't drop each other's rows; changes export to the
+  iCloud `todo.json` that other Macs merge from
+- **iCloud sync** — the JSON export in iCloud Drive, merged per item with
   last-write-wins, live file watching for changes made on other Macs
 - **Light and dark** — follows the system by default, or pin a theme
 - **English / 中文** — follows the system language by default; switch it in
@@ -222,23 +225,39 @@ tinyjs build     # dist/Todo.app (ad-hoc signed)
   the dispatch stack — that is the fastest way to find which effect is
   re-dispatching.
 
-## iCloud sync
+## iCloud sync (Stage 13: SQLite behind it)
 
-The backend writes to:
+SQLite is the app's source of truth, and the JSON export is the file that moves
+between machines:
 
 ```
-~/Library/Mobile Documents/com~apple~CloudDocs/Todo/todo.json
+~/Library/Mobile Documents/com~apple~CloudDocs/Todo/todo.db    ← reads/writes
+~/Library/Mobile Documents/com~apple~CloudDocs/Todo/todo.json  ← export + merge
 ```
+
+- **Why** — one JSON file has no transaction and no row-level write, so two
+devices (or two agents on one device) clobber each other. `tjs:sqlite` is
+  embedded: no server, no port.
+- **Schema** — one table per entity (`tasks`, `projects`, `memos`, `links`,
+  `agents`, `agentRuns`, …), with the columns the UI and MCP filter on
+  (`project_id`, `stage`, `status`, `completed_at`, `when_key`, `ord`) beside a
+  `payload` column holding the whole entity as JSON. Adding a field is a type
+  change, not a migration.
+- **Save path** — page → `save` → one transaction of upserts (+ deletes for rows
+  the normalized library no longer carries) → debounced atomic export of
+  `todo.json`, still merged with what is on disk first. Local changes win per
+  entity by `updatedAt`; deletions are tombstones kept for 60 days.
+- **Remote path** — the watcher reads another device's export, merges it into
+  SQLite, and pushes `sync:remote` to the page. Neither path ever trusts the
+  other machine's `.db`: a failed `PRAGMA integrity_check` quarantines the file
+  (`todo.db.unusable-<ts>`) and the next start re-imports from `todo.json`.
+- **Journal** — `journal_mode=DELETE`, not WAL: iCloud syncs the one `.db` file
+  and would leave `-wal`/`-shm` behind.
+- **Where to look** — Settings → iCloud Sync shows `SQLite · <rows> rows ·
+  <size>`; the backend exposes `db:info` for the same numbers.
 
 If iCloud Drive is unavailable it falls back to the app's data directory and the
-sidebar says **On this Mac**. Saves are debounced, written atomically
-(temp file + rename), and always merged with what is on disk first, so a save
-from one Mac cannot drop tasks added by another. Local changes win per entity by
-`updatedAt`; deletions are tombstones kept for 60 days.
-
-A directory watcher pushes `sync:remote` into the page whenever iCloud (or
-another device) changes the file; the page merges the incoming library and
-writes back anything newer it had locally.
+sidebar says **On this Mac**.
 
 ## Skills (Stage 5)
 
