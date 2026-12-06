@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { Columns3, GitBranch, House, List, type LucideIcon } from 'lucide-react'
+import { Columns3, GitBranch, House, Image, List, Plug, ScrollText, Sparkles, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions, type ProjectTab } from '@/store/uiSlice'
@@ -7,6 +7,12 @@ import { selectView } from '@/store/selectors'
 import { useT, type MessageKey } from '@/i18n'
 import { GitTree } from './GitTree'
 import { KanbanBoard } from './KanbanBoard'
+import {
+  ProjectMcpPanel,
+  ProjectSkillsPanel,
+  ProjectSnapshotsPanel,
+  ProjectStagesPanel,
+} from './ProjectDocPanels'
 import { ProjectOverview } from './ProjectOverview'
 import { TaskListBody } from './TaskList'
 
@@ -26,6 +32,12 @@ const TABS: { id: ProjectTab; icon: LucideIcon; label: MessageKey }[] = [
   { id: 'list', icon: List, label: 'project.tab.list' },
   { id: 'board', icon: Columns3, label: 'project.tab.board' },
   { id: 'git', icon: GitBranch, label: 'project.tab.git' },
+  // Stage 16 — the folder's story, each part a page of its own instead of an
+  // accordion at the bottom of Overview.
+  { id: 'stages', icon: ScrollText, label: 'project.tab.stages' },
+  { id: 'skills', icon: Sparkles, label: 'project.tab.skills' },
+  { id: 'mcp', icon: Plug, label: 'project.tab.mcp' },
+  { id: 'snapshots', icon: Image, label: 'project.tab.snapshots' },
 ]
 
 export function ProjectView({ projectId }: { projectId: string }) {
@@ -86,6 +98,14 @@ export function ProjectView({ projectId }: { projectId: string }) {
             <GitTree projectId={projectId} variant="page" />
           </div>
         </div>
+      ) : tab === 'stages' ? (
+        <ProjectStagesPanel projectId={projectId} />
+      ) : tab === 'skills' ? (
+        <ProjectSkillsPanel projectId={projectId} />
+      ) : tab === 'mcp' ? (
+        <ProjectMcpPanel />
+      ) : tab === 'snapshots' ? (
+        <ProjectSnapshotsPanel projectId={projectId} />
       ) : (
         <TaskListBody view={view} />
       )}

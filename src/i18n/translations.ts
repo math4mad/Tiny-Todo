@@ -418,6 +418,10 @@ const en = {
   'project.tab.list': 'List',
   'project.tab.board': 'Board',
   'project.tab.git': 'Git',
+  'project.tab.stages': 'Stages',
+  'project.tab.skills': 'Skills',
+  'project.tab.mcp': 'MCP',
+  'project.tab.snapshots': 'Snapshots',
 
   'overview.refresh': 'Re-read the folder',
   'overview.loading': 'Reading the folder…',
@@ -1002,6 +1006,10 @@ const zh: Record<MessageKey, string> = {
   'project.tab.list': '列表',
   'project.tab.board': '看板',
   'project.tab.git': 'Git',
+  'project.tab.stages': '阶段',
+  'project.tab.skills': '技能',
+  'project.tab.mcp': 'MCP',
+  'project.tab.snapshots': '截图',
 
   'overview.refresh': '重新读取目录',
   'overview.loading': '正在读取目录…',
