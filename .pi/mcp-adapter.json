@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "snippetslab": {
+      "disabled": true
+    },
+    "relay-stage2": {
+      "disabled": true
+    },
+    "icon-icons": {
+      "disabled": true
+    }
+  }
+}
