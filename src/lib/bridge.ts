@@ -27,12 +27,30 @@ export interface LoadResult {
 export const isDesktop = typeof window !== 'undefined' && Boolean(window.tiny)
 
 const BROWSER_KEY = 'todo.library.v1'
+const API_LIBRARY = '/api/library'
+
+/** 同源后端（经 Vite 代理）：返回 null 表示当前没有后端可用。 */
+async function serverLoad(): Promise<Library | null> {
+  const response = await fetch(API_LIBRARY, { cache: 'no-store' })
+  if (!response.ok) return null
+  const data = (await response.json()) as Library
+  return data && Array.isArray(data.tasks) ? data : null
+}
 
 export async function call<T>(method: string, params?: unknown): Promise<T> {
   if (isDesktop) return (await tiny.api.call(method, params)) as T
 
   switch (method) {
     case 'load': {
+      try {
+        const library = await serverLoad()
+        if (library) {
+          localStorage.setItem(BROWSER_KEY, JSON.stringify(library))
+          return { library, path: null, mode: 'browser', found: true } as T
+        }
+      } catch {
+        // 后端不可用（如静态部署）时退回浏览器存储
+      }
       const raw = localStorage.getItem(BROWSER_KEY)
       return {
         library: raw ? (JSON.parse(raw) as Library) : null,
@@ -44,6 +62,22 @@ export async function call<T>(method: string, params?: unknown): Promise<T> {
     case 'save': {
       const { library } = params as { library: Library }
       localStorage.setItem(BROWSER_KEY, JSON.stringify(library))
+      try {
+        const response = await fetch(API_LIBRARY, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ library }),
+        })
+        if (response.ok) {
+          const data = (await response.json()) as { library?: Library }
+          if (data.library) {
+            localStorage.setItem(BROWSER_KEY, JSON.stringify(data.library))
+            return { library: data.library, path: null, mode: 'browser', savedAt: new Date().toISOString() } as T
+          }
+        }
+      } catch {
+        // 离线时保留本地副本
+      }
       return { library, path: null, mode: 'browser', savedAt: new Date().toISOString() } as T
     }
     default:

@@ -200,6 +200,28 @@ export async function startSync() {
     void handleRemote(data)
   })
 
+  if (!isDesktop) {
+    // 网页端：轮询同源后端，把其它设备刚落下的改动合并进来。
+    const timer = setInterval(async () => {
+      if (saving || saveTimer) return
+      try {
+        const result = await call<LoadResult | null>('load')
+        if (!result?.library) return
+        const remote = normalizeLibrary(result.library)
+        const local = selectLibrary(store.getState())
+        const merged = mergeLibraries(local, remote)
+        if (serialize(merged) !== serialize(local)) {
+          lastSerialized = serialize(merged)
+          applyRemote(merged, 'browser', null)
+          scheduleSave()
+        }
+      } catch {
+        // 后端未启动时保持本地副本
+      }
+    }, 4000)
+    window.addEventListener('beforeunload', () => clearInterval(timer))
+  }
+
   pushSummary()
 }
 

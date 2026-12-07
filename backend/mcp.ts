@@ -2084,6 +2084,25 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       return json({ ok: true, name: 'todo', version, protocol: PROTOCOL_VERSIONS[0] })
     }
 
+    // Web 端跨设备同步：同源（经 Vite 代理）读写库，复用桌面端的合并逻辑。
+    // 只监听 127.0.0.1，外部仅能通过 tailnet 的 dev server 访问。
+    if (url.pathname === '/api/library') {
+      if (request.method === 'GET') return json(await options.store.read())
+      if (request.method === 'PUT' || request.method === 'POST') {
+        let body: unknown
+        try {
+          body = await request.json()
+        } catch {
+          return json({ error: 'Parse error' }, 400)
+        }
+        const record = body as { library?: Library }
+        const incoming = record.library ?? (body as Library)
+        const next = await options.store.write(() => incoming)
+        return json({ library: next })
+      }
+      return json({ error: 'Method not allowed' }, 405)
+    }
+
     if (!authorize(request)) {
       const hint = options.tokenHint
         ? `send 'Authorization: Bearer <token>' (or ?token=<token>). The token is in Todo → Settings → MCP`
