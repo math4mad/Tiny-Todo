@@ -379,15 +379,18 @@ export default function App() {
             ) : (
               <>
                 <TaskList />
-                {/* One detail pane at a time: a picked commit wins, because it was
-                    picked on purpose and keeps the to-do as its link target. */}
-                {selectedCommit ? <CommitDetail /> : <TaskDetail />}
+                {/* A picked commit keeps the right-hand pane; the to-do detail
+                    is now a dialog overlay (see below) so it no longer eats
+                    horizontal space on smaller MacBook screens. */}
+                {selectedCommit ? <CommitDetail /> : null}
               </>
             )}
           </div>
           <Dock />
         </main>
 
+        {/* To-do detail as a modal overlay, independent of the column layout. */}
+        <TaskDetail />
         <CommandPalette />
         <SettingsDialog />
         <LibraryItemDialog

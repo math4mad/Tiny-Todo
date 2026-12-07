@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import {
   CalendarDays,
   Check,
@@ -42,6 +42,7 @@ import { useT, type MessageKey } from '@/i18n'
 import { TodoCheckbox, PriorityFlag, TagChip } from './bits'
 import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { Dialog, DialogContent } from './ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { Textarea } from './ui/input'
 import { Input } from './ui/input'
@@ -635,17 +636,18 @@ export function TaskDetail() {
   }
 
   return (
-    <AnimatePresence initial={false}>
-      {detailOpen && task ? (
-        <motion.aside
-          key="detail"
-          initial={{ width: 0, opacity: 0 }}
-          animate={{ width: 360, opacity: 1 }}
-          exit={{ width: 0, opacity: 0 }}
-          transition={{ duration: 0.24, ease: [0.25, 0.1, 0.25, 1] }}
-          className="relative shrink-0 overflow-hidden border-l border-line bg-panel/65"
-        >
-          <div className="flex h-full w-[360px] flex-col">
+    <Dialog
+      open={detailOpen && Boolean(task)}
+      onOpenChange={(next) => {
+        if (!next) dispatch(uiActions.setDetailOpen(false))
+      }}
+    >
+      <DialogContent
+        showClose={false}
+        className="flex max-h-[86vh] w-[min(94vw,560px)] flex-col overflow-hidden p-0"
+      >
+        {task ? (
+          <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex h-[62px] shrink-0 items-center gap-2 border-b border-line px-5">
               <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">{t('detail.todo')}</span>
               <div className="ml-auto flex items-center gap-1">
@@ -778,8 +780,8 @@ export function TaskDetail() {
               </div>
             </div>
           </div>
-        </motion.aside>
-      ) : null}
-    </AnimatePresence>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -5,6 +5,7 @@ import {
   Archive,
   BookOpen,
   CalendarDays,
+  ChevronLeft,
   ChevronRight,
   Cloud,
   CloudOff,
@@ -133,6 +134,42 @@ function NavButton({
   )
 }
 
+/** 收起态侧边栏里的图标按钮：只显示图标，名称走 title。 */
+function RailButton({
+  active,
+  label,
+  icon: Icon,
+  viewKind,
+  onClick,
+}: {
+  active: boolean
+  label: string
+  icon?: typeof Inbox
+  viewKind?: ViewKind
+  onClick: () => void
+}) {
+  const tint = viewKind ? NAV_TINT[viewKind] : undefined
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={cn(
+        'flex h-8 w-full items-center justify-center rounded-md transition-colors',
+        active ? 'bg-accent-soft text-accent' : 'text-soft hover:bg-hover hover:text-fg',
+      )}
+    >
+      {Icon ? (
+        <Icon
+          className="size-[17px]"
+          style={tint && !active ? { color: tint, fill: viewKind === 'today' ? tint : 'none' } : undefined}
+        />
+      ) : null}
+    </button>
+  )
+}
+
 function SectionHeader({ title, addLabel, onAdd }: { title: string; addLabel?: string; onAdd?: () => void }) {
   return (
     <div className="mb-1 flex h-6 items-center justify-between px-2.5">
@@ -206,60 +243,136 @@ export function Sidebar() {
   const projects = useAppSelector(selectProjects)
   const tags = useAppSelector(selectTags)
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  const [rail, setRail] = useState(false)
   const [dialog, setDialog] = useState<{ kind: LibraryItemKind; editingId: string | null } | null>(null)
 
   const active = (kind: ViewKind, id?: string) => view.kind === kind && view.id === id
 
   return (
-    <aside className="flex w-[248px] shrink-0 flex-col border-r border-line bg-sidebar">
+    <aside
+      className={cn(
+        'flex shrink-0 flex-col border-r border-line bg-sidebar transition-[width] duration-200',
+        rail ? 'w-[64px]' : 'w-[248px]',
+      )}
+    >
       <div data-tiny-drag className="h-[42px] shrink-0" />
 
-      <div data-tiny-drag className="flex items-center gap-2.5 px-3.5 pb-3.5 pt-0.5">
+      <div
+        data-tiny-drag
+        className={cn('flex pt-0.5', rail ? 'flex-col items-center gap-2 px-2 pb-2' : 'items-center gap-2.5 px-3.5 pb-3.5')}
+      >
         <div className="flex size-[28px] items-center justify-center rounded-sm bg-gradient-to-b from-[#55a0ff] to-[#2878e8] text-white shadow-[0_2px_6px_rgba(42,120,232,0.28),inset_0_1px_0_rgba(255,255,255,0.28)] ring-1 ring-black/[0.06]">
           <svg viewBox="0 0 20 20" className="size-[16px]" fill="none">
             <path d="M4.5 10.4 8 13.9 15.6 6.3" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>
-        <span className="text-[15px] font-semibold tracking-[-0.025em]">Todo</span>
-        <button
-          type="button"
-          onClick={() => dispatch(uiActions.setPaletteOpen(true))}
-          className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-1 text-muted transition-colors hover:bg-hover hover:text-fg"
-          title={t('sidebar.commandPalette')}
-        >
-          <Kbd>⌘K</Kbd>
-        </button>
+        {rail ? (
+          <button
+            type="button"
+            onClick={() => setRail(false)}
+            className="flex size-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-fg"
+            title={t('sidebar.expandSidebar')}
+            aria-label={t('sidebar.expandSidebar')}
+          >
+            <ChevronRight className="size-4" />
+          </button>
+        ) : (
+          <>
+            <span className="text-[15px] font-semibold tracking-[-0.025em]">Todo</span>
+            <button
+              type="button"
+              onClick={() => dispatch(uiActions.setPaletteOpen(true))}
+              className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-1 text-muted transition-colors hover:bg-hover hover:text-fg"
+              title={t('sidebar.commandPalette')}
+            >
+              <Kbd>⌘K</Kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRail(true)}
+              className="flex items-center justify-center rounded-md p-1 text-muted transition-colors hover:bg-hover hover:text-fg"
+              title={t('sidebar.collapseSidebar')}
+              aria-label={t('sidebar.collapseSidebar')}
+            >
+              <ChevronLeft className="size-4" />
+            </button>
+          </>
+        )}
       </div>
 
-      <nav className="space-y-px px-2.5">
-        {PRIMARY.map((item) => (
-          <NavButton
-            key={item.kind}
-            viewKind={item.kind}
-            active={active(item.kind)}
-            label={t(`view.${item.kind}`)}
-            icon={item.icon}
-            danger={item.kind === 'today' && counts.overdue > 0}
-            count={
-              item.kind === 'inbox'
-                ? counts.inbox
-                : item.kind === 'today'
-                  ? counts.today
-                  : item.kind === 'upcoming'
-                    ? counts.upcoming
-                    : item.kind === 'anytime'
-                      ? counts.anytime
-                      : item.kind === 'someday'
-                        ? counts.someday
-                        : item.kind === 'kanban'
-                          ? counts.open
-                          : undefined
-            }
-            onClick={() => dispatch(uiActions.setView({ kind: item.kind }))}
-          />
-        ))}
+      <nav className={cn(rail ? 'space-y-1 px-2' : 'space-y-px px-2.5')}>
+        {PRIMARY.map((item) =>
+          rail ? (
+            <RailButton
+              key={item.kind}
+              viewKind={item.kind}
+              active={active(item.kind)}
+              label={t(`view.${item.kind}`)}
+              icon={item.icon}
+              onClick={() => dispatch(uiActions.setView({ kind: item.kind }))}
+            />
+          ) : (
+            <NavButton
+              key={item.kind}
+              viewKind={item.kind}
+              active={active(item.kind)}
+              label={t(`view.${item.kind}`)}
+              icon={item.icon}
+              danger={item.kind === 'today' && counts.overdue > 0}
+              count={
+                item.kind === 'inbox'
+                  ? counts.inbox
+                  : item.kind === 'today'
+                    ? counts.today
+                    : item.kind === 'upcoming'
+                      ? counts.upcoming
+                      : item.kind === 'anytime'
+                        ? counts.anytime
+                        : item.kind === 'someday'
+                          ? counts.someday
+                          : item.kind === 'kanban'
+                            ? counts.open
+                            : undefined
+              }
+              onClick={() => dispatch(uiActions.setView({ kind: item.kind }))}
+            />
+          ),
+        )}
       </nav>
 
+      {rail ? (
+        <div className="mt-auto flex flex-col items-center gap-1 px-2 pb-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className="text-muted" title={t('sidebar.new')}>
+                <Plus className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" side="top">
+              <DropdownMenuItem onSelect={() => setDialog({ kind: 'project', editingId: null })}>
+                {t('sidebar.newProject')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setDialog({ kind: 'area', editingId: null })}>
+                {t('sidebar.newArea')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setDialog({ kind: 'tag', editingId: null })}>
+                {t('sidebar.newTag')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted"
+            onClick={() => dispatch(uiActions.setSettingsOpen(true))}
+            title={t('sidebar.settings')}
+          >
+            <Settings2 className="size-4" />
+          </Button>
+        </div>
+      ) : (
+        <>
       <div className="mx-5 my-2.5 h-px bg-line" />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -528,6 +641,8 @@ export function Sidebar() {
         </div>
         <SyncFooter />
       </div>
+        </>
+      )}
 
       <LibraryItemDialog
         open={dialog !== null}

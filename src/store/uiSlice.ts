@@ -151,6 +151,9 @@ const uiSlice = createSlice({
       state.selectedSkillId = null
       state.selectedCommit = null
       state.memoId = null
+      // Leaving the page must also dismiss the to-do detail: it used to stay
+      // open (detailOpen) after switching sidebar sections.
+      state.detailOpen = false
       // A scoped view is its own filter.
       if (!viewIsFilterable(action.payload.kind)) state.filter = ALL_TASKS
     },
