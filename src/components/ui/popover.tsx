@@ -1,6 +1,7 @@
 import * as React from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import { cn } from '@/lib/utils'
+import { MENU_SURFACE } from '@/lib/styles'
 
 export const Popover = PopoverPrimitive.Root
 export const PopoverTrigger = PopoverPrimitive.Trigger
@@ -18,7 +19,8 @@ export function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          'z-50 w-72 rounded-xl border border-line bg-panel/95 p-3 text-fg shadow-xl backdrop-blur-xl outline-none data-[state=open]:animate-[pop-in_150ms_cubic-bezier(0.2,0.9,0.3,1.1)]',
+          MENU_SURFACE,
+          'w-72 p-3 outline-none',
           className,
         )}
         {...props}

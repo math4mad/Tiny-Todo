@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MotionConfig } from 'motion/react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
 import { Sidebar } from '@/components/Sidebar'
@@ -361,40 +362,42 @@ export default function App() {
   }, [dispatch, selectedId, detailOpen, memoId, viewKind, selectedSkillId])
 
   return (
-    <div className="relative flex h-full w-full overflow-hidden bg-bg text-fg">
-      <Sidebar />
-      <main className="relative flex min-w-0 flex-1 flex-col bg-bg">
-        <Header />
-        <div className="flex min-h-0 flex-1">
-          {memoId ? (
-            <MemoEditor />
-          ) : viewKind === 'skills' ? (
-            <SkillBrowser />
-          ) : viewKind === 'links' ? (
-            <LinkBoard />
-          ) : viewKind === 'agents' ? (
-            <AgentAcademy />
-          ) : (
-            <>
-              <TaskList />
-              {/* One detail pane at a time: a picked commit wins, because it was
-                  picked on purpose and keeps the to-do as its link target. */}
-              {selectedCommit ? <CommitDetail /> : <TaskDetail />}
-            </>
-          )}
-        </div>
-        <Dock />
-      </main>
+    <MotionConfig reducedMotion="user">
+      <div className="relative flex h-full w-full overflow-hidden bg-bg text-fg">
+        <Sidebar />
+        <main className="relative flex min-w-0 flex-1 flex-col bg-bg">
+          <Header />
+          <div className="flex min-h-0 flex-1">
+            {memoId ? (
+              <MemoEditor />
+            ) : viewKind === 'skills' ? (
+              <SkillBrowser />
+            ) : viewKind === 'links' ? (
+              <LinkBoard />
+            ) : viewKind === 'agents' ? (
+              <AgentAcademy />
+            ) : (
+              <>
+                <TaskList />
+                {/* One detail pane at a time: a picked commit wins, because it was
+                    picked on purpose and keeps the to-do as its link target. */}
+                {selectedCommit ? <CommitDetail /> : <TaskDetail />}
+              </>
+            )}
+          </div>
+          <Dock />
+        </main>
 
-      <CommandPalette />
-      <SettingsDialog />
-      <LibraryItemDialog
-        open={newProjectOpen}
-        onOpenChange={setNewProjectOpen}
-        kind="project"
-        editingId={null}
-      />
-      <Toast />
-    </div>
+        <CommandPalette />
+        <SettingsDialog />
+        <LibraryItemDialog
+          open={newProjectOpen}
+          onOpenChange={setNewProjectOpen}
+          kind="project"
+          editingId={null}
+        />
+        <Toast />
+      </div>
+    </MotionConfig>
   )
 }

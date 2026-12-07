@@ -30,7 +30,7 @@ export function TodoCheckbox({
       }}
       style={ringColor ? { borderColor: ringColor } : undefined}
       className={cn(
-        'relative mt-[1px] flex size-[20px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-all duration-200 active:scale-90',
+        'relative mt-[1px] flex size-[20px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-[border-color,background-color,transform,box-shadow] duration-200 active:scale-90',
         checked
           ? 'border-accent bg-accent shadow-[0_1px_3px_color-mix(in_oklab,var(--accent)_35%,transparent)]'
           : 'border-[color-mix(in_oklab,var(--fg)_22%,transparent)] bg-transparent hover:border-accent hover:bg-accent-soft',

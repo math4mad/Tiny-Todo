@@ -2,6 +2,7 @@ import { memo } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { AlignLeft, CalendarDays, Link2, MoreHorizontal, Repeat2, Trash2, CheckCircle2, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { ICON_BTN, MENU_ITEM, MENU_ITEM_DANGER, MENU_SURFACE } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
@@ -21,7 +22,7 @@ import {
 
 function DeadlineChip({ date, lang }: { date: string; lang: 'en' | 'zh' }) {
   const delta = daysFromToday(date)
-  const tone = delta < 0 ? 'text-danger bg-danger/[0.09]' : delta === 0 ? 'text-[#c77700] dark:text-[#ffb340] bg-[#ff9f0a]/10' : 'text-muted'
+  const tone = delta < 0 ? 'text-danger bg-danger/[0.09]' : delta === 0 ? 'text-warning bg-warning/10' : 'text-muted'
   return (
     <span className={cn('inline-flex h-[20px] items-center gap-1 rounded-md px-1.5 text-[11px] font-medium', tone)}>
       <CalendarDays className="size-3" />
@@ -85,7 +86,7 @@ export const TaskRow = memo(function TaskRow({
   const menuItems = (
     <>
       <ContextMenu.Item
-        className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+        className={MENU_ITEM}
         onSelect={() => dispatch(entitiesActions.taskCompletionToggled(task.id))}
       >
         {done ? <Circle className="size-3.5 text-muted" /> : <CheckCircle2 className="size-3.5 text-muted" />}
@@ -93,32 +94,32 @@ export const TaskRow = memo(function TaskRow({
       </ContextMenu.Item>
       <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
       <ContextMenu.Item
-        className="flex cursor-default items-center rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+        className={MENU_ITEM}
         onSelect={() => schedule(dayKey())}
       >
         {t('task.scheduleToday')}
       </ContextMenu.Item>
       <ContextMenu.Item
-        className="flex cursor-default items-center rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+        className={MENU_ITEM}
         onSelect={() => schedule(dayKey(new Date(Date.now() + 86_400_000)))}
       >
         {t('task.scheduleTomorrow')}
       </ContextMenu.Item>
       <ContextMenu.Item
-        className="flex cursor-default items-center rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+        className={MENU_ITEM}
         onSelect={() => schedule('someday')}
       >
         {t('task.moveSomeday')}
       </ContextMenu.Item>
       <ContextMenu.Item
-        className="flex cursor-default items-center rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+        className={MENU_ITEM}
         onSelect={() => schedule(null)}
       >
         {t('task.clearSchedule')}
       </ContextMenu.Item>
       <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
       <ContextMenu.Item
-        className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+        className={MENU_ITEM}
         onSelect={() => {
           void navigator.clipboard.writeText(taskUri(project, task.id))
           dispatch(uiActions.showToast({ message: t('task.linkCopied') }))
@@ -128,7 +129,7 @@ export const TaskRow = memo(function TaskRow({
       </ContextMenu.Item>
       <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
       <ContextMenu.Item
-        className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
+        className={MENU_ITEM_DANGER}
         onSelect={remove}
       >
         <Trash2 className="size-3.5" /> {t('task.delete')}
@@ -142,7 +143,7 @@ export const TaskRow = memo(function TaskRow({
         <div
           onClick={select}
           className={cn(
-            'group relative flex cursor-default items-start gap-3 rounded-[10px] px-3 py-[8px] text-left outline-none transition-[background-color,box-shadow,opacity] duration-150',
+            'group relative flex cursor-default items-start gap-3 rounded-md px-3 py-[8px] text-left outline-none transition-[background-color,box-shadow,opacity] duration-150',
             selected
               ? 'bg-accent-soft/80 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--accent)_12%,transparent)]'
               : 'hover:bg-hover/65',
@@ -209,7 +210,7 @@ export const TaskRow = memo(function TaskRow({
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="rounded-md p-1 text-muted transition-colors hover:bg-active hover:text-fg"
+                    className={cn(ICON_BTN, 'hover:bg-active')}
                     aria-label={t('task.actions')}
                     onClick={(event) => event.stopPropagation()}
                   >
@@ -238,7 +239,7 @@ export const TaskRow = memo(function TaskRow({
         </div>
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content className="z-50 min-w-[190px] rounded-xl border border-line bg-panel/95 p-1 text-fg shadow-xl backdrop-blur-xl data-[state=open]:animate-[pop-in_140ms_cubic-bezier(0.2,0.9,0.3,1.1)]">
+        <ContextMenu.Content className={cn(MENU_SURFACE, 'min-w-[190px]')}>
           {menuItems}
         </ContextMenu.Content>
       </ContextMenu.Portal>

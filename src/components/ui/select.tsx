@@ -2,6 +2,7 @@ import * as React from 'react'
 import * as SelectPrimitive from '@radix-ui/react-select'
 import { Check, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { MENU_SURFACE } from '@/lib/styles'
 
 export const Select = SelectPrimitive.Root
 export const SelectValue = SelectPrimitive.Value
@@ -39,7 +40,8 @@ export function SelectContent({
       <SelectPrimitive.Content
         position={position}
         className={cn(
-          'z-[60] max-h-72 min-w-[160px] overflow-hidden rounded-xl border border-line bg-panel/95 p-1 text-fg shadow-xl backdrop-blur-xl data-[state=open]:animate-[pop-in_150ms_cubic-bezier(0.2,0.9,0.3,1.1)]',
+          MENU_SURFACE,
+          'z-[60] max-h-72 min-w-[160px] overflow-hidden',
           position === 'popper' && 'w-[var(--radix-select-trigger-width)]',
           className,
         )}

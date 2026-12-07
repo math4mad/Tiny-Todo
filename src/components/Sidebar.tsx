@@ -22,6 +22,7 @@ import {
   Pencil,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { MENU_ITEM, MENU_ITEM_DANGER, MENU_SURFACE, SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions, type ViewKind } from '@/store/uiSlice'
@@ -51,13 +52,13 @@ const PRIMARY: { kind: ViewKind; icon: typeof Inbox; key: string }[] = [
 ]
 
 const NAV_TINT: Partial<Record<ViewKind, string>> = {
-  inbox: '#64748b',
-  today: '#f5a623',
-  upcoming: '#4a90e2',
-  anytime: '#6386c9',
-  someday: '#8a8f98',
-  logbook: '#9a8468',
-  kanban: '#557fdc',
+  inbox: 'var(--muted)',
+  today: 'var(--warning)',
+  upcoming: 'var(--info)',
+  anytime: 'var(--accent)',
+  someday: 'var(--muted)',
+  logbook: 'var(--muted)',
+  kanban: 'var(--accent)',
 }
 
 function NavButton({
@@ -89,7 +90,7 @@ function NavButton({
       type="button"
       onClick={onClick}
       className={cn(
-        'group relative flex h-[31px] w-full items-center gap-2.5 rounded-[8px] px-2.5 text-left text-[13px] transition-colors duration-150',
+        'group relative flex h-[31px] w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-[13px] transition-colors duration-150',
         active ? 'font-medium text-fg' : 'text-soft hover:bg-hover hover:text-fg',
         indent && 'pl-[29px]',
       )}
@@ -97,7 +98,7 @@ function NavButton({
       {active ? (
         <motion.span
           layoutId="sidebar-active"
-          className="absolute inset-0 rounded-[8px] bg-accent-soft ring-1 ring-inset ring-accent/[0.07]"
+          className="absolute inset-0 rounded-sm bg-accent-soft ring-1 ring-inset ring-accent/[0.07]"
           transition={{ type: 'spring', stiffness: 520, damping: 38 }}
         />
       ) : null}
@@ -135,12 +136,12 @@ function NavButton({
 function SectionHeader({ title, addLabel, onAdd }: { title: string; addLabel?: string; onAdd?: () => void }) {
   return (
     <div className="mb-1 flex h-6 items-center justify-between px-2.5">
-      <span className="text-[10.5px] font-semibold uppercase tracking-[0.075em] text-muted/75">{title}</span>
+      <span className={cn(SECTION_LABEL, 'text-muted/75')}>{title}</span>
       {onAdd ? (
         <button
           type="button"
           onClick={onAdd}
-          className="rounded p-0.5 text-muted opacity-0 transition-all hover:bg-hover hover:text-fg group-hover/section:opacity-100"
+          className="rounded p-0.5 text-muted opacity-0 transition-[color,background-color,opacity] hover:bg-hover hover:text-fg group-hover/section:opacity-100"
           aria-label={addLabel ?? title}
         >
           <Plus className="size-3.5" />
@@ -179,7 +180,7 @@ function SyncFooter() {
                 <span
                   className={cn(
                     'ml-auto size-1.5 shrink-0 rounded-full',
-                    sync.status === 'error' ? 'bg-danger' : sync.status === 'saving' ? 'bg-[#ff9f0a]' : 'bg-[#30d158]',
+                    sync.status === 'error' ? 'bg-danger' : sync.status === 'saving' ? 'bg-warning' : 'bg-success',
                   )}
                 />
       </button>
@@ -210,11 +211,11 @@ export function Sidebar() {
   const active = (kind: ViewKind, id?: string) => view.kind === kind && view.id === id
 
   return (
-    <aside className="flex w-[248px] shrink-0 flex-col border-r border-line/70 bg-sidebar">
+    <aside className="flex w-[248px] shrink-0 flex-col border-r border-line bg-sidebar">
       <div data-tiny-drag className="h-[42px] shrink-0" />
 
       <div data-tiny-drag className="flex items-center gap-2.5 px-3.5 pb-3.5 pt-0.5">
-        <div className="flex size-[28px] items-center justify-center rounded-[8px] bg-gradient-to-b from-[#55a0ff] to-[#2878e8] text-white shadow-[0_2px_6px_rgba(42,120,232,0.28),inset_0_1px_0_rgba(255,255,255,0.28)] ring-1 ring-black/[0.06]">
+        <div className="flex size-[28px] items-center justify-center rounded-sm bg-gradient-to-b from-[#55a0ff] to-[#2878e8] text-white shadow-[0_2px_6px_rgba(42,120,232,0.28),inset_0_1px_0_rgba(255,255,255,0.28)] ring-1 ring-black/[0.06]">
           <svg viewBox="0 0 20 20" className="size-[16px]" fill="none">
             <path d="M4.5 10.4 8 13.9 15.6 6.3" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -259,7 +260,7 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="mx-5 my-2.5 h-px bg-line/80" />
+      <div className="mx-5 my-2.5 h-px bg-line" />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="group/section">
@@ -296,15 +297,15 @@ export function Sidebar() {
                       </div>
                     </ContextMenu.Trigger>
                     <ContextMenu.Portal>
-                      <ContextMenu.Content className="z-50 min-w-[180px] rounded-xl border border-line bg-panel/95 p-1 text-fg shadow-xl backdrop-blur-xl">
+                      <ContextMenu.Content className={cn(MENU_SURFACE, 'min-w-[180px]')}>
                         <ContextMenu.Item
-                          className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+                          className={MENU_ITEM}
                           onSelect={() => setDialog({ kind: 'area', editingId: area.id })}
                         >
                           <Pencil className="size-3.5 text-muted" /> {t('sidebar.editArea')}
                         </ContextMenu.Item>
                         <ContextMenu.Item
-                          className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
+                          className={MENU_ITEM_DANGER}
                           onSelect={() => dispatch(entitiesActions.areaDeleted(area.id))}
                         >
                           <Trash2 className="size-3.5" /> {t('sidebar.deleteArea')}
@@ -336,9 +337,9 @@ export function Sidebar() {
                               </div>
                             </ContextMenu.Trigger>
                             <ContextMenu.Portal>
-                              <ContextMenu.Content className="z-50 min-w-[180px] rounded-xl border border-line bg-panel/95 p-1 text-fg shadow-xl backdrop-blur-xl">
+                              <ContextMenu.Content className={cn(MENU_SURFACE, 'min-w-[180px]')}>
                                 <ContextMenu.Item
-                                  className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+                                  className={MENU_ITEM}
                                   onSelect={() => {
                                     void navigator.clipboard.writeText(projectUri(project))
                                     dispatch(
@@ -351,13 +352,13 @@ export function Sidebar() {
                                   <Link2 className="size-3.5 text-muted" /> {t('project.copyLink')}
                                 </ContextMenu.Item>
                                 <ContextMenu.Item
-                                  className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+                                  className={MENU_ITEM}
                                   onSelect={() => setDialog({ kind: 'project', editingId: project.id })}
                                 >
                                   <Pencil className="size-3.5 text-muted" /> {t('sidebar.editProject')}
                                 </ContextMenu.Item>
                                 <ContextMenu.Item
-                                  className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
+                                  className={MENU_ITEM_DANGER}
                                   onSelect={() => dispatch(entitiesActions.projectDeleted(project.id))}
                                 >
                                   <Trash2 className="size-3.5" /> {t('sidebar.deleteProject')}
@@ -403,9 +404,9 @@ export function Sidebar() {
                     </div>
                   </ContextMenu.Trigger>
                   <ContextMenu.Portal>
-                    <ContextMenu.Content className="z-50 min-w-[180px] rounded-xl border border-line bg-panel/95 p-1 text-fg shadow-xl backdrop-blur-xl">
+                    <ContextMenu.Content className={cn(MENU_SURFACE, 'min-w-[180px]')}>
                       <ContextMenu.Item
-                        className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+                        className={MENU_ITEM}
                         onSelect={() => {
                           void navigator.clipboard.writeText(projectUri(project))
                           dispatch(
@@ -418,13 +419,13 @@ export function Sidebar() {
                         <Link2 className="size-3.5 text-muted" /> {t('project.copyLink')}
                       </ContextMenu.Item>
                       <ContextMenu.Item
-                        className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+                        className={MENU_ITEM}
                         onSelect={() => setDialog({ kind: 'project', editingId: project.id })}
                       >
                         <Pencil className="size-3.5 text-muted" /> {t('sidebar.editProject')}
                       </ContextMenu.Item>
                       <ContextMenu.Item
-                        className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
+                        className={MENU_ITEM_DANGER}
                         onSelect={() => dispatch(entitiesActions.projectDeleted(project.id))}
                       >
                         <Trash2 className="size-3.5" /> {t('sidebar.deleteProject')}
@@ -463,15 +464,15 @@ export function Sidebar() {
                   </div>
                 </ContextMenu.Trigger>
                 <ContextMenu.Portal>
-                  <ContextMenu.Content className="z-50 min-w-[180px] rounded-xl border border-line bg-panel/95 p-1 text-fg shadow-xl backdrop-blur-xl">
+                  <ContextMenu.Content className={cn(MENU_SURFACE, 'min-w-[180px]')}>
                     <ContextMenu.Item
-                      className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] outline-none data-[highlighted]:bg-hover"
+                      className={MENU_ITEM}
                       onSelect={() => setDialog({ kind: 'tag', editingId: tag.id })}
                     >
                       <Pencil className="size-3.5 text-muted" /> {t('sidebar.editTag')}
                     </ContextMenu.Item>
                     <ContextMenu.Item
-                      className="flex cursor-default items-center gap-2 rounded-md px-2 py-[6px] text-[13px] text-danger outline-none data-[highlighted]:bg-danger/10"
+                      className={MENU_ITEM_DANGER}
                       onSelect={() => dispatch(entitiesActions.tagDeleted(tag.id))}
                     >
                       <Trash2 className="size-3.5" /> {t('sidebar.deleteTag')}
@@ -493,7 +494,7 @@ export function Sidebar() {
         </div>
       </div>
 
-      <div className="border-t border-line/80 bg-sidebar/80 pt-1.5 backdrop-blur-xl">
+      <div className="border-t border-line bg-sidebar/80 pt-1.5 backdrop-blur-xl">
         <div className="flex items-center gap-1 px-2.5 pb-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

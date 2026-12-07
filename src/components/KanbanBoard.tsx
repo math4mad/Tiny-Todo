@@ -20,10 +20,10 @@ const STAGE_LABEL: Record<KanbanStage, MessageKey> = {
 }
 
 const STAGE_DOT: Record<KanbanStage, string> = {
-  inbox: '#8e8e93',
-  todo: '#0a84ff',
-  doing: '#ff9f0a',
-  done: '#30d158',
+  inbox: 'var(--muted)',
+  todo: 'var(--info)',
+  doing: 'var(--warning)',
+  done: 'var(--success)',
 }
 
 /** Stable identity for the project-scoped selector while no project is passed. */
@@ -79,7 +79,7 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
               }}
               onDrop={(event) => drop(column.stage, event)}
               className={cn(
-                'group flex h-full w-[268px] shrink-0 flex-col rounded-[14px] border border-line/60 bg-sidebar/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-colors duration-150',
+                'group flex h-full w-[268px] shrink-0 flex-col rounded-lg border border-line/60 bg-sidebar/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-colors duration-150',
                 active && 'border-accent/40 bg-accent-soft/60',
               )}
             >
@@ -174,7 +174,7 @@ function KanbanCard({
           delay: Math.min(index * 0.012, 0.12),
           layout: { type: 'spring', stiffness: 500, damping: 40 },
         }}
-        className="rounded-[11px] border border-line/70 bg-panel shadow-[0_1px_2px_hsl(var(--shadow-color)/0.05),0_3px_10px_hsl(var(--shadow-color)/0.035)] transition-shadow duration-150 hover:shadow-[0_2px_5px_hsl(var(--shadow-color)/0.07),0_6px_16px_hsl(var(--shadow-color)/0.05)]"
+        className="rounded-lg border border-line/70 bg-panel shadow-[0_1px_2px_hsl(var(--shadow-color)/0.05),0_3px_10px_hsl(var(--shadow-color)/0.035)] transition-shadow duration-150 hover:shadow-[0_2px_5px_hsl(var(--shadow-color)/0.07),0_6px_16px_hsl(var(--shadow-color)/0.05)]"
       >
         <TaskRow
           task={task}

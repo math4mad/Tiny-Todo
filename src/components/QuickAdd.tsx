@@ -50,7 +50,7 @@ export function QuickAdd() {
   return (
     <div
       className={cn(
-        'mb-1 mt-1 flex h-10 items-center gap-2.5 rounded-[10px] px-2.5 transition-all duration-200',
+        'mb-1 mt-1 flex h-10 items-center gap-2.5 rounded-md px-2.5 transition-[background-color,box-shadow] duration-200',
         focused
           ? 'bg-panel shadow-[0_0_0_1px_color-mix(in_oklab,var(--accent)_30%,transparent),0_2px_10px_hsl(var(--shadow-color)/0.07)]'
           : 'hover:bg-hover/55',

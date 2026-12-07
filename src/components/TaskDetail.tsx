@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { POPOVER_ITEM, SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
@@ -56,7 +57,7 @@ const Pill = forwardRef<
       ref={ref}
       type="button"
       className={cn(
-        'inline-flex h-[27px] items-center gap-1.5 rounded-[8px] border px-2.5 text-[11.5px] font-medium transition-all duration-150 active:scale-[0.98]',
+        'inline-flex h-[27px] items-center gap-1.5 rounded-sm border px-2.5 text-[11.5px] font-medium transition-all duration-150 active:scale-[0.98]',
         active
           ? 'border-accent/20 bg-accent-soft text-accent'
           : 'border-line bg-panel/80 text-soft shadow-[0_1px_1px_hsl(var(--shadow-color)/0.03)] hover:border-line-strong hover:bg-hover',
@@ -111,7 +112,7 @@ function DatePicker({
             key={option.label}
             type="button"
             onClick={() => choose(option.value)}
-            className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-hover"
+            className={cn(POPOVER_ITEM, 'justify-between')}
           >
             {option.label}
             <span className="text-[11px] text-muted">{formatDay(option.value, lang)}</span>
@@ -121,7 +122,7 @@ function DatePicker({
           <button
             type="button"
             onClick={() => choose('someday')}
-            className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-hover"
+            className={cn(POPOVER_ITEM, 'justify-between')}
           >
             {t('date.someday')}
           </button>
@@ -142,7 +143,7 @@ function DatePicker({
             <button
               type="button"
               onClick={() => choose(null)}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] text-danger transition-colors hover:bg-danger/10"
+              className={cn(POPOVER_ITEM, 'text-danger hover:bg-danger/10')}
             >
               <X className="size-3.5" /> {t('common.clear')}
             </button>
@@ -180,7 +181,7 @@ function PriorityPicker({ value, onChange }: { value: Priority; onChange: (value
               onChange(option.value)
               setOpen(false)
             }}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-hover"
+            className={POPOVER_ITEM}
           >
             <Flag
               className="size-3.5"
@@ -242,7 +243,7 @@ function RepeatPicker({ task }: { task: Task }) {
               )
               setOpen(false)
             }}
-            className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-hover"
+            className={cn(POPOVER_ITEM, 'justify-between')}
           >
             {t(option.labelKey)}
             {current === option.value ? <Check className="size-3.5 text-accent" /> : null}
@@ -292,7 +293,7 @@ function TagPicker({ task }: { task: Task }) {
               key={tag.id}
               type="button"
               onClick={() => toggle(tag.id)}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-hover"
+              className={POPOVER_ITEM}
             >
               <span className="size-2 rounded-full" style={{ backgroundColor: tag.color }} />
               {tag.title}
@@ -337,7 +338,7 @@ function Checklist({ task }: { task: Task }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.075em] text-muted/85">
+        <div className={cn('flex items-center gap-2', SECTION_LABEL)}>
           {t('detail.checklist')}
           {task.checklist.length > 0 ? (
             <span className="text-[10.5px] font-medium normal-case tracking-normal text-muted/80">
@@ -436,7 +437,7 @@ function WorkSection({ task, patch }: { task: Task; patch: (changes: Partial<Tas
 
   return (
     <div className="mt-5 border-t border-line pt-4">
-      <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.075em] text-muted/85">
+      <div className={cn('mb-1.5', SECTION_LABEL)}>
         {t('detail.work')}
       </div>
       <div className="space-y-1">
@@ -516,7 +517,7 @@ function MemoSection({ task }: { task: Task }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.075em] text-muted/85">
+        <div className={cn('flex items-center gap-2', SECTION_LABEL)}>
           {t('memo.memos')}
           {memos.length > 0 ? (
             <span className="text-[10.5px] font-medium normal-case tracking-normal text-muted/80">
@@ -642,10 +643,10 @@ export function TaskDetail() {
           animate={{ width: 360, opacity: 1 }}
           exit={{ width: 0, opacity: 0 }}
           transition={{ duration: 0.24, ease: [0.25, 0.1, 0.25, 1] }}
-          className="relative shrink-0 overflow-hidden border-l border-line/80 bg-panel/65"
+          className="relative shrink-0 overflow-hidden border-l border-line bg-panel/65"
         >
           <div className="flex h-full w-[360px] flex-col">
-            <div className="flex h-[62px] shrink-0 items-center gap-2 border-b border-line/80 px-5">
+            <div className="flex h-[62px] shrink-0 items-center gap-2 border-b border-line px-5">
               <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">{t('detail.todo')}</span>
               <div className="ml-auto flex items-center gap-1">
                 <Button variant="ghost" size="icon-sm" className="text-muted" onClick={duplicate} title={t('detail.duplicate')}>
@@ -711,12 +712,12 @@ export function TaskDetail() {
               </div>
 
               <div className="mt-4 space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.075em] text-muted/85">{t('detail.project')}</div>
+                <div className={SECTION_LABEL}>{t('detail.project')}</div>
                 <Select
                   value={task.projectId ?? 'none'}
                   onValueChange={(value) => patch({ projectId: value === 'none' ? null : value })}
                 >
-                  <SelectTrigger className="h-9 rounded-[9px] bg-panel/80 shadow-[0_1px_2px_hsl(var(--shadow-color)/0.04)]">
+                  <SelectTrigger className="h-9 rounded-md bg-panel/80 shadow-[0_1px_2px_hsl(var(--shadow-color)/0.04)]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -750,13 +751,13 @@ export function TaskDetail() {
               ) : null}
 
               <div className="mt-4">
-                <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.075em] text-muted/85">{t('detail.notes')}</div>
+                <div className={cn('mb-1.5', SECTION_LABEL)}>{t('detail.notes')}</div>
                 <Textarea
                   value={task.notes}
                   onChange={(event) => patch({ notes: event.target.value })}
                   placeholder={t('detail.notesPlaceholder')}
                   rows={4}
-                  className="rounded-[10px] border-transparent bg-hover/45 px-3 py-2.5 text-[13px] leading-[1.65] shadow-none focus:border-accent/25 focus:bg-panel focus:ring-[3px] focus:ring-accent/[0.08]"
+                  className="rounded-md border-transparent bg-hover/45 px-3 py-2.5 text-[13px] leading-[1.65] shadow-none focus:border-accent/25 focus:bg-panel focus:ring-[3px] focus:ring-accent/[0.08]"
                 />
               </div>
 
