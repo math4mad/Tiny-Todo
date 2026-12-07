@@ -26,6 +26,9 @@ dist-ssr
 # tinyjs build output
 .build
 
+# 本机 Tailscale 展示包（软链到 ~/tiny-todo-pages），不入库
+public/projects
+
 # Secrets: provider keys live here, never in git
 .env
 .env.*
