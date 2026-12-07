@@ -138,6 +138,37 @@ TODO_GIT_SYNC_DIR=/Users/you/tiny-todo-sync
 TODO_DEVICE_ID=macbook-m2
 ```
 
+### 项目展示包（Stage 20，网页端看文档 / GitTree）
+
+网页端没有文件系统与 `.git`，因此每轮同步会把项目预生成成小文件：
+
+```
+projects/index.json
+projects/<key>/docs.json        # README / AGENTS / Stage 文本（不含本机路径）
+projects/<key>/git.json         # 复用 git:graph 的提交图
+projects/<key>/snapshots/*.png  # 快照图片
+```
+
+私有同步库仍只放 `todo.json` + `projects/`；若要让**网页端**读取，再配置一个
+只含 `projects/` 的**公开镜像仓库**（浏览器无法读私有库，也不应把个人任务公开）：
+
+| 环境变量 | 说明 | 默认 |
+|---|---|---|
+| `TODO_SYNC_WEB_DIR` | 公开镜像仓库的工作副本绝对路径（只镜像 `projects/`） | 空（不发布） |
+| `VITE_SYNC_WEB_BASE` | 前端读取基址，如 `https://raw.githubusercontent.com/<you>/tiny-todo-pages/main` | 本仓库 raw 地址 |
+
+```bash
+# 公开镜像仓库（只放展示数据）
+git clone git@github.com:you/tiny-todo-pages.git ~/tiny-todo-pages
+
+# .env
+TODO_SYNC_WEB_DIR=/Users/you/tiny-todo-pages
+VITE_SYNC_WEB_BASE=https://raw.githubusercontent.com/you/tiny-todo-pages/main
+```
+
+网页端在 `!isDesktop` 时依次读取 `docs.json` / `git.json`，快照直接用公开 URL；
+桌面端保持原有本地读取路径，不受影响。
+
 ## 可观测与错误处理
 
 - MCP 每次调用都会触发 `onActivity`（`mcp:activity` 推送，前端可显示）。

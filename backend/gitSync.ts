@@ -26,6 +26,10 @@ export interface GitSyncOptions {
   git: (args: string[]) => Promise<GitResult>
   readTodo: () => Promise<Library | null>
   writeTodo: (library: Library) => Promise<void>
+  /** 生成随 todo.json 一起提交的展示文件（Stage 20 项目包） */
+  writeExtra?: (library: Library) => Promise<void>
+  /** 除 todo.json 外需要 add 的路径 */
+  extraPaths?: string[]
   readLocal: () => Library | null
   applyMerged: (library: Library) => Promise<void>
   now?: () => string
@@ -129,12 +133,13 @@ export class GitSync {
     const local = this.options.readLocal() ?? remote
     const merged = mergeLibraries(local, remote)
     await this.options.writeTodo(merged)
+    await this.options.writeExtra?.(merged)
     await this.options.applyMerged(merged)
     return merged
   }
 
   private async commit(library: Library, reason = 'sync'): Promise<void> {
-    const add = await this.options.git(['add', '--', 'todo.json'])
+    const add = await this.options.git(['add', '--', 'todo.json', ...(this.options.extraPaths ?? [])])
     if (add.exit_status !== 0) throw new Error(add.stderr.trim() || 'git add failed')
     const message = `sync(${this.options.deviceId}): ${reason} ${statsOf(library).tasks} tasks`
     const commit = await this.options.git(['commit', '-m', message])

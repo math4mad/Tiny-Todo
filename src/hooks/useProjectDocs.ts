@@ -3,6 +3,7 @@ import { useAppSelector } from '@/store/hooks'
 import { selectProjectById } from '@/store/selectors'
 import type { ProjectDocs } from '@/shared/docs'
 import { call, isDesktop } from '@/lib/bridge'
+import { fetchBundleFile } from '@/lib/syncWeb'
 import { useT } from '@/i18n'
 
 export const EMPTY_DOCS: ProjectDocs = {
@@ -33,6 +34,7 @@ export function useProjectDocs(projectId: string) {
   const { t } = useT()
   const project = useAppSelector((state) => selectProjectById(state, projectId))
   const repo: RepoRef | null = project?.repo ?? null
+  const projectKey = project?.key ?? ''
   const key = repo ? `${repo.kind}:${repo.target}` : ''
 
   const [loaded, setLoaded] = useState<{ key: string; docs: ProjectDocs } | null>(null)
@@ -41,10 +43,25 @@ export function useProjectDocs(projectId: string) {
   const load = useCallback(
     async (ref: RepoRef) => {
       if (!isDesktop) {
-        setLoaded({
-          key: `${ref.kind}:${ref.target}`,
-          docs: { ...EMPTY_DOCS, error: t('git.needDesktop') },
-        })
+        if (!projectKey) {
+          setLoaded({
+            key: `${ref.kind}:${ref.target}`,
+            docs: { ...EMPTY_DOCS, error: t('git.needDesktop') },
+          })
+          return
+        }
+        setLoading(true)
+        try {
+          const docs = await fetchBundleFile<ProjectDocs>(projectKey, 'docs.json')
+          setLoaded({ key: `${ref.kind}:${ref.target}`, docs })
+        } catch (error) {
+          setLoaded({
+            key: `${ref.kind}:${ref.target}`,
+            docs: { ...EMPTY_DOCS, error: error instanceof Error ? error.message : String(error) },
+          })
+        } finally {
+          setLoading(false)
+        }
         return
       }
       setLoading(true)
@@ -60,7 +77,7 @@ export function useProjectDocs(projectId: string) {
         setLoading(false)
       }
     },
-    [t],
+    [t, projectKey],
   )
 
   useEffect(() => {

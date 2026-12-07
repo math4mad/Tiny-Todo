@@ -8,6 +8,7 @@ import { createMcpServer, type McpServerHandle } from './mcp'
 import { openDb, type TodoDb } from './db'
 import { projectDocs, projectImage } from './docs'
 import { gitCommitDetail, gitGraph } from './git'
+import { writeProjectBundles } from './syncBundle'
 import { keyFor, loadEnv, providerStatuses, testModel } from './agents'
 import {
   blockedRun,
@@ -141,8 +142,10 @@ function ensureGitSync(app: TinyApp, values: Record<string, string>): GitSync | 
   const dir = (values.TODO_GIT_SYNC_DIR ?? '').trim()
   if (!dir) return null
   const todoPath = `${dir}/todo.json`
-  const runGit = async (args: string[]) => {
-    const proc = tjs.spawn(['git', '-C', dir, ...args], { stdout: 'pipe', stderr: 'pipe' })
+  /** 可选的第二个仓库：只放 projects/ 展示数据，供网页端公开读取。 */
+  const webDir = (values.TODO_SYNC_WEB_DIR ?? '').trim()
+  const runGitIn = async (base: string, args: string[]) => {
+    const proc = tjs.spawn(['git', '-C', base, ...args], { stdout: 'pipe', stderr: 'pipe' })
     const [stdout, stderr] = await Promise.all([
       proc.stdout ? proc.stdout.text() : Promise.resolve(''),
       proc.stderr ? proc.stderr.text() : Promise.resolve(''),
@@ -150,6 +153,38 @@ function ensureGitSync(app: TinyApp, values: Record<string, string>): GitSync | 
     const status = await proc.wait()
     return { exit_status: status.exit_status, stdout, stderr }
   }
+  const runGit = (args: string[]) => runGitIn(dir, args)
+
+  /** 把私有库里的 projects/ 镜像到公开仓库（只含展示数据，不含 todo.json）。 */
+  const publishWebBundles = async (sourceDir: string, targetDir: string) => {
+    const target = `${targetDir}/projects`
+    await tjs.makeDir(target, { recursive: true })
+    const rsync = tjs.spawn(['rsync', '-a', '--delete', `${sourceDir}/projects/`, `${target}/`], {
+      stdout: 'pipe',
+      stderr: 'pipe',
+    })
+    const [rsyncOut, rsyncErr] = await Promise.all([
+      rsync.stdout ? rsync.stdout.text() : Promise.resolve(''),
+      rsync.stderr ? rsync.stderr.text() : Promise.resolve(''),
+    ])
+    void rsyncOut
+    if ((await rsync.wait()).exit_status !== 0) throw new Error(rsyncErr.trim() || 'rsync failed')
+
+    const add = await runGitIn(targetDir, ['add', '--', 'projects'])
+    if (add.exit_status !== 0) throw new Error(add.stderr.trim() || 'git add failed')
+    const commit = await runGitIn(targetDir, ['commit', '-m', 'sync: project bundles'])
+    if (
+      commit.exit_status !== 0 &&
+      !/nothing to commit|no changes added/i.test(commit.stdout + commit.stderr)
+    ) {
+      throw new Error(commit.stderr.trim() || commit.stdout.trim() || 'git commit failed')
+    }
+    if (commit.exit_status === 0) {
+      const push = await runGitIn(targetDir, ['push', 'origin', 'main'])
+      if (push.exit_status !== 0) throw new Error(push.stderr.trim() || 'git push failed')
+    }
+  }
+
   gitSync = new GitSync({
     dir,
     remote: values.TODO_GIT_SYNC_REMOTE || 'origin',
@@ -167,6 +202,26 @@ function ensureGitSync(app: TinyApp, values: Record<string, string>): GitSync | 
     writeTodo: async (library) => {
       await tjs.writeFile(todoPath, JSON.stringify(library))
     },
+    writeExtra: async (library) => {
+      const paths = await app.paths()
+      await writeProjectBundles({
+        dir,
+        home: paths.home,
+        cache: paths.cache,
+        listProjects: () =>
+          library.projects
+            .filter((project) => project.repo?.target?.trim())
+            .map((project) => ({ key: project.key, name: project.name, repo: project.repo! })),
+        docs: (repo, home) => projectDocs(repo, home),
+        graph: (repo, cache, home) => gitGraph(repo, cache, home),
+        mkdir: (path) => tjs.makeDir(path, { recursive: true }),
+        writeFile: (path, data) => tjs.writeFile(path, data),
+        readFile: (path) => tjs.readFile(path),
+        now: () => new Date().toISOString(),
+      })
+      if (webDir) await publishWebBundles(dir, webDir)
+    },
+    extraPaths: ['projects'],
     readLocal: () => db?.readLibrary() ?? lastKnown,
     applyMerged: async (library) => {
       db?.writeLibrary(library)

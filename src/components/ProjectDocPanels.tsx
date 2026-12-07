@@ -12,12 +12,13 @@ import {
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
-import { selectMcpServers, selectSkillLinksForProject } from '@/store/selectors'
+import { selectMcpServers, selectProjectById, selectSkillLinksForProject } from '@/store/selectors'
 import type { ProjectDoc, ProjectDocs, ProjectSnapshot } from '@/shared/docs'
 import { skillById, type SkillCatalog } from '@/shared/skills'
 import { repoLabel } from '@/shared/git'
 import { call, isDesktop } from '@/lib/bridge'
 import { markdown } from '@/lib/markdown'
+import { bundleAssetUrl } from '@/lib/syncWeb'
 import { currentSkillCatalog, loadSkillCatalog } from '@/lib/skillCatalog'
 import { useT, type MessageKey } from '@/i18n'
 import { useProjectDocs, type RepoRef } from '@/hooks/useProjectDocs'
@@ -281,12 +282,13 @@ export function ProjectMcpPanel() {
 }
 
 /** A snapshot's bytes is the whole tile: one fetch per image, then resized by CSS. */
-function useSnapshotImage(repo: RepoRef, rel: string) {
+function useSnapshotImage(projectKey: string, repo: RepoRef, rel: string, name: string) {
   const [state, setState] = useState<{ src: string | null; failed: boolean }>({ src: null, failed: false })
 
   useEffect(() => {
     if (!isDesktop) {
-      setState({ src: null, failed: true })
+      // 网页端：图片已随项目包同步到公开仓库，直接用 URL。
+      setState(projectKey ? { src: bundleAssetUrl(projectKey, name), failed: false } : { src: null, failed: true })
       return
     }
     let live = true
@@ -303,21 +305,23 @@ function useSnapshotImage(repo: RepoRef, rel: string) {
     return () => {
       live = false
     }
-  }, [repo, rel])
+  }, [repo, rel, projectKey, name])
 
   return state
 }
 
 function SnapshotTile({
+  projectKey,
   repo,
   shot,
   onOpen,
 }: {
+  projectKey: string
   repo: RepoRef
   shot: ProjectSnapshot
   onOpen: (src: string) => void
 }) {
-  const { src, failed } = useSnapshotImage(repo, shot.rel)
+  const { src, failed } = useSnapshotImage(projectKey, repo, shot.rel, shot.name)
 
   return (
     <figure className="group min-w-0 overflow-hidden rounded-lg border border-line/70 bg-bg/40">
@@ -383,6 +387,7 @@ function SnapshotLightbox({ shot, src, onClose }: { shot: ProjectSnapshot; src: 
  */
 export function ProjectSnapshotsPanel({ projectId }: { projectId: string }) {
   const [zoom, setZoom] = useState<{ shot: ProjectSnapshot; src: string } | null>(null)
+  const project = useAppSelector((state) => selectProjectById(state, projectId))
 
   return (
     <ProjectDocsPage projectId={projectId} width="max-w-[980px]">
@@ -393,6 +398,7 @@ export function ProjectSnapshotsPanel({ projectId }: { projectId: string }) {
               {docs.snapshots.map((shot) => (
                 <SnapshotTile
                   key={shot.rel}
+                  projectKey={project?.key ?? ''}
                   repo={repo}
                   shot={shot}
                   onOpen={(src) => setZoom({ shot, src })}
