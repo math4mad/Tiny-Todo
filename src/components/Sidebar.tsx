@@ -12,6 +12,7 @@ import {
   Hash,
   Inbox,
   Layers,
+  LayoutDashboard,
   Loader2,
   Plus,
   Link2,
@@ -50,6 +51,7 @@ const PRIMARY: { kind: ViewKind; icon: typeof Inbox; key: string }[] = [
   { kind: 'someday', icon: Archive, key: '5' },
   { kind: 'logbook', icon: BookOpen, key: '6' },
   { kind: 'kanban', icon: Columns3, key: '7' },
+  { kind: 'blackboard', icon: LayoutDashboard, key: '' },
 ]
 
 const NAV_TINT: Partial<Record<ViewKind, string>> = {
@@ -60,6 +62,7 @@ const NAV_TINT: Partial<Record<ViewKind, string>> = {
   someday: 'var(--muted)',
   logbook: 'var(--muted)',
   kanban: 'var(--accent)',
+  blackboard: 'var(--info)',
 }
 
 function NavButton({

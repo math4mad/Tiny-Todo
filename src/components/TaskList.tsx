@@ -21,6 +21,7 @@ const EMPTY_KEYS: Record<ViewKind, { icon: typeof Inbox; title: MessageKey; body
   someday: { icon: Archive, title: 'empty.someday.title', body: 'empty.someday.body' },
   logbook: { icon: BookOpen, title: 'empty.logbook.title', body: 'empty.logbook.body' },
   kanban: { icon: Columns3, title: 'empty.kanban.title', body: 'empty.kanban.body' },
+  blackboard: { icon: Layers, title: 'view.blackboard', body: 'empty.search.body' },
   project: { icon: Layers, title: 'empty.project.title', body: 'empty.project.body' },
   area: { icon: Layers, title: 'empty.area.title', body: 'empty.area.body' },
   tag: { icon: Layers, title: 'empty.tag.title', body: 'empty.tag.body' },

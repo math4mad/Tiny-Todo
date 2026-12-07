@@ -29,6 +29,7 @@ import {
 import { fetchLinkContent } from './linkContent'
 import { memoUri, parseTodoUri, projectRef, projectUri, slugify, taskUri } from '../src/shared/uri'
 import { skillUri, type SkillCatalog, type SkillEntry } from '../src/shared/skills'
+import { blackboardTools } from './blackboardApi'
 
 export interface McpStore {
   /** Freshest library: merge of what the page last saved and what is on disk. */
@@ -70,6 +71,8 @@ export interface McpOptions {
     text: string
     error: string
   }>
+  /** Stage 18: blackboard / model tools, backed by the shared handler. */
+  blackboard?: (tool: string, args: Json) => Promise<unknown>
 }
 
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
@@ -177,6 +180,7 @@ function text(value: unknown) {
 }
 
 const TOOLS = [
+  ...blackboardTools(),
   {
     name: 'list_tasks',
     title: 'List to-dos',
@@ -887,6 +891,14 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
   async function callTool(name: string, args: Json): Promise<Json> {
     const library = await store.read()
     const stamp = nowIso()
+
+    // Stage 18：黑板与模型能力不读写 library，交给独立 handler。
+    if (name.startsWith('blackboard_') || name.startsWith('model_')) {
+      if (!options.blackboard) throw new RpcToolError('Blackboard is not available')
+      const result = await options.blackboard(name, args)
+      options.onActivity?.({ tool: name, at: stamp })
+      return text(result)
+    }
 
     switch (name) {
       case 'list_tasks': {

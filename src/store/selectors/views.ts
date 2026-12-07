@@ -347,6 +347,7 @@ export const selectViewTitle = createSelector(
       case 'someday':
       case 'logbook':
       case 'kanban':
+      case 'blackboard':
       case 'skills':
       case 'links':
       case 'agents':

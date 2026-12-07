@@ -10,6 +10,7 @@ export type ViewKind =
   | 'someday'
   | 'logbook'
   | 'kanban'
+  | 'blackboard'
   | 'skills'
   | 'links'
   | 'agents'
