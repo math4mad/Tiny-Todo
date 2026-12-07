@@ -893,7 +893,11 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
     const stamp = nowIso()
 
     // Stage 18：黑板与模型能力不读写 library，交给独立 handler。
-    if (name.startsWith('blackboard_') || name.startsWith('model_')) {
+    if (
+      name.startsWith('blackboard_') ||
+      name.startsWith('model_') ||
+      name.startsWith('sync_')
+    ) {
       if (!options.blackboard) throw new RpcToolError('Blackboard is not available')
       const result = await options.blackboard(name, args)
       options.onActivity?.({ tool: name, at: stamp })

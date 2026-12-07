@@ -108,6 +108,36 @@ ollama list                        # 选择一个小模型，如 strands-decider
 omlx start                         # 或 omlx serve --help 查看模型与端口
 ```
 
+## Git 私有库同步（Stage 19）
+
+网页端/多设备同步可以走 Git 私有仓库，绕开 iCloud。准备一个已 clone 的私有仓库
+工作副本，在其根目录放 `todo.json`，然后设置：
+
+| 环境变量 | 说明 | 默认 |
+|---|---|---|
+| `TODO_GIT_SYNC_DIR` | 仓库工作副本绝对路径（设了就启用） | 空（关闭） |
+| `TODO_GIT_SYNC_REMOTE` | 远端名 | `origin` |
+| `TODO_GIT_SYNC_BRANCH` | 分支 | `main` |
+| `TODO_GIT_SYNC_INTERVAL_MS` | 自动同步间隔（最小 60s） | `300000` |
+| `TODO_DEVICE_ID` | 提交信息里的设备名 | `device` |
+
+每轮同步严格按「**fetch → reset --hard 到远端 → 内存合并 → 写回 → commit → push**」执行，
+不在文本层做 Git merge，因此不会出现 `<<<<<<< HEAD` 冲突；push 被另一台设备抢先时
+自动重拉、再合并、重试一次。合并复用 `mergeLibraries`（按 `id` + `updatedAt` 取新）。
+
+MCP：`sync_status`、`sync_now`；黑板面板右上角也有「立即同步」按钮。
+
+```bash
+# 一次性准备
+git clone git@github.com:you/tiny-todo-sync.git ~/tiny-todo-sync
+echo '{"tasks":[],"projects":[]}' > ~/tiny-todo-sync/todo.json
+cd ~/tiny-todo-sync && git add todo.json && git commit -m init && git push
+
+# .env
+TODO_GIT_SYNC_DIR=/Users/you/tiny-todo-sync
+TODO_DEVICE_ID=macbook-m2
+```
+
 ## 可观测与错误处理
 
 - MCP 每次调用都会触发 `onActivity`（`mcp:activity` 推送，前端可显示）。

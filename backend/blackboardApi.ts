@@ -21,6 +21,8 @@ export interface BlackboardApiDeps {
   resources?: ResourceManager
   env?: GatewayEnv
   fetchImpl?: typeof fetch
+  /** Stage 19：Git 私有库同步状态与触发（未配置时为空）。 */
+  sync?: { status: () => unknown; syncNow: () => Promise<unknown> }
 }
 
 type Args = Record<string, unknown>
@@ -238,6 +240,18 @@ export function blackboardTools(): ToolDefinition[] {
       inputSchema: { type: 'object', properties: {} },
     },
     {
+      name: 'sync_status',
+      title: 'Git sync status',
+      description: 'Report Git sync configuration, last run and last error.',
+      inputSchema: { type: 'object', properties: {} },
+    },
+    {
+      name: 'sync_now',
+      title: 'Sync now',
+      description: 'Pull the private Git sync repo, merge by updatedAt, commit and push.',
+      inputSchema: { type: 'object', properties: {} },
+    },
+    {
       name: 'model_unload',
       title: 'Unload a local model',
       description: 'Unload a model from ollama (keep_alive: 0) and drop it from the loaded set.',
@@ -372,6 +386,13 @@ export function createBlackboardHandler(
           resource: resources?.status() ?? null,
         }
       }
+      case 'sync_status':
+        return deps.sync
+          ? { ok: true, status: deps.sync.status() }
+          : { ok: false, error: 'Git sync is not configured (set TODO_GIT_SYNC_DIR)' }
+      case 'sync_now':
+        if (!deps.sync) throw new Error('Git sync is not configured (set TODO_GIT_SYNC_DIR)')
+        return deps.sync.syncNow()
       case 'model_resource_status':
         return { ok: true, status: resources?.status() ?? null }
       case 'model_unload': {

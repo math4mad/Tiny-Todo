@@ -20,6 +20,7 @@ import {
 import { Blackboard } from './blackboard'
 import { unloadOllamaModel, ResourceManager, type MemoryReading } from './modelResources'
 import { createBlackboardHandler } from './blackboardApi'
+import { GitSync } from './gitSync'
 import { resolveTarget, type GatewayEnv } from './modelGateway'
 import { DEFAULT_BLACKBOARD_CONFIG } from '../src/shared/blackboard'
 
@@ -129,6 +130,59 @@ let blackboardInstance: Blackboard | null = null
 let resourcesInstance: ResourceManager | null = null
 let blackboardCall: BlackboardHandler | null = null
 let blackboardStarting: Promise<BlackboardHandler> | null = null
+let gitSync: GitSync | null = null
+
+/**
+ * Stage 19 — Git 私有库同步（可选）。设置 TODO_GIT_SYNC_DIR 指向一个已 clone
+ * 的私有仓库工作副本即启用；每 `TODO_GIT_SYNC_INTERVAL_MS` 拉取→合并→推送。
+ */
+function ensureGitSync(app: TinyApp, values: Record<string, string>): GitSync | null {
+  if (gitSync) return gitSync
+  const dir = (values.TODO_GIT_SYNC_DIR ?? '').trim()
+  if (!dir) return null
+  const todoPath = `${dir}/todo.json`
+  const runGit = async (args: string[]) => {
+    const proc = tjs.spawn(['git', '-C', dir, ...args], { stdout: 'pipe', stderr: 'pipe' })
+    const [stdout, stderr] = await Promise.all([
+      proc.stdout ? proc.stdout.text() : Promise.resolve(''),
+      proc.stderr ? proc.stderr.text() : Promise.resolve(''),
+    ])
+    const status = await proc.wait()
+    return { exit_status: status.exit_status, stdout, stderr }
+  }
+  gitSync = new GitSync({
+    dir,
+    remote: values.TODO_GIT_SYNC_REMOTE || 'origin',
+    branch: values.TODO_GIT_SYNC_BRANCH || 'main',
+    deviceId: values.TODO_DEVICE_ID || 'device',
+    git: runGit,
+    readTodo: async () => {
+      try {
+        if (!(await exists(todoPath))) return null
+        return normalizeLibrary(JSON.parse(decode(await tjs.readFile(todoPath))))
+      } catch {
+        return null
+      }
+    },
+    writeTodo: async (library) => {
+      await tjs.writeFile(todoPath, JSON.stringify(library))
+    },
+    readLocal: () => db?.readLibrary() ?? lastKnown,
+    applyMerged: async (library) => {
+      db?.writeLibrary(library)
+      lastKnown = library
+      app.push('sync:remote', { library, path: syncFile, mode: syncMode, db: db?.path ?? null })
+    },
+  })
+  const interval = Math.max(60000, Number(values.TODO_GIT_SYNC_INTERVAL_MS) || 300000)
+  const timer = setInterval(() => {
+    void gitSync?.syncNow().then((result) => {
+      if (!result.ok && !result.skipped) console.warn('todo: git sync failed', result.error)
+    })
+  }, interval)
+  ;(timer as { unref?: () => void }).unref?.()
+  return gitSync
+}
 
 /** 惰性创建：MCP 和设置面板谁先访问都能拿到同一个实例。 */
 async function ensureBlackboard(app: TinyApp): Promise<BlackboardHandler> {
@@ -203,7 +257,13 @@ async function ensureBlackboard(app: TinyApp): Promise<BlackboardHandler> {
     })
     blackboardInstance = board
     resourcesInstance = resources
-    blackboardCall = createBlackboardHandler({ blackboard: board, resources, env })
+    const sync = ensureGitSync(app, envRecord)
+    blackboardCall = createBlackboardHandler({
+      blackboard: board,
+      resources,
+      env,
+      sync: sync ? { status: () => sync.status(), syncNow: () => sync.syncNow() } : undefined,
+    })
     return blackboardCall
   })()
   return blackboardStarting
