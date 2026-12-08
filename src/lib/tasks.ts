@@ -1,6 +1,7 @@
 import {
   createId,
   type Area,
+  type ChatMessage,
   type Memo,
   type Priority,
   type Project,
@@ -54,6 +55,21 @@ export function makeMemo(fields: Partial<Memo> & { taskId: Memo['taskId'] }): Me
     body: '',
     pinned: false,
     order: Date.now(),
+    createdAt: stamp,
+    updatedAt: stamp,
+    deletedAt: null,
+    ...fields,
+  }
+}
+
+export function makeChatMessage(
+  fields: Partial<ChatMessage> & Pick<ChatMessage, 'taskId' | 'content'>,
+): ChatMessage {
+  const stamp = nowIso()
+  return {
+    id: createId('chat'),
+    sender: 'user',
+    agentId: null,
     createdAt: stamp,
     updatedAt: stamp,
     deletedAt: null,

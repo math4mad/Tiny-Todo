@@ -6,7 +6,7 @@
  * entity, by `updatedAt`).
  */
 
-export const LIBRARY_VERSION = 9
+export const LIBRARY_VERSION = 10
 
 export type Id = string
 
@@ -294,6 +294,27 @@ export interface Memo {
 }
 
 /**
+ * One message in a to-do's agent conversation.
+ *
+ * Messages hang off a single to-do (`taskId` is required) so they merge
+ * independently across devices. `sender` is the only routing the MVP needs:
+ * the user types, an agent answers (through MCP today, a built-in model later).
+ */
+export type ChatSender = 'user' | 'agent'
+
+export interface ChatMessage {
+  id: Id
+  taskId: Id
+  sender: ChatSender
+  content: string
+  /** the agent that wrote an `agent` message; null for the user */
+  agentId: Id | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+/**
  * Where a project's source lives (Stage 7). `local` is an absolute folder path
  * on this machine; `remote` is a git URL the backend clones into the app cache
  * the first time the graph is opened.
@@ -415,6 +436,7 @@ export interface Library {
   version: number
   tasks: Task[]
   memos: Memo[]
+  chatMessages: ChatMessage[]
   projects: Project[]
   areas: Area[]
   tags: Tag[]
@@ -466,6 +488,7 @@ export function emptyLibrary(): Library {
     version: LIBRARY_VERSION,
     tasks: [],
     memos: [],
+    chatMessages: [],
     projects: [],
     areas: [],
     tags: [],

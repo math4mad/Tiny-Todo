@@ -11,6 +11,7 @@ import {
   AGENT_ERROR_CODES,
   type AgentErrorCode,
   type Area,
+  type ChatMessage,
   type Library,
   type KanbanStage,
   type LinkCategory,
@@ -47,6 +48,10 @@ export const byOrderThenTitle = <T extends { order: number; title: string }>(a: 
 
 export const byMemoOrder = (a: Memo, b: Memo) =>
   Number(b.pinned) - Number(a.pinned) || a.order - b.order || a.createdAt.localeCompare(b.createdAt)
+
+/** Chat is a timeline: oldest first, id breaks same-millisecond ties. */
+export const byChatCreated = (a: ChatMessage, b: ChatMessage) =>
+  a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
 
 /** Rows that are named rather than titled (providers, models, MCP servers). */
 export const byOrderThenName = <T extends { order: number; name: string }>(a: T, b: T) =>
@@ -162,6 +167,19 @@ export function normalizeMemo(raw: AnyRecord, index = 0): Memo {
     body: str(raw.body),
     pinned: boolean(raw.pinned),
     order: num(raw.order, index),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
+export function normalizeChatMessage(raw: AnyRecord): ChatMessage {
+  return {
+    id: str(raw.id),
+    taskId: str(raw.taskId),
+    sender: raw.sender === 'agent' ? 'agent' : 'user',
+    content: str(raw.content),
+    agentId: nullableStr(raw.agentId),
     createdAt: isoOrNow(raw.createdAt),
     updatedAt: isoOrNow(raw.updatedAt),
     deletedAt: nullableStr(raw.deletedAt),
@@ -389,6 +407,7 @@ export function normalizeLibrary(raw: unknown): Library {
       version: LIBRARY_VERSION,
       tasks: [],
       memos: [],
+      chatMessages: [],
       projects: [],
       areas: [],
       tags: [],
@@ -415,6 +434,12 @@ export function normalizeLibrary(raw: unknown): Library {
         .filter(isRecord)
         .map((memo, index) => normalizeMemo(memo, index))
         .filter((memo) => memo.id.length > 0)
+    : []
+  const chatMessages = Array.isArray(raw.chatMessages)
+    ? raw.chatMessages
+        .filter(isRecord)
+        .map(normalizeChatMessage)
+        .filter((message) => message.id.length > 0 && message.taskId.length > 0)
     : []
   const projects = Array.isArray(raw.projects)
     ? raw.projects
@@ -488,6 +513,7 @@ export function normalizeLibrary(raw: unknown): Library {
     version: LIBRARY_VERSION,
     tasks: pruneTombstones(tasks).sort(byOrderThenCreated),
     memos: pruneTombstones(memos).sort(byMemoOrder),
+    chatMessages: pruneTombstones(chatMessages).sort(byChatCreated),
     projects: pruneTombstones(projects).sort(byOrderThenCreated),
     areas: pruneTombstones(areas).sort(byOrderThenCreated),
     tags: pruneTombstones(tags).sort(byOrderThenTitle),
@@ -556,6 +582,7 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
     version: LIBRARY_VERSION,
     tasks: mergeList(a.tasks, b.tasks),
     memos: mergeList(a.memos, b.memos),
+    chatMessages: mergeList(a.chatMessages, b.chatMessages),
     projects: mergeList(a.projects, b.projects),
     areas: mergeList(a.areas, b.areas),
     tags: mergeList(a.tags, b.tags),

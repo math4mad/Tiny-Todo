@@ -18,6 +18,7 @@ import {
   agentRunsAdapter,
   agentsAdapter,
   areasAdapter,
+  chatMessagesAdapter,
   linkCategoriesAdapter,
   linksAdapter,
   mcpServersAdapter,
@@ -34,6 +35,7 @@ import type {
   AgentRun,
   Area,
   BillingPolicy,
+  ChatMessage,
   Library,
   LinkCategory,
   McpServer,
@@ -51,6 +53,7 @@ const projectSelectors = projectsAdapter.getSelectors()
 const areaSelectors = areasAdapter.getSelectors()
 const tagSelectors = tagsAdapter.getSelectors()
 const memoSelectors = memosAdapter.getSelectors()
+const chatMessageSelectors = chatMessagesAdapter.getSelectors()
 const skillLinkSelectors = skillLinksAdapter.getSelectors()
 const linkCategorySelectors = linkCategoriesAdapter.getSelectors()
 const linkSelectors = linksAdapter.getSelectors()
@@ -72,6 +75,8 @@ export const selectAllTags = (state: RootState): Tag[] =>
   tagSelectors.selectAll(state.entities.tags)
 export const selectAllMemos = (state: RootState): Memo[] =>
   memoSelectors.selectAll(state.entities.memos)
+export const selectAllChatMessages = (state: RootState): ChatMessage[] =>
+  chatMessageSelectors.selectAll(state.entities.chatMessages)
 export const selectAllSkillLinks = (state: RootState): SkillLink[] =>
   skillLinkSelectors.selectAll(state.entities.skillLinks)
 export const selectAllLinkCategories = (state: RootState): LinkCategory[] =>
@@ -105,6 +110,15 @@ export const selectTags = createSelector([selectAllTags], (tags) =>
 )
 export const selectMemos = createSelector([selectAllMemos], (memos) =>
   memos.filter((memo) => !memo.deletedAt),
+)
+export const selectChatMessages = createSelector([selectAllChatMessages], (messages) =>
+  messages.filter((message) => !message.deletedAt),
+)
+/** One to-do's conversation, oldest message first. */
+export const selectChatMessagesForTask = createSelector(
+  [selectChatMessages, (_state: RootState, taskId: string | null) => taskId],
+  (messages, taskId): ChatMessage[] =>
+    taskId ? messages.filter((message) => message.taskId === taskId) : [],
 )
 export const selectSkillLinks = createSelector([selectAllSkillLinks], (links) =>
   links.filter((link) => !link.deletedAt),
@@ -166,6 +180,7 @@ export const selectLibrary = createSelector(
   [
     selectAllTasks,
     selectAllMemos,
+    selectAllChatMessages,
     selectAllProjects,
     selectAllAreas,
     selectAllTags,
@@ -185,6 +200,7 @@ export const selectLibrary = createSelector(
   (
     tasks,
     memos,
+    chatMessages,
     projects,
     areas,
     tags,
@@ -204,6 +220,7 @@ export const selectLibrary = createSelector(
     version: LIBRARY_VERSION,
     tasks,
     memos,
+    chatMessages,
     projects,
     areas,
     tags,

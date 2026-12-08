@@ -190,6 +190,16 @@ const en = {
   'detail.closeDetails': 'Close details',
   'detail.copySuffix': 'copy',
 
+  'chat.title': 'Chat with your agent',
+  'chat.empty': 'No messages yet.',
+  'chat.emptyHint': 'Write below, or copy the @Agent prompt to hand this to-do to an agent.',
+  'chat.placeholder': 'Message your agent… (Enter to send)',
+  'chat.send': 'Send',
+  'chat.copyPrompt': 'Copy @Agent prompt',
+  'chat.promptCopied': 'Copied {{prompt}}',
+  'chat.you': 'You',
+  'chat.agent': 'Agent',
+
   'memo.title': 'Memo',
   'memo.memos': 'Memos',
   'memo.new': 'New memo',
@@ -799,6 +809,16 @@ const zh: Record<MessageKey, string> = {
   'detail.delete': '删除',
   'detail.closeDetails': '关闭详情',
   'detail.copySuffix': '副本',
+
+  'chat.title': '与 Agent 对话',
+  'chat.empty': '还没有对话。',
+  'chat.emptyHint': '在下方输入消息，或复制 @Agent 提示词把这条待办交给 Agent。',
+  'chat.placeholder': '给 Agent 发消息…（Enter 发送）',
+  'chat.send': '发送',
+  'chat.copyPrompt': '复制 @Agent 提示词',
+  'chat.promptCopied': '已复制 {{prompt}}',
+  'chat.you': '我',
+  'chat.agent': 'Agent',
 
   'memo.title': '备忘录',
   'memo.memos': '备忘录',

@@ -16,6 +16,7 @@ import {
   createId,
   isTaskAllowedForBilling,
   isTaskAllowedForRole,
+  type ChatMessage,
   type Library,
   type LinkCategory,
   type Memo,
@@ -500,6 +501,36 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
   },
   {
+    name: 'chat_list',
+    title: 'Read a to-do conversation',
+    description:
+      'Read the agent conversation attached to a to-do, oldest message first. `task` accepts an id or tiny-todo:// link.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string', description: 'To-do id or tiny-todo:// link' },
+        limit: { type: 'number', description: 'Default 50, max 200' },
+      },
+      required: ['task'],
+    },
+  },
+  {
+    name: 'chat_post',
+    title: 'Post to a to-do conversation',
+    description:
+      'Append a message to a to-do conversation. Defaults to sender "agent"; pass sender "user" to write as the user.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string', description: 'To-do id or tiny-todo:// link' },
+        content: { type: 'string' },
+        sender: { type: 'string', enum: ['user', 'agent'] },
+        agentId: { type: 'string', description: 'Which agent is speaking (optional)' },
+      },
+      required: ['task', 'content'],
+    },
+  },
+  {
     name: 'list_skills',
     title: 'List skills',
     description:
@@ -777,6 +808,24 @@ function presentMemo(library: Library, memo: Memo) {
     uri: memoUri(memo.id),
     createdAt: memo.createdAt,
     updatedAt: memo.updatedAt,
+  }
+}
+
+function presentChatMessage(library: Library, message: ChatMessage) {
+  const task = library.tasks.find((item) => item.id === message.taskId && !item.deletedAt)
+  const project = task?.projectId
+    ? library.projects.find((item) => item.id === task.projectId && !item.deletedAt)
+    : undefined
+  return {
+    id: message.id,
+    taskId: message.taskId,
+    taskTitle: task ? task.title : null,
+    projectKey: project ? projectRef(project) : null,
+    sender: message.sender,
+    content: message.content,
+    agentId: message.agentId,
+    createdAt: message.createdAt,
+    updatedAt: message.updatedAt,
   }
 }
 
@@ -1550,6 +1599,53 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         })
         options.onActivity?.({ tool: name, at: stamp })
         return text({ ok: true, deleted: id, libraryUpdatedAt: next.updatedAt })
+      }
+
+      case 'chat_list': {
+        const ref = String(args.task ?? '')
+        if (!ref) throw new RpcToolError('task is required')
+        const task = findTaskRef(library, ref)
+        if (!task) throw new RpcToolError(`No to-do matching “${ref}”`)
+        const limit = Math.min(200, Math.max(1, Number(args.limit) || 50))
+        const messages = library.chatMessages
+          .filter((message) => !message.deletedAt && message.taskId === task.id)
+          .sort(
+            (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+          )
+          .slice(0, limit)
+          .map((message) => presentChatMessage(library, message))
+        return text({ count: messages.length, messages })
+      }
+
+      case 'chat_post': {
+        const ref = String(args.task ?? '')
+        if (!ref) throw new RpcToolError('task is required')
+        const content = String(args.content ?? '').trim()
+        if (!content) throw new RpcToolError('content is required')
+        const sender: ChatMessage['sender'] = args.sender === 'user' ? 'user' : 'agent'
+        const agentId = typeof args.agentId === 'string' ? args.agentId.trim() : ''
+        const id = createId('chat')
+        const next = await store.write((lib) => {
+          const task = findTaskRef(lib, ref)
+          if (!task) throw new RpcToolError(`No to-do matching “${ref}”`)
+          const message: ChatMessage = {
+            id,
+            taskId: task.id,
+            sender,
+            content,
+            agentId: agentId || null,
+            createdAt: stamp,
+            updatedAt: stamp,
+            deletedAt: null,
+          }
+          return { ...lib, chatMessages: [...lib.chatMessages, message] }
+        })
+        options.onActivity?.({ tool: name, at: stamp })
+        const message = next.chatMessages.find((item) => item.id === id)
+        return text({
+          ok: true,
+          message: message ? presentChatMessage(next, message) : null,
+        })
       }
 
       case 'list_skills': {

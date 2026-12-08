@@ -7,6 +7,7 @@ import {
   type AgentRun,
   type Area,
   type BillingPolicy,
+  type ChatMessage,
   type KanbanStage,
   type Library,
   type LinkCategory,
@@ -24,6 +25,7 @@ import {
   byRunThenCreated,
   byOrderThenLabel,
   byOrderThenName,
+  byChatCreated,
   byMemoOrder,
   byOrderThenCreated,
   byOrderThenTitle,
@@ -54,6 +56,11 @@ export const tagsAdapter = createEntityAdapter<Tag, string>({
 export const memosAdapter = createEntityAdapter<Memo, string>({
   selectId: (memo) => memo.id,
   sortComparer: byMemoOrder,
+})
+
+export const chatMessagesAdapter = createEntityAdapter<ChatMessage, string>({
+  selectId: (message) => message.id,
+  sortComparer: byChatCreated,
 })
 
 export const skillLinksAdapter = createEntityAdapter<SkillLink, string>({
@@ -99,6 +106,7 @@ export const mcpServersAdapter = createEntityAdapter<McpServer, string>({
 export interface EntitiesState {
   tasks: EntityState<Task, string>
   memos: EntityState<Memo, string>
+  chatMessages: EntityState<ChatMessage, string>
   projects: EntityState<Project, string>
   areas: EntityState<Area, string>
   tags: EntityState<Tag, string>
@@ -120,6 +128,7 @@ export interface EntitiesState {
 const initialState: EntitiesState = {
   tasks: tasksAdapter.getInitialState(),
   memos: memosAdapter.getInitialState(),
+  chatMessages: chatMessagesAdapter.getInitialState(),
   projects: projectsAdapter.getInitialState(),
   areas: areasAdapter.getInitialState(),
   tags: tagsAdapter.getInitialState(),
@@ -142,6 +151,7 @@ function applyLibrary(state: EntitiesState, raw: Library) {
   const library = normalizeLibrary(raw)
   state.tasks = tasksAdapter.setAll(state.tasks, library.tasks)
   state.memos = memosAdapter.setAll(state.memos, library.memos)
+  state.chatMessages = chatMessagesAdapter.setAll(state.chatMessages, library.chatMessages)
   state.projects = projectsAdapter.setAll(state.projects, library.projects)
   state.areas = areasAdapter.setAll(state.areas, library.areas)
   state.tags = tagsAdapter.setAll(state.tags, library.tags)
@@ -324,6 +334,19 @@ const librarySlice = createSlice({
       memosAdapter.updateOne(state.memos, {
         id: action.payload,
         changes: { deletedAt: null, updatedAt: nowIso() },
+      })
+      touch(state)
+    },
+
+    chatMessageCreated(state, action: PayloadAction<ChatMessage>) {
+      chatMessagesAdapter.addOne(state.chatMessages, action.payload)
+      touch(state)
+    },
+    chatMessageDeleted(state, action: PayloadAction<string>) {
+      const stamp = nowIso()
+      chatMessagesAdapter.updateOne(state.chatMessages, {
+        id: action.payload,
+        changes: { deletedAt: stamp, updatedAt: stamp },
       })
       touch(state)
     },

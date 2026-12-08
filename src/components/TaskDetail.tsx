@@ -1,6 +1,8 @@
 import { forwardRef, useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import {
+  AtSign,
+  Bot,
   CalendarDays,
   Check,
   ChevronDown,
@@ -13,6 +15,7 @@ import {
   Pin,
   Plus,
   Repeat2,
+  SendHorizontal,
   Tag as TagIcon,
   Trash2,
   X,
@@ -23,7 +26,9 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import {
+  selectChatMessagesForTask,
   selectMemosForTask,
+  selectProjectById,
   selectProjects,
   selectTags,
   selectTaskById,
@@ -35,7 +40,8 @@ import {
   type Task,
 } from '@/shared/types'
 import { dayKey, formatDay, formatDateTime } from '@/shared/dates'
-import { makeMemo, makeTag, makeTask } from '@/lib/tasks'
+import { taskUri } from '@/shared/uri'
+import { makeChatMessage, makeMemo, makeTag, makeTask } from '@/lib/tasks'
 import { currentMachine } from '@/lib/env'
 import { markdown } from '@/lib/markdown'
 import { useT, type MessageKey } from '@/i18n'
@@ -581,6 +587,123 @@ function MemoSection({ task }: { task: Task }) {
   )
 }
 
+/**
+ * The to-do's conversation with an agent. Phase 1 is deliberately local: the
+ * user writes, an agent can answer through the MCP `chat_post` tool, and the
+ * two sides meet in the same library so every device sees one thread.
+ */
+function ChatSection({ task }: { task: Task }) {
+  const dispatch = useAppDispatch()
+  const { t, lang } = useT()
+  const messages = useAppSelector((state) => selectChatMessagesForTask(state, task.id))
+  const project = useAppSelector((state) =>
+    task.projectId ? selectProjectById(state, task.projectId) : null,
+  )
+  const [draft, setDraft] = useState('')
+  const listRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const element = listRef.current
+    if (element) element.scrollTop = element.scrollHeight
+  }, [messages.length])
+
+  const send = () => {
+    const content = draft.trim()
+    if (!content) return
+    dispatch(entitiesActions.chatMessageCreated(makeChatMessage({ taskId: task.id, content })))
+    setDraft('')
+  }
+
+  const copyPrompt = () => {
+    const prompt = `@agent complete ${taskUri(project, task.id)}`
+    void navigator.clipboard?.writeText(prompt).then(() => {
+      dispatch(uiActions.showToast({ message: t('chat.promptCopied', { prompt }) }))
+    })
+  }
+
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <div className={cn('flex items-center gap-2', SECTION_LABEL)}>
+          <Bot className="size-3.5" />
+          {t('chat.title')}
+          {messages.length > 0 ? (
+            <span className="text-[10.5px] font-medium normal-case tracking-normal text-muted/80">
+              {messages.length}
+            </span>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          onClick={copyPrompt}
+          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft"
+        >
+          <AtSign className="size-3" /> {t('chat.copyPrompt')}
+        </button>
+      </div>
+
+      <div
+        ref={listRef}
+        className="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-line bg-panel/50 p-2.5"
+      >
+        {messages.length === 0 ? (
+          <div className="rounded-md border border-dashed border-line px-3 py-3 text-center">
+            <div className="text-[12px] font-medium text-soft">{t('chat.empty')}</div>
+            <div className="mt-0.5 text-[11px] text-muted">{t('chat.emptyHint')}</div>
+          </div>
+        ) : (
+          messages.map((message) => {
+            const mine = message.sender === 'user'
+            return (
+              <div key={message.id} className={cn('flex flex-col', mine ? 'items-end' : 'items-start')}>
+                <div className="mb-0.5 flex items-center gap-1.5 px-0.5 text-[10px] text-muted/80">
+                  <span>{mine ? t('chat.you') : t('chat.agent')}</span>
+                  <span>{formatDateTime(message.createdAt, lang)}</span>
+                </div>
+                <div
+                  className={cn(
+                    'max-w-[85%] whitespace-pre-wrap break-words rounded-lg px-2.5 py-1.5 text-[12.5px] leading-[1.55]',
+                    mine
+                      ? 'bg-accent text-accent-fg'
+                      : 'border border-line bg-hover/60 text-fg',
+                  )}
+                >
+                  {message.content}
+                </div>
+              </div>
+            )
+          })
+        )}
+      </div>
+
+      <div className="mt-2 flex items-end gap-1.5">
+        <textarea
+          value={draft}
+          rows={2}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault()
+              send()
+            }
+          }}
+          placeholder={t('chat.placeholder')}
+          className="min-h-[38px] min-w-0 flex-1 resize-none rounded-md border border-transparent bg-hover/45 px-2.5 py-2 text-[12.5px] leading-[1.5] outline-none transition-colors placeholder:text-muted/60 focus:border-accent/25 focus:bg-panel"
+        />
+        <Button
+          variant="secondary"
+          size="icon-sm"
+          onClick={send}
+          disabled={!draft.trim()}
+          title={t('chat.send')}
+        >
+          <SendHorizontal className="size-3.5" />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export function TaskDetail() {
   const dispatch = useAppDispatch()
   const { t, lang } = useT()
@@ -767,6 +890,10 @@ export function TaskDetail() {
 
               <div className="mt-5 border-t border-line pt-4">
                 <MemoSection task={task} />
+              </div>
+
+              <div className="mt-5 border-t border-line pt-4">
+                <ChatSection task={task} />
               </div>
 
               <div className="mt-5 border-t border-line pt-4">

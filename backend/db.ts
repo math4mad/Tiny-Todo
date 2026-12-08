@@ -83,6 +83,17 @@ CREATE TABLE IF NOT EXISTS memos (
 );
 CREATE INDEX IF NOT EXISTS memos_task ON memos(task_id);
 
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id TEXT PRIMARY KEY,
+  task_id TEXT,
+  sender TEXT,
+  created_at TEXT,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chat_task ON chat_messages(task_id);
+
 CREATE TABLE IF NOT EXISTS skill_links (
   id TEXT PRIMARY KEY,
   project_id TEXT,
@@ -204,6 +215,12 @@ const SPECS: EntitySpec[] = [
     key: 'memos',
     columns: ['task_id', 'pinned', 'ord'],
     values: (row) => [at(row, 'taskId'), row.pinned ? 1 : 0, Number(row.order) || 0],
+  },
+  {
+    table: 'chat_messages',
+    key: 'chatMessages',
+    columns: ['task_id', 'sender', 'created_at'],
+    values: (row) => [at(row, 'taskId'), at(row, 'sender'), at(row, 'createdAt')],
   },
   {
     table: 'skill_links',
