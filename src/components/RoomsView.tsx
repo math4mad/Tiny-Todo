@@ -1,0 +1,653 @@
+/**
+ * Phase 2 — rooms imported from ChatRoom-4-Agent.
+ *
+ * Two columns: rooms + their topics on the left, the selected topic's posts on
+ * the right. Humans can publish topics, reply, resolve/reopen and summon the
+ * enabled agents; agents answer through the backend and land as posts.
+ */
+import { useState, type FormEvent } from 'react'
+import {
+  CheckCircle2,
+  Circle,
+  Download,
+  Loader2,
+  MessageSquare,
+  MessagesSquare,
+  Plus,
+  RotateCcw,
+  Send,
+  Sparkles,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { uiActions } from '@/store/uiSlice'
+import { selectAgents, selectRoomPosts, selectRoomTopics, selectRooms } from '@/store/selectors'
+import {
+  createRoomTopic,
+  importChatRoom,
+  isDesktop,
+  postRoomMessage,
+  resolveRoomTopic,
+  summonRoomAgents,
+} from '@/lib/bridge'
+import { refreshFromServer } from '@/lib/sync'
+import { formatDateTime } from '@/shared/dates'
+import type { Lang, TranslateFn } from '@/i18n'
+import { useT } from '@/i18n'
+import type { RoomPost, RoomTopic } from '@/shared/types'
+import { Button } from './ui/button'
+import { Dialog, DialogContent } from './ui/dialog'
+import { Input, Textarea } from './ui/input'
+
+const MAX_AGENTS = 4
+
+function TopicRow({
+  topic,
+  active,
+  lang,
+  t,
+  onSelect,
+}: {
+  topic: RoomTopic
+  active: boolean
+  lang: Lang
+  t: TranslateFn
+  onSelect: () => void
+}) {
+  const posts = useAppSelector((state) => selectRoomPosts(state, topic.id))
+  const replies = Math.max(0, posts.length - 1)
+  const resolved = topic.status === 'resolved'
+  const request = topic.kind === 'request'
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={cn(
+        'w-full rounded-lg border px-2.5 py-2 text-left transition-colors',
+        active ? 'border-accent/30 bg-accent-soft' : 'border-transparent hover:bg-hover',
+      )}
+    >
+      <div className="flex items-center gap-1.5">
+        <span
+          className={cn(
+            'shrink-0 rounded px-1 py-0.5 text-[9.5px] font-semibold',
+            request ? 'bg-danger/10 text-danger' : 'bg-accent-soft text-accent',
+          )}
+        >
+          {request ? t('rooms.request') : t('rooms.note')}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+          {topic.title || t('rooms.untitled')}
+        </span>
+        {resolved ? (
+          <CheckCircle2 className="size-3.5 shrink-0 text-success" />
+        ) : (
+          <Circle className="size-3 shrink-0 text-muted/50" />
+        )}
+      </div>
+      <div className="mt-1 flex items-center gap-1.5 text-[10px] text-muted">
+        <span className={resolved ? 'text-success' : undefined}>
+          {resolved ? t('rooms.resolved') : t('rooms.open')}
+        </span>
+        <span className="text-muted/40">·</span>
+        <span>{t('rooms.replies', { n: replies })}</span>
+        <span className="ml-auto shrink-0 tabular-nums text-muted/70">
+          {formatDateTime(topic.updatedAt, lang)}
+        </span>
+      </div>
+    </button>
+  )
+}
+
+function PostRow({ post, lang, t }: { post: RoomPost; lang: Lang; t: TranslateFn }) {
+  const mine = post.role === 'human'
+  const failed = Boolean(post.error)
+  const roleLabel =
+    post.role === 'human'
+      ? t('rooms.role.human')
+      : post.role === 'agent'
+        ? t('rooms.role.agent')
+        : t('rooms.role.system')
+
+  return (
+    <div className={cn('flex', mine ? 'justify-end' : 'justify-start')}>
+      <div
+        className={cn(
+          'min-w-0 max-w-[86%] rounded-xl border px-3 py-2',
+          failed
+            ? 'border-danger/30 bg-danger/5'
+            : mine
+              ? 'border-accent/20 bg-accent-soft'
+              : 'border-line bg-panel',
+        )}
+      >
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-muted',
+            mine && 'justify-end',
+          )}
+        >
+          <span className="font-semibold text-soft">{post.authorName || roleLabel}</span>
+          <span
+            className={cn(
+              'rounded px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide',
+              failed ? 'bg-danger/10 text-danger' : mine ? 'bg-accent/15 text-accent' : 'bg-hover text-muted',
+            )}
+          >
+            {roleLabel}
+          </span>
+          {post.model ? (
+            <span className="max-w-[180px] truncate font-mono text-[9.5px] text-muted/80" title={post.model}>
+              {post.model}
+            </span>
+          ) : null}
+          {post.provider ? <span className="text-[9.5px] text-muted/80">{post.provider}</span> : null}
+          {post.via ? (
+            <span className="text-[9.5px] uppercase tracking-wide text-muted/70">{post.via}</span>
+          ) : null}
+          {post.billing ? <span className="text-[9.5px] text-muted/70">{post.billing}</span> : null}
+          {typeof post.durationMs === 'number' ? (
+            <span className="text-[9.5px] tabular-nums text-muted/70">
+              {(post.durationMs / 1000).toFixed(1)}s
+            </span>
+          ) : null}
+          <span className="text-[9.5px] text-muted/70">{formatDateTime(post.createdAt, lang)}</span>
+        </div>
+        <p className="mt-1 whitespace-pre-wrap break-words text-[12.5px] leading-[1.55] text-fg">
+          {post.body}
+        </p>
+        {failed && post.error ? <p className="mt-1 text-[10.5px] text-danger">{post.error}</p> : null}
+      </div>
+    </div>
+  )
+}
+
+export function RoomsView() {
+  const dispatch = useAppDispatch()
+  const { lang, t } = useT()
+  const rooms = useAppSelector(selectRooms)
+  const agents = useAppSelector(selectAgents)
+  const enabledAgents = agents.filter((agent) => agent.enabled)
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null)
+  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [newTopicOpen, setNewTopicOpen] = useState(false)
+  const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
+  const [kind, setKind] = useState<'note' | 'request'>('note')
+  const [creating, setCreating] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [posting, setPosting] = useState(false)
+  const [resolving, setResolving] = useState(false)
+  const [summoning, setSummoning] = useState(false)
+  const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([])
+
+  const selectedRoom = rooms.find((room) => room.id === selectedRoomId) ?? rooms[0] ?? null
+  const roomId = selectedRoom?.id ?? ''
+  const topics = useAppSelector((state) => (roomId ? selectRoomTopics(state, roomId) : []))
+
+  // Derive the first topic when the current selection is gone (async hydration,
+  // import, or a room switch); the state only changes on a user click.
+  const topic = topics.find((item) => item.id === selectedTopicId) ?? topics[0] ?? null
+  const posts = useAppSelector((state) => (topic ? selectRoomPosts(state, topic.id) : []))
+
+  function toastError(error: unknown) {
+    dispatch(
+      uiActions.showToast({
+        message: t('rooms.sendFailed', {
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      }),
+    )
+  }
+
+  async function handleImport() {
+    if (!isDesktop || importing) return
+    setImporting(true)
+    try {
+      const result = await importChatRoom()
+      await refreshFromServer()
+      dispatch(
+        uiActions.showToast({
+          message: t('rooms.imported', {
+            topics: result.imported.topics,
+            posts: result.imported.posts,
+          }),
+        }),
+      )
+    } catch (error) {
+      dispatch(
+        uiActions.showToast({
+          message: t('rooms.importFailed', {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        }),
+      )
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  function openNewTopic() {
+    setTitle('')
+    setBody('')
+    setKind('note')
+    setNewTopicOpen(true)
+  }
+
+  async function handleCreate(event: FormEvent) {
+    event.preventDefault()
+    const next = title.trim()
+    if (!selectedRoom || !next || creating) return
+    setCreating(true)
+    try {
+      const result = await createRoomTopic({
+        roomId: selectedRoom.id,
+        title: next,
+        kind,
+        body: body.trim() || undefined,
+      })
+      await refreshFromServer()
+      setSelectedRoomId(result.topic.roomId)
+      setSelectedTopicId(result.topic.id)
+      setDraft('')
+      setSelectedAgentIds([])
+      setNewTopicOpen(false)
+      dispatch(uiActions.showToast({ message: t('rooms.created') }))
+    } catch (error) {
+      toastError(error)
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  async function handlePost() {
+    const next = draft.trim()
+    if (!topic || !next || posting || summoning) return
+    setPosting(true)
+    try {
+      await postRoomMessage({ topicId: topic.id, body: next })
+      setDraft('')
+      await refreshFromServer()
+    } catch (error) {
+      toastError(error)
+    } finally {
+      setPosting(false)
+    }
+  }
+
+  async function handleResolve() {
+    if (!topic || resolving) return
+    setResolving(true)
+    try {
+      await resolveRoomTopic({ topicId: topic.id, resolved: topic.status !== 'resolved' })
+      await refreshFromServer()
+    } catch (error) {
+      toastError(error)
+    } finally {
+      setResolving(false)
+    }
+  }
+
+  async function handleSummon() {
+    if (!topic || selectedAgentIds.length === 0 || summoning || posting) return
+    setSummoning(true)
+    try {
+      const result = await summonRoomAgents({ topicId: topic.id, agentIds: selectedAgentIds })
+      await refreshFromServer()
+      dispatch(uiActions.showToast({ message: t('rooms.summoned', { n: result.posts.length }) }))
+    } catch (error) {
+      toastError(error)
+    } finally {
+      setSummoning(false)
+    }
+  }
+
+  function toggleAgent(agentId: string) {
+    setSelectedAgentIds((current) => {
+      if (current.includes(agentId)) return current.filter((id) => id !== agentId)
+      if (current.length >= MAX_AGENTS) return current
+      return [...current, agentId]
+    })
+  }
+
+  const importTitle = isDesktop ? t('rooms.import') : t('rooms.desktopOnly')
+  const busy = posting || summoning
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg">
+      <div className="flex shrink-0 items-center gap-3 border-b border-line px-6 py-3">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold tracking-[-0.02em]">{t('rooms.title')}</h2>
+          <p className="truncate text-[11px] text-muted">{t('rooms.subtitle')}</p>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <Button size="sm" variant="secondary" disabled={!selectedRoom} onClick={openNewTopic}>
+            <Plus className="size-3.5" />
+            {t('rooms.newTopic')}
+          </Button>
+          <Button
+            size="sm"
+            disabled={!isDesktop || importing}
+            onClick={() => void handleImport()}
+            title={importTitle}
+          >
+            {importing ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+            {importing ? t('rooms.importing') : t('rooms.import')}
+          </Button>
+        </div>
+      </div>
+
+      {rooms.length === 0 ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+          <MessagesSquare className="size-8 text-muted/50" />
+          <p className="text-[13px] font-medium">{t('rooms.empty')}</p>
+          <p className="max-w-sm text-[12px] leading-relaxed text-muted">{t('rooms.emptyHint')}</p>
+          <Button
+            className="mt-1"
+            size="sm"
+            disabled={!isDesktop || importing}
+            onClick={() => void handleImport()}
+            title={importTitle}
+          >
+            {importing ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+            {importing ? t('rooms.importing') : t('rooms.import')}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <aside className="flex w-[280px] shrink-0 flex-col border-r border-line">
+            <div className="shrink-0 border-b border-line px-3 py-2.5">
+              <div className="flex items-center justify-between px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <span>{t('rooms.rooms')}</span>
+                <span className="tabular-nums text-muted/70">{rooms.length}</span>
+              </div>
+              <div className="max-h-44 space-y-0.5 overflow-y-auto">
+                {rooms.map((room) => {
+                  const active = room.id === selectedRoom?.id
+                  return (
+                    <button
+                      key={room.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedRoomId(room.id)
+                        setSelectedTopicId(null)
+                        setDraft('')
+                        setSelectedAgentIds([])
+                      }}
+                      className={cn(
+                        'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] transition-colors',
+                        active
+                          ? 'bg-accent-soft font-medium text-accent'
+                          : 'text-soft hover:bg-hover hover:text-fg',
+                      )}
+                      title={room.source || undefined}
+                    >
+                      <MessagesSquare className="size-3.5 shrink-0 opacity-80" />
+                      <span className="min-w-0 flex-1 truncate">{room.title || t('rooms.untitled')}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="flex shrink-0 items-center justify-between px-4 pb-1.5 pt-2.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <span>{t('rooms.topics')}</span>
+                <span className="tabular-nums text-muted/70">{topics.length}</span>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+                {topics.length === 0 ? (
+                  <p className="px-2 py-6 text-center text-[11px] leading-relaxed text-muted">
+                    {t('rooms.noTopics')}
+                  </p>
+                ) : (
+                  <div className="space-y-0.5">
+                    {topics.map((item) => (
+                      <TopicRow
+                        key={item.id}
+                        topic={item}
+                        active={item.id === topic?.id}
+                        lang={lang}
+                        t={t}
+                        onSelect={() => {
+                          setSelectedTopicId(item.id)
+                          setDraft('')
+                          setSelectedAgentIds([])
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </aside>
+
+          <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {topic ? (
+              <>
+                <header className="shrink-0 border-b border-line px-6 py-4">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={cn(
+                        'rounded px-1.5 py-0.5 text-[10px] font-semibold',
+                        topic.kind === 'request'
+                          ? 'bg-danger/10 text-danger'
+                          : 'bg-accent-soft text-accent',
+                      )}
+                    >
+                      {topic.kind === 'request' ? t('rooms.request') : t('rooms.note')}
+                    </span>
+                    <span
+                      className={cn(
+                        'rounded px-1.5 py-0.5 text-[10px] font-semibold',
+                        topic.status === 'resolved'
+                          ? 'bg-success/10 text-success'
+                          : 'bg-hover text-muted',
+                      )}
+                    >
+                      {topic.status === 'resolved' ? t('rooms.resolved') : t('rooms.open')}
+                    </span>
+                    {topic.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-full bg-hover px-1.5 py-0.5 text-[10px] text-muted"
+                      >
+                        #{tag}
+                      </span>
+                    ))}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="ml-auto"
+                      disabled={resolving || summoning}
+                      onClick={() => void handleResolve()}
+                    >
+                      {resolving ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : topic.status === 'resolved' ? (
+                        <RotateCcw className="size-3.5" />
+                      ) : (
+                        <CheckCircle2 className="size-3.5" />
+                      )}
+                      {topic.status === 'resolved' ? t('rooms.reopen') : t('rooms.resolve')}
+                    </Button>
+                  </div>
+                  <h3 className="mt-2 text-[19px] font-semibold leading-tight tracking-[-0.02em]">
+                    {topic.title || t('rooms.untitled')}
+                  </h3>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                    <span>
+                      {t('rooms.createdBy', {
+                        name: topic.createdBy || t('rooms.role.system'),
+                      })}
+                    </span>
+                    <span className="text-muted/40">·</span>
+                    <span>{t('rooms.updatedAt', { date: formatDateTime(topic.updatedAt, lang) })}</span>
+                    <span className="text-muted/40">·</span>
+                    <span>{t('rooms.posts', { n: posts.length })}</span>
+                  </div>
+                </header>
+
+                <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+                  {posts.length === 0 ? (
+                    <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center">
+                      <MessageSquare className="size-5 text-muted/50" />
+                      <p className="text-[11px] text-muted">{t('rooms.noPosts')}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {posts.map((post) => (
+                        <PostRow key={post.id} post={post} lang={lang} t={t} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="shrink-0 border-t border-line px-6 py-3">
+                  <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                      {t('rooms.selectAgents')}
+                    </span>
+                    {enabledAgents.length === 0 ? (
+                      <span className="text-[10px] text-muted/70">{t('rooms.noAgents')}</span>
+                    ) : (
+                      enabledAgents.map((agent) => {
+                        const active = selectedAgentIds.includes(agent.id)
+                        const atLimit = !active && selectedAgentIds.length >= MAX_AGENTS
+                        return (
+                          <button
+                            key={agent.id}
+                            type="button"
+                            onClick={() => toggleAgent(agent.id)}
+                            disabled={busy || atLimit}
+                            className={cn(
+                              'rounded-full border px-2 py-0.5 text-[10.5px] transition-colors disabled:opacity-40',
+                              active
+                                ? 'border-accent/40 bg-accent-soft text-accent'
+                                : 'border-line text-soft hover:bg-hover',
+                            )}
+                          >
+                            {agent.name || agent.id}
+                          </button>
+                        )
+                      })
+                    )}
+                    <span className="ml-auto text-[10px] text-muted/70">
+                      {t('rooms.maxAgents', { n: MAX_AGENTS })}
+                    </span>
+                  </div>
+
+                  <div className="rounded-lg border border-line bg-panel px-2.5 py-2 transition-colors focus-within:border-accent/40">
+                    <textarea
+                      rows={2}
+                      value={draft}
+                      disabled={summoning}
+                      onChange={(event) => setDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                          event.preventDefault()
+                          void handlePost()
+                        }
+                      }}
+                      placeholder={t('rooms.replyPlaceholder')}
+                      className="w-full resize-none bg-transparent text-[12.5px] leading-[1.55] text-fg outline-none placeholder:text-muted/70 disabled:opacity-60"
+                    />
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-[10px] text-muted/70">
+                        {t('rooms.summonHint')}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={selectedAgentIds.length === 0 || busy}
+                        onClick={() => void handleSummon()}
+                      >
+                        {summoning ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <Sparkles className="size-3.5" />
+                        )}
+                        {summoning ? t('rooms.summoning') : t('rooms.summon')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        disabled={!draft.trim() || busy}
+                        onClick={() => void handlePost()}
+                        title={t('rooms.send')}
+                      >
+                        {posting ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+                        {posting ? t('rooms.posting') : t('rooms.post')}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center gap-1.5 px-6 text-center">
+                <MessagesSquare className="size-6 text-muted/50" />
+                <p className="text-[12px] font-medium">{t('rooms.noTopics')}</p>
+                <p className="max-w-xs text-[11px] leading-relaxed text-muted">{t('rooms.emptyHint')}</p>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      <Dialog open={newTopicOpen} onOpenChange={setNewTopicOpen}>
+        <DialogContent title={t('rooms.newTopic')} className="w-[min(92vw,460px)]">
+          <form className="space-y-3 px-5 pb-5 pt-2" onSubmit={(event) => void handleCreate(event)}>
+            <div className="space-y-1">
+              <span className="text-[11px] text-muted">{t('rooms.topicTitle')}</span>
+              <Input
+                autoFocus
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                className="h-9 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <span className="text-[11px] text-muted">{t('rooms.topicKind')}</span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={kind === 'note' ? 'default' : 'secondary'}
+                  onClick={() => setKind('note')}
+                >
+                  {t('rooms.kindNote')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={kind === 'request' ? 'default' : 'secondary'}
+                  onClick={() => setKind('request')}
+                >
+                  {t('rooms.kindRequest')}
+                </Button>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <span className="text-[11px] text-muted">{t('rooms.topicBody')}</span>
+              <Textarea
+                rows={4}
+                value={body}
+                onChange={(event) => setBody(event.target.value)}
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <Button type="button" variant="ghost" onClick={() => setNewTopicOpen(false)}>
+                {t('rooms.cancel')}
+              </Button>
+              <Button type="submit" disabled={!title.trim() || creating}>
+                {creating ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                {t('rooms.create')}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

@@ -9,6 +9,7 @@ import { SkillBrowser } from '@/components/SkillBrowser'
 import { LinkBoard } from '@/components/LinkBoard'
 import { AgentAcademy } from '@/components/AgentAcademy'
 import { BlackboardView } from '@/components/BlackboardView'
+import { RoomsView } from '@/components/RoomsView'
 import { Dock } from '@/components/Dock'
 import { TaskDetail } from '@/components/TaskDetail'
 import { CommitDetail } from '@/components/CommitDetail'
@@ -379,6 +380,8 @@ export default function App() {
               <AgentAcademy />
             ) : viewKind === 'blackboard' ? (
               <BlackboardView />
+            ) : viewKind === 'rooms' ? (
+              <RoomsView />
             ) : (
               <>
                 <TaskList />

@@ -164,6 +164,33 @@ CREATE TABLE IF NOT EXISTS agent_runs (
 );
 CREATE INDEX IF NOT EXISTS runs_task ON agent_runs(task_id);
 CREATE INDEX IF NOT EXISTS runs_started ON agent_runs(started_at);
+
+CREATE TABLE IF NOT EXISTS room_boards (
+  id TEXT PRIMARY KEY,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  payload TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS room_topics (
+  id TEXT PRIMARY KEY,
+  room_id TEXT,
+  status TEXT,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS room_topics_room ON room_topics(room_id);
+
+CREATE TABLE IF NOT EXISTS room_posts (
+  id TEXT PRIMARY KEY,
+  room_id TEXT,
+  topic_id TEXT,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS room_posts_topic ON room_posts(topic_id);
 `
 
 type Row = Record<string, unknown>
@@ -254,6 +281,19 @@ const SPECS: EntitySpec[] = [
     key: 'agentRuns',
     columns: ['task_id', 'project_id', 'status', 'started_at'],
     values: (row) => [at(row, 'taskId'), at(row, 'projectId'), at(row, 'status'), at(row, 'startedAt')],
+  },
+  { table: 'room_boards', key: 'rooms', columns: [], values: () => [] },
+  {
+    table: 'room_topics',
+    key: 'roomTopics',
+    columns: ['room_id', 'status'],
+    values: (row) => [at(row, 'roomId'), at(row, 'status')],
+  },
+  {
+    table: 'room_posts',
+    key: 'roomPosts',
+    columns: ['room_id', 'topic_id'],
+    values: (row) => [at(row, 'roomId'), at(row, 'topicId')],
   },
 ]
 

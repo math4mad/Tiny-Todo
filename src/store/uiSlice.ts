@@ -11,6 +11,7 @@ export type ViewKind =
   | 'logbook'
   | 'kanban'
   | 'blackboard'
+  | 'rooms'
   | 'skills'
   | 'links'
   | 'agents'

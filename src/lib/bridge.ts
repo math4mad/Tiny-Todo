@@ -4,7 +4,7 @@
  * Running the page in a plain browser (`npm run dev`) is supported for
  * development: storage falls back to localStorage and native calls no-op.
  */
-import type { ChatMessage, Library } from '@/shared/types'
+import type { ChatMessage, Library, RoomPost, RoomTopic } from '@/shared/types'
 
 export interface SaveResult {
   library: Library
@@ -117,6 +117,101 @@ export async function sendChat(params: {
     throw new Error(data.error ?? `HTTP ${response.status}`)
   }
   return data
+}
+
+export interface RoomImportResult {
+  imported: { rooms: number; topics: number; posts: number }
+  library: Library
+  path: string | null
+}
+
+/**
+ * Import the ChatRoom-4-Agent board into this library.
+ *
+ * Only the desktop backend can read the external board, so the web build tries
+ * the same-origin endpoint once and otherwise reports the desktop-only error.
+ */
+export async function importChatRoom(): Promise<RoomImportResult> {
+  if (isDesktop) return (await tiny.api.call('room:import')) as RoomImportResult
+
+  try {
+    const response = await fetch('/api/rooms/import', { method: 'POST' })
+    if (response.ok) {
+      const data = (await response.json()) as RoomImportResult & { ok?: boolean; error?: string }
+      if (data.ok !== false) return data
+    }
+  } catch {
+    // no backend in a static build: fall through to the desktop-only error
+  }
+  throw new Error('Import is available in the desktop app only')
+}
+
+/** Same-origin room write used by the web build; desktop goes through tiny.api. */
+async function roomRequest<T>(path: string, input: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+  const data = (await response.json().catch(() => ({}))) as T & { ok?: boolean; error?: string }
+  if (!response.ok || data.ok === false) {
+    throw new Error(data.error ?? `HTTP ${response.status}`)
+  }
+  return data
+}
+
+export async function createRoomTopic(input: {
+  roomId: string
+  title: string
+  kind?: 'note' | 'request'
+  body?: string
+}): Promise<{ topic: RoomTopic; post?: RoomPost | null; library?: Library }> {
+  if (isDesktop) {
+    return (await tiny.api.call('room:createTopic', input)) as {
+      topic: RoomTopic
+      post?: RoomPost | null
+      library?: Library
+    }
+  }
+  return roomRequest('/api/rooms/topics', input)
+}
+
+export async function postRoomMessage(input: {
+  topicId: string
+  body: string
+}): Promise<{ post: RoomPost; library?: Library }> {
+  if (isDesktop) {
+    return (await tiny.api.call('room:post', input)) as { post: RoomPost; library?: Library }
+  }
+  return roomRequest('/api/rooms/posts', input)
+}
+
+export async function resolveRoomTopic(input: {
+  topicId: string
+  resolved: boolean
+}): Promise<{ topic: RoomTopic; library?: Library }> {
+  if (isDesktop) {
+    return (await tiny.api.call('room:resolve', input)) as { topic: RoomTopic; library?: Library }
+  }
+  return roomRequest('/api/rooms/resolve', input)
+}
+
+export async function summonRoomAgents(input: {
+  topicId: string
+  agentIds: string[]
+}): Promise<{
+  posts: RoomPost[]
+  skipped: { agentId: string; errorCode: string }[]
+  library?: Library
+}> {
+  if (isDesktop) {
+    return (await tiny.api.call('room:summon', input)) as {
+      posts: RoomPost[]
+      skipped: { agentId: string; errorCode: string }[]
+      library?: Library
+    }
+  }
+  return roomRequest('/api/rooms/summon', input)
 }
 
 export function on(event: string, handler: (data: unknown) => void): () => void {

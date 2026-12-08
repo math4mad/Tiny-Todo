@@ -6,7 +6,7 @@
  * entity, by `updatedAt`).
  */
 
-export const LIBRARY_VERSION = 10
+export const LIBRARY_VERSION = 11
 
 export type Id = string
 
@@ -344,6 +344,60 @@ export interface ChatMessage {
   deletedAt: string | null
 }
 
+/* ─────────────────────────── ChatRoom blackboard mirror ───────────────────
+ *
+ * Stage 20 — ChatRoom-4-Agent 的黑板（Board / Topic / Post）只读镜像。
+ * 黑板由独立应用维护，这里只按原 id 保存一份扁平副本，便于桌面端、网页端
+ * 与 MCP 读取；导入永远不改写来源项目。
+ */
+
+export interface RoomBoard {
+  id: Id
+  title: string
+  source: string
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export type RoomTopicKind = 'note' | 'request'
+export type RoomTopicStatus = 'open' | 'resolved'
+export type RoomPostRole = 'human' | 'agent' | 'system'
+export type RoomPostKind = 'note' | 'request' | 'reply' | 'decision'
+
+export interface RoomTopic {
+  id: Id
+  roomId: Id
+  title: string
+  kind: RoomTopicKind
+  status: RoomTopicStatus
+  tags: string[]
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface RoomPost {
+  id: Id
+  roomId: Id
+  topicId: Id
+  authorId: string
+  authorName: string
+  role: RoomPostRole
+  kind: RoomPostKind
+  body: string
+  model: string | null
+  provider: string | null
+  billing: Billing | null
+  durationMs: number | null
+  via: 'strands' | 'direct' | null
+  error: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 /**
  * Where a project's source lives (Stage 7). `local` is an absolute folder path
  * on this machine; `remote` is a git URL the backend clones into the app cache
@@ -478,6 +532,10 @@ export interface Library {
   agents: AgentProfile[]
   mcpServers: McpServer[]
   agentRuns: AgentRun[]
+  /** ChatRoom-4-Agent blackboard mirror (Stage 20) */
+  rooms: RoomBoard[]
+  roomTopics: RoomTopic[]
+  roomPosts: RoomPost[]
   /** whether the paid-model restriction is enforced (Stage 11) */
   billingPolicy: BillingPolicy
   /** set once the starter catalog has been laid down; null = never seeded */
@@ -530,6 +588,9 @@ export function emptyLibrary(): Library {
     agents: [],
     mcpServers: [],
     agentRuns: [],
+    rooms: [],
+    roomTopics: [],
+    roomPosts: [],
     billingPolicy: 'any',
     linksSeededAt: null,
     agentsSeededAt: null,

@@ -24,6 +24,9 @@ import {
   mcpServersAdapter,
   memosAdapter,
   projectsAdapter,
+  roomPostsAdapter,
+  roomTopicsAdapter,
+  roomsAdapter,
   skillLinksAdapter,
   tagsAdapter,
   tasksAdapter,
@@ -41,6 +44,9 @@ import type {
   McpServer,
   Memo,
   Project,
+  RoomBoard,
+  RoomPost,
+  RoomTopic,
   SkillLink,
   Tag,
   Task,
@@ -62,6 +68,9 @@ const agentModelSelectors = agentModelsAdapter.getSelectors()
 const agentSelectors = agentsAdapter.getSelectors()
 const mcpServerSelectors = mcpServersAdapter.getSelectors()
 const agentRunSelectors = agentRunsAdapter.getSelectors()
+const roomSelectors = roomsAdapter.getSelectors()
+const roomTopicSelectors = roomTopicsAdapter.getSelectors()
+const roomPostSelectors = roomPostsAdapter.getSelectors()
 
 /* ── raw adapter lists (tombstones included) ─────────────────────────────── */
 
@@ -93,6 +102,12 @@ export const selectAllMcpServers = (state: RootState): McpServer[] =>
   mcpServerSelectors.selectAll(state.entities.mcpServers)
 export const selectAllAgentRuns = (state: RootState): AgentRun[] =>
   agentRunSelectors.selectAll(state.entities.agentRuns)
+export const selectAllRooms = (state: RootState): RoomBoard[] =>
+  roomSelectors.selectAll(state.entities.rooms)
+export const selectAllRoomTopics = (state: RootState): RoomTopic[] =>
+  roomTopicSelectors.selectAll(state.entities.roomTopics)
+export const selectAllRoomPosts = (state: RootState): RoomPost[] =>
+  roomPostSelectors.selectAll(state.entities.roomPosts)
 
 /* ── live rows (no tombstones), in adapter order ─────────────────────────── */
 
@@ -152,6 +167,21 @@ export const selectMcpServers = createSelector([selectAllMcpServers], (servers) 
 export const selectAgentRuns = createSelector([selectAllAgentRuns], (runs) =>
   runs.filter((run) => !run.deletedAt),
 )
+export const selectRooms = createSelector([selectAllRooms], (rooms) =>
+  rooms.filter((room) => !room.deletedAt),
+)
+/** 一个 room 下的 topics，按创建时间排序。 */
+export const selectRoomTopics = createSelector(
+  [selectAllRoomTopics, (_state: RootState, roomId: string | null) => roomId],
+  (topics, roomId): RoomTopic[] =>
+    roomId ? topics.filter((topic) => !topic.deletedAt && topic.roomId === roomId) : [],
+)
+/** 一个 topic 下的帖子，按时间排序（adapter 已保证顺序）。 */
+export const selectRoomPosts = createSelector(
+  [selectAllRoomPosts, (_state: RootState, topicId: string | null) => topicId],
+  (posts, topicId): RoomPost[] =>
+    topicId ? posts.filter((post) => !post.deletedAt && post.topicId === topicId) : [],
+)
 
 /* ── single rows: O(1) map lookups, tombstone-aware ──────────────────────── */
 
@@ -173,6 +203,12 @@ export const selectTagById = (state: RootState, id: string | null): Tag | null =
 
 export const selectMemoById = (state: RootState, id: string | null): Memo | null =>
   id ? liveRow(state.entities.memos.entities[id]) : null
+
+export const selectRoomById = (state: RootState, id: string | null): RoomBoard | null =>
+  id ? liveRow(state.entities.rooms.entities[id]) : null
+
+export const selectRoomTopicById = (state: RootState, id: string | null): RoomTopic | null =>
+  id ? liveRow(state.entities.roomTopics.entities[id]) : null
 
 /* ── sync / persistence ──────────────────────────────────────────────────── */
 
@@ -200,6 +236,9 @@ export const selectLibrary = createSelector(
     selectAllAgents,
     selectAllMcpServers,
     selectAllAgentRuns,
+    selectAllRooms,
+    selectAllRoomTopics,
+    selectAllRoomPosts,
     selectLinksSeededAt,
     selectAgentsSeededAt,
     selectBillingPolicy,
@@ -220,6 +259,9 @@ export const selectLibrary = createSelector(
     agents,
     mcpServers,
     agentRuns,
+    rooms,
+    roomTopics,
+    roomPosts,
     linksSeededAt,
     agentsSeededAt,
     billingPolicy,
@@ -240,6 +282,9 @@ export const selectLibrary = createSelector(
     agents,
     mcpServers,
     agentRuns,
+    rooms,
+    roomTopics,
+    roomPosts,
     linksSeededAt,
     agentsSeededAt,
     billingPolicy,

@@ -1,4 +1,4 @@
-import { Bot, BookOpen, Columns3, Folder, Layers, LayoutGrid, Link2, Plug, Sparkles, type LucideIcon } from 'lucide-react'
+import { Bot, BookOpen, Columns3, Folder, Layers, LayoutGrid, Link2, MessagesSquare, Plug, Sparkles, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
@@ -38,6 +38,13 @@ export function Dock() {
       icon: Layers,
       active: view.kind === 'blackboard',
       onClick: () => dispatch(uiActions.setView({ kind: 'blackboard' })),
+    },
+    {
+      id: 'rooms',
+      label: t('view.rooms'),
+      icon: MessagesSquare,
+      active: view.kind === 'rooms',
+      onClick: () => dispatch(uiActions.setView({ kind: 'rooms' })),
     },
     {
       id: 'skills',

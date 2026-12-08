@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { BookOpen, CalendarDays, Columns3, Inbox, Layers, Link2, Search, Star, Archive } from 'lucide-react'
+import { BookOpen, CalendarDays, Columns3, Inbox, Layers, Link2, MessagesSquare, Search, Star, Archive } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppSelector } from '@/store/hooks'
 import { selectFocus, selectProjects, selectSearchQuery, selectView, selectViewGroups } from '@/store/selectors'
@@ -22,6 +22,7 @@ const EMPTY_KEYS: Record<ViewKind, { icon: typeof Inbox; title: MessageKey; body
   logbook: { icon: BookOpen, title: 'empty.logbook.title', body: 'empty.logbook.body' },
   kanban: { icon: Columns3, title: 'empty.kanban.title', body: 'empty.kanban.body' },
   blackboard: { icon: Layers, title: 'view.blackboard', body: 'empty.search.body' },
+  rooms: { icon: MessagesSquare, title: 'rooms.empty', body: 'rooms.emptyHint' },
   project: { icon: Layers, title: 'empty.project.title', body: 'empty.project.body' },
   area: { icon: Layers, title: 'empty.area.title', body: 'empty.area.body' },
   tag: { icon: Layers, title: 'empty.tag.title', body: 'empty.tag.body' },

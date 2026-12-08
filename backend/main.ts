@@ -4,6 +4,8 @@ import { mergeLibraries, normalizeLibrary } from '../src/shared/library'
 import { createId } from '../src/shared/types'
 import { normalizeCatalog } from '../src/shared/skills'
 import type { AgentModel, AgentProvider, Library, RepoRef } from '../src/shared/types'
+import { CHATROOM_BOARD_RELATIVE_PATH, importRoomBoard } from './roomImport'
+import { createRoomTopic, postRoomPost, resolveRoomTopic, summonRoom } from './rooms'
 import { createMcpServer, sendChatToAgents, type McpServerHandle } from './mcp'
 import { openDb, type TodoDb } from './db'
 import { projectDocs, projectImage } from './docs'
@@ -499,6 +501,38 @@ function structuredCloneLike(library: Library): Library {
   return JSON.parse(JSON.stringify(library)) as Library
 }
 
+/** Stage 20 — 把 tiny API 的读写接到同一个 merge 写队列上。 */
+function roomStore(app: TinyApp) {
+  return {
+    read: currentLibrary,
+    write: (mutate: (library: Library) => Library) => mutateLibrary(app, mutate),
+  }
+}
+
+/**
+ * Stage 20 — 读取本机 ChatRoom-4-Agent 的 board.json 并幂等镜像进库。
+ * 只读来源项目；重复导入不会产生重复的 topic/post。
+ */
+async function importRoomBoardFromDisk(app: TinyApp) {
+  const paths = await app.paths()
+  const path = `${paths.home}/${CHATROOM_BOARD_RELATIVE_PATH}`
+  if (!(await exists(path))) {
+    throw new Error(`未找到 ChatRoom 黑板文件 / ChatRoom board not found: ${path}`)
+  }
+  let raw: unknown
+  try {
+    raw = JSON.parse(decode(await tjs.readFile(path)))
+  } catch (error) {
+    throw new Error(
+      `无法解析 ChatRoom 黑板文件 / Could not read board.json: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
+  return importRoomBoard(
+    { read: currentLibrary, write: (mutate) => mutateLibrary(app, mutate) },
+    raw,
+  ).then((result) => ({ ...result, path }))
+}
+
 function mcpStatus() {
   const url = mcp ? mcp.url : null
   return {
@@ -663,6 +697,8 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         onLog: (message) => console.log(`todo mcp: ${message}`),
         tokenHint: `${(await app.paths()).data}/mcp.json`,
         catalog: async () => (await readSkillCatalog()).catalog,
+        // Stage 20：网页端/本机触发同一段 ChatRoom 黑板导入。
+        importRooms: () => importRoomBoardFromDisk(app),
         // Stage 10: the agent panel and `provider_status` ask this, never for keys.
         dispatch: (params) => dispatchAgents(app, params),
         // Stage 18：黑板与模型工具（MCP）。
@@ -1046,6 +1082,62 @@ export const api: Record<string, TinyApiHandler> = {
     const handler = await ensureBlackboard(app)
     return { ok: true, result: await handler(String(tool ?? ''), args ?? {}) }
   },
+
+  /** Stage 20 — 导入本机 ChatRoom-4-Agent 黑板（只读镜像）。 */
+  'room:import': async (_params: unknown, app: TinyApp) => importRoomBoardFromDisk(app),
+
+  /** Stage 20 — 新建话题（可带首帖）。 */
+  'room:createTopic': async (
+    {
+      roomId,
+      title,
+      kind,
+      body,
+    }: { roomId?: string; title?: string; kind?: 'note' | 'request'; body?: string },
+    app: TinyApp,
+  ) =>
+    createRoomTopic(roomStore(app), {
+      roomId,
+      title: String(title ?? ''),
+      kind: kind === 'request' ? 'request' : 'note',
+      body: String(body ?? ''),
+      createdBy: (await readMachineName()) || 'human',
+    }),
+
+  /** Stage 20 — 在话题下以 human 身份追加回复。 */
+  'room:post': async (
+    { topicId, body }: { topicId?: string; body?: string },
+    app: TinyApp,
+  ) =>
+    postRoomPost(roomStore(app), {
+      topicId: String(topicId ?? ''),
+      body: String(body ?? ''),
+      sender: 'human',
+    }),
+
+  /** Stage 20 — 标记话题已解决 / 重新打开。 */
+  'room:resolve': async (
+    { topicId, resolved }: { topicId?: string; resolved?: boolean },
+    app: TinyApp,
+  ) =>
+    resolveRoomTopic(roomStore(app), {
+      topicId: String(topicId ?? ''),
+      resolved: Boolean(resolved),
+    }),
+
+  /** Stage 20 — 召唤 1–4 个 Agent 回答话题。 */
+  'room:summon': async (
+    { topicId, agentIds }: { topicId?: string; agentIds?: string[] },
+    app: TinyApp,
+  ) =>
+    summonRoom(
+      roomStore(app),
+      {
+        topicId: String(topicId ?? ''),
+        agentIds: Array.isArray(agentIds) ? agentIds : [],
+      },
+      (params) => dispatchAgents(app, params),
+    ),
 
   setLocale: async ({ language }: { language: string }, app: TinyApp) => {
     const next = language === 'zh' ? 'zh' : 'en'

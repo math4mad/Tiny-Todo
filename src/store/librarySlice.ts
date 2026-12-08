@@ -14,6 +14,9 @@ import {
   type McpServer,
   type Memo,
   type Project,
+  type RoomBoard,
+  type RoomPost,
+  type RoomTopic,
   type SkillLink,
   type Tag,
   type Task,
@@ -22,6 +25,8 @@ import {
 import { addDays, addMonths, addYears, dayKey } from '@/shared/dates'
 import {
   byLinkOrder,
+  byRoomCreated,
+  byRoomPostCreated,
   byRunThenCreated,
   byOrderThenLabel,
   byOrderThenName,
@@ -103,6 +108,21 @@ export const mcpServersAdapter = createEntityAdapter<McpServer, string>({
   sortComparer: byOrderThenName,
 })
 
+export const roomsAdapter = createEntityAdapter<RoomBoard, string>({
+  selectId: (room) => room.id,
+  sortComparer: byRoomCreated,
+})
+
+export const roomTopicsAdapter = createEntityAdapter<RoomTopic, string>({
+  selectId: (topic) => topic.id,
+  sortComparer: byRoomCreated,
+})
+
+export const roomPostsAdapter = createEntityAdapter<RoomPost, string>({
+  selectId: (post) => post.id,
+  sortComparer: byRoomPostCreated,
+})
+
 export interface EntitiesState {
   tasks: EntityState<Task, string>
   memos: EntityState<Memo, string>
@@ -118,6 +138,9 @@ export interface EntitiesState {
   agents: EntityState<AgentProfile, string>
   mcpServers: EntityState<McpServer, string>
   agentRuns: EntityState<AgentRun, string>
+  rooms: EntityState<RoomBoard, string>
+  roomTopics: EntityState<RoomTopic, string>
+  roomPosts: EntityState<RoomPost, string>
   billingPolicy: BillingPolicy
   linksSeededAt: string | null
   agentsSeededAt: string | null
@@ -140,6 +163,9 @@ const initialState: EntitiesState = {
   agents: agentsAdapter.getInitialState(),
   mcpServers: mcpServersAdapter.getInitialState(),
   agentRuns: agentRunsAdapter.getInitialState(),
+  rooms: roomsAdapter.getInitialState(),
+  roomTopics: roomTopicsAdapter.getInitialState(),
+  roomPosts: roomPostsAdapter.getInitialState(),
   billingPolicy: 'any',
   linksSeededAt: null,
   agentsSeededAt: null,
@@ -163,6 +189,9 @@ function applyLibrary(state: EntitiesState, raw: Library) {
   state.agents = agentsAdapter.setAll(state.agents, library.agents)
   state.mcpServers = mcpServersAdapter.setAll(state.mcpServers, library.mcpServers)
   state.agentRuns = agentRunsAdapter.setAll(state.agentRuns, library.agentRuns)
+  state.rooms = roomsAdapter.setAll(state.rooms, library.rooms)
+  state.roomTopics = roomTopicsAdapter.setAll(state.roomTopics, library.roomTopics)
+  state.roomPosts = roomPostsAdapter.setAll(state.roomPosts, library.roomPosts)
   state.billingPolicy = library.billingPolicy
   state.linksSeededAt = library.linksSeededAt
   state.agentsSeededAt = library.agentsSeededAt

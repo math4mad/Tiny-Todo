@@ -23,6 +23,11 @@ import {
   type Priority,
   type Project,
   type RepoRef,
+  type RoomBoard,
+  type RoomPost,
+  type RoomPostKind,
+  type RoomPostRole,
+  type RoomTopic,
   type SkillLink,
   type Tag,
   type Task,
@@ -70,6 +75,16 @@ export const byOrderThenLabel = <T extends { order: number; label: string }>(a: 
 /** Pinned links float to the top of their category, like memos do. */
 export const byLinkOrder = (a: WebLink, b: WebLink) =>
   Number(b.pinned) - Number(a.pinned) || a.order - b.order || a.title.localeCompare(b.title)
+
+/** 黑板镜像按时间排列：room / topic 只看创建时间。 */
+export const byRoomCreated = (a: { createdAt: string }, b: { createdAt: string }) =>
+  a.createdAt.localeCompare(b.createdAt)
+
+/** 帖子是时间线：创建时间相同再用 id 稳定排序。 */
+export const byRoomPostCreated = (
+  a: { createdAt: string; id: string },
+  b: { createdAt: string; id: string },
+) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
 
 type AnyRecord = Record<string, unknown>
 
@@ -204,6 +219,62 @@ export function normalizeChatMessage(raw: AnyRecord): ChatMessage {
     agentName: str(raw.agentName),
     action: normalizeChatAction(raw.action),
     meta: normalizeChatMeta(raw.meta),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
+export function normalizeRoomBoard(raw: AnyRecord): RoomBoard {
+  return {
+    id: str(raw.id),
+    title: str(raw.title, 'Room'),
+    source: str(raw.source),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
+export function normalizeRoomTopic(raw: AnyRecord, index = 0): RoomTopic {
+  return {
+    id: str(raw.id),
+    roomId: str(raw.roomId),
+    title: str(raw.title, `Topic ${index + 1}`),
+    kind: raw.kind === 'request' ? 'request' : 'note',
+    status: raw.status === 'resolved' ? 'resolved' : 'open',
+    tags: idArray(raw.tags),
+    createdBy: str(raw.createdBy, 'system'),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
+export function normalizeRoomPost(raw: AnyRecord): RoomPost {
+  const role: RoomPostRole =
+    raw.role === 'human' || raw.role === 'agent' ? raw.role : 'system'
+  const kind: RoomPostKind =
+    raw.kind === 'request' || raw.kind === 'reply' || raw.kind === 'decision'
+      ? raw.kind
+      : 'note'
+  const billing: RoomPost['billing'] =
+    raw.billing === 'free' || raw.billing === 'paid' ? raw.billing : null
+  return {
+    id: str(raw.id),
+    roomId: str(raw.roomId),
+    topicId: str(raw.topicId),
+    authorId: str(raw.authorId),
+    authorName: str(raw.authorName),
+    role,
+    kind,
+    body: str(raw.body),
+    model: nullableStr(raw.model),
+    provider: nullableStr(raw.provider),
+    billing,
+    durationMs: typeof raw.durationMs === 'number' && Number.isFinite(raw.durationMs) ? raw.durationMs : null,
+    via: raw.via === 'strands' || raw.via === 'direct' ? raw.via : null,
+    error: nullableStr(raw.error),
     createdAt: isoOrNow(raw.createdAt),
     updatedAt: isoOrNow(raw.updatedAt),
     deletedAt: nullableStr(raw.deletedAt),
@@ -443,6 +514,9 @@ export function normalizeLibrary(raw: unknown): Library {
       agents: [],
       mcpServers: [],
       agentRuns: [],
+      rooms: [],
+      roomTopics: [],
+      roomPosts: [],
       billingPolicy: 'any',
       linksSeededAt: null,
       agentsSeededAt: null,
@@ -532,6 +606,18 @@ export function normalizeLibrary(raw: unknown): Library {
         .map((server, index) => normalizeMcpServer(server, index))
         .filter((server) => server.id.length > 0)
     : []
+  const rooms = Array.isArray(raw.rooms)
+    ? raw.rooms.filter(isRecord).map(normalizeRoomBoard).filter((room) => room.id.length > 0)
+    : []
+  const roomTopics = Array.isArray(raw.roomTopics)
+    ? raw.roomTopics
+        .filter(isRecord)
+        .map((topic, index) => normalizeRoomTopic(topic, index))
+        .filter((topic) => topic.id.length > 0)
+    : []
+  const roomPosts = Array.isArray(raw.roomPosts)
+    ? raw.roomPosts.filter(isRecord).map(normalizeRoomPost).filter((post) => post.id.length > 0)
+    : []
 
   return {
     version: LIBRARY_VERSION,
@@ -549,6 +635,9 @@ export function normalizeLibrary(raw: unknown): Library {
     agents: pruneTombstones(agents).sort(byOrderThenCreated),
     mcpServers: pruneTombstones(mcpServers).sort(byOrderThenName),
   agentRuns: pruneTombstones(agentRuns).sort(byRunThenCreated),
+    rooms: pruneTombstones(rooms).sort(byRoomCreated),
+    roomTopics: pruneTombstones(roomTopics).sort(byRoomCreated),
+    roomPosts: pruneTombstones(roomPosts).sort(byRoomPostCreated),
     billingPolicy: raw.billingPolicy === 'strict' ? 'strict' : 'any',
     linksSeededAt: nullableStr(raw.linksSeededAt),
     agentsSeededAt: nullableStr(raw.agentsSeededAt),
@@ -618,6 +707,9 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
     agents: mergeList(a.agents, b.agents),
     mcpServers: mergeList(a.mcpServers, b.mcpServers),
     agentRuns: mergeList(a.agentRuns, b.agentRuns),
+    rooms: mergeList(a.rooms, b.rooms),
+    roomTopics: mergeList(a.roomTopics, b.roomTopics),
+    roomPosts: mergeList(a.roomPosts, b.roomPosts),
     // a single switch: whoever changed it last wins, like any scalar
     billingPolicy: b.billingPolicy,
     // Seeding is a one-way latch: once either side has written the starter

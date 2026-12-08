@@ -24,10 +24,15 @@ import {
   type Priority,
   type Project,
   type RepoRef,
+  type RoomBoard,
+  type RoomPost,
+  type RoomTopic,
   type SkillLink,
   type Task,
   type WebLink,
 } from '../src/shared/types'
+import { byRoomPostCreated } from '../src/shared/library'
+import { createRoomTopic, postRoomPost, resolveRoomTopic, summonRoom } from './rooms'
 import { fetchLinkContent } from './linkContent'
 import { memoUri, parseTodoUri, projectRef, projectUri, slugify, taskUri } from '../src/shared/uri'
 import { skillUri, type SkillCatalog, type SkillEntry } from '../src/shared/skills'
@@ -75,6 +80,12 @@ export interface McpOptions {
   }>
   /** Stage 18: blackboard / model tools, backed by the shared handler. */
   blackboard?: (tool: string, args: Json) => Promise<unknown>
+  /** Stage 20: import the local ChatRoom-4-Agent board (implemented in main.ts). */
+  importRooms?: () => Promise<{
+    imported: { rooms: number; topics: number; posts: number }
+    library: Library
+    path: string
+  }>
 }
 
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
@@ -181,6 +192,54 @@ function text(value: unknown) {
   return { content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] }
 }
 
+/* ── Stage 20 — ChatRoom blackboard mirror ───────────────────────────────── */
+
+function presentRoom(library: Library, room: RoomBoard) {
+  return {
+    id: room.id,
+    title: room.title,
+    source: room.source,
+    topicCount: library.roomTopics.filter((topic) => topic.roomId === room.id && !topic.deletedAt).length,
+    postCount: library.roomPosts.filter((post) => post.roomId === room.id && !post.deletedAt).length,
+    createdAt: room.createdAt,
+    updatedAt: room.updatedAt,
+  }
+}
+
+function presentRoomTopic(library: Library, topic: RoomTopic) {
+  return {
+    id: topic.id,
+    roomId: topic.roomId,
+    title: topic.title,
+    kind: topic.kind,
+    status: topic.status,
+    tags: topic.tags,
+    createdBy: topic.createdBy,
+    postCount: library.roomPosts.filter((post) => post.topicId === topic.id && !post.deletedAt).length,
+    createdAt: topic.createdAt,
+    updatedAt: topic.updatedAt,
+  }
+}
+
+function presentRoomPost(post: RoomPost) {
+  return {
+    id: post.id,
+    topicId: post.topicId,
+    authorId: post.authorId,
+    authorName: post.authorName,
+    role: post.role,
+    kind: post.kind,
+    body: post.body,
+    model: post.model,
+    provider: post.provider,
+    billing: post.billing,
+    durationMs: post.durationMs,
+    via: post.via,
+    error: post.error,
+    createdAt: post.createdAt,
+  }
+}
+
 const TOOLS = [
   ...blackboardTools(),
   {
@@ -206,6 +265,90 @@ const TOOLS = [
     title: 'Get a to-do',
     description: 'Read one to-do in full, including notes, checklist and repeat rule.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'room_list',
+    title: 'List chat rooms',
+    description:
+      'List the mirrored ChatRoom-4-Agent boards with each room’s topic and post counts. `room` optionally filters by id or title.',
+    inputSchema: {
+      type: 'object',
+      properties: { room: { type: 'string', description: 'Room id or title' } },
+    },
+  },
+  {
+    name: 'room_get',
+    title: 'Read a room topic',
+    description:
+      'Read one topic in full with its posts (oldest first). Pass `topic` (id) for one topic, or `room` + `limit` to list a room’s topics.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topic: { type: 'string', description: 'Topic id' },
+        room: { type: 'string', description: 'Room id or title' },
+        limit: { type: 'number', description: 'Max topics, default 50, max 200' },
+      },
+    },
+  },
+  {
+    name: 'room_create_topic',
+    title: 'Create a room topic',
+    description:
+      'Create a topic in the mirrored ChatRoom blackboard. A non-empty `body` also creates the first human post.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        room: { type: 'string', description: 'Room id (optional when only one room exists)' },
+        title: { type: 'string' },
+        kind: { type: 'string', enum: ['note', 'request'] },
+        body: { type: 'string' },
+      },
+      required: ['title'],
+    },
+  },
+  {
+    name: 'room_post',
+    title: 'Post to a room topic',
+    description:
+      'Append a reply to a room topic. `sender` defaults to `agent`; pass `human` to speak as the user.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topic: { type: 'string', description: 'Topic id' },
+        body: { type: 'string' },
+        sender: { type: 'string', enum: ['human', 'agent'] },
+        agentId: { type: 'string' },
+        agentName: { type: 'string' },
+      },
+      required: ['topic', 'body'],
+    },
+  },
+  {
+    name: 'room_resolve',
+    title: 'Resolve a room topic',
+    description: 'Mark a room topic resolved (or reopen it with resolved=false).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topic: { type: 'string', description: 'Topic id' },
+        resolved: { type: 'boolean', description: 'Default true' },
+      },
+      required: ['topic'],
+    },
+  },
+  {
+    name: 'room_summon',
+    title: 'Summon agents on a topic',
+    description:
+      'Ask 1–4 agents to reply to a room topic. Each run becomes a post; failures are recorded as system posts.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topic: { type: 'string', description: 'Topic id' },
+        agentIds: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['topic', 'agentIds'],
+    },
   },
   {
     name: 'create_task',
@@ -1223,6 +1366,117 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         const task = findTask(library, id)
         if (!task || task.deletedAt) throw new RpcToolError(`No to-do with id ${id}`)
         return text(presentTask(library, task))
+      }
+
+      case 'room_list': {
+        const filter = typeof args.room === 'string' ? args.room.trim().toLowerCase() : ''
+        const rooms = library.rooms.filter(
+          (room) =>
+            !room.deletedAt &&
+            (!filter ||
+              room.id.toLowerCase() === filter ||
+              room.title.toLowerCase().includes(filter)),
+        )
+        return text({ count: rooms.length, rooms: rooms.map((room) => presentRoom(library, room)) })
+      }
+
+      case 'room_get': {
+        const limit = Math.min(Math.max(Number(args.limit) || 50, 1), 200)
+        const topicId = typeof args.topic === 'string' ? args.topic.trim() : ''
+        const filter = typeof args.room === 'string' ? args.room.trim().toLowerCase() : ''
+        const liveRooms = library.rooms.filter((room) => !room.deletedAt)
+        const room = filter
+          ? liveRooms.find(
+              (item) => item.id.toLowerCase() === filter || item.title.toLowerCase().includes(filter),
+            )
+          : liveRooms[0]
+
+        if (topicId) {
+          const topic = library.roomTopics.find((item) => item.id === topicId && !item.deletedAt)
+          if (!topic) throw new RpcToolError(`No room topic with id ${topicId}`)
+          const posts = library.roomPosts
+            .filter((post) => post.topicId === topic.id && !post.deletedAt)
+            .sort(byRoomPostCreated)
+            .slice(0, limit)
+          return text({
+            room: room ? presentRoom(library, room) : null,
+            topic: presentRoomTopic(library, topic),
+            count: posts.length,
+            posts: posts.map(presentRoomPost),
+          })
+        }
+
+        if (!room) throw new RpcToolError('No room has been imported yet')
+        const topics = library.roomTopics
+          .filter((topic) => topic.roomId === room.id && !topic.deletedAt)
+          .slice(0, limit)
+        return text({
+          room: presentRoom(library, room),
+          count: topics.length,
+          topics: topics.map((topic) => presentRoomTopic(library, topic)),
+        })
+      }
+
+      case 'room_create_topic': {
+        const title = String(args.title ?? '').trim()
+        if (!title) throw new RpcToolError('title is required')
+        const result = await createRoomTopic(store, {
+          roomId: typeof args.room === 'string' ? args.room : undefined,
+          title,
+          kind: args.kind === 'request' ? 'request' : 'note',
+          body: typeof args.body === 'string' ? args.body : '',
+          createdBy: 'human',
+        })
+        return text({
+          ok: true,
+          topic: result.topic ? presentRoomTopic(result.library, result.topic) : null,
+          post: result.post ? presentRoomPost(result.post) : null,
+        })
+      }
+
+      case 'room_post': {
+        const topicId = String(args.topic ?? '').trim()
+        if (!topicId) throw new RpcToolError('topic is required')
+        const result = await postRoomPost(store, {
+          topicId,
+          body: String(args.body ?? ''),
+          sender: args.sender === 'human' ? 'human' : 'agent',
+          agentId: typeof args.agentId === 'string' ? args.agentId : undefined,
+          agentName: typeof args.agentName === 'string' ? args.agentName : undefined,
+        })
+        return text({ ok: true, post: result.post ? presentRoomPost(result.post) : null })
+      }
+
+      case 'room_resolve': {
+        const topicId = String(args.topic ?? '').trim()
+        if (!topicId) throw new RpcToolError('topic is required')
+        const result = await resolveRoomTopic(store, {
+          topicId,
+          resolved: args.resolved !== false,
+        })
+        return text({
+          ok: true,
+          topic: result.topic ? presentRoomTopic(result.library, result.topic) : null,
+        })
+      }
+
+      case 'room_summon': {
+        const dispatch = options.dispatch
+        if (!dispatch) throw new RpcToolError('Agent dispatch is not available')
+        const topicId = String(args.topic ?? '').trim()
+        if (!topicId) throw new RpcToolError('topic is required')
+        const agentIds = Array.isArray(args.agentIds)
+          ? args.agentIds.filter((id): id is string => typeof id === 'string')
+          : []
+        const result = await summonRoom(store, { topicId, agentIds }, (params) => dispatch(params))
+        const topic = result.library.roomTopics.find((item) => item.id === topicId)
+        return text({
+          ok: true,
+          topic: topic ? presentRoomTopic(result.library, topic) : null,
+          count: result.posts?.length ?? 0,
+          posts: (result.posts ?? []).map(presentRoomPost),
+          skipped: result.skipped ?? [],
+        })
       }
 
       case 'create_task': {
@@ -2405,6 +2659,16 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
   const fetchHandler = async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
 
+    /** 同源 JSON 路由共用：解析失败返回 null。 */
+    const readJson = async (): Promise<Record<string, unknown> | null> => {
+      try {
+        const parsed = await request.json()
+        return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
+      } catch {
+        return null
+      }
+    }
+
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: jsonHeaders() })
     }
@@ -2505,6 +2769,99 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           source: 'agent',
           count: result.replies.length,
         })
+        return json({ ok: true, ...result })
+      } catch (error) {
+        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    }
+
+    // Stage 20: 从本机导入 ChatRoom-4-Agent 的黑板镜像。网页端跨设备时
+    // 后端读不到文件，会以 400 + JSON 错误返回，前端可原样展示。
+    if (url.pathname === '/api/rooms/import' && request.method === 'POST') {
+      if (!options.importRooms) return json({ ok: false, error: 'Room import is not available' }, 503)
+      try {
+        const result = await options.importRooms()
+        options.onActivity?.({ tool: 'room_import', at: nowIso() })
+        return json({ ok: true, ...result })
+      } catch (error) {
+        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    }
+
+    // Stage 20：网页端写黑板镜像。与上面的导入一样，只在能读到本地库的
+    // 后端上可用；跨设备失败时以 400 JSON 返回，前端原样展示。
+    if (url.pathname === '/api/rooms/topics' && request.method === 'POST') {
+      const body = await readJson()
+      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
+      try {
+        const result = await createRoomTopic(store, {
+          roomId:
+            typeof body.roomId === 'string'
+              ? body.roomId
+              : typeof body.room === 'string'
+                ? body.room
+                : undefined,
+          title: String(body.title ?? ''),
+          kind: body.kind === 'request' ? 'request' : 'note',
+          body: typeof body.body === 'string' ? body.body : '',
+          createdBy: typeof body.createdBy === 'string' && body.createdBy ? body.createdBy : 'human',
+        })
+        options.onActivity?.({ tool: 'room_create_topic', at: nowIso() })
+        return json({ ok: true, ...result })
+      } catch (error) {
+        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    }
+
+    if (url.pathname === '/api/rooms/posts' && request.method === 'POST') {
+      const body = await readJson()
+      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
+      try {
+        const result = await postRoomPost(store, {
+          topicId: String(body.topicId ?? body.topic ?? ''),
+          body: String(body.body ?? ''),
+          sender: body.sender === 'agent' ? 'agent' : 'human',
+          agentId: typeof body.agentId === 'string' ? body.agentId : undefined,
+          agentName: typeof body.agentName === 'string' ? body.agentName : undefined,
+        })
+        options.onActivity?.({ tool: 'room_post', at: nowIso() })
+        return json({ ok: true, ...result })
+      } catch (error) {
+        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    }
+
+    if (url.pathname === '/api/rooms/resolve' && request.method === 'POST') {
+      const body = await readJson()
+      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
+      try {
+        const result = await resolveRoomTopic(store, {
+          topicId: String(body.topicId ?? body.topic ?? ''),
+          resolved: body.resolved !== false,
+        })
+        options.onActivity?.({ tool: 'room_resolve', at: nowIso() })
+        return json({ ok: true, ...result })
+      } catch (error) {
+        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    }
+
+    if (url.pathname === '/api/rooms/summon' && request.method === 'POST') {
+      if (!options.dispatch) return json({ ok: false, error: 'Agent dispatch is not available' }, 503)
+      const body = await readJson()
+      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
+      try {
+        const result = await summonRoom(
+          store,
+          {
+            topicId: String(body.topicId ?? body.topic ?? ''),
+            agentIds: Array.isArray(body.agentIds)
+              ? body.agentIds.filter((id): id is string => typeof id === 'string')
+              : [],
+          },
+          (params) => options.dispatch!(params),
+        )
+        options.onActivity?.({ tool: 'room_summon', at: nowIso() })
         return json({ ok: true, ...result })
       } catch (error) {
         return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
