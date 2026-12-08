@@ -1,5 +1,8 @@
 # Stage 20 — 网页端项目文档与 GitTree 同步
 
+> Stage 24 已移除这套「同步仓库 + 公开 pages 镜像」：网页端改为 Tailscale 直连
+> 本机 dev server，经 `/api/project/*` 实时读取。下面是当时的实现记录。
+
 关联任务：`tiny-todo://projects/tinytodo/tasks/task_6965dcca3bad`
 
 ## 背景

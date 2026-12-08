@@ -6,7 +6,7 @@
  * 浏览器模式（无桌面后端）下只展示空态，不影响页面打开。
  */
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Activity, Boxes, ListChecks, Plus, RefreshCw, Send, Server, ShieldAlert, Upload } from 'lucide-react'
+import { Activity, Boxes, ListChecks, Plus, RefreshCw, Send, Server, ShieldAlert } from 'lucide-react'
 import { call, isDesktop } from '@/lib/bridge'
 import { useT, type TranslateFn } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -192,15 +192,6 @@ export function BlackboardView() {
           </form>
           <Button variant="ghost" size="icon-sm" onClick={() => void refresh()} title={t('blackboard.refresh')}>
             <RefreshCw className={cn('size-4', busy === 'refresh' && 'animate-spin')} />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            disabled={!isDesktop || Boolean(busy)}
-            onClick={() => void run('sync_now', {})}
-            title={t('blackboard.sync')}
-          >
-            <Upload className="size-4" />
           </Button>
         </div>
       </div>

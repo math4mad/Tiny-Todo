@@ -3,8 +3,7 @@ import { useAppSelector } from '@/store/hooks'
 import { selectProjectById } from '@/store/selectors'
 import type { ProjectDocs } from '@/shared/docs'
 import { call, isDesktop } from '@/lib/bridge'
-import { fetchBundleFile } from '@/lib/syncWeb'
-import { useT } from '@/i18n'
+import { fetchProjectDocs } from '@/lib/projectApi'
 
 export const EMPTY_DOCS: ProjectDocs = {
   ok: false,
@@ -31,10 +30,8 @@ export interface RepoRef {
  * loads on its own. `reload` re-reads the folder from disk.
  */
 export function useProjectDocs(projectId: string) {
-  const { t } = useT()
   const project = useAppSelector((state) => selectProjectById(state, projectId))
   const repo: RepoRef | null = project?.repo ?? null
-  const projectKey = project?.key ?? ''
   const key = repo ? `${repo.kind}:${repo.target}` : ''
 
   const [loaded, setLoaded] = useState<{ key: string; docs: ProjectDocs } | null>(null)
@@ -43,16 +40,9 @@ export function useProjectDocs(projectId: string) {
   const load = useCallback(
     async (ref: RepoRef) => {
       if (!isDesktop) {
-        if (!projectKey) {
-          setLoaded({
-            key: `${ref.kind}:${ref.target}`,
-            docs: { ...EMPTY_DOCS, error: t('git.needDesktop') },
-          })
-          return
-        }
         setLoading(true)
         try {
-          const docs = await fetchBundleFile<ProjectDocs>(projectKey, 'docs.json')
+          const docs = await fetchProjectDocs(ref)
           setLoaded({ key: `${ref.kind}:${ref.target}`, docs })
         } catch (error) {
           setLoaded({
@@ -77,7 +67,7 @@ export function useProjectDocs(projectId: string) {
         setLoading(false)
       }
     },
-    [t, projectKey],
+    [],
   )
 
   useEffect(() => {

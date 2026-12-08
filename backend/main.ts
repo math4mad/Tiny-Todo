@@ -17,7 +17,6 @@ import { createMcpServer, sendChatToAgents, type McpServerHandle } from './mcp'
 import { openDb, type TodoDb } from './db'
 import { projectDocs, projectImage } from './docs'
 import { gitCommitDetail, gitGraph } from './git'
-import { writeProjectBundles } from './syncBundle'
 import { keyFor, loadEnv, providerStatuses, testModel } from './agents'
 import {
   blockedRun,
@@ -30,7 +29,6 @@ import {
 import { Blackboard } from './blackboard'
 import { unloadOllamaModel, ResourceManager, type MemoryReading } from './modelResources'
 import { createBlackboardHandler } from './blackboardApi'
-import { GitSync } from './gitSync'
 import {
   CHATROOM_DEV_URL,
   chatRoomRepoPath,
@@ -152,114 +150,6 @@ let blackboardInstance: Blackboard | null = null
 let resourcesInstance: ResourceManager | null = null
 let blackboardCall: BlackboardHandler | null = null
 let blackboardStarting: Promise<BlackboardHandler> | null = null
-let gitSync: GitSync | null = null
-
-/**
- * Stage 19 — Git 私有库同步（可选）。设置 TODO_GIT_SYNC_DIR 指向一个已 clone
- * 的私有仓库工作副本即启用；每 `TODO_GIT_SYNC_INTERVAL_MS` 拉取→合并→推送。
- */
-function ensureGitSync(app: TinyApp, values: Record<string, string>): GitSync | null {
-  if (gitSync) return gitSync
-  const dir = (values.TODO_GIT_SYNC_DIR ?? '').trim()
-  if (!dir) return null
-  const todoPath = `${dir}/todo.json`
-  /** 可选的第二个仓库：只放 projects/ 展示数据，供网页端公开读取。 */
-  const webDir = (values.TODO_SYNC_WEB_DIR ?? '').trim()
-  const runGitIn = async (base: string, args: string[]) => {
-    const proc = tjs.spawn(['git', '-C', base, ...args], { stdout: 'pipe', stderr: 'pipe' })
-    const [stdout, stderr] = await Promise.all([
-      proc.stdout ? proc.stdout.text() : Promise.resolve(''),
-      proc.stderr ? proc.stderr.text() : Promise.resolve(''),
-    ])
-    const status = await proc.wait()
-    return { exit_status: status.exit_status, stdout, stderr }
-  }
-  const runGit = (args: string[]) => runGitIn(dir, args)
-
-  /** 把私有库里的 projects/ 镜像到公开仓库（只含展示数据，不含 todo.json）。 */
-  const publishWebBundles = async (sourceDir: string, targetDir: string) => {
-    const target = `${targetDir}/projects`
-    await tjs.makeDir(target, { recursive: true })
-    const rsync = tjs.spawn(['rsync', '-a', '--delete', `${sourceDir}/projects/`, `${target}/`], {
-      stdout: 'pipe',
-      stderr: 'pipe',
-    })
-    const [rsyncOut, rsyncErr] = await Promise.all([
-      rsync.stdout ? rsync.stdout.text() : Promise.resolve(''),
-      rsync.stderr ? rsync.stderr.text() : Promise.resolve(''),
-    ])
-    void rsyncOut
-    if ((await rsync.wait()).exit_status !== 0) throw new Error(rsyncErr.trim() || 'rsync failed')
-
-    const add = await runGitIn(targetDir, ['add', '--', 'projects'])
-    if (add.exit_status !== 0) throw new Error(add.stderr.trim() || 'git add failed')
-    const commit = await runGitIn(targetDir, ['commit', '-m', 'sync: project bundles'])
-    if (
-      commit.exit_status !== 0 &&
-      !/nothing to commit|no changes added/i.test(commit.stdout + commit.stderr)
-    ) {
-      throw new Error(commit.stderr.trim() || commit.stdout.trim() || 'git commit failed')
-    }
-    if (commit.exit_status === 0) {
-      const push = await runGitIn(targetDir, ['push', 'origin', 'main'])
-      if (push.exit_status !== 0) throw new Error(push.stderr.trim() || 'git push failed')
-    }
-  }
-
-  gitSync = new GitSync({
-    dir,
-    remote: values.TODO_GIT_SYNC_REMOTE || 'origin',
-    branch: values.TODO_GIT_SYNC_BRANCH || 'main',
-    deviceId: values.TODO_DEVICE_ID || 'device',
-    git: runGit,
-    readTodo: async () => {
-      try {
-        if (!(await exists(todoPath))) return null
-        return normalizeLibrary(JSON.parse(decode(await tjs.readFile(todoPath))))
-      } catch {
-        return null
-      }
-    },
-    writeTodo: async (library) => {
-      await tjs.writeFile(todoPath, JSON.stringify(library))
-    },
-    writeExtra: async (library) => {
-      const paths = await app.paths()
-      await writeProjectBundles({
-        dir,
-        home: paths.home,
-        cache: paths.cache,
-        listProjects: () =>
-          library.projects
-            .filter((project) => project.repo?.target?.trim())
-            .map((project) => ({ key: project.key, name: project.name, repo: project.repo! })),
-        docs: (repo, home) => projectDocs(repo, home),
-        graph: (repo, cache, home) => gitGraph(repo, cache, home),
-        mkdir: (path) => tjs.makeDir(path, { recursive: true }),
-        writeFile: (path, data) => tjs.writeFile(path, data),
-        readFile: (path) => tjs.readFile(path),
-        now: () => new Date().toISOString(),
-      })
-      if (webDir) await publishWebBundles(dir, webDir)
-    },
-    extraPaths: ['projects'],
-    readLocal: () => db?.readLibrary() ?? lastKnown,
-    applyMerged: async (library) => {
-      db?.writeLibrary(library)
-      lastKnown = library
-      app.push('sync:remote', { library, path: syncFile, mode: syncMode, db: db?.path ?? null })
-    },
-  })
-  const interval = Math.max(60000, Number(values.TODO_GIT_SYNC_INTERVAL_MS) || 300000)
-  const timer = setInterval(() => {
-    void gitSync?.syncNow().then((result) => {
-      if (!result.ok && !result.skipped) console.warn('todo: git sync failed', result.error)
-    })
-  }, interval)
-  ;(timer as { unref?: () => void }).unref?.()
-  return gitSync
-}
-
 /** 惰性创建：MCP 和设置面板谁先访问都能拿到同一个实例。 */
 async function ensureBlackboard(app: TinyApp): Promise<BlackboardHandler> {
   if (blackboardCall) return blackboardCall
@@ -333,12 +223,10 @@ async function ensureBlackboard(app: TinyApp): Promise<BlackboardHandler> {
     })
     blackboardInstance = board
     resourcesInstance = resources
-    const sync = ensureGitSync(app, envRecord)
     blackboardCall = createBlackboardHandler({
       blackboard: board,
       resources,
       env,
-      sync: sync ? { status: () => sync.status(), syncNow: () => sync.syncNow() } : undefined,
     })
     return blackboardCall
   })()
@@ -817,6 +705,21 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
           start: async () => chatRoom?.start() ?? null,
           stop: async () => chatRoom?.stop() ?? null,
           configure: async (patch) => chatRoom?.configure(patch) ?? null,
+        },
+        // Stage 24：网页端经 /api 读项目文档、Git 图与快照（取代 pages 快照包）。
+        project: {
+          docs: async (repo) => {
+            const paths = await app.paths()
+            return projectDocs(repo, paths.home)
+          },
+          graph: async (repo) => {
+            const paths = await app.paths()
+            return gitGraph(repo, paths.cache, paths.home)
+          },
+          image: async (repo, rel) => {
+            const paths = await app.paths()
+            return projectImage(repo, rel, paths.home)
+          },
         },
         // Stage 10: the agent panel and `provider_status` ask this, never for keys.
         dispatch: (params) => dispatchAgents(app, params),

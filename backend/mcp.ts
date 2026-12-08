@@ -46,6 +46,9 @@ import {
 import { fetchLinkContent } from './linkContent'
 import { memoUri, parseTodoUri, projectRef, projectUri, slugify, taskUri } from '../src/shared/uri'
 import { skillUri, type SkillCatalog, type SkillEntry } from '../src/shared/skills'
+import type { ProjectDocs } from '../src/shared/docs'
+import type { GitGraph } from '../src/shared/git'
+import { isKnownRepo } from './projectAccess'
 import { blackboardTools } from './blackboardApi'
 import { apiTokenMatches, isLoopbackHost } from './apiAuth'
 
@@ -107,6 +110,12 @@ export interface McpOptions {
     start: () => Promise<ChatRoomStatus | null>
     stop: () => Promise<ChatRoomStatus | null>
     configure: (patch: Partial<ChatRoomConfig>) => Promise<ChatRoomStatus | null>
+  }
+  /** Stage 24: project docs / git graph / snapshot bytes for the web build. */
+  project?: {
+    docs: (repo: RepoRef) => Promise<ProjectDocs>
+    graph: (repo: RepoRef) => Promise<GitGraph>
+    image: (repo: RepoRef, rel: string) => Promise<{ ok: boolean; dataUrl?: string; error?: string }>
   }
 }
 
@@ -2871,6 +2880,14 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       }
     }
 
+    /** Stage 24: 只允许读库里已经登记过的仓库，避免 /api 变成任意路径读取。 */
+    const allowedRepo = async (): Promise<RepoRef | null> => {
+      const kind = url.searchParams.get('kind') === 'remote' ? 'remote' : 'local'
+      const target = (url.searchParams.get('target') ?? '').trim()
+      const library = await options.store.read()
+      return isKnownRepo(library, kind, target) ? { kind, target } : null
+    }
+
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: jsonHeaders() })
     }
@@ -2907,6 +2924,38 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         return json({ library: next })
       }
       return json({ error: 'Method not allowed' }, 405)
+    }
+
+    // Stage 24 — 网页端（经 Tailscale 直连 dev server）读项目文档 / Git 图 / 快照。
+    // 取代 Stage 20 的 public/projects 快照包；仓库必须已经在库里登记。
+    if (url.pathname === '/api/project/docs' || url.pathname === '/api/project/git') {
+      if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405)
+      if (!options.project) return json({ error: 'Project reading is not available' }, 503)
+      const repo = await allowedRepo()
+      if (!repo) return json({ error: 'Unknown project repo' }, 404)
+      return json(
+        url.pathname === '/api/project/docs'
+          ? await options.project.docs(repo)
+          : await options.project.graph(repo),
+      )
+    }
+
+    if (url.pathname === '/api/project/image' && request.method === 'GET') {
+      if (!options.project) return json({ error: 'Project reading is not available' }, 503)
+      const repo = await allowedRepo()
+      if (!repo) return json({ error: 'Unknown project repo' }, 404)
+      const image = await options.project.image(repo, url.searchParams.get('rel') ?? '')
+      if (!image.ok || !image.dataUrl) {
+        return json({ error: image.error ?? 'Image not found' }, 404)
+      }
+      // `<img src>` 直接指向这里，所以回原始字节而不是 data URL。
+      const mime = image.dataUrl.slice(5, image.dataUrl.indexOf(';')) || 'image/png'
+      const binary = atob(image.dataUrl.slice(image.dataUrl.indexOf(',') + 1))
+      const bytes = new Uint8Array(binary.length)
+      for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
+      return new Response(bytes, {
+        headers: { 'content-type': mime, 'cache-control': 'no-store' },
+      })
     }
 
     // Stage 3: chat updates without polling. The page only needs the task id;

@@ -108,66 +108,13 @@ ollama list                        # 选择一个小模型，如 strands-decider
 omlx start                         # 或 omlx serve --help 查看模型与端口
 ```
 
-## Git 私有库同步（Stage 19）
+## 跨设备（Stage 24：Tailscale 直连）
 
-网页端/多设备同步可以走 Git 私有仓库，绕开 iCloud。准备一个已 clone 的私有仓库
-工作副本，在其根目录放 `todo.json`，然后设置：
-
-| 环境变量 | 说明 | 默认 |
-|---|---|---|
-| `TODO_GIT_SYNC_DIR` | 仓库工作副本绝对路径（设了就启用） | 空（关闭） |
-| `TODO_GIT_SYNC_REMOTE` | 远端名 | `origin` |
-| `TODO_GIT_SYNC_BRANCH` | 分支 | `main` |
-| `TODO_GIT_SYNC_INTERVAL_MS` | 自动同步间隔（最小 60s） | `300000` |
-| `TODO_DEVICE_ID` | 提交信息里的设备名 | `device` |
-
-每轮同步严格按「**fetch → reset --hard 到远端 → 内存合并 → 写回 → commit → push**」执行，
-不在文本层做 Git merge，因此不会出现 `<<<<<<< HEAD` 冲突；push 被另一台设备抢先时
-自动重拉、再合并、重试一次。合并复用 `mergeLibraries`（按 `id` + `updatedAt` 取新）。
-
-MCP：`sync_status`、`sync_now`；黑板面板右上角也有「立即同步」按钮。
-
-```bash
-# 一次性准备
-git clone git@github.com:you/tiny-todo-sync.git ~/tiny-todo-sync
-echo '{"tasks":[],"projects":[]}' > ~/tiny-todo-sync/todo.json
-cd ~/tiny-todo-sync && git add todo.json && git commit -m init && git push
-
-# .env
-TODO_GIT_SYNC_DIR=/Users/you/tiny-todo-sync
-TODO_DEVICE_ID=macbook-m2
-```
-
-### 项目展示包（Stage 20，网页端看文档 / GitTree）
-
-网页端没有文件系统与 `.git`，因此每轮同步会把项目预生成成小文件：
-
-```
-projects/index.json
-projects/<key>/docs.json        # README / AGENTS / Stage 文本（不含本机路径）
-projects/<key>/git.json         # 复用 git:graph 的提交图
-projects/<key>/snapshots/*.png  # 快照图片
-```
-
-私有同步库仍只放 `todo.json` + `projects/`；若要让**网页端**读取，再配置一个
-只含 `projects/` 的**公开镜像仓库**（浏览器无法读私有库，也不应把个人任务公开）：
-
-| 环境变量 | 说明 | 默认 |
-|---|---|---|
-| `TODO_SYNC_WEB_DIR` | 公开镜像仓库的工作副本绝对路径（只镜像 `projects/`） | 空（不发布） |
-| `VITE_SYNC_WEB_BASE` | 前端读取基址，如 `https://raw.githubusercontent.com/<you>/tiny-todo-pages/main` | 本仓库 raw 地址 |
-
-```bash
-# 公开镜像仓库（只放展示数据）
-git clone git@github.com:you/tiny-todo-pages.git ~/tiny-todo-pages
-
-# .env
-TODO_SYNC_WEB_DIR=/Users/you/tiny-todo-pages
-VITE_SYNC_WEB_BASE=https://raw.githubusercontent.com/you/tiny-todo-pages/main
-```
-
-网页端在 `!isDesktop` 时依次读取 `docs.json` / `git.json`，快照直接用公开 URL；
-桌面端保持原有本地读取路径，不受影响。
+Stage 19/20 的 GitHub 私有库同步与公开 pages 镜像已移除：跨设备改为
+Tailscale 直连本机的 dev server（`/api/library` 读写库，`/api/project/*`
+读项目文档、Git 图与快照）。因此不再需要 `TODO_GIT_SYNC_*`、
+`TODO_SYNC_WEB_DIR`、`VITE_SYNC_WEB_BASE`，也没有 `sync_status` / `sync_now`
+两个 MCP 工具。
 
 ## 可观测与错误处理
 

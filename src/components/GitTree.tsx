@@ -19,7 +19,7 @@ import type { GitGraph } from '@/shared/git'
 import { MAX_COMMITS, repoLabel } from '@/shared/git'
 import type { RepoKind, RepoRef } from '@/shared/types'
 import { call, isDesktop } from '@/lib/bridge'
-import { fetchBundleFile } from '@/lib/syncWeb'
+import { fetchProjectGraph } from '@/lib/projectApi'
 import { commitAge, laneColor, layoutGitGraph } from '@/lib/gitGraph'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
@@ -89,17 +89,9 @@ export function GitTree({
       const ticket = ++request.current
       const key = repoKey(ref)
       if (!isDesktop) {
-        const projectKey = project?.key ?? ''
-        if (!projectKey) {
-          setLoaded({
-            key,
-            graph: { ok: false, error: t('git.needDesktop'), kind: ref.kind, target: ref.target, commits: [] },
-          })
-          return
-        }
         setLoading(true)
         try {
-          const graph = await fetchBundleFile<GitGraph>(projectKey, 'git.json')
+          const graph = await fetchProjectGraph(ref)
           if (ticket === request.current) setLoaded({ key, graph })
         } catch (error) {
           if (ticket === request.current) {
