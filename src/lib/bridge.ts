@@ -4,7 +4,7 @@
  * Running the page in a plain browser (`npm run dev`) is supported for
  * development: storage falls back to localStorage and native calls no-op.
  */
-import type { ChatMessage, Library, RoomPost, RoomTopic } from '@/shared/types'
+import type { ChatMessage, Library, RoomAgentCard, RoomPost, RoomTopic } from '@/shared/types'
 
 export interface SaveResult {
   library: Library
@@ -212,6 +212,63 @@ export async function summonRoomAgents(input: {
     }
   }
   return roomRequest('/api/rooms/summon', input)
+}
+
+export interface RoomAgentInput {
+  roomId: string
+  name: string
+  url: string
+  description?: string
+  skillId?: string
+  timeoutMs?: number
+}
+
+/** Attach an external A2A agent card to a room. */
+export async function addRoomAgent(
+  input: RoomAgentInput,
+): Promise<{ card: RoomAgentCard; library?: Library }> {
+  if (isDesktop) {
+    return (await tiny.api.call('room:addAgent', input)) as {
+      card: RoomAgentCard
+      library?: Library
+    }
+  }
+
+  const response = await fetch('/api/rooms/agents', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+  const data = (await response.json().catch(() => ({}))) as {
+    card?: RoomAgentCard
+    library?: Library
+    ok?: boolean
+    error?: string
+  }
+  if (!response.ok || data.ok === false || !data.card) {
+    throw new Error(data.error ?? `HTTP ${response.status}`)
+  }
+  return { card: data.card, library: data.library }
+}
+
+/** Detach an external A2A agent card from its room. */
+export async function removeRoomAgent(input: { id: string }): Promise<{ library?: Library }> {
+  if (isDesktop) {
+    return (await tiny.api.call('room:removeAgent', input)) as { library?: Library }
+  }
+
+  const response = await fetch(`/api/rooms/agents/${encodeURIComponent(input.id)}`, {
+    method: 'DELETE',
+  })
+  const data = (await response.json().catch(() => ({}))) as {
+    library?: Library
+    ok?: boolean
+    error?: string
+  }
+  if (!response.ok || data.ok === false) {
+    throw new Error(data.error ?? `HTTP ${response.status}`)
+  }
+  return { library: data.library }
 }
 
 export function on(event: string, handler: (data: unknown) => void): () => void {

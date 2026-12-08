@@ -191,6 +191,16 @@ CREATE TABLE IF NOT EXISTS room_posts (
   payload TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS room_posts_topic ON room_posts(topic_id);
+
+CREATE TABLE IF NOT EXISTS room_agent_cards (
+  id TEXT PRIMARY KEY,
+  room_id TEXT,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS room_agent_cards_room ON room_agent_cards(room_id, enabled);
 `
 
 type Row = Record<string, unknown>
@@ -294,6 +304,12 @@ const SPECS: EntitySpec[] = [
     key: 'roomPosts',
     columns: ['room_id', 'topic_id'],
     values: (row) => [at(row, 'roomId'), at(row, 'topicId')],
+  },
+  {
+    table: 'room_agent_cards',
+    key: 'roomAgentCards',
+    columns: ['room_id', 'enabled'],
+    values: (row) => [at(row, 'roomId'), row.enabled ? 1 : 0],
   },
 ]
 

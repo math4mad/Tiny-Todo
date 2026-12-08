@@ -24,6 +24,7 @@ import {
   mcpServersAdapter,
   memosAdapter,
   projectsAdapter,
+  roomAgentCardsAdapter,
   roomPostsAdapter,
   roomTopicsAdapter,
   roomsAdapter,
@@ -44,6 +45,7 @@ import type {
   McpServer,
   Memo,
   Project,
+  RoomAgentCard,
   RoomBoard,
   RoomPost,
   RoomTopic,
@@ -71,6 +73,7 @@ const agentRunSelectors = agentRunsAdapter.getSelectors()
 const roomSelectors = roomsAdapter.getSelectors()
 const roomTopicSelectors = roomTopicsAdapter.getSelectors()
 const roomPostSelectors = roomPostsAdapter.getSelectors()
+const roomAgentCardSelectors = roomAgentCardsAdapter.getSelectors()
 
 /* ── raw adapter lists (tombstones included) ─────────────────────────────── */
 
@@ -108,6 +111,8 @@ export const selectAllRoomTopics = (state: RootState): RoomTopic[] =>
   roomTopicSelectors.selectAll(state.entities.roomTopics)
 export const selectAllRoomPosts = (state: RootState): RoomPost[] =>
   roomPostSelectors.selectAll(state.entities.roomPosts)
+export const selectAllRoomAgentCards = (state: RootState): RoomAgentCard[] =>
+  roomAgentCardSelectors.selectAll(state.entities.roomAgentCards)
 
 /* ── live rows (no tombstones), in adapter order ─────────────────────────── */
 
@@ -182,6 +187,12 @@ export const selectRoomPosts = createSelector(
   (posts, topicId): RoomPost[] =>
     topicId ? posts.filter((post) => !post.deletedAt && post.topicId === topicId) : [],
 )
+/** 一个 room 下的代理卡（墓碑已过滤），按创建时间排序。 */
+export const selectRoomAgentCards = createSelector(
+  [selectAllRoomAgentCards, (_state: RootState, roomId: string | null) => roomId],
+  (cards, roomId): RoomAgentCard[] =>
+    roomId ? cards.filter((card) => !card.deletedAt && card.roomId === roomId) : [],
+)
 
 /* ── single rows: O(1) map lookups, tombstone-aware ──────────────────────── */
 
@@ -209,6 +220,9 @@ export const selectRoomById = (state: RootState, id: string | null): RoomBoard |
 
 export const selectRoomTopicById = (state: RootState, id: string | null): RoomTopic | null =>
   id ? liveRow(state.entities.roomTopics.entities[id]) : null
+
+export const selectRoomAgentCardById = (state: RootState, id: string | null): RoomAgentCard | null =>
+  id ? liveRow(state.entities.roomAgentCards.entities[id]) : null
 
 /* ── sync / persistence ──────────────────────────────────────────────────── */
 
@@ -239,6 +253,7 @@ export const selectLibrary = createSelector(
     selectAllRooms,
     selectAllRoomTopics,
     selectAllRoomPosts,
+    selectAllRoomAgentCards,
     selectLinksSeededAt,
     selectAgentsSeededAt,
     selectBillingPolicy,
@@ -262,6 +277,7 @@ export const selectLibrary = createSelector(
     rooms,
     roomTopics,
     roomPosts,
+    roomAgentCards,
     linksSeededAt,
     agentsSeededAt,
     billingPolicy,
@@ -285,6 +301,7 @@ export const selectLibrary = createSelector(
     rooms,
     roomTopics,
     roomPosts,
+    roomAgentCards,
     linksSeededAt,
     agentsSeededAt,
     billingPolicy,

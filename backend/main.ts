@@ -5,7 +5,14 @@ import { createId } from '../src/shared/types'
 import { normalizeCatalog } from '../src/shared/skills'
 import type { AgentModel, AgentProvider, Library, RepoRef } from '../src/shared/types'
 import { CHATROOM_BOARD_RELATIVE_PATH, importRoomBoard } from './roomImport'
-import { createRoomTopic, postRoomPost, resolveRoomTopic, summonRoom } from './rooms'
+import {
+  addRoomAgent,
+  createRoomTopic,
+  postRoomPost,
+  removeRoomAgent,
+  resolveRoomTopic,
+  summonRoom,
+} from './rooms'
 import { createMcpServer, sendChatToAgents, type McpServerHandle } from './mcp'
 import { openDb, type TodoDb } from './db'
 import { projectDocs, projectImage } from './docs'
@@ -1130,6 +1137,38 @@ export const api: Record<string, TinyApiHandler> = {
       topicId: String(topicId ?? ''),
       resolved: Boolean(resolved),
     }),
+
+  /** 注册一个外部 A2A 代理卡（同 room 内 id 唯一）。 */
+  'room:addAgent': async (
+    {
+      roomId,
+      name,
+      url,
+      description,
+      skillId,
+      timeoutMs,
+    }: {
+      roomId?: string
+      name?: string
+      url?: string
+      description?: string
+      skillId?: string | null
+      timeoutMs?: number | null
+    },
+    app: TinyApp,
+  ) =>
+    addRoomAgent(roomStore(app), {
+      roomId,
+      name,
+      url,
+      description,
+      skillId,
+      timeoutMs,
+    }),
+
+  /** 删除（打墓碑）一个外部 A2A 代理卡。 */
+  'room:removeAgent': async ({ id }: { id?: string }, app: TinyApp) =>
+    removeRoomAgent(roomStore(app), String(id ?? '')),
 
   /** Stage 20 — 召唤 1–4 个 Agent 回答话题。 */
   'room:summon': async (

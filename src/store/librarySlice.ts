@@ -14,6 +14,7 @@ import {
   type McpServer,
   type Memo,
   type Project,
+  type RoomAgentCard,
   type RoomBoard,
   type RoomPost,
   type RoomTopic,
@@ -123,6 +124,11 @@ export const roomPostsAdapter = createEntityAdapter<RoomPost, string>({
   sortComparer: byRoomPostCreated,
 })
 
+export const roomAgentCardsAdapter = createEntityAdapter<RoomAgentCard, string>({
+  selectId: (card) => card.id,
+  sortComparer: byRoomCreated,
+})
+
 export interface EntitiesState {
   tasks: EntityState<Task, string>
   memos: EntityState<Memo, string>
@@ -141,6 +147,7 @@ export interface EntitiesState {
   rooms: EntityState<RoomBoard, string>
   roomTopics: EntityState<RoomTopic, string>
   roomPosts: EntityState<RoomPost, string>
+  roomAgentCards: EntityState<RoomAgentCard, string>
   billingPolicy: BillingPolicy
   linksSeededAt: string | null
   agentsSeededAt: string | null
@@ -166,6 +173,7 @@ const initialState: EntitiesState = {
   rooms: roomsAdapter.getInitialState(),
   roomTopics: roomTopicsAdapter.getInitialState(),
   roomPosts: roomPostsAdapter.getInitialState(),
+  roomAgentCards: roomAgentCardsAdapter.getInitialState(),
   billingPolicy: 'any',
   linksSeededAt: null,
   agentsSeededAt: null,
@@ -192,6 +200,7 @@ function applyLibrary(state: EntitiesState, raw: Library) {
   state.rooms = roomsAdapter.setAll(state.rooms, library.rooms)
   state.roomTopics = roomTopicsAdapter.setAll(state.roomTopics, library.roomTopics)
   state.roomPosts = roomPostsAdapter.setAll(state.roomPosts, library.roomPosts)
+  state.roomAgentCards = roomAgentCardsAdapter.setAll(state.roomAgentCards, library.roomAgentCards)
   state.billingPolicy = library.billingPolicy
   state.linksSeededAt = library.linksSeededAt
   state.agentsSeededAt = library.agentsSeededAt

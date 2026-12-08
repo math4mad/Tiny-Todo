@@ -24,6 +24,7 @@ import {
   type Priority,
   type Project,
   type RepoRef,
+  type RoomAgentCard,
   type RoomBoard,
   type RoomPost,
   type RoomTopic,
@@ -32,7 +33,14 @@ import {
   type WebLink,
 } from '../src/shared/types'
 import { byRoomPostCreated } from '../src/shared/library'
-import { createRoomTopic, postRoomPost, resolveRoomTopic, summonRoom } from './rooms'
+import {
+  addRoomAgent,
+  createRoomTopic,
+  postRoomPost,
+  removeRoomAgent,
+  resolveRoomTopic,
+  summonRoom,
+} from './rooms'
 import { fetchLinkContent } from './linkContent'
 import { memoUri, parseTodoUri, projectRef, projectUri, slugify, taskUri } from '../src/shared/uri'
 import { skillUri, type SkillCatalog, type SkillEntry } from '../src/shared/skills'
@@ -225,6 +233,23 @@ function presentRoomTopic(library: Library, topic: RoomTopic) {
   }
 }
 
+function presentRoomAgentCard(card: RoomAgentCard) {
+  return {
+    id: card.id,
+    roomId: card.roomId,
+    name: card.name,
+    url: card.url,
+    description: card.description,
+    skillId: card.skillId,
+    timeoutMs: card.timeoutMs,
+    provider: card.provider,
+    billing: card.billing,
+    enabled: card.enabled,
+    createdAt: card.createdAt,
+    updatedAt: card.updatedAt,
+  }
+}
+
 function presentRoomPost(post: RoomPost) {
   return {
     id: post.id,
@@ -352,6 +377,44 @@ const TOOLS = [
         agentIds: { type: 'array', items: { type: 'string' } },
       },
       required: ['topic', 'agentIds'],
+    },
+  },
+  {
+    name: 'room_agent_add',
+    title: 'Register an external agent',
+    description:
+      'Register an external A2A agent card for a room. Summon it later with room_summon; the URL must be an absolute http(s) endpoint.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        room: { type: 'string', description: 'Room id or title' },
+        name: { type: 'string', description: 'Display name (max 40 characters)' },
+        url: { type: 'string', description: 'A2A endpoint URL' },
+        description: { type: 'string' },
+        skillId: { type: 'string', description: 'Optional A2A skill id' },
+        timeoutMs: { type: 'number', description: 'Default 30000, clamped to 1000–120000' },
+      },
+      required: ['room', 'name', 'url'],
+    },
+  },
+  {
+    name: 'room_agent_remove',
+    title: 'Remove an external agent',
+    description: 'Remove (tombstone) an external A2A agent card by id.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'Card id' } },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'room_agent_list',
+    title: 'List external agents',
+    description:
+      'List the external A2A agent cards of a room (all rooms when `room` is omitted).',
+    inputSchema: {
+      type: 'object',
+      properties: { room: { type: 'string', description: 'Room id or title' } },
     },
   },
   {
@@ -1481,6 +1544,64 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           posts: (result.posts ?? []).map(presentRoomPost),
           skipped: result.skipped ?? [],
         })
+      }
+
+      case 'room_agent_add': {
+        const roomRef = typeof args.room === 'string' ? args.room.trim() : ''
+        const liveRooms = library.rooms.filter((room) => !room.deletedAt)
+        const room = roomRef
+          ? liveRooms.find(
+              (item) =>
+                item.id.toLowerCase() === roomRef.toLowerCase() ||
+                item.title.toLowerCase().includes(roomRef.toLowerCase()),
+            )
+          : liveRooms.length === 1
+            ? liveRooms[0]
+            : undefined
+        if (!room) {
+          throw new RpcToolError(
+            roomRef
+              ? `No room matching “${roomRef}”`
+              : 'room is required when more than one room exists',
+          )
+        }
+
+        const result = await addRoomAgent(store, {
+          roomId: room.id,
+          name: typeof args.name === 'string' ? args.name : '',
+          url: typeof args.url === 'string' ? args.url : '',
+          description: typeof args.description === 'string' ? args.description : '',
+          skillId: typeof args.skillId === 'string' ? args.skillId : null,
+          timeoutMs: typeof args.timeoutMs === 'number' ? args.timeoutMs : undefined,
+        })
+        return text({
+          ok: true,
+          card: presentRoomAgentCard(result.card),
+          library: result.library,
+        })
+      }
+
+      case 'room_agent_remove': {
+        const id = String(args.id ?? '').trim()
+        if (!id) throw new RpcToolError('id is required')
+        const result = await removeRoomAgent(store, id)
+        return text({ ok: true, library: result.library })
+      }
+
+      case 'room_agent_list': {
+        const filter = typeof args.room === 'string' ? args.room.trim().toLowerCase() : ''
+        const room = filter
+          ? library.rooms.find(
+              (item) =>
+                !item.deletedAt &&
+                (item.id.toLowerCase() === filter || item.title.toLowerCase().includes(filter)),
+            )
+          : undefined
+        if (filter && !room) throw new RpcToolError(`No room matching “${args.room}”`)
+        const cards = library.roomAgentCards.filter(
+          (card) => !card.deletedAt && (!room || card.roomId === room.id),
+        )
+        return text({ count: cards.length, cards: cards.map(presentRoomAgentCard) })
       }
 
       case 'create_task': {
@@ -2652,7 +2773,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       'access-control-allow-origin': '*',
       'access-control-allow-headers':
         'authorization, content-type, mcp-protocol-version, x-todo-api-token',
-      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
       ...extra,
     }
   }
@@ -2823,6 +2944,48 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           createdBy: typeof body.createdBy === 'string' && body.createdBy ? body.createdBy : 'human',
         })
         options.onActivity?.({ tool: 'room_create_topic', at: nowIso() })
+        return json({ ok: true, ...result })
+      } catch (error) {
+        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    }
+
+    // 外部代理卡：注册与删除。鉴权与上面的 /api/* 完全一致。
+    if (url.pathname === '/api/rooms/agents' && request.method === 'POST') {
+      const body = await readJson()
+      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
+      try {
+        const result = await addRoomAgent(store, {
+          roomId:
+            typeof body.roomId === 'string'
+              ? body.roomId
+              : typeof body.room === 'string'
+                ? body.room
+                : '',
+          name: String(body.name ?? ''),
+          url: String(body.url ?? ''),
+          description: typeof body.description === 'string' ? body.description : '',
+          skillId: typeof body.skillId === 'string' ? body.skillId : null,
+          timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
+        })
+        options.onActivity?.({ tool: 'room_agent_add', at: nowIso() })
+        return json({ ok: true, ...result })
+      } catch (error) {
+        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    }
+
+    const roomAgentPrefix = '/api/rooms/agents/'
+    if (url.pathname.startsWith(roomAgentPrefix) && request.method === 'DELETE') {
+      let id: string
+      try {
+        id = decodeURIComponent(url.pathname.slice(roomAgentPrefix.length))
+      } catch {
+        return json({ ok: false, error: 'Invalid agent id' }, 400)
+      }
+      try {
+        const result = await removeRoomAgent(store, id)
+        options.onActivity?.({ tool: 'room_agent_remove', at: nowIso() })
         return json({ ok: true, ...result })
       } catch (error) {
         return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)

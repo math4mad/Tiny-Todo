@@ -23,6 +23,7 @@ import {
   type Priority,
   type Project,
   type RepoRef,
+  type RoomAgentCard,
   type RoomBoard,
   type RoomPost,
   type RoomPostKind,
@@ -273,8 +274,30 @@ export function normalizeRoomPost(raw: AnyRecord): RoomPost {
     provider: nullableStr(raw.provider),
     billing,
     durationMs: typeof raw.durationMs === 'number' && Number.isFinite(raw.durationMs) ? raw.durationMs : null,
-    via: raw.via === 'strands' || raw.via === 'direct' ? raw.via : null,
+    via:
+      raw.via === 'strands' || raw.via === 'direct' || raw.via === 'surrogate'
+        ? raw.via
+        : null,
     error: nullableStr(raw.error),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
+export function normalizeRoomAgentCard(raw: AnyRecord, index = 0): RoomAgentCard {
+  const timeoutMs = num(raw.timeoutMs, 30_000)
+  return {
+    id: str(raw.id),
+    roomId: str(raw.roomId),
+    name: str(raw.name, `Agent ${index + 1}`),
+    url: str(raw.url),
+    description: str(raw.description),
+    skillId: nullableStr(raw.skillId),
+    timeoutMs: Math.min(Math.max(timeoutMs, 1000), 120_000),
+    provider: 'a2a',
+    billing: raw.billing === 'paid' ? 'paid' : 'free',
+    enabled: raw.enabled === undefined ? true : boolean(raw.enabled),
     createdAt: isoOrNow(raw.createdAt),
     updatedAt: isoOrNow(raw.updatedAt),
     deletedAt: nullableStr(raw.deletedAt),
@@ -517,6 +540,7 @@ export function normalizeLibrary(raw: unknown): Library {
       rooms: [],
       roomTopics: [],
       roomPosts: [],
+      roomAgentCards: [],
       billingPolicy: 'any',
       linksSeededAt: null,
       agentsSeededAt: null,
@@ -618,6 +642,12 @@ export function normalizeLibrary(raw: unknown): Library {
   const roomPosts = Array.isArray(raw.roomPosts)
     ? raw.roomPosts.filter(isRecord).map(normalizeRoomPost).filter((post) => post.id.length > 0)
     : []
+  const roomAgentCards = Array.isArray(raw.roomAgentCards)
+    ? raw.roomAgentCards
+        .filter(isRecord)
+        .map((card, index) => normalizeRoomAgentCard(card, index))
+        .filter((card) => card.id.length > 0)
+    : []
 
   return {
     version: LIBRARY_VERSION,
@@ -638,6 +668,7 @@ export function normalizeLibrary(raw: unknown): Library {
     rooms: pruneTombstones(rooms).sort(byRoomCreated),
     roomTopics: pruneTombstones(roomTopics).sort(byRoomCreated),
     roomPosts: pruneTombstones(roomPosts).sort(byRoomPostCreated),
+    roomAgentCards: pruneTombstones(roomAgentCards).sort(byRoomCreated),
     billingPolicy: raw.billingPolicy === 'strict' ? 'strict' : 'any',
     linksSeededAt: nullableStr(raw.linksSeededAt),
     agentsSeededAt: nullableStr(raw.agentsSeededAt),
@@ -710,6 +741,7 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
     rooms: mergeList(a.rooms, b.rooms),
     roomTopics: mergeList(a.roomTopics, b.roomTopics),
     roomPosts: mergeList(a.roomPosts, b.roomPosts),
+    roomAgentCards: mergeList(a.roomAgentCards, b.roomAgentCards),
     // a single switch: whoever changed it last wins, like any scalar
     billingPolicy: b.billingPolicy,
     // Seeding is a one-way latch: once either side has written the starter

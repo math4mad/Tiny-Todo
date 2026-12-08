@@ -10,8 +10,15 @@
  */
 import { byRoomPostCreated } from '../src/shared/library'
 import { createId } from '../src/shared/types'
-import type { Library, RoomPost, RoomTopic } from '../src/shared/types'
+import type { Library, RoomAgentCard, RoomPost, RoomTopic } from '../src/shared/types'
 import type { LibraryStore } from './roomImport'
+import {
+  callSurrogate,
+  makeSurrogateId,
+  normalizeSurrogateInput,
+  type SurrogateCallResult,
+  type SurrogateInput,
+} from './surrogate'
 
 /** 一次召唤最多几个 Agent（与黑板 UI 的讨论规模一致）。 */
 export const ROOM_SUMMON_MAX_AGENTS = 4
@@ -193,6 +200,68 @@ export async function resolveRoomTopic(
   return { library, topic: updatedTopic ?? undefined }
 }
 
+/* ── External A2A cards ──────────────────────────────────────────────────── */
+
+/** Register (or re-register) an external agent card for one room. */
+export async function addRoomAgent(
+  store: LibraryStore,
+  input: SurrogateInput,
+): Promise<{ library: Library; card: RoomAgentCard }> {
+  const normalized = normalizeSurrogateInput(input)
+  let created: RoomAgentCard | null = null
+
+  const library = await store.write((current) => {
+    resolveRoom(current, normalized.roomId)
+    const stamp = nowIso()
+    const card: RoomAgentCard = {
+      id: makeSurrogateId(
+        normalized.name,
+        current.roomAgentCards.map((item) => item.id),
+      ),
+      roomId: normalized.roomId,
+      name: normalized.name,
+      url: normalized.url,
+      description: normalized.description,
+      skillId: normalized.skillId,
+      timeoutMs: normalized.timeoutMs,
+      provider: 'a2a',
+      billing: 'free',
+      enabled: true,
+      createdAt: stamp,
+      updatedAt: stamp,
+      deletedAt: null,
+    }
+    created = card
+    return { ...current, roomAgentCards: [...current.roomAgentCards, card] }
+  })
+
+  if (!created) throw new Error('Room agent card was not created')
+  return { library, card: created }
+}
+
+/** Tombstone a card; the row stays so the deletion syncs across devices. */
+export async function removeRoomAgent(
+  store: LibraryStore,
+  id: string,
+): Promise<{ library: Library }> {
+  const cardId = String(id ?? '').trim()
+  if (!cardId) throw new Error('id is required')
+
+  const library = await store.write((current) => {
+    const card = current.roomAgentCards.find((item) => item.id === cardId && !item.deletedAt)
+    if (!card) throw new Error(`No room agent card with id ${cardId}`)
+    const stamp = nowIso()
+    return {
+      ...current,
+      roomAgentCards: current.roomAgentCards.map((item) =>
+        item.id === card.id ? { ...item, deletedAt: stamp, updatedAt: stamp } : item,
+      ),
+    }
+  })
+
+  return { library }
+}
+
 /** 调度器返回的 run 形状；main 的 `dispatchAgents` 与 MCP 的 dispatch 都满足。 */
 export interface RoomDispatchRun {
   id?: string
@@ -214,6 +283,12 @@ export type RoomDispatch = (params: {
   taskId: null
   projectId: null
 }) => Promise<{ runs?: unknown[]; skipped?: { agentId: string; errorCode: string }[] }>
+
+/** Injectable so tests can answer a card without touching the network. */
+export type SurrogateCall = (
+  card: RoomAgentCard,
+  prompt: string,
+) => Promise<SurrogateCallResult>
 
 /** 进程内防重：同一个 topic 同时只允许一次召唤。 */
 const summoning = new Set<string>()
@@ -282,6 +357,7 @@ export async function summonRoom(
   store: LibraryStore,
   input: { topicId: string; agentIds?: string[] },
   dispatch: RoomDispatch,
+  call: SurrogateCall = callSurrogate,
 ): Promise<RoomMutationResult> {
   const topicId = String(input.topicId ?? '').trim()
   if (!topicId) throw new Error('topicId is required')
@@ -312,7 +388,24 @@ export async function summonRoom(
       .slice(-ROOM_SUMMON_CONTEXT_POSTS)
     const prompt = buildSummonPrompt(room?.title ?? null, topic, recent)
 
-    const result = await dispatch({ agentIds, prompt, taskId: null, projectId: null })
+    // Cards registered for this room answer over A2A; everything else goes to
+    // the local dispatcher. An empty local set must not call dispatch at all.
+    const cards = new Map(
+      library.roomAgentCards
+        .filter((card) => !card.deletedAt && card.enabled && card.roomId === topic.roomId)
+        .map((card) => [card.id, card]),
+    )
+    const surrogateCards: RoomAgentCard[] = []
+    const internalAgentIds: string[] = []
+    for (const id of agentIds) {
+      const card = cards.get(id)
+      if (card) surrogateCards.push(card)
+      else internalAgentIds.push(id)
+    }
+
+    const result = internalAgentIds.length
+      ? await dispatch({ agentIds: internalAgentIds, prompt, taskId: null, projectId: null })
+      : { runs: [], skipped: [] }
     const runs = (result.runs ?? []) as RoomDispatchRun[]
     const skipped = result.skipped ?? []
     const stamp = nowIso()
@@ -366,11 +459,75 @@ export async function summonRoom(
     // dispatchAgents 会把被拦截的 Agent 同时放进 runs 和 skipped；已由 run
     // 生成错误帖的就不再重复写。MCP 的其他 dispatch 实现可能只给 skipped。
     for (const item of skipped) {
-      if (!item?.agentId || answered.has(item.agentId)) continue
+      if (!item?.agentId || answered.has(item.agentId) || cards.has(item.agentId)) continue
       const agentName = agentNameOf(library, item.agentId)
       newPosts.push(
         failedPost(topic, item.agentId, agentName, item.errorCode || 'INTERNAL', item.errorCode || 'INTERNAL', stamp),
       )
+    }
+
+    // Surrogates are independent HTTP calls, so run them in parallel and keep
+    // one post per card whether the call succeeded or not.
+    const outcomes = await Promise.all(
+      surrogateCards.map(async (card) => {
+        try {
+          const outcome = await call(card, prompt)
+          return { card, ok: true as const, ...outcome }
+        } catch (error) {
+          return {
+            card,
+            ok: false as const,
+            error: error instanceof Error ? error.message : String(error),
+          }
+        }
+      }),
+    )
+
+    for (const outcome of outcomes) {
+      const card = outcome.card
+      const createdAt = nowIso()
+      if (outcome.ok) {
+        newPosts.push({
+          id: createId('rpost'),
+          roomId: topic.roomId,
+          topicId: topic.id,
+          authorId: card.id,
+          authorName: card.name,
+          role: 'agent',
+          kind: 'reply',
+          body: outcome.text,
+          model: card.skillId,
+          provider: 'a2a',
+          billing: 'free',
+          durationMs: outcome.durationMs,
+          via: 'surrogate',
+          error: null,
+          createdAt,
+          updatedAt: createdAt,
+          deletedAt: null,
+        })
+      } else {
+        const reason = outcome.error || 'Surrogate call failed'
+        newPosts.push({
+          id: createId('rpost'),
+          roomId: topic.roomId,
+          topicId: topic.id,
+          authorId: card.id,
+          authorName: card.name || card.id,
+          role: 'system',
+          kind: 'reply',
+          body: `Agent ${card.name || card.id} failed: ${reason}`,
+          model: null,
+          provider: 'a2a',
+          billing: null,
+          durationMs: null,
+          via: 'surrogate',
+          error: reason,
+          createdAt,
+          updatedAt: createdAt,
+          deletedAt: null,
+        })
+      }
     }
 
     if (!newPosts.length) {

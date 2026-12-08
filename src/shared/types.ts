@@ -6,7 +6,7 @@
  * entity, by `updatedAt`).
  */
 
-export const LIBRARY_VERSION = 11
+export const LIBRARY_VERSION = 12
 
 export type Id = string
 
@@ -391,8 +391,30 @@ export interface RoomPost {
   provider: string | null
   billing: Billing | null
   durationMs: number | null
-  via: 'strands' | 'direct' | null
+  via: 'strands' | 'direct' | 'surrogate' | null
   error: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+/**
+ * An external A2A agent registered against one room. Summoning it posts a
+ * `message/send` JSON-RPC request to `url` instead of running a local model;
+ * the card itself stays in the library so it syncs like every other row.
+ */
+export interface RoomAgentCard {
+  id: Id
+  roomId: Id
+  name: string
+  url: string
+  description: string
+  /** optional A2A skill id passed through message metadata */
+  skillId: string | null
+  timeoutMs: number
+  provider: 'a2a'
+  billing: Billing
+  enabled: boolean
   createdAt: string
   updatedAt: string
   deletedAt: string | null
@@ -536,6 +558,8 @@ export interface Library {
   rooms: RoomBoard[]
   roomTopics: RoomTopic[]
   roomPosts: RoomPost[]
+  /** external A2A agents registered per room */
+  roomAgentCards: RoomAgentCard[]
   /** whether the paid-model restriction is enforced (Stage 11) */
   billingPolicy: BillingPolicy
   /** set once the starter catalog has been laid down; null = never seeded */
@@ -591,6 +615,7 @@ export function emptyLibrary(): Library {
     rooms: [],
     roomTopics: [],
     roomPosts: [],
+    roomAgentCards: [],
     billingPolicy: 'any',
     linksSeededAt: null,
     agentsSeededAt: null,

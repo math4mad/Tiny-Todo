@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Circle,
   Download,
+  Globe,
   Loader2,
   MessageSquare,
   MessagesSquare,
@@ -17,16 +18,25 @@ import {
   RotateCcw,
   Send,
   Sparkles,
+  X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
-import { selectAgents, selectRoomPosts, selectRoomTopics, selectRooms } from '@/store/selectors'
 import {
+  selectAgents,
+  selectRoomAgentCards,
+  selectRoomPosts,
+  selectRoomTopics,
+  selectRooms,
+} from '@/store/selectors'
+import {
+  addRoomAgent,
   createRoomTopic,
   importChatRoom,
   isDesktop,
   postRoomMessage,
+  removeRoomAgent,
   resolveRoomTopic,
   summonRoomAgents,
 } from '@/lib/bridge'
@@ -144,7 +154,9 @@ function PostRow({ post, lang, t }: { post: RoomPost; lang: Lang; t: TranslateFn
           ) : null}
           {post.provider ? <span className="text-[9.5px] text-muted/80">{post.provider}</span> : null}
           {post.via ? (
-            <span className="text-[9.5px] uppercase tracking-wide text-muted/70">{post.via}</span>
+            <span className="text-[9.5px] uppercase tracking-wide text-muted/70">
+              {post.via === 'surrogate' ? t('rooms.viaSurrogate') : post.via}
+            </span>
           ) : null}
           {post.billing ? <span className="text-[9.5px] text-muted/70">{post.billing}</span> : null}
           {typeof post.durationMs === 'number' ? (
@@ -182,10 +194,20 @@ export function RoomsView() {
   const [resolving, setResolving] = useState(false)
   const [summoning, setSummoning] = useState(false)
   const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([])
+  const [agentDialogOpen, setAgentDialogOpen] = useState(false)
+  const [agentName, setAgentName] = useState('')
+  const [agentUrl, setAgentUrl] = useState('')
+  const [agentDescription, setAgentDescription] = useState('')
+  const [agentSkill, setAgentSkill] = useState('')
+  const [agentTimeout, setAgentTimeout] = useState('30000')
+  const [addingAgent, setAddingAgent] = useState(false)
 
   const selectedRoom = rooms.find((room) => room.id === selectedRoomId) ?? rooms[0] ?? null
   const roomId = selectedRoom?.id ?? ''
   const topics = useAppSelector((state) => (roomId ? selectRoomTopics(state, roomId) : []))
+  const roomAgentCards = useAppSelector((state) =>
+    roomId ? selectRoomAgentCards(state, roomId) : [],
+  )
 
   // Derive the first topic when the current selection is gone (async hydration,
   // import, or a room switch); the state only changes on a user click.
@@ -312,8 +334,63 @@ export function RoomsView() {
     })
   }
 
+  function openAgentDialog() {
+    setAgentName('')
+    setAgentUrl('')
+    setAgentDescription('')
+    setAgentSkill('')
+    setAgentTimeout('30000')
+    setAgentDialogOpen(true)
+  }
+
+  async function handleAddAgent(event: FormEvent) {
+    event.preventDefault()
+    if (!roomId || addingAgent) return
+    const name = agentName.trim()
+    const url = agentUrl.trim()
+    if (!name || !url || !/^https?:\/\//i.test(url)) {
+      dispatch(uiActions.showToast({ message: t('rooms.agentInvalidUrl') }))
+      return
+    }
+    const timeout = Number(agentTimeout)
+    setAddingAgent(true)
+    try {
+      await addRoomAgent({
+        roomId,
+        name,
+        url,
+        description: agentDescription.trim() || undefined,
+        skillId: agentSkill.trim() || undefined,
+        timeoutMs:
+          agentTimeout.trim() && Number.isFinite(timeout) && timeout > 0
+            ? Math.round(timeout)
+            : undefined,
+      })
+      await refreshFromServer()
+      setAgentDialogOpen(false)
+      dispatch(uiActions.showToast({ message: t('rooms.agentAdded') }))
+    } catch (error) {
+      toastError(error)
+    } finally {
+      setAddingAgent(false)
+    }
+  }
+
+  async function handleRemoveAgent(cardId: string) {
+    if (posting || summoning) return
+    try {
+      await removeRoomAgent({ id: cardId })
+      setSelectedAgentIds((current) => current.filter((id) => id !== cardId))
+      await refreshFromServer()
+      dispatch(uiActions.showToast({ message: t('rooms.agentRemoved') }))
+    } catch (error) {
+      toastError(error)
+    }
+  }
+
   const importTitle = isDesktop ? t('rooms.import') : t('rooms.desktopOnly')
   const busy = posting || summoning
+  const agentUrlInvalid = agentUrl.trim().length > 0 && !/^https?:\/\//i.test(agentUrl.trim())
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg">
@@ -510,30 +587,79 @@ export function RoomsView() {
                     <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
                       {t('rooms.selectAgents')}
                     </span>
-                    {enabledAgents.length === 0 ? (
+                    {enabledAgents.length === 0 && roomAgentCards.length === 0 ? (
                       <span className="text-[10px] text-muted/70">{t('rooms.noAgents')}</span>
-                    ) : (
-                      enabledAgents.map((agent) => {
-                        const active = selectedAgentIds.includes(agent.id)
-                        const atLimit = !active && selectedAgentIds.length >= MAX_AGENTS
-                        return (
+                    ) : null}
+                    {enabledAgents.map((agent) => {
+                      const active = selectedAgentIds.includes(agent.id)
+                      const atLimit = !active && selectedAgentIds.length >= MAX_AGENTS
+                      return (
+                        <button
+                          key={agent.id}
+                          type="button"
+                          onClick={() => toggleAgent(agent.id)}
+                          disabled={busy || atLimit}
+                          className={cn(
+                            'rounded-full border px-2 py-0.5 text-[10.5px] transition-colors disabled:opacity-40',
+                            active
+                              ? 'border-accent/40 bg-accent-soft text-accent'
+                              : 'border-line text-soft hover:bg-hover',
+                          )}
+                        >
+                          {agent.name || agent.id}
+                        </button>
+                      )
+                    })}
+                    {roomAgentCards.map((card) => {
+                      const active = selectedAgentIds.includes(card.id)
+                      const atLimit = !active && selectedAgentIds.length >= MAX_AGENTS
+                      return (
+                        <span
+                          key={card.id}
+                          className={cn(
+                            'inline-flex items-center gap-0.5 rounded-full border pl-2 pr-1 py-0.5 text-[10.5px] transition-colors',
+                            active
+                              ? 'border-accent/40 bg-accent-soft text-accent'
+                              : 'border-line text-soft',
+                          )}
+                        >
                           <button
-                            key={agent.id}
                             type="button"
-                            onClick={() => toggleAgent(agent.id)}
+                            onClick={() => toggleAgent(card.id)}
                             disabled={busy || atLimit}
-                            className={cn(
-                              'rounded-full border px-2 py-0.5 text-[10.5px] transition-colors disabled:opacity-40',
-                              active
-                                ? 'border-accent/40 bg-accent-soft text-accent'
-                                : 'border-line text-soft hover:bg-hover',
-                            )}
+                            title={
+                              [card.url, card.description].filter(Boolean).join(' — ') || undefined
+                            }
+                            className="inline-flex min-w-0 items-center gap-1 disabled:opacity-40"
                           >
-                            {agent.name || agent.id}
+                            <Globe className="size-3 shrink-0 opacity-80" />
+                            <span className="max-w-[160px] truncate">{card.name || card.id}</span>
+                            <span className="rounded bg-hover px-1 text-[8.5px] font-semibold uppercase tracking-wide text-muted">
+                              {t('rooms.surrogate')}
+                            </span>
                           </button>
-                        )
-                      })
-                    )}
+                          <button
+                            type="button"
+                            onClick={() => void handleRemoveAgent(card.id)}
+                            disabled={busy}
+                            title={t('rooms.agentRemove')}
+                            className="rounded-full p-0.5 text-muted transition-colors hover:bg-hover hover:text-danger disabled:opacity-40"
+                          >
+                            <X className="size-2.5" />
+                          </button>
+                        </span>
+                      )
+                    })}
+                    <button
+                      type="button"
+                      onClick={openAgentDialog}
+                      disabled={!roomId || busy}
+                      title={t('rooms.agentHint')}
+                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-line px-2 py-0.5 text-[10.5px] text-muted transition-colors hover:bg-hover hover:text-fg disabled:opacity-40"
+                    >
+                      <Plus className="size-3" />
+                      {t('rooms.addAgent')}
+                    </button>
                     <span className="ml-auto text-[10px] text-muted/70">
                       {t('rooms.maxAgents', { n: MAX_AGENTS })}
                     </span>
@@ -643,6 +769,78 @@ export function RoomsView() {
               <Button type="submit" disabled={!title.trim() || creating}>
                 {creating ? <Loader2 className="size-3.5 animate-spin" /> : null}
                 {t('rooms.create')}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={agentDialogOpen} onOpenChange={setAgentDialogOpen}>
+        <DialogContent
+          title={t('rooms.addAgent')}
+          description={t('rooms.agentHint')}
+          className="w-[min(92vw,460px)]"
+        >
+          <form className="space-y-3 px-5 pb-5 pt-2" onSubmit={(event) => void handleAddAgent(event)}>
+            <div className="space-y-1">
+              <span className="text-[11px] text-muted">{t('rooms.agentName')}</span>
+              <Input
+                autoFocus
+                value={agentName}
+                onChange={(event) => setAgentName(event.target.value)}
+                className="h-9 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <span className="text-[11px] text-muted">{t('rooms.agentUrl')}</span>
+              <Input
+                value={agentUrl}
+                onChange={(event) => setAgentUrl(event.target.value)}
+                placeholder="https://…"
+                className="h-9 text-sm"
+              />
+              {agentUrlInvalid ? (
+                <p className="text-[10.5px] text-danger">{t('rooms.agentInvalidUrl')}</p>
+              ) : null}
+            </div>
+            <div className="space-y-1">
+              <span className="text-[11px] text-muted">{t('rooms.agentDescription')}</span>
+              <Textarea
+                rows={2}
+                value={agentDescription}
+                onChange={(event) => setAgentDescription(event.target.value)}
+              />
+            </div>
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1 space-y-1">
+                <span className="text-[11px] text-muted">{t('rooms.agentSkill')}</span>
+                <Input
+                  value={agentSkill}
+                  onChange={(event) => setAgentSkill(event.target.value)}
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="w-28 shrink-0 space-y-1">
+                <span className="text-[11px] text-muted">{t('rooms.agentTimeout')}</span>
+                <Input
+                  type="number"
+                  min={1}
+                  value={agentTimeout}
+                  onChange={(event) => setAgentTimeout(event.target.value)}
+                  className="h-9 text-sm"
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <Button type="button" variant="ghost" onClick={() => setAgentDialogOpen(false)}>
+                {t('rooms.cancel')}
+              </Button>
+              <Button
+                type="submit"
+                disabled={!agentName.trim() || !agentUrl.trim() || agentUrlInvalid || addingAgent}
+              >
+                {addingAgent ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                {t('rooms.agentAdd')}
               </Button>
             </div>
           </form>
