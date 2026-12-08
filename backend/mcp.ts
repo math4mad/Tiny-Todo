@@ -240,6 +240,7 @@ function presentRoomAgentCard(card: RoomAgentCard) {
     name: card.name,
     url: card.url,
     description: card.description,
+    agentId: card.agentId,
     skillId: card.skillId,
     timeoutMs: card.timeoutMs,
     provider: card.provider,
@@ -391,6 +392,10 @@ const TOOLS = [
         name: { type: 'string', description: 'Display name (max 40 characters)' },
         url: { type: 'string', description: 'A2A endpoint URL' },
         description: { type: 'string' },
+        agentId: {
+          type: 'string',
+          description: 'Remote agent id the endpoint roster answers to (defaults to the card id)',
+        },
         skillId: { type: 'string', description: 'Optional A2A skill id' },
         timeoutMs: { type: 'number', description: 'Default 30000, clamped to 1000–120000' },
       },
@@ -1571,6 +1576,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           name: typeof args.name === 'string' ? args.name : '',
           url: typeof args.url === 'string' ? args.url : '',
           description: typeof args.description === 'string' ? args.description : '',
+          agentId: typeof args.agentId === 'string' ? args.agentId : null,
           skillId: typeof args.skillId === 'string' ? args.skillId : null,
           timeoutMs: typeof args.timeoutMs === 'number' ? args.timeoutMs : undefined,
         })
@@ -2965,6 +2971,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           name: String(body.name ?? ''),
           url: String(body.url ?? ''),
           description: typeof body.description === 'string' ? body.description : '',
+          agentId: typeof body.agentId === 'string' ? body.agentId : null,
           skillId: typeof body.skillId === 'string' ? body.skillId : null,
           timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
         })

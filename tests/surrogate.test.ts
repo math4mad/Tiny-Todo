@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
 import {
   mergeLibraries,
   normalizeLibrary,
@@ -58,6 +60,7 @@ const card = (overrides: Record<string, unknown> = {}) => ({
   name: 'Alpha',
   url: 'https://alpha.example/a2a',
   description: '',
+  agentId: null,
   skillId: 'skill_x',
   timeoutMs: 10_000,
   provider: 'a2a',
@@ -84,9 +87,18 @@ describe('surrogate input', () => {
       name: 'Alpha',
       url: 'https://alpha.example/a2a',
       description: '外部代理',
+      agentId: null,
       skillId: null,
       timeoutMs: 30_000,
     })
+    expect(
+      normalizeSurrogateInput({
+        roomId: 'room_1',
+        name: 'Atlas',
+        url: 'https://alpha.example/a2a',
+        agentId: '  atlas  ',
+      }),
+    ).toMatchObject({ agentId: 'atlas', skillId: null })
 
     expect(() =>
       normalizeSurrogateInput({ roomId: 'r', name: '   ', url: 'https://a.example' }),
@@ -158,6 +170,7 @@ describe('room agent card entities', () => {
       provider: 'a2a',
       billing: 'free',
       enabled: true,
+      agentId: null,
       skillId: null,
       timeoutMs: 30_000,
     })
@@ -244,6 +257,18 @@ describe('A2A request and response', () => {
     const request = buildSurrogateRequest(noSkill, 'hi')
     expect(request.params.message).not.toHaveProperty('metadata')
     expect(request.params.metadata).toEqual({ agentId: 'surrogate-alpha', surrogate: true })
+  })
+
+  it('addresses the remote roster id and carries the room topic as context', () => {
+    const roomCard: RoomAgentCard = { ...cardValue, agentId: 'atlas' }
+    const request = buildSurrogateRequest(roomCard, 'hi', 'tpc_protocol')
+    expect(request.params.metadata).toEqual({ agentId: 'atlas', surrogate: true })
+    expect(request.params.contextId).toBe('tpc_protocol')
+    expect(request.params.message.contextId).toBe('tpc_protocol')
+
+    const noContext = buildSurrogateRequest(roomCard, 'hi')
+    expect(noContext.params).not.toHaveProperty('contextId')
+    expect(noContext.params.message).not.toHaveProperty('contextId')
   })
 
   it('extracts text from all four reply shapes', () => {
@@ -391,6 +416,7 @@ describe('summon with external cards', () => {
     )
 
     expect(dispatch).not.toHaveBeenCalled()
+    expect(call).toHaveBeenCalledWith(expect.objectContaining({ id: 'surrogate-alpha' }), expect.any(String), 'topic_1')
     expect(result.posts).toHaveLength(1)
     expect(result.posts?.[0]).toMatchObject({
       authorId: 'surrogate-alpha',
@@ -419,5 +445,76 @@ describe('summon with external cards', () => {
       body: 'Agent Alpha failed: Surrogate HTTP 503',
       via: 'surrogate',
     })
+  })
+})
+
+describe('ChatRoom-4-Agent interop', () => {
+  it('answers a roster agent over message/send and keeps the shared topic id', async () => {
+    const received: Record<string, unknown>[] = []
+    const server = createServer((request, response) => {
+      let raw = ''
+      request.setEncoding('utf8')
+      request.on('data', (chunk) => {
+        raw += chunk
+      })
+      request.on('end', () => {
+        const payload = JSON.parse(raw) as Record<string, unknown>
+        received.push(payload)
+        const params = payload.params as { contextId?: string }
+        response.writeHead(200, { 'content-type': 'application/json' })
+        response.end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: payload.id,
+            result: {
+              kind: 'message',
+              role: 'agent',
+              messageId: 'msg_reply',
+              contextId: params.contextId,
+              parts: [{ kind: 'text', text: '来自 ChatRoom 的正式回答' }],
+            },
+          }),
+        )
+      })
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    const port = typeof address === 'object' && address ? address.port : 0
+
+    try {
+      const cardValue = normalizeLibrary({
+        roomAgentCards: [
+          card({
+            url: `http://127.0.0.1:${port}/a2a`,
+            agentId: 'atlas',
+            skillId: 'review',
+          }),
+        ],
+      }).roomAgentCards[0]
+
+      await expect(callSurrogate(cardValue, '审查这个方案', 'tpc_protocol')).resolves.toMatchObject({
+        text: '来自 ChatRoom 的正式回答',
+      })
+
+      expect(received).toHaveLength(1)
+      expect(received[0]).toMatchObject({
+        jsonrpc: '2.0',
+        method: 'message/send',
+        params: {
+          contextId: 'tpc_protocol',
+          metadata: { agentId: 'atlas', surrogate: true },
+          message: {
+            role: 'user',
+            contextId: 'tpc_protocol',
+            parts: [{ kind: 'text', text: '审查这个方案' }],
+            metadata: { skillId: 'review' },
+          },
+        },
+      })
+    } finally {
+      server.close()
+      await once(server, 'close')
+    }
   })
 })

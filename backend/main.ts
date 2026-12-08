@@ -1145,6 +1145,7 @@ export const api: Record<string, TinyApiHandler> = {
       name,
       url,
       description,
+      agentId,
       skillId,
       timeoutMs,
     }: {
@@ -1152,6 +1153,7 @@ export const api: Record<string, TinyApiHandler> = {
       name?: string
       url?: string
       description?: string
+      agentId?: string | null
       skillId?: string | null
       timeoutMs?: number | null
     },
@@ -1162,6 +1164,7 @@ export const api: Record<string, TinyApiHandler> = {
       name,
       url,
       description,
+      agentId,
       skillId,
       timeoutMs,
     }),

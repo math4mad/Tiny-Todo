@@ -219,6 +219,7 @@ export interface RoomAgentInput {
   name: string
   url: string
   description?: string
+  agentId?: string
   skillId?: string
   timeoutMs?: number
 }

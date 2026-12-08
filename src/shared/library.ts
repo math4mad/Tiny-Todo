@@ -293,6 +293,7 @@ export function normalizeRoomAgentCard(raw: AnyRecord, index = 0): RoomAgentCard
     name: str(raw.name, `Agent ${index + 1}`),
     url: str(raw.url),
     description: str(raw.description),
+    agentId: nullableStr(raw.agentId),
     skillId: nullableStr(raw.skillId),
     timeoutMs: Math.min(Math.max(timeoutMs, 1000), 120_000),
     provider: 'a2a',

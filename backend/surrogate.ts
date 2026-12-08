@@ -21,6 +21,7 @@ export interface SurrogateInput {
   name?: string
   url?: string
   description?: string
+  agentId?: string | null
   skillId?: string | null
   timeoutMs?: number | null
 }
@@ -30,6 +31,7 @@ export interface NormalizedSurrogateInput {
   name: string
   url: string
   description: string
+  agentId: string | null
   skillId: string | null
   timeoutMs: number
 }
@@ -103,12 +105,14 @@ export function normalizeSurrogateInput(input: SurrogateInput): NormalizedSurrog
   assertSurrogateUrl(url)
 
   const skillId = String(input.skillId ?? '').trim()
+  const agentId = String(input.agentId ?? '').trim()
 
   return {
     roomId,
     name,
     url,
     description: String(input.description ?? '').trim(),
+    agentId: agentId || null,
     skillId: skillId || null,
     timeoutMs: clampTimeout(input.timeoutMs),
   }
@@ -126,7 +130,11 @@ export function makeSurrogateId(name: string, existingIds: Iterable<string>): st
 }
 
 /** One A2A `message/send` envelope for this card and prompt. */
-export function buildSurrogateRequest(card: RoomAgentCard, prompt: string) {
+export function buildSurrogateRequest(
+  card: RoomAgentCard,
+  prompt: string,
+  contextId?: string,
+) {
   const messageId = createId('msg')
   const message: Record<string, unknown> = {
     kind: 'message',
@@ -134,16 +142,22 @@ export function buildSurrogateRequest(card: RoomAgentCard, prompt: string) {
     messageId,
     parts: [{ kind: 'text', text: prompt }],
   }
+  if (contextId) message.contextId = contextId
   if (card.skillId) message.metadata = { skillId: card.skillId }
+
+  const params: Record<string, unknown> = {
+    message,
+    // The remote resolves `agentId` against its own roster, so a card that
+    // points at a room-mirroring endpoint must carry the remote id.
+    metadata: { agentId: card.agentId || card.id, surrogate: true },
+  }
+  if (contextId) params.contextId = contextId
 
   return {
     jsonrpc: '2.0',
     id: messageId,
     method: 'message/send',
-    params: {
-      message,
-      metadata: { agentId: card.id, surrogate: true },
-    },
+    params,
   }
 }
 
@@ -233,6 +247,7 @@ export interface SurrogateCallResult {
 export async function callSurrogate(
   card: RoomAgentCard,
   prompt: string,
+  contextId?: string,
 ): Promise<SurrogateCallResult> {
   assertSurrogateUrl(card.url)
   const timeoutMs = clampTimeout(card.timeoutMs)
@@ -248,7 +263,7 @@ export async function callSurrogate(
     const response = await fetch(card.url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(buildSurrogateRequest(card, prompt)),
+      body: JSON.stringify(buildSurrogateRequest(card, prompt, contextId)),
       redirect: 'error',
       signal: controller.signal,
     })

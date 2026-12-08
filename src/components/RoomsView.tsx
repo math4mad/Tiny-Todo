@@ -198,6 +198,7 @@ export function RoomsView() {
   const [agentName, setAgentName] = useState('')
   const [agentUrl, setAgentUrl] = useState('')
   const [agentDescription, setAgentDescription] = useState('')
+  const [agentAgentId, setAgentAgentId] = useState('')
   const [agentSkill, setAgentSkill] = useState('')
   const [agentTimeout, setAgentTimeout] = useState('30000')
   const [addingAgent, setAddingAgent] = useState(false)
@@ -338,6 +339,7 @@ export function RoomsView() {
     setAgentName('')
     setAgentUrl('')
     setAgentDescription('')
+    setAgentAgentId('')
     setAgentSkill('')
     setAgentTimeout('30000')
     setAgentDialogOpen(true)
@@ -360,6 +362,7 @@ export function RoomsView() {
         name,
         url,
         description: agentDescription.trim() || undefined,
+        agentId: agentAgentId.trim() || undefined,
         skillId: agentSkill.trim() || undefined,
         timeoutMs:
           agentTimeout.trim() && Number.isFinite(timeout) && timeout > 0
@@ -628,7 +631,13 @@ export function RoomsView() {
                             onClick={() => toggleAgent(card.id)}
                             disabled={busy || atLimit}
                             title={
-                              [card.url, card.description].filter(Boolean).join(' — ') || undefined
+                              [
+                                card.url,
+                                card.agentId ? `agent: ${card.agentId}` : '',
+                                card.description,
+                              ]
+                                .filter(Boolean)
+                                .join(' — ') || undefined
                             }
                             className="inline-flex min-w-0 items-center gap-1 disabled:opacity-40"
                           >
@@ -809,6 +818,15 @@ export function RoomsView() {
                 rows={2}
                 value={agentDescription}
                 onChange={(event) => setAgentDescription(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <span className="text-[11px] text-muted">{t('rooms.agentRemoteId')}</span>
+              <Input
+                value={agentAgentId}
+                onChange={(event) => setAgentAgentId(event.target.value)}
+                placeholder={t('rooms.agentRemoteIdHint')}
+                className="h-9 text-sm"
               />
             </div>
             <div className="flex items-start gap-2">

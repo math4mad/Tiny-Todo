@@ -409,6 +409,12 @@ export interface RoomAgentCard {
   name: string
   url: string
   description: string
+  /**
+   * The id the remote roster knows this agent by; sent as `metadata.agentId`.
+   * Falls back to the card id when empty, which is fine for endpoints that do
+   * not keep a roster of their own.
+   */
+  agentId: string | null
   /** optional A2A skill id passed through message metadata */
   skillId: string | null
   timeoutMs: number

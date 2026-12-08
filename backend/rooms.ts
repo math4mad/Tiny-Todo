@@ -222,6 +222,7 @@ export async function addRoomAgent(
       name: normalized.name,
       url: normalized.url,
       description: normalized.description,
+      agentId: normalized.agentId,
       skillId: normalized.skillId,
       timeoutMs: normalized.timeoutMs,
       provider: 'a2a',
@@ -288,6 +289,7 @@ export type RoomDispatch = (params: {
 export type SurrogateCall = (
   card: RoomAgentCard,
   prompt: string,
+  contextId?: string,
 ) => Promise<SurrogateCallResult>
 
 /** 进程内防重：同一个 topic 同时只允许一次召唤。 */
@@ -471,7 +473,7 @@ export async function summonRoom(
     const outcomes = await Promise.all(
       surrogateCards.map(async (card) => {
         try {
-          const outcome = await call(card, prompt)
+          const outcome = await call(card, prompt, topic.id)
           return { card, ok: true as const, ...outcome }
         } catch (error) {
           return {
