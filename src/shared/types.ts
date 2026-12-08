@@ -302,13 +302,43 @@ export interface Memo {
  */
 export type ChatSender = 'user' | 'agent'
 
+/** What an agent asked the app to do, rendered as an actionable card. */
+export type ChatActionType = 'complete_task' | 'update_status' | 'add_memo' | 'create_subtask'
+
+export const CHAT_ACTION_TYPES: ChatActionType[] = [
+  'complete_task',
+  'update_status',
+  'add_memo',
+  'create_subtask',
+]
+
+export interface ChatAction {
+  type: ChatActionType
+  payload: Record<string, unknown>
+}
+
+/** Wire-level facts about the run that produced an agent message. */
+export interface ChatMessageMeta {
+  runId?: string
+  modelId?: string
+  errorCode?: string
+}
+
 export interface ChatMessage {
   id: Id
-  taskId: Id
+  /** set for a to-do conversation (null on a project-level thread) */
+  taskId: Id | null
+  /** set for a project conversation; also filled on task messages */
+  projectId: Id | null
   sender: ChatSender
   content: string
   /** the agent that wrote an `agent` message; null for the user */
   agentId: Id | null
+  /** display name snapshot, so a renamed/deleted agent still reads correctly */
+  agentName: string
+  /** an optional hand-off the user can apply with one click */
+  action: ChatAction | null
+  meta: ChatMessageMeta | null
   createdAt: string
   updatedAt: string
   deletedAt: string | null

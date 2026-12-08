@@ -1,6 +1,7 @@
 import {
   AGENT_ROLES,
   AGENT_TASK_TYPES,
+  CHAT_ACTION_TYPES,
   LIBRARY_VERSION,
   type AgentModel,
   type AgentProfile,
@@ -11,6 +12,7 @@ import {
   AGENT_ERROR_CODES,
   type AgentErrorCode,
   type Area,
+  type ChatAction,
   type ChatMessage,
   type Library,
   type KanbanStage,
@@ -173,13 +175,35 @@ export function normalizeMemo(raw: AnyRecord, index = 0): Memo {
   }
 }
 
+function normalizeChatAction(raw: unknown): ChatAction | null {
+  if (!isRecord(raw) || !(CHAT_ACTION_TYPES as readonly string[]).includes(str(raw.type))) return null
+  return {
+    type: str(raw.type) as ChatAction['type'],
+    payload: isRecord(raw.payload) ? raw.payload : {},
+  }
+}
+
+function normalizeChatMeta(raw: unknown): ChatMessage['meta'] {
+  if (!isRecord(raw)) return null
+  const meta = {
+    runId: nullableStr(raw.runId) ?? undefined,
+    modelId: nullableStr(raw.modelId) ?? undefined,
+    errorCode: nullableStr(raw.errorCode) ?? undefined,
+  }
+  return meta.runId || meta.modelId || meta.errorCode ? meta : null
+}
+
 export function normalizeChatMessage(raw: AnyRecord): ChatMessage {
   return {
     id: str(raw.id),
-    taskId: str(raw.taskId),
+    taskId: nullableStr(raw.taskId),
+    projectId: nullableStr(raw.projectId),
     sender: raw.sender === 'agent' ? 'agent' : 'user',
     content: str(raw.content),
     agentId: nullableStr(raw.agentId),
+    agentName: str(raw.agentName),
+    action: normalizeChatAction(raw.action),
+    meta: normalizeChatMeta(raw.meta),
     createdAt: isoOrNow(raw.createdAt),
     updatedAt: isoOrNow(raw.updatedAt),
     deletedAt: nullableStr(raw.deletedAt),
@@ -439,7 +463,7 @@ export function normalizeLibrary(raw: unknown): Library {
     ? raw.chatMessages
         .filter(isRecord)
         .map(normalizeChatMessage)
-        .filter((message) => message.id.length > 0 && message.taskId.length > 0)
+        .filter((message) => message.id.length > 0 && (message.taskId || message.projectId))
     : []
   const projects = Array.isArray(raw.projects)
     ? raw.projects

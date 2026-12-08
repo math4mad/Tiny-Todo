@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mergeLibraries, normalizeChatMessage, normalizeLibrary } from '../src/shared/library'
+import { sendChatToAgents, splitChatAction } from '../backend/mcp'
 
 const now = Date.now()
 const iso = (offsetMs = 0) => new Date(now + offsetMs).toISOString()
@@ -53,5 +54,124 @@ describe('chat messages', () => {
     expect(merged.chatMessages).toHaveLength(1)
     expect(merged.chatMessages[0]).toMatchObject({ content: 'edited' })
     expect(merged.chatMessages[0].deletedAt).toBeTruthy()
+  })
+
+  it('keeps a project-level message (no task) and drops unscoped rows', () => {
+    const library = normalizeLibrary({
+      chatMessages: [
+        msg({ id: 'project_chat', taskId: null, projectId: 'proj_1' }),
+        msg({ id: 'nowhere', taskId: null, projectId: null }),
+      ],
+    })
+    expect(library.chatMessages.map((message) => message.id)).toEqual(['project_chat'])
+    expect(library.chatMessages[0]).toMatchObject({ taskId: null, projectId: 'proj_1' })
+  })
+
+  it('builds project context from open tasks and writes a project reply', async () => {
+    let library = normalizeLibrary({
+      projects: [{ id: 'proj_1', title: 'Tiny Todo' }],
+      tasks: [
+        { id: 'task_1', title: 'Ship chat tab', status: 'open', stage: 'doing', projectId: 'proj_1' },
+      ],
+    })
+    const store = {
+      read: async () => library,
+      write: async (mutate: (value: typeof library) => typeof library) => {
+        library = normalizeLibrary(mutate(library))
+        return library
+      },
+    }
+    let seenPrompt = ''
+
+    const result = await sendChatToAgents({
+      store,
+      dispatch: async (params) => {
+        seenPrompt = params.prompt ?? ''
+        return {
+          runs: [
+            {
+              id: 'run_2',
+              agentId: 'lola',
+              agentName: 'Lola',
+              status: 'ok',
+              output: '项目看起来不错。',
+              finishedAt: iso(),
+            },
+          ],
+          skipped: [],
+        }
+      },
+      projectId: 'proj_1',
+      text: '项目进展如何？',
+      agentIds: ['lola'],
+    })
+
+    expect(seenPrompt).toContain('Tiny Todo')
+    expect(seenPrompt).toContain('Ship chat tab')
+    expect(result.replies[0]).toMatchObject({
+      taskId: null,
+      projectId: 'proj_1',
+      content: '项目看起来不错。',
+    })
+  })
+
+  it('separates an action block from the reply text', () => {
+    const parsed = splitChatAction(
+      '我已完成这条待办。\n```action\n{"type":"complete_task","payload":{}}\n```',
+    )
+    expect(parsed.text).toBe('我已完成这条待办。')
+    expect(parsed.action).toEqual({ type: 'complete_task', payload: {} })
+    expect(splitChatAction('没有动作').action).toBeNull()
+  })
+
+  it('dispatches one message and stores the agent reply with meta', async () => {
+    let library = normalizeLibrary({
+      tasks: [{ id: 'task_1', title: 'Ship it', status: 'open', stage: 'todo' }],
+      chatMessages: [msg({ content: '@agent 进展？' })],
+    })
+    const store = {
+      read: async () => library,
+      write: async (mutate: (value: typeof library) => typeof library) => {
+        library = normalizeLibrary(mutate(library))
+        return library
+      },
+    }
+    let seenPrompt = ''
+
+    const result = await sendChatToAgents({
+      store,
+      dispatch: async (params) => {
+        seenPrompt = params.prompt ?? ''
+        return {
+          runs: [
+            {
+              id: 'run_1',
+              agentId: 'owly',
+              agentName: 'Owly',
+              modelId: 'deepseek/v4',
+              status: 'ok',
+              output: '可以合并。\n```action\n{"type":"complete_task"}\n```',
+              finishedAt: iso(),
+            },
+          ],
+          skipped: [],
+        }
+      },
+      taskId: 'task_1',
+      text: '进展？',
+      agentIds: ['owly'],
+    })
+
+    expect(seenPrompt).toContain('Ship it')
+    expect(result.replies).toHaveLength(1)
+    expect(result.replies[0]).toMatchObject({
+      sender: 'agent',
+      agentName: 'Owly',
+      content: '可以合并。',
+      action: { type: 'complete_task', payload: {} },
+      meta: { runId: 'run_1', modelId: 'deepseek/v4' },
+    })
+    // 只写回 Agent 回复，用户消息由前端先落库。
+    expect(library.chatMessages).toHaveLength(2)
   })
 })

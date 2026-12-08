@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { Columns3, GitBranch, House, Image, List, Plug, ScrollText, Sparkles, type LucideIcon } from 'lucide-react'
+import { Columns3, GitBranch, House, Image, List, MessagesSquare, Plug, ScrollText, Sparkles, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions, type ProjectTab } from '@/store/uiSlice'
@@ -15,6 +15,7 @@ import {
 } from './ProjectDocPanels'
 import { ProjectOverview } from './ProjectOverview'
 import { TaskListBody } from './TaskList'
+import { ChatThread } from './TaskDetail'
 
 /**
  * Stage 12 — a project is a workspace, so its page is a small shell with
@@ -31,6 +32,7 @@ const TABS: { id: ProjectTab; icon: LucideIcon; label: MessageKey }[] = [
   { id: 'home', icon: House, label: 'project.tab.home' },
   { id: 'list', icon: List, label: 'project.tab.list' },
   { id: 'board', icon: Columns3, label: 'project.tab.board' },
+  { id: 'chat', icon: MessagesSquare, label: 'project.tab.chat' },
   { id: 'git', icon: GitBranch, label: 'project.tab.git' },
   // Stage 16 — the folder's story, each part a page of its own instead of an
   // accordion at the bottom of Overview.
@@ -92,6 +94,12 @@ export function ProjectView({ projectId }: { projectId: string }) {
         <ProjectOverview key={projectId} projectId={projectId} />
       ) : tab === 'board' ? (
         <KanbanBoard projectId={projectId} />
+      ) : tab === 'chat' ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-[760px] px-7 pb-24 pt-4">
+            <ChatThread scope={{ kind: 'project', projectId }} tall />
+          </div>
+        </div>
       ) : tab === 'git' ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[760px] px-7 pb-24 pt-4">

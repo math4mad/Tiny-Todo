@@ -4,7 +4,7 @@
  * Running the page in a plain browser (`npm run dev`) is supported for
  * development: storage falls back to localStorage and native calls no-op.
  */
-import type { Library } from '@/shared/types'
+import type { ChatMessage, Library } from '@/shared/types'
 
 export interface SaveResult {
   library: Library
@@ -83,6 +83,40 @@ export async function call<T>(method: string, params?: unknown): Promise<T> {
     default:
       return undefined as T
   }
+}
+
+export interface ChatSendResult {
+  replies: ChatMessage[]
+  skipped: { agentId: string; errorCode: string }[]
+}
+
+/**
+ * Ask the built-in agents to answer one to-do chat message.
+ *
+ * Desktop goes through the tiny API (works in a packaged build); the web goes
+ * through the same-origin Vite proxy, exactly like `/api/library`.
+ */
+export async function sendChat(params: {
+  taskId?: string
+  projectId?: string
+  text: string
+  agentIds?: string[]
+}): Promise<ChatSendResult> {
+  if (isDesktop) return (await tiny.api.call('chat:send', params)) as ChatSendResult
+
+  const response = await fetch('/api/chat/send', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(params),
+  })
+  const data = (await response.json().catch(() => ({}))) as ChatSendResult & {
+    ok?: boolean
+    error?: string
+  }
+  if (!response.ok || data.ok === false) {
+    throw new Error(data.error ?? `HTTP ${response.status}`)
+  }
+  return data
 }
 
 export function on(event: string, handler: (data: unknown) => void): () => void {

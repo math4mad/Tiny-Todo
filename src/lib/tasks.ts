@@ -63,13 +63,18 @@ export function makeMemo(fields: Partial<Memo> & { taskId: Memo['taskId'] }): Me
 }
 
 export function makeChatMessage(
-  fields: Partial<ChatMessage> & Pick<ChatMessage, 'taskId' | 'content'>,
+  fields: Partial<ChatMessage> & Pick<ChatMessage, 'content'>,
 ): ChatMessage {
   const stamp = nowIso()
   return {
     id: createId('chat'),
+    taskId: null,
+    projectId: null,
     sender: 'user',
     agentId: null,
+    agentName: '',
+    action: null,
+    meta: null,
     createdAt: stamp,
     updatedAt: stamp,
     deletedAt: null,

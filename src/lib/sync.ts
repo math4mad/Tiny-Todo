@@ -149,6 +149,27 @@ async function handleRemote(payload: unknown) {
   pushSummary()
 }
 
+/**
+ * Pull the server's library once and merge it into the page. Used after an
+ * agent reply (SSE tells us one landed) so the thread appears immediately
+ * instead of waiting for the next poll.
+ */
+export async function refreshFromServer(): Promise<void> {
+  try {
+    const result = await call<LoadResult | null>('load')
+    if (!result?.library) return
+    const remote = normalizeLibrary(result.library)
+    const local = selectLibrary(store.getState())
+    const merged = mergeLibraries(local, remote)
+    if (JSON.stringify(merged) !== JSON.stringify(local)) {
+      lastSerialized = JSON.stringify(merged)
+      applyRemote(merged, result.mode ?? 'browser', result.path ?? null)
+    }
+  } catch {
+    // offline / backend gone: keep the local copy
+  }
+}
+
 export async function startSync() {
   if (started) return
   started = true

@@ -4,7 +4,7 @@ import { mergeLibraries, normalizeLibrary } from '../src/shared/library'
 import { createId } from '../src/shared/types'
 import { normalizeCatalog } from '../src/shared/skills'
 import type { AgentModel, AgentProvider, Library, RepoRef } from '../src/shared/types'
-import { createMcpServer, type McpServerHandle } from './mcp'
+import { createMcpServer, sendChatToAgents, type McpServerHandle } from './mcp'
 import { openDb, type TodoDb } from './db'
 import { projectDocs, projectImage } from './docs'
 import { gitCommitDetail, gitGraph } from './git'
@@ -1008,6 +1008,25 @@ export const api: Record<string, TinyApiHandler> = {
 
   /** Stage 13 — what the database holds, for the settings panel and for tests. */
   'db:info': async () => (db ? await db.info() : null),
+
+  /** Stage 2/3 — a to-do chat message that should be answered by agents. */
+  'chat:send': async (
+    {
+      taskId,
+      projectId,
+      text,
+      agentIds,
+    }: { taskId?: string; projectId?: string; text?: string; agentIds?: string[] },
+    app: TinyApp,
+  ) =>
+    sendChatToAgents({
+      store: { read: currentLibrary, write: (mutate) => mutateLibrary(app, mutate) },
+      dispatch: (params) => dispatchAgents(app, params),
+      taskId,
+      projectId,
+      text: String(text ?? ''),
+      agentIds,
+    }),
 
   /** Stage 18 — 黑板面板读取：状态 + 事件增量 + 资源占用。 */
   'blackboard:state': async ({ cursor }: { cursor?: number }, app: TinyApp) => {

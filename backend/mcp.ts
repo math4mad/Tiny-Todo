@@ -16,6 +16,7 @@ import {
   createId,
   isTaskAllowedForBilling,
   isTaskAllowedForRole,
+  type ChatAction,
   type ChatMessage,
   type Library,
   type LinkCategory,
@@ -502,32 +503,33 @@ const TOOLS = [
   },
   {
     name: 'chat_list',
-    title: 'Read a to-do conversation',
+    title: 'Read a conversation',
     description:
-      'Read the agent conversation attached to a to-do, oldest message first. `task` accepts an id or tiny-todo:// link.',
+      'Read an agent conversation, oldest message first. Pass `task` (id or tiny-todo:// link) for a to-do thread, or `project` for a project-level thread.',
     inputSchema: {
       type: 'object',
       properties: {
         task: { type: 'string', description: 'To-do id or tiny-todo:// link' },
+        project: { type: 'string', description: 'Project title, key or link' },
         limit: { type: 'number', description: 'Default 50, max 200' },
       },
-      required: ['task'],
     },
   },
   {
     name: 'chat_post',
-    title: 'Post to a to-do conversation',
+    title: 'Post to a conversation',
     description:
-      'Append a message to a to-do conversation. Defaults to sender "agent"; pass sender "user" to write as the user.',
+      'Append a message to a to-do or project conversation. Defaults to sender "agent"; pass sender "user" to write as the user.',
     inputSchema: {
       type: 'object',
       properties: {
         task: { type: 'string', description: 'To-do id or tiny-todo:// link' },
+        project: { type: 'string', description: 'Project title, key or link (when no task)' },
         content: { type: 'string' },
         sender: { type: 'string', enum: ['user', 'agent'] },
         agentId: { type: 'string', description: 'Which agent is speaking (optional)' },
       },
-      required: ['task', 'content'],
+      required: ['content'],
     },
   },
   {
@@ -812,20 +814,212 @@ function presentMemo(library: Library, memo: Memo) {
 }
 
 function presentChatMessage(library: Library, message: ChatMessage) {
-  const task = library.tasks.find((item) => item.id === message.taskId && !item.deletedAt)
-  const project = task?.projectId
-    ? library.projects.find((item) => item.id === task.projectId && !item.deletedAt)
+  const task = message.taskId
+    ? library.tasks.find((item) => item.id === message.taskId && !item.deletedAt)
+    : undefined
+  const projectId = message.projectId ?? task?.projectId ?? null
+  const project = projectId
+    ? library.projects.find((item) => item.id === projectId && !item.deletedAt)
     : undefined
   return {
     id: message.id,
     taskId: message.taskId,
     taskTitle: task ? task.title : null,
+    projectId,
     projectKey: project ? projectRef(project) : null,
     sender: message.sender,
     content: message.content,
     agentId: message.agentId,
+    agentName: message.agentName,
+    action: message.action,
+    meta: message.meta,
     createdAt: message.createdAt,
     updatedAt: message.updatedAt,
+  }
+}
+
+/** ```action … ``` block an agent may append to ask the app to do something. */
+const ACTION_BLOCK = /```action\s*([\s\S]*?)```/i
+
+export function splitChatAction(output: string): { text: string; action: ChatAction | null } {
+  const match = output.match(ACTION_BLOCK)
+  if (!match) return { text: output.trim(), action: null }
+  const text = output.replace(match[0], '').trim()
+  try {
+    const parsed = JSON.parse(match[1]) as { type?: unknown; payload?: unknown }
+    if (typeof parsed.type !== 'string') return { text, action: null }
+    return {
+      text,
+      action: {
+        type: parsed.type as ChatAction['type'],
+        payload: parsed.payload && typeof parsed.payload === 'object' ? (parsed.payload as Record<string, unknown>) : {},
+      },
+    }
+  } catch {
+    return { text, action: null }
+  }
+}
+
+interface DispatchRunLike {
+  id?: string
+  agentId?: string
+  agentName?: string
+  modelId?: string
+  status?: string
+  errorCode?: string | null
+  error?: string
+  output?: string
+  finishedAt?: string | null
+}
+
+const CHAT_CONTEXT_MESSAGES = 20
+const CHAT_CONTEXT_MEMOS = 6
+
+function buildChatPrompt(
+  library: Library,
+  scope: { task?: Task; project?: Project },
+  text: string,
+): string {
+  const task = scope.task
+  const project = scope.project
+  const memos = task
+    ? library.memos
+        .filter((memo) => memo.taskId === task.id && !memo.deletedAt)
+        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order)
+        .slice(0, CHAT_CONTEXT_MEMOS)
+    : []
+  const recent = library.chatMessages
+    .filter((message) =>
+      task
+        ? message.taskId === task.id
+        : !message.taskId && message.projectId === project?.id,
+    )
+    .filter((message) => !message.deletedAt)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .slice(-CHAT_CONTEXT_MESSAGES)
+  const openTasks = project
+    ? library.tasks
+        .filter((item) => item.projectId === project.id && !item.deletedAt && item.status === 'open')
+        .sort((a, b) => a.order - b.order)
+        .slice(0, 30)
+    : []
+
+  const lines = [
+    task
+      ? '你在 Todo 应用里，正在和用户讨论下面这条待办。只回答用户的最新消息，不要复述上下文。'
+      : '你在 Todo 应用里，正在和用户讨论下面这个项目。只回答用户的最新消息，不要复述上下文。',
+    '',
+    task ? `待办：${task.title}` : `项目：${project?.title ?? ''}`,
+    project ? `项目：${project.title}` : `项目：收件箱`,
+    task ? `状态：${task.status === 'open' ? task.stage : task.status}` : '',
+    task?.when ? `时间：${task.when}` : '',
+    task?.deadline ? `截止：${task.deadline}` : '',
+    task?.notes ? `备注：${task.notes}` : '',
+    !task && project?.notes ? `项目备注：${project.notes}` : '',
+    !task && openTasks.length
+      ? `待办（${openTasks.length}）：\n${openTasks.map((item) => `- [${item.stage}] ${item.title}`).join('\n')}`
+      : '',
+    memos.length ? `相关备忘录：\n${memos.map((memo) => `- ${memo.title || '未命名'}：${memo.body.slice(0, 600)}`).join('\n')}` : '',
+    recent.length
+      ? `最近对话：\n${recent
+          .map((message) => `${message.sender === 'user' ? '用户' : message.agentName || 'Agent'}：${message.content}`)
+          .join('\n')}`
+      : '',
+    '',
+    `用户最新消息：${text}`,
+    '',
+    '如果需要应用替你执行动作，在回复最后附加一个 action 代码块，例如：',
+    '```action',
+    '{"type":"complete_task","payload":{}}',
+    '```',
+    '可用 type：complete_task / update_status(payload.stage) / add_memo(payload.title, body) / create_subtask(payload.title)。',
+  ]
+  return lines.filter((line) => line !== '').join('\n')
+}
+
+export interface ChatSendParams {
+  taskId?: string
+  projectId?: string
+  text: string
+  agentIds?: string[]
+}
+
+export interface ChatSendResult {
+  replies: ChatMessage[]
+  skipped: { agentId: string; errorCode: string }[]
+}
+
+/**
+ * Stage 2: turn one chat message into agent replies.
+ *
+ * Shared by the browser endpoint (`POST /api/chat/send`) and the desktop API
+ * (`chat:send`), so both paths assemble the same context and write through the
+ * same merge queue.
+ */
+export async function sendChatToAgents(input: {
+  store: Pick<McpStore, 'read' | 'write'>
+  dispatch: NonNullable<McpOptions['dispatch']>
+  taskId?: string
+  projectId?: string
+  text: string
+  agentIds?: string[]
+}): Promise<ChatSendResult> {
+  const library = await input.store.read()
+  const task = input.taskId ? findTaskRef(library, input.taskId) : undefined
+  if (input.taskId && !task) throw new Error(`No to-do matching “${input.taskId}”`)
+  const project = task?.projectId
+    ? library.projects.find((item) => item.id === task.projectId && !item.deletedAt)
+    : input.projectId
+      ? findProject(library, input.projectId)
+      : undefined
+  if (!task && !project) throw new Error(`No project matching “${input.projectId ?? ''}”`)
+  const text = input.text.trim()
+  if (!text) throw new Error('text is required')
+
+  const agentIds = (input.agentIds ?? []).filter((id) => typeof id === 'string' && id.length > 0)
+  const prompt = buildChatPrompt(library, { task, project }, text)
+  const result = await input.dispatch({
+    agentIds: agentIds.length ? agentIds : undefined,
+    prompt,
+    taskId: task?.id ?? null,
+    projectId: project?.id ?? null,
+  })
+
+  const stamp = nowIso()
+  const replies: ChatMessage[] = ((result.runs ?? []) as DispatchRunLike[]).map((run) => {
+    const ok = run.status === 'ok'
+    const parsed = ok ? splitChatAction(run.output ?? '') : { text: '', action: null }
+    const content = ok ? parsed.text || '（Agent 没有返回文字）' : run.error || run.errorCode || 'Agent 执行失败'
+    return {
+      id: createId('chat'),
+      taskId: task?.id ?? null,
+      projectId: project?.id ?? null,
+      sender: 'agent',
+      content,
+      agentId: run.agentId ?? null,
+      agentName: run.agentName ?? '',
+      action: parsed.action,
+      meta: {
+        runId: run.id,
+        modelId: run.modelId,
+        errorCode: ok ? undefined : run.errorCode ?? 'INTERNAL',
+      },
+      createdAt: run.finishedAt ?? stamp,
+      updatedAt: run.finishedAt ?? stamp,
+      deletedAt: null,
+    }
+  })
+
+  if (!replies.length) {
+    return { replies: [], skipped: result.skipped ?? [] }
+  }
+  const next = await input.store.write((current) => ({
+    ...current,
+    chatMessages: [...current.chatMessages, ...replies],
+  }))
+  return {
+    replies: replies.map((reply) => next.chatMessages.find((item) => item.id === reply.id) ?? reply),
+    skipped: result.skipped ?? [],
   }
 }
 
@@ -920,7 +1114,14 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
   const { store, token, version } = options
   const log = options.onLog ?? (() => {})
   const sessions = new Map<string, ReadableStreamDefaultController<Uint8Array>>()
+  /** Stage 3: web pages subscribed to chat changes (SSE), one controller each. */
+  const chatClients = new Set<ReadableStreamDefaultController<Uint8Array>>()
   const encoder = new TextEncoder()
+
+  function broadcastChat(payload: unknown) {
+    const data = JSON.stringify(payload)
+    for (const controller of chatClients) send(controller, 'chat', data)
+  }
 
   const authorize = (request: Request): boolean => {
     const header = request.headers.get('authorization') ?? ''
@@ -1602,38 +1803,64 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       }
 
       case 'chat_list': {
-        const ref = String(args.task ?? '')
-        if (!ref) throw new RpcToolError('task is required')
-        const task = findTaskRef(library, ref)
-        if (!task) throw new RpcToolError(`No to-do matching “${ref}”`)
+        const taskRef = typeof args.task === 'string' ? args.task.trim() : ''
+        const projectRefArg = typeof args.project === 'string' ? args.project.trim() : ''
+        if (!taskRef && !projectRefArg) throw new RpcToolError('task or project is required')
         const limit = Math.min(200, Math.max(1, Number(args.limit) || 50))
-        const messages = library.chatMessages
-          .filter((message) => !message.deletedAt && message.taskId === task.id)
+        let messages = library.chatMessages.filter((message) => !message.deletedAt)
+        if (taskRef) {
+          const task = findTaskRef(library, taskRef)
+          if (!task) throw new RpcToolError(`No to-do matching “${taskRef}”`)
+          messages = messages.filter((message) => message.taskId === task.id)
+        } else {
+          const project = findProject(library, projectRefArg)
+          if (!project) throw new RpcToolError(`No project matching “${projectRefArg}”`)
+          messages = messages.filter(
+            (message) => !message.taskId && message.projectId === project.id,
+          )
+        }
+        const list = messages
           .sort(
             (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
           )
           .slice(0, limit)
           .map((message) => presentChatMessage(library, message))
-        return text({ count: messages.length, messages })
+        return text({ count: list.length, messages: list })
       }
 
       case 'chat_post': {
-        const ref = String(args.task ?? '')
-        if (!ref) throw new RpcToolError('task is required')
+        const taskRef = typeof args.task === 'string' ? args.task.trim() : ''
+        const projectRefArg = typeof args.project === 'string' ? args.project.trim() : ''
+        if (!taskRef && !projectRefArg) throw new RpcToolError('task or project is required')
         const content = String(args.content ?? '').trim()
         if (!content) throw new RpcToolError('content is required')
         const sender: ChatMessage['sender'] = args.sender === 'user' ? 'user' : 'agent'
         const agentId = typeof args.agentId === 'string' ? args.agentId.trim() : ''
         const id = createId('chat')
         const next = await store.write((lib) => {
-          const task = findTaskRef(lib, ref)
-          if (!task) throw new RpcToolError(`No to-do matching “${ref}”`)
+          const task = taskRef ? findTaskRef(lib, taskRef) : undefined
+          if (taskRef && !task) throw new RpcToolError(`No to-do matching “${taskRef}”`)
+          const project = task?.projectId
+            ? lib.projects.find((item) => item.id === task.projectId && !item.deletedAt)
+            : projectRefArg
+              ? findProject(lib, projectRefArg)
+              : undefined
+          if (!task && !project) {
+            throw new RpcToolError(`No project matching “${projectRefArg}”`)
+          }
           const message: ChatMessage = {
             id,
-            taskId: task.id,
+            taskId: task?.id ?? null,
+            projectId: project?.id ?? null,
             sender,
             content,
             agentId: agentId || null,
+            agentName:
+              sender === 'agent'
+                ? lib.agents.find((agent) => agent.id === agentId)?.name ?? ''
+                : '',
+            action: null,
+            meta: null,
             createdAt: stamp,
             updatedAt: stamp,
             deletedAt: null,
@@ -1642,6 +1869,12 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         })
         options.onActivity?.({ tool: name, at: stamp })
         const message = next.chatMessages.find((item) => item.id === id)
+        broadcastChat({
+          type: 'chat',
+          taskId: message?.taskId ?? null,
+          projectId: message?.projectId ?? null,
+          source: 'mcp',
+        })
         return text({
           ok: true,
           message: message ? presentChatMessage(next, message) : null,
@@ -2197,6 +2430,85 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         return json({ library: next })
       }
       return json({ error: 'Method not allowed' }, 405)
+    }
+
+    // Stage 3: chat updates without polling. The page only needs the task id;
+    // it then reloads the library through /api/library and merges as usual.
+    if (url.pathname === '/api/chat/events' && request.method === 'GET') {
+      let controllerRef: ReadableStreamDefaultController<Uint8Array> | null = null
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controllerRef = controller
+          chatClients.add(controller)
+          send(controller, 'ready', JSON.stringify({ ok: true }))
+        },
+        cancel() {
+          if (controllerRef) chatClients.delete(controllerRef)
+        },
+      })
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          'content-type': 'text/event-stream',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+        },
+      })
+    }
+
+    // Stage 2: one user message → one or more built-in agent replies.
+    if (url.pathname === '/api/chat/send' && request.method === 'POST') {
+      if (!options.dispatch) return json({ error: 'Agent dispatch is not available' }, 503)
+      let body: unknown
+      try {
+        body = await request.json()
+      } catch {
+        return json({ error: 'Parse error' }, 400)
+      }
+      const record = body as {
+        taskId?: unknown
+        task?: unknown
+        projectId?: unknown
+        project?: unknown
+        text?: unknown
+        agentId?: unknown
+        agentIds?: unknown
+      }
+      const taskId = typeof record.taskId === 'string' ? record.taskId : typeof record.task === 'string' ? record.task : ''
+      const projectId =
+        typeof record.projectId === 'string'
+          ? record.projectId
+          : typeof record.project === 'string'
+            ? record.project
+            : ''
+      const text = typeof record.text === 'string' ? record.text : ''
+      const agentIds = [
+        ...(Array.isArray(record.agentIds)
+          ? record.agentIds.filter((id): id is string => typeof id === 'string')
+          : []),
+        ...(typeof record.agentId === 'string' ? [record.agentId] : []),
+      ]
+      try {
+        const result = await sendChatToAgents({
+          store,
+          dispatch: options.dispatch,
+          taskId,
+          projectId,
+          text,
+          agentIds,
+        })
+        options.onActivity?.({ tool: 'chat_send', at: nowIso() })
+        broadcastChat({
+          type: 'chat',
+          taskId: taskId || null,
+          projectId: projectId || null,
+          source: 'agent',
+          count: result.replies.length,
+        })
+        return json({ ok: true, ...result })
+      } catch (error) {
+        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
+      }
     }
 
     if (!authorize(request)) {

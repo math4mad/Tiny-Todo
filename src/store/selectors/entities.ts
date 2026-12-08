@@ -120,6 +120,14 @@ export const selectChatMessagesForTask = createSelector(
   (messages, taskId): ChatMessage[] =>
     taskId ? messages.filter((message) => message.taskId === taskId) : [],
 )
+/** The project-level thread (taskId null), not every task conversation. */
+export const selectChatMessagesForProject = createSelector(
+  [selectChatMessages, (_state: RootState, projectId: string | null) => projectId],
+  (messages, projectId): ChatMessage[] =>
+    projectId
+      ? messages.filter((message) => !message.taskId && message.projectId === projectId)
+      : [],
+)
 export const selectSkillLinks = createSelector([selectAllSkillLinks], (links) =>
   links.filter((link) => !link.deletedAt),
 )
