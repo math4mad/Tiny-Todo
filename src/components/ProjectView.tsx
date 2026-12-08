@@ -15,7 +15,7 @@ import {
 } from './ProjectDocPanels'
 import { ProjectOverview } from './ProjectOverview'
 import { TaskListBody } from './TaskList'
-import { ChatThread } from './TaskDetail'
+import { ChatThread } from './chat/ChatThread'
 
 /**
  * Stage 12 — a project is a workspace, so its page is a small shell with

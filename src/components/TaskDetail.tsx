@@ -1,8 +1,6 @@
-import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import {
-  AtSign,
-  Bot,
   CalendarDays,
   Check,
   ChevronDown,
@@ -10,15 +8,11 @@ import {
   Cpu,
   Flag,
   GitBranch,
-  Loader2,
   Monitor,
   NotebookPen,
   Pin,
   Plus,
   Repeat2,
-  RotateCcw,
-  SendHorizontal,
-  Sparkles,
   Tag as TagIcon,
   Trash2,
   X,
@@ -29,32 +23,24 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import {
-  selectAgents,
-  selectChatMessagesForProject,
-  selectChatMessagesForTask,
   selectMemosForTask,
-  selectProjectById,
   selectProjects,
   selectTags,
   selectTaskById,
 } from '@/store/selectors'
 import {
   PRIORITY_COLORS,
-  type ChatAction,
-  type ChatMessage,
   type Priority,
   type RepeatFreq,
   type Task,
 } from '@/shared/types'
 import { dayKey, formatDay, formatDateTime } from '@/shared/dates'
-import { projectUri, taskUri } from '@/shared/uri'
-import { makeChatMessage, makeMemo, makeTag, makeTask } from '@/lib/tasks'
-import { isDesktop, sendChat } from '@/lib/bridge'
-import { refreshFromServer } from '@/lib/sync'
+import { makeMemo, makeTag, makeTask } from '@/lib/tasks'
 import { currentMachine } from '@/lib/env'
 import { markdown } from '@/lib/markdown'
 import { useT, type MessageKey } from '@/i18n'
 import { TodoCheckbox, PriorityFlag, TagChip } from './bits'
+import { ChatThread } from './chat/ChatThread'
 import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { Dialog, DialogContent } from './ui/dialog'
@@ -592,447 +578,6 @@ function MemoSection({ task }: { task: Task }) {
           })}
         </div>
       )}
-    </div>
-  )
-}
-
-/**
- * The to-do's conversation with an agent. Messages are persisted in the shared
- * library (so every device sees one thread); an @mention asks the built-in
- * agents to reply through `/api/chat/send`, and an agent may attach an action
- * the user can apply in one click.
- */
-export type ChatScope =
-  | { kind: 'task'; taskId: string; projectId: string | null }
-  | { kind: 'project'; projectId: string }
-
-export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: boolean }) {
-  const dispatch = useAppDispatch()
-  const { t, lang } = useT()
-  const task = useAppSelector((state) =>
-    scope.kind === 'task' ? selectTaskById(state, scope.taskId) : null,
-  )
-  const project = useAppSelector((state) => selectProjectById(state, scope.projectId))
-  const messages = useAppSelector((state) =>
-    scope.kind === 'task'
-      ? selectChatMessagesForTask(state, scope.taskId)
-      : selectChatMessagesForProject(state, scope.projectId),
-  )
-  const agents = useAppSelector(selectAgents)
-  const scopeKey = scope.kind === 'task' ? scope.taskId : scope.projectId
-  const enabledAgents = useMemo(() => agents.filter((agent) => agent.enabled), [agents])
-  const [draft, setDraft] = useState('')
-  const [mention, setMention] = useState<{ query: string; start: number; end: number } | null>(null)
-  const [thinking, setThinking] = useState(false)
-  const [applied, setApplied] = useState<Set<string>>(new Set())
-  const [newIds, setNewIds] = useState<Set<string>>(new Set())
-  const listRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLTextAreaElement>(null)
-  const knownCount = useRef(0)
-  const readMarked = useRef('')
-
-  useEffect(() => {
-    const element = listRef.current
-    if (element) element.scrollTop = element.scrollHeight
-  }, [messages.length])
-
-  // Stage 3: remember what was already read per thread; show a "new" dot once.
-  useEffect(() => {
-    if (messages.length === 0 || readMarked.current === scopeKey) return
-    readMarked.current = scopeKey
-    const key = `todo.chat.read.${scope.kind}.${scopeKey}`
-    const lastRead = Number(localStorage.getItem(key) ?? 0)
-    setNewIds(
-      new Set(
-        messages
-          .filter((message) => message.sender === 'agent' && Date.parse(message.createdAt) > lastRead)
-          .map((message) => message.id),
-      ),
-    )
-    localStorage.setItem(key, String(Date.now()))
-  }, [scope.kind, scopeKey, messages])
-
-  useEffect(() => {
-    knownCount.current = 0
-  }, [scopeKey])
-
-  // A reply that arrives while the dialog is open gets a toast, like any push.
-  useEffect(() => {
-    if (messages.length > knownCount.current && knownCount.current > 0) {
-      const last = messages[messages.length - 1]
-      if (last.sender === 'agent' && !last.meta?.errorCode) {
-        dispatch(
-          uiActions.showToast({
-            message: t('chat.newReply', { name: last.agentName || t('chat.agent') }),
-          }),
-        )
-      }
-    }
-    knownCount.current = messages.length
-  }, [dispatch, messages, t])
-
-  // Web: listen for chat changes instead of waiting for the 4s poll.
-  useEffect(() => {
-    if (isDesktop || typeof EventSource === 'undefined') return
-    let source: EventSource | null = null
-    try {
-      source = new EventSource('/api/chat/events')
-      const onChat = (event: Event) => {
-        try {
-          const data = JSON.parse((event as MessageEvent).data) as {
-            taskId?: string | null
-            projectId?: string | null
-          }
-          const sameScope =
-            scope.kind === 'task'
-              ? !data.taskId || data.taskId === scope.taskId
-              : data.projectId === scope.projectId
-          if (sameScope) void refreshFromServer()
-        } catch {
-          // ignore malformed events
-        }
-      }
-      source.addEventListener('chat', onChat)
-      return () => {
-        source?.removeEventListener('chat', onChat)
-        source?.close()
-      }
-    } catch {
-      return undefined
-    }
-  }, [scope.kind, scope.projectId, scopeKey])
-
-  const mentionOptions = useMemo(() => {
-    if (!mention) return []
-    const query = mention.query.toLowerCase()
-    return enabledAgents
-      .filter((agent) => agent.name.toLowerCase().includes(query) || agent.id.toLowerCase().includes(query))
-      .slice(0, 6)
-  }, [enabledAgents, mention])
-
-  const pickAgentIds = (text: string): string[] => {
-    const mentions = [...text.matchAll(/@([^\s@]+)/g)].map((match) => match[1].toLowerCase())
-    if (mentions.length === 0) return []
-    const ids = new Set<string>()
-    for (const name of mentions) {
-      if (name === 'all' || name === 'agents') {
-        for (const agent of enabledAgents) ids.add(agent.id)
-        continue
-      }
-      if (name === 'agent') {
-        if (enabledAgents[0]) ids.add(enabledAgents[0].id)
-        continue
-      }
-      const hit = enabledAgents.find(
-        (agent) => agent.name.toLowerCase() === name || agent.id.toLowerCase() === name,
-      )
-      if (hit) ids.add(hit.id)
-    }
-    // An @ we could not resolve still means "ask someone": use the default.
-    if (ids.size === 0 && enabledAgents[0]) ids.add(enabledAgents[0].id)
-    return [...ids]
-  }
-
-  const ask = async (text: string, agentIds: string[]) => {
-    setThinking(true)
-    try {
-      await sendChat({
-        taskId: task?.id,
-        projectId: scope.projectId ?? undefined,
-        text,
-        agentIds,
-      })
-      await refreshFromServer()
-    } catch (error) {
-      dispatch(
-        uiActions.showToast({
-          message: t('chat.sendFailed', {
-            error: error instanceof Error ? error.message : String(error),
-          }),
-        }),
-      )
-    } finally {
-      setThinking(false)
-    }
-  }
-
-  const send = () => {
-    const content = draft.trim()
-    if (!content) return
-    dispatch(
-      entitiesActions.chatMessageCreated(
-        makeChatMessage({
-          taskId: task?.id ?? null,
-          projectId: scope.projectId,
-          content,
-        }),
-      ),
-    )
-    setDraft('')
-    setMention(null)
-    if (!/@[^\s@]+/.test(content)) return
-    if (enabledAgents.length === 0) {
-      dispatch(uiActions.showToast({ message: t('chat.noAgent') }))
-      return
-    }
-    const ids = pickAgentIds(content)
-    if (ids.length === 0) return
-    void ask(content, ids)
-  }
-
-  const retry = (message: ChatMessage) => {
-    const index = messages.findIndex((item) => item.id === message.id)
-    const previous = [...messages.slice(0, index)].reverse().find((item) => item.sender === 'user')
-    if (!previous) return
-    const ids = message.agentId ? [message.agentId] : enabledAgents.map((agent) => agent.id)
-    if (ids.length === 0) return
-    void ask(previous.content, ids)
-  }
-
-  const applyMention = (name: string) => {
-    if (!mention) return
-    const next = `${draft.slice(0, mention.start)}@${name} ${draft.slice(mention.end)}`
-    setDraft(next)
-    setMention(null)
-    requestAnimationFrame(() => {
-      const element = inputRef.current
-      if (!element) return
-      element.focus()
-      const caret = mention.start + name.length + 2
-      element.setSelectionRange(caret, caret)
-    })
-  }
-
-  const actionLabel = (action: ChatAction): string => {
-    switch (action.type) {
-      case 'complete_task':
-        return t('chat.action.complete')
-      case 'update_status':
-        return t('chat.action.status', { stage: String(action.payload.stage ?? '') })
-      case 'add_memo':
-        return t('chat.action.memo', { title: String(action.payload.title ?? '') })
-      case 'create_subtask':
-        return t('chat.action.subtask', { title: String(action.payload.title ?? '') })
-      default:
-        return ''
-    }
-  }
-
-  const canApply = (action: ChatAction): boolean =>
-    action.type === 'create_subtask' || Boolean(task)
-
-  const applyAction = (message: ChatMessage) => {
-    const action = message.action
-    if (!action || !canApply(action)) return
-    if (action.type === 'complete_task' && task) {
-      if (task.status === 'open') dispatch(entitiesActions.taskCompletionToggled(task.id))
-    } else if (action.type === 'update_status' && task) {
-      const stage = action.payload.stage
-      if (stage === 'inbox' || stage === 'todo' || stage === 'doing' || stage === 'done') {
-        dispatch(entitiesActions.taskStageChanged({ id: task.id, stage }))
-      }
-    } else if (action.type === 'add_memo' && task) {
-      dispatch(
-        entitiesActions.memoCreated(
-          makeMemo({
-            taskId: task.id,
-            title: String(action.payload.title ?? ''),
-            body: String(action.payload.body ?? ''),
-          }),
-        ),
-      )
-    } else if (action.type === 'create_subtask') {
-      dispatch(
-        entitiesActions.taskCreated(
-          makeTask({
-            title: String(action.payload.title ?? '') || task?.title || project?.title || 'New to-do',
-            projectId: task?.projectId ?? scope.projectId,
-            notes: task ? `来自「${task.title}」` : '来自项目对话',
-          }),
-        ),
-      )
-    }
-    setApplied((previous) => new Set(previous).add(message.id))
-  }
-
-  const copyPrompt = () => {
-    const uri = task ? taskUri(project, task.id) : project ? projectUri(project) : ''
-    if (!uri) return
-    const prompt = `@agent complete ${uri}`
-    void navigator.clipboard?.writeText(prompt).then(() => {
-      dispatch(uiActions.showToast({ message: t('chat.promptCopied', { prompt }) }))
-    })
-  }
-
-  return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <div className={cn('flex items-center gap-2', SECTION_LABEL)}>
-          <Bot className="size-3.5" />
-          {t('chat.title')}
-          {messages.length > 0 ? (
-            <span className="text-[10.5px] font-medium normal-case tracking-normal text-muted/80">
-              {messages.length}
-            </span>
-          ) : null}
-          {newIds.size > 0 ? (
-            <span className="rounded-full bg-accent-soft px-1.5 text-[10px] font-medium text-accent">
-              {newIds.size} {t('chat.new')}
-            </span>
-          ) : null}
-        </div>
-        <button
-          type="button"
-          onClick={copyPrompt}
-          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft"
-        >
-          <AtSign className="size-3" /> {t('chat.copyPrompt')}
-        </button>
-      </div>
-
-      <div
-        ref={listRef}
-        className={cn(
-          'space-y-2 overflow-y-auto rounded-lg border border-line bg-panel/50 p-2.5',
-          tall ? 'max-h-[min(60vh,560px)]' : 'max-h-64',
-        )}
-      >
-        {messages.length === 0 ? (
-          <div className="rounded-md border border-dashed border-line px-3 py-3 text-center">
-            <div className="text-[12px] font-medium text-soft">{t('chat.empty')}</div>
-            <div className="mt-0.5 text-[11px] text-muted">{t('chat.emptyHint')}</div>
-          </div>
-        ) : (
-          messages.map((message) => {
-            const mine = message.sender === 'user'
-            const failed = Boolean(message.meta?.errorCode)
-            return (
-              <div key={message.id} className={cn('flex flex-col', mine ? 'items-end' : 'items-start')}>
-                <div className="mb-0.5 flex items-center gap-1.5 px-0.5 text-[10px] text-muted/80">
-                  <span>{mine ? t('chat.you') : message.agentName || t('chat.agent')}</span>
-                  <span>{formatDateTime(message.createdAt, lang)}</span>
-                  {newIds.has(message.id) ? <span className="size-1 rounded-full bg-accent" /> : null}
-                </div>
-                <div
-                  className={cn(
-                    'max-w-[85%] whitespace-pre-wrap break-words rounded-lg px-2.5 py-1.5 text-[12.5px] leading-[1.55]',
-                    mine
-                      ? 'bg-accent text-accent-fg'
-                      : failed
-                        ? 'border border-danger/30 bg-danger/5 text-danger'
-                        : 'border border-line bg-hover/60 text-fg',
-                  )}
-                >
-                  {message.content}
-                </div>
-                {failed ? (
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <span className="text-[10px] text-danger/80">
-                      {t('chat.error', { code: message.meta?.errorCode ?? '' })}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => retry(message)}
-                      className="flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-medium text-accent transition-colors hover:bg-accent-soft"
-                    >
-                      <RotateCcw className="size-2.5" /> {t('chat.retry')}
-                    </button>
-                  </div>
-                ) : null}
-                {message.action ? (
-                  <div className="mt-1 flex max-w-[85%] items-center gap-1.5 rounded-md border border-line bg-panel px-2 py-1.5">
-                    <Sparkles className="size-3 shrink-0 text-accent" />
-                    <span className="min-w-0 flex-1 truncate text-[11px] text-soft">
-                      {actionLabel(message.action)}
-                    </span>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={applied.has(message.id) || !canApply(message.action)}
-                      onClick={() => applyAction(message)}
-                    >
-                      {applied.has(message.id) ? t('chat.action.applied') : t('chat.action.apply')}
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            )
-          })
-        )}
-        {thinking ? (
-          <div className="flex items-center gap-1.5 px-1 text-[11px] text-muted">
-            <Loader2 className="size-3 animate-spin" /> {t('chat.agentThinking')}
-          </div>
-        ) : null}
-      </div>
-
-      <div className="relative mt-2 flex items-end gap-1.5">
-        {mention && mentionOptions.length > 0 ? (
-          <div className="absolute bottom-full left-0 z-20 mb-1 w-56 overflow-y-auto rounded-lg border border-line bg-panel py-1 shadow-[0_10px_30px_hsl(var(--shadow-color)/0.18)]">
-            {mentionOptions.map((agent) => (
-              <button
-                key={agent.id}
-                type="button"
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                  applyMention(agent.name)
-                }}
-                className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px] text-soft transition-colors hover:bg-hover"
-              >
-                <Bot className="size-3.5 text-muted" />
-                <span className="min-w-0 flex-1 truncate">{agent.name}</span>
-                <span className="text-[10px] text-muted">{agent.role}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
-        <textarea
-          ref={inputRef}
-          value={draft}
-          rows={2}
-          onChange={(event) => {
-            const value = event.target.value
-            setDraft(value)
-            const caret = event.target.selectionStart ?? value.length
-            const match = /(?:^|\s)@([^\s@]*)$/.exec(value.slice(0, caret))
-            setMention(
-              match
-                ? { query: match[1], start: caret - match[1].length - 1, end: caret }
-                : null,
-            )
-          }}
-          onKeyDown={(event) => {
-            if (mention) {
-              if (event.key === 'Escape') {
-                event.preventDefault()
-                setMention(null)
-                return
-              }
-              if (event.key === 'Enter' && mentionOptions[0]) {
-                event.preventDefault()
-                applyMention(mentionOptions[0].name)
-                return
-              }
-            }
-            if (event.key === 'Enter' && !event.shiftKey) {
-              event.preventDefault()
-              send()
-            }
-          }}
-          placeholder={t('chat.placeholder')}
-          className="min-h-[38px] min-w-0 flex-1 resize-none rounded-md border border-transparent bg-hover/45 px-2.5 py-2 text-[12.5px] leading-[1.5] outline-none transition-colors placeholder:text-muted/60 focus:border-accent/25 focus:bg-panel"
-        />
-        <Button
-          variant="secondary"
-          size="icon-sm"
-          onClick={send}
-          disabled={!draft.trim() || thinking}
-          title={t('chat.send')}
-        >
-          <SendHorizontal className="size-3.5" />
-        </Button>
-      </div>
-      <div className="mt-1 px-1 text-[10px] text-muted/70">{t('chat.mentionHint')}</div>
     </div>
   )
 }
