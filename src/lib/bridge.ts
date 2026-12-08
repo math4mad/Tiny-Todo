@@ -4,7 +4,15 @@
  * Running the page in a plain browser (`npm run dev`) is supported for
  * development: storage falls back to localStorage and native calls no-op.
  */
-import type { ChatMessage, Library, RoomAgentCard, RoomPost, RoomTopic } from '@/shared/types'
+import type {
+  ChatMessage,
+  ChatRoomConfig,
+  ChatRoomStatus,
+  Library,
+  RoomAgentCard,
+  RoomPost,
+  RoomTopic,
+} from '@/shared/types'
 
 export interface SaveResult {
   library: Library
@@ -270,6 +278,35 @@ export async function removeRoomAgent(input: { id: string }): Promise<{ library?
     throw new Error(data.error ?? `HTTP ${response.status}`)
   }
   return { library: data.library }
+}
+
+/* ── ChatRoom-4-Agent service (Stage 23, desktop only) ───────────────────── */
+
+export async function chatRoomStatus(): Promise<ChatRoomStatus | null> {
+  if (!isDesktop) return null
+  return (await tiny.api.call('chatroom:status')) as ChatRoomStatus | null
+}
+
+export async function refreshChatRoom(): Promise<ChatRoomStatus | null> {
+  if (!isDesktop) return null
+  return (await tiny.api.call('chatroom:refresh')) as ChatRoomStatus | null
+}
+
+export async function startChatRoom(): Promise<ChatRoomStatus | null> {
+  if (!isDesktop) throw new Error('ChatRoom can only be started from the desktop app')
+  return (await tiny.api.call('chatroom:start')) as ChatRoomStatus | null
+}
+
+export async function stopChatRoom(): Promise<ChatRoomStatus | null> {
+  if (!isDesktop) throw new Error('ChatRoom can only be stopped from the desktop app')
+  return (await tiny.api.call('chatroom:stop')) as ChatRoomStatus | null
+}
+
+export async function configureChatRoom(
+  patch: Partial<ChatRoomConfig>,
+): Promise<ChatRoomStatus | null> {
+  if (!isDesktop) throw new Error('ChatRoom can only be configured from the desktop app')
+  return (await tiny.api.call('chatroom:configure', patch)) as ChatRoomStatus | null
 }
 
 export function on(event: string, handler: (data: unknown) => void): () => void {

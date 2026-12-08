@@ -5,7 +5,7 @@
  * the right. Humans can publish topics, reply, resolve/reopen and summon the
  * enabled agents; agents answer through the backend and land as posts.
  */
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   CheckCircle2,
   Circle,
@@ -32,19 +32,24 @@ import {
 } from '@/store/selectors'
 import {
   addRoomAgent,
+  chatRoomStatus,
+  configureChatRoom,
   createRoomTopic,
   importChatRoom,
   isDesktop,
   postRoomMessage,
+  refreshChatRoom,
   removeRoomAgent,
   resolveRoomTopic,
+  startChatRoom,
+  stopChatRoom,
   summonRoomAgents,
 } from '@/lib/bridge'
 import { refreshFromServer } from '@/lib/sync'
 import { formatDateTime } from '@/shared/dates'
 import type { Lang, TranslateFn } from '@/i18n'
 import { useT } from '@/i18n'
-import type { RoomPost, RoomTopic } from '@/shared/types'
+import type { ChatRoomStatus, RoomPost, RoomTopic } from '@/shared/types'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
 import { Input, Textarea } from './ui/input'
@@ -202,6 +207,8 @@ export function RoomsView() {
   const [agentSkill, setAgentSkill] = useState('')
   const [agentTimeout, setAgentTimeout] = useState('30000')
   const [addingAgent, setAddingAgent] = useState(false)
+  const [service, setService] = useState<ChatRoomStatus | null>(null)
+  const [serviceBusy, setServiceBusy] = useState(false)
 
   const selectedRoom = rooms.find((room) => room.id === selectedRoomId) ?? rooms[0] ?? null
   const roomId = selectedRoom?.id ?? ''
@@ -214,6 +221,29 @@ export function RoomsView() {
   // import, or a room switch); the state only changes on a user click.
   const topic = topics.find((item) => item.id === selectedTopicId) ?? topics[0] ?? null
   const posts = useAppSelector((state) => (topic ? selectRoomPosts(state, topic.id) : []))
+
+  // Stage 23 — the A2A service this page talks to. Desktop only: the browser
+  // build has no backend to spawn or stop anything.
+  useEffect(() => {
+    if (!isDesktop) return
+    let alive = true
+    void chatRoomStatus()
+      .then((next) => {
+        if (alive) setService(next)
+      })
+      .catch(() => {})
+    const timer = setInterval(() => {
+      void refreshChatRoom()
+        .then((next) => {
+          if (alive && next) setService(next)
+        })
+        .catch(() => {})
+    }, 10_000)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
+  }, [])
 
   function toastError(error: unknown) {
     dispatch(
@@ -335,6 +365,33 @@ export function RoomsView() {
     })
   }
 
+  async function handleServiceToggle() {
+    if (!isDesktop || serviceBusy) return
+    setServiceBusy(true)
+    try {
+      const next = service?.state === 'running' ? await stopChatRoom() : await startChatRoom()
+      if (next) setService(next)
+      if (next?.error) dispatch(uiActions.showToast({ message: next.error }))
+    } catch (error) {
+      toastError(error)
+    } finally {
+      setServiceBusy(false)
+    }
+  }
+
+  async function handleServiceAuto() {
+    if (!isDesktop || serviceBusy) return
+    setServiceBusy(true)
+    try {
+      const next = await configureChatRoom({ autoStart: !(service?.autoStart ?? true) })
+      if (next) setService(next)
+    } catch (error) {
+      toastError(error)
+    } finally {
+      setServiceBusy(false)
+    }
+  }
+
   function openAgentDialog() {
     setAgentName('')
     setAgentUrl('')
@@ -394,6 +451,16 @@ export function RoomsView() {
   const importTitle = isDesktop ? t('rooms.import') : t('rooms.desktopOnly')
   const busy = posting || summoning
   const agentUrlInvalid = agentUrl.trim().length > 0 && !/^https?:\/\//i.test(agentUrl.trim())
+  const serviceRunning = service?.state === 'running'
+  const serviceLabel = !service
+    ? t('rooms.chatroomChecking')
+    : service.state === 'running'
+      ? t('rooms.chatroomRunning')
+      : service.state === 'starting'
+        ? t('rooms.chatroomStarting')
+        : service.state === 'error'
+          ? t('rooms.chatroomError')
+          : t('rooms.chatroomStopped')
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg">
@@ -403,6 +470,56 @@ export function RoomsView() {
           <p className="truncate text-[11px] text-muted">{t('rooms.subtitle')}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {isDesktop ? (
+            <div
+              className="flex items-center gap-1.5 rounded-full border border-line px-2 py-1"
+              title={
+                service
+                  ? [service.url, service.pid ? `pid ${service.pid}` : '', service.managed ? t('rooms.chatroomManaged') : '']
+                      .filter(Boolean)
+                      .join(' · ')
+                  : undefined
+              }
+            >
+              <span
+                className={cn(
+                  'size-1.5 shrink-0 rounded-full',
+                  serviceRunning
+                    ? 'bg-accent'
+                    : service?.state === 'error'
+                      ? 'bg-danger'
+                      : 'bg-muted/40',
+                )}
+              />
+              <span className="whitespace-nowrap text-[10.5px] text-muted">{serviceLabel}</span>
+              <button
+                type="button"
+                disabled={serviceBusy || service?.state === 'starting'}
+                onClick={() => void handleServiceToggle()}
+                className="rounded px-1 text-[10.5px] font-medium text-accent transition-colors hover:bg-hover disabled:opacity-40"
+              >
+                {serviceBusy ? (
+                  <Loader2 className="size-3 animate-spin" />
+                ) : serviceRunning ? (
+                  t('rooms.chatroomStop')
+                ) : (
+                  t('rooms.chatroomStart')
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={serviceBusy}
+                onClick={() => void handleServiceAuto()}
+                title={t('rooms.chatroomAutoHint')}
+                className={cn(
+                  'rounded px-1 text-[10.5px] transition-colors hover:bg-hover disabled:opacity-40',
+                  service?.autoStart ?? true ? 'text-accent' : 'text-muted/70',
+                )}
+              >
+                {t('rooms.chatroomAuto')}
+              </button>
+            </div>
+          ) : null}
           <Button size="sm" variant="secondary" disabled={!selectedRoom} onClick={openNewTopic}>
             <Plus className="size-3.5" />
             {t('rooms.newTopic')}
@@ -418,6 +535,17 @@ export function RoomsView() {
           </Button>
         </div>
       </div>
+
+      {isDesktop && service?.error && service.state !== 'running' ? (
+        <div
+          className={cn(
+            'shrink-0 border-b border-line px-6 py-1.5 text-[11px]',
+            service.state === 'error' ? 'bg-danger/5 text-danger' : 'bg-hover/40 text-muted',
+          )}
+        >
+          {service.error}
+        </div>
+      ) : null}
 
       {rooms.length === 0 ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">

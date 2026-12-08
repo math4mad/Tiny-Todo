@@ -31,6 +31,16 @@ import { Blackboard } from './blackboard'
 import { unloadOllamaModel, ResourceManager, type MemoryReading } from './modelResources'
 import { createBlackboardHandler } from './blackboardApi'
 import { GitSync } from './gitSync'
+import {
+  CHATROOM_DEV_URL,
+  chatRoomRepoPath,
+  createChatRoomSupervisor,
+  isLoopbackUrl,
+  parseChatRoomConfig,
+  probeChatRoom,
+  resolveLaunchTarget,
+  type ChatRoomSupervisor,
+} from './chatroom'
 import { resolveTarget, type GatewayEnv } from './modelGateway'
 import { DEFAULT_BLACKBOARD_CONFIG } from '../src/shared/blackboard'
 
@@ -518,6 +528,94 @@ function roomStore(app: TinyApp) {
   }
 }
 
+/* ── Stage 23 — ChatRoom-4-Agent lifecycle ──────────────────────────────── */
+
+let chatRoom: ChatRoomSupervisor | null = null
+
+/** Fast reachability check used for the ChatRoom dev server (no /health there). */
+async function canReach(url: string): Promise<boolean> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 600)
+  try {
+    const response = await fetch(url, { signal: controller.signal, redirect: 'error' })
+    return response.ok
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Copy a child's output into the supervisor's bounded log tail. */
+function pipeTail(
+  stream: { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null,
+  sink: (chunk: string) => void,
+): void {
+  if (!stream) return
+  const reader = stream.getReader()
+  const decoder = new TextDecoder()
+  void (async () => {
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (value) sink(decoder.decode(value))
+      }
+    } catch {
+      // the child closed its pipe
+    }
+  })()
+}
+
+/**
+ * Stage 23 — probe the A2A service and, when it is down, start the ChatRoom app
+ * resolved from the library's `chatroom-4-agent` project. The child is killed
+ * on quit; a service started by hand is reported as external and left alone.
+ */
+async function ensureChatRoom(app: TinyApp): Promise<void> {
+  const paths = await app.paths()
+  const saved = await app.store.get('chatroom.config')
+  const config = parseChatRoomConfig(saved)
+  const supervisor = createChatRoomSupervisor({
+    config,
+    probe: (url) => probeChatRoom(url),
+    launch: async () => {
+      const env = await loadEnv(paths.data, paths.home).catch(() => ({
+        values: {} as Record<string, string>,
+        sources: [],
+      }))
+      const library = await currentLibrary()
+      return resolveLaunchTarget({
+        command: config.command,
+        env: env.values,
+        home: paths.home,
+        repoPath: chatRoomRepoPath(library),
+        exists,
+        devServerUp: () => canReach(`${CHATROOM_DEV_URL}/`),
+      })
+    },
+    spawn: (target) => {
+      const proc = tjs.spawn(target.argv, {
+        cwd: target.cwd,
+        env: target.env
+          ? { ...(tjs.env as unknown as Record<string, string>), ...target.env }
+          : undefined,
+        stdin: 'ignore',
+        stdout: 'pipe',
+        stderr: 'pipe',
+      })
+      pipeTail(proc.stdout, (chunk) => supervisor.appendLog(chunk))
+      pipeTail(proc.stderr, (chunk) => supervisor.appendLog(chunk))
+      return proc
+    },
+    persist: async (next) => {
+      await app.store.set('chatroom.config', next)
+    },
+  })
+  chatRoom = supervisor
+  await supervisor.boot()
+}
+
 /**
  * Stage 20 — 读取本机 ChatRoom-4-Agent 的 board.json 并幂等镜像进库。
  * 只读来源项目；重复导入不会产生重复的 topic/post。
@@ -712,6 +810,14 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         catalog: async () => (await readSkillCatalog()).catalog,
         // Stage 20：网页端/本机触发同一段 ChatRoom 黑板导入。
         importRooms: () => importRoomBoardFromDisk(app),
+        // Stage 23：ChatRoom A2A 服务由 MCP 也能查看/拉起/停止。
+        chatroom: {
+          status: () => chatRoom?.status() ?? null,
+          refresh: async () => chatRoom?.refresh() ?? null,
+          start: async () => chatRoom?.start() ?? null,
+          stop: async () => chatRoom?.stop() ?? null,
+          configure: async (patch) => chatRoom?.configure(patch) ?? null,
+        },
         // Stage 10: the agent panel and `provider_status` ask this, never for keys.
         dispatch: (params) => dispatchAgents(app, params),
         // Stage 18：黑板与模型工具（MCP）。
@@ -1322,6 +1428,30 @@ export const api: Record<string, TinyApiHandler> = {
     await writeMcpDescriptor(app)
     return mcpStatus()
   },
+
+  /** Stage 23 — ChatRoom-4-Agent 生命周期。 */
+  chatroomStatus: async () => chatRoom?.status() ?? null,
+
+  chatroomRefresh: async () => chatRoom?.refresh() ?? null,
+
+  chatroomStart: async () => chatRoom?.start() ?? null,
+
+  chatroomStop: async () => chatRoom?.stop() ?? null,
+
+  chatroomConfigure: async ({
+    autoStart,
+    url,
+    command,
+  }: {
+    autoStart?: boolean
+    url?: string
+    command?: string
+  }) => {
+    if (url !== undefined && !isLoopbackUrl(url.trim())) {
+      throw new Error('url must be a local http(s) URL (127.0.0.1 / localhost / [::1])')
+    }
+    return chatRoom?.configure({ autoStart, url, command }) ?? null
+  },
 }
 
 export async function init(app: TinyApp): Promise<void> {
@@ -1361,6 +1491,9 @@ export async function init(app: TinyApp): Promise<void> {
     apiToken = apiToken || makeToken()
   }
   if (mcpEnabled) void startMcp(app)
+
+  // Stage 23 — ChatRoom 作为本地 A2A 服务：启动探活，必要时拉起，退出回收。
+  void ensureChatRoom(app)
 
   app.setHideOnClose(true)
   setupMenu(app)
@@ -1404,6 +1537,20 @@ export function onTray(id: string | null, app: TinyApp): void {
 
 export function onSystem(kind: 'theme' | 'sleep' | 'wake', _value: string, app: TinyApp): void {
   if (kind === 'wake') updateTray(app)
+}
+
+/**
+ * Stage 23 — the ChatRoom child dies with the window that started it.
+ * `onBeforeQuit` is awaited by tinyjs, but keep the kill synchronous so a
+ * plain `onQuit` path has the same effect.
+ */
+export function onBeforeQuit(_info: unknown, _app: TinyApp): boolean {
+  chatRoom?.shutdownSync()
+  return true
+}
+
+export function onQuit(_app: TinyApp): void {
+  chatRoom?.shutdownSync()
 }
 
 export function onLocale(locale: { language?: string } | null, app: TinyApp): void {

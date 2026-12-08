@@ -601,6 +601,40 @@ export function createId(prefix = 'id'): Id {
   return `${prefix}_${random}`
 }
 
+/* ── ChatRoom-4-Agent service (Stage 23) ─────────────────────────────────── */
+
+export type ChatRoomState = 'running' | 'starting' | 'stopped' | 'error'
+export type ChatRoomLaunchSource = 'command' | 'env' | 'app' | 'dev'
+
+export interface ChatRoomConfig {
+  /** start the service when Tiny-Todo boots */
+  autoStart: boolean
+  /** A2A/health base URL, normally 127.0.0.1:8797 */
+  url: string
+  /** optional argv override, space separated; empty = resolve automatically */
+  command: string
+}
+
+export interface ChatRoomHealth {
+  name: string
+  version: string
+  agents: number
+}
+
+export interface ChatRoomStatus {
+  state: ChatRoomState
+  url: string
+  /** true when this process owns the child it started */
+  managed: boolean
+  pid: number | null
+  health: ChatRoomHealth | null
+  error: string | null
+  /** how the launch target was found, null when nothing runs / was found */
+  source: ChatRoomLaunchSource | null
+  command: string[] | null
+  autoStart: boolean
+}
+
 export function emptyLibrary(): Library {
   return {
     version: LIBRARY_VERSION,

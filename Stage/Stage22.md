@@ -104,5 +104,6 @@ Stage 20 只做到了「看」：`backend/roomImport.ts` 单向镜像 `board.jso
   新帖；需要双向实时流时再补 SSE 订阅。
 - 还没做的是**生命周期合并**：Tiny-Todo 启动时拉起/退出时关闭 ChatRoom 进程
   （`tjs.spawn` + 端口探测 + 子进程回收）。本阶段只打通协议，两个应用仍各自启动。
+  → Stage 23 已补齐（`backend/chatroom.ts`、`chatroom_*` MCP 工具、Rooms 页状态条）。
 - ChatRoom 若对同一 `contextId` 找不到话题会新建一个；导入方向只有
   ChatRoom → Tiny-Todo，所以远端新建的话题要在下一次 Import board 后才出现。

@@ -18,6 +18,8 @@ import {
   isTaskAllowedForRole,
   type ChatAction,
   type ChatMessage,
+  type ChatRoomConfig,
+  type ChatRoomStatus,
   type Library,
   type LinkCategory,
   type Memo,
@@ -98,6 +100,14 @@ export interface McpOptions {
     library: Library
     path: string
   }>
+  /** Stage 23: ChatRoom-4-Agent service lifecycle (implemented in main.ts). */
+  chatroom?: {
+    status: () => ChatRoomStatus | null
+    refresh: () => Promise<ChatRoomStatus | null>
+    start: () => Promise<ChatRoomStatus | null>
+    stop: () => Promise<ChatRoomStatus | null>
+    configure: (patch: Partial<ChatRoomConfig>) => Promise<ChatRoomStatus | null>
+  }
 }
 
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
@@ -420,6 +430,41 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: { room: { type: 'string', description: 'Room id or title' } },
+    },
+  },
+  {
+    name: 'chatroom_status',
+    title: 'ChatRoom service status',
+    description:
+      'Report the local ChatRoom-4-Agent A2A service: state (running/starting/stopped/error), pid, health, how the launch target was resolved and whether it auto-starts with the app.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'chatroom_start',
+    title: 'Start ChatRoom',
+    description:
+      'Start the local ChatRoom-4-Agent service. Probes first: an already running service is reported as external and left alone. Waits for /health before answering.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'chatroom_stop',
+    title: 'Stop ChatRoom',
+    description:
+      'Stop the ChatRoom service, but only if Tiny-Todo started it. An external instance is reported, never killed.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'chatroom_configure',
+    title: 'Configure ChatRoom',
+    description:
+      'Change the ChatRoom service settings: autoStart, the A2A base url (loopback only) and an optional launch command override (space separated argv).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        autoStart: { type: 'boolean', description: 'Start the service when Tiny-Todo boots' },
+        url: { type: 'string', description: 'http://127.0.0.1:8797 by default' },
+        command: { type: 'string', description: 'Launch argv override, e.g. /Applications/ChatRoom.app/Contents/MacOS/ChatRoom-4-Agent' },
+      },
     },
   },
   {
@@ -1608,6 +1653,31 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           (card) => !card.deletedAt && (!room || card.roomId === room.id),
         )
         return text({ count: cards.length, cards: cards.map(presentRoomAgentCard) })
+      }
+
+      case 'chatroom_status': {
+        if (!options.chatroom) throw new RpcToolError('ChatRoom lifecycle is only available in the desktop app')
+        // Probe, so an agent never reads a stale "stopped" while the service runs.
+        return text(await options.chatroom.refresh())
+      }
+
+      case 'chatroom_start': {
+        if (!options.chatroom) throw new RpcToolError('ChatRoom lifecycle is only available in the desktop app')
+        return text(await options.chatroom.start())
+      }
+
+      case 'chatroom_stop': {
+        if (!options.chatroom) throw new RpcToolError('ChatRoom lifecycle is only available in the desktop app')
+        return text(await options.chatroom.stop())
+      }
+
+      case 'chatroom_configure': {
+        if (!options.chatroom) throw new RpcToolError('ChatRoom lifecycle is only available in the desktop app')
+        const patch: Partial<ChatRoomConfig> = {}
+        if (typeof args.autoStart === 'boolean') patch.autoStart = args.autoStart
+        if (typeof args.url === 'string') patch.url = args.url
+        if (typeof args.command === 'string') patch.command = args.command
+        return text(await options.chatroom.configure(patch))
       }
 
       case 'create_task': {
