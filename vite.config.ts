@@ -8,16 +8,33 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
 
+const API_TOKEN_HEADER = 'x-todo-api-token'
+
 /** 后端 MCP/HTTP 端口会变，这里每次请求时从 mcp.json 读取。 */
-function backendTarget(): string {
+function backendInfo(): { base: string; token: string } {
   try {
-    const { url } = JSON.parse(
+    const { url, apiToken } = JSON.parse(
       readFileSync(join(homedir(), 'Library/Application Support/com.todo.desktop/mcp.json'), 'utf8'),
-    ) as { url: string }
-    return `http://127.0.0.1:${new URL(url).port}`
+    ) as { url: string; apiToken?: string }
+    return { base: `http://127.0.0.1:${new URL(url).port}`, token: apiToken ?? '' }
   } catch {
-    return 'http://127.0.0.1:7317'
+    return { base: 'http://127.0.0.1:7317', token: '' }
   }
+}
+
+function hostnameOf(value: string | undefined): string {
+  if (!value) return ''
+  try {
+    return new URL(value.includes('://') ? value : `http://${value}`).hostname.toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
+/** 只代理本机与 tailnet 的页面请求，挡住 DNS rebinding / 跨站页面。 */
+function allowedHost(value: string | undefined): boolean {
+  const host = hostnameOf(value)
+  return host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host.endsWith('.ts.net')
 }
 
 /**
@@ -28,14 +45,37 @@ const apiProxy: Plugin = {
   name: 'todo-api-proxy',
   configureServer(server) {
     server.middlewares.use('/api', (req, res) => {
-      const target = new URL(`/api${req.url ?? ''}`, backendTarget())
+      const host = req.headers.host
+      const origin = req.headers.origin
+      if (
+        !allowedHost(host) ||
+        (origin && !allowedHost(origin)) ||
+        req.headers['sec-fetch-site'] === 'cross-site'
+      ) {
+        res.statusCode = 403
+        res.end('forbidden origin')
+        return
+      }
+
+      const backend = backendInfo()
+      if (!backend.token) {
+        res.statusCode = 503
+        res.end('backend unavailable')
+        return
+      }
+
+      const target = new URL(`/api${req.url ?? ''}`, backend.base)
+      // 丢掉浏览器带来的鉴权头，只注入后端信任的本机 token。
+      const headers = { ...req.headers }
+      delete headers.authorization
+      delete headers[API_TOKEN_HEADER]
       const upstream = httpRequest(
         {
           hostname: target.hostname,
           port: target.port,
           path: target.pathname + target.search,
           method: req.method,
-          headers: { ...req.headers, host: target.host },
+          headers: { ...headers, host: target.host, [API_TOKEN_HEADER]: backend.token },
         },
         (reply) => {
           res.statusCode = reply.statusCode ?? 502

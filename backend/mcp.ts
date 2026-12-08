@@ -37,6 +37,7 @@ import { fetchLinkContent } from './linkContent'
 import { memoUri, parseTodoUri, projectRef, projectUri, slugify, taskUri } from '../src/shared/uri'
 import { skillUri, type SkillCatalog, type SkillEntry } from '../src/shared/skills'
 import { blackboardTools } from './blackboardApi'
+import { apiTokenMatches, isLoopbackHost } from './apiAuth'
 
 export interface McpStore {
   /** Freshest library: merge of what the page last saved and what is on disk. */
@@ -47,7 +48,10 @@ export interface McpStore {
 
 export interface McpOptions {
   store: McpStore
+  /** MCP 客户端使用的 Bearer token。 */
   token: string
+  /** 页面 /api 与将来 A2A 共用的本机 API token（由 Vite 代理注入）。 */
+  apiToken: string
   port: number
   version: string
   /** Where the token can be found, shown to clients that forget it. */
@@ -1254,7 +1258,7 @@ export interface McpServerHandle {
 }
 
 export function createMcpServer(options: McpOptions): { start(): Promise<McpServerHandle> } {
-  const { store, token, version } = options
+  const { store, token, apiToken, version } = options
   const log = options.onLog ?? (() => {})
   const sessions = new Map<string, ReadableStreamDefaultController<Uint8Array>>()
   /** Stage 3: web pages subscribed to chat changes (SSE), one controller each. */
@@ -2646,7 +2650,8 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
     return {
       'content-type': 'application/json; charset=utf-8',
       'access-control-allow-origin': '*',
-      'access-control-allow-headers': 'authorization, content-type, mcp-protocol-version',
+      'access-control-allow-headers':
+        'authorization, content-type, mcp-protocol-version, x-todo-api-token',
       'access-control-allow-methods': 'GET, POST, OPTIONS',
       ...extra,
     }
@@ -2675,6 +2680,17 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
 
     if (url.pathname === '/health') {
       return json({ ok: true, name: 'todo', version, protocol: PROTOCOL_VERSIONS[0] })
+    }
+
+    // 页面 API 只接受 loopback Host，并校验 Vite 代理注入的共享 token。
+    // 浏览器不持有 token；直接访问后端端口或将来暴露的 A2A 端口都必须带它。
+    if (url.pathname.startsWith('/api/')) {
+      if (!isLoopbackHost(request.headers.get('host'))) {
+        return json({ error: 'Forbidden host' }, 403)
+      }
+      if (!apiTokenMatches(request.headers, apiToken)) {
+        return json({ error: 'Unauthorized' }, 401, { 'www-authenticate': 'Bearer' })
+      }
     }
 
     // Web 端跨设备同步：同源（经 Vite 代理）读写库，复用桌面端的合并逻辑。

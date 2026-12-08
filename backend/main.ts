@@ -122,6 +122,8 @@ let mcp: McpServerHandle | null = null
 let mcpStarting: Promise<McpServerHandle | null> | null = null
 let mcpEnabled = true
 let mcpToken = ''
+/** 页面 /api 与 A2A 共用；只写进 mcp.json，不交给浏览器。 */
+let apiToken = ''
 let mcpPort = MCP_PORT
 let mcpCalls = 0
 let mcpLastCallAt: string | null = null
@@ -662,6 +664,9 @@ async function writeMcpDescriptor(app: TinyApp): Promise<string | null> {
       sseUrl: mcp.sseUrl,
       authorization: `Bearer ${mcpToken}`,
       token: mcpToken,
+      // 页面 /api 与将来的 A2A 端口共用；Vite 代理会自动注入。
+      apiToken,
+      apiAuth: { header: 'x-todo-api-token', authorization: `Bearer ${apiToken}` },
       health: `${mcp.url.replace(/\/mcp$/, '')}/health`,
       updatedAt: new Date().toISOString(),
       config: mcpStatus().config,
@@ -683,6 +688,7 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
       const blackboardHandler = await ensureBlackboard(app)
       const server = createMcpServer({
         token: mcpToken,
+        apiToken,
         port: mcpPort,
         version: (await app.info()).version,
         store: {
@@ -1265,7 +1271,9 @@ export const api: Record<string, TinyApiHandler> = {
 
   mcpRotateToken: async ({}, app: TinyApp) => {
     mcpToken = makeToken()
+    apiToken = makeToken()
     await app.store.set('mcp.token', mcpToken)
+    await app.store.set('api.token', apiToken)
     const wasRunning = Boolean(mcp)
     await stopMcp(app)
     if (wasRunning) await startMcp(app)
@@ -1298,12 +1306,17 @@ export async function init(app: TinyApp): Promise<void> {
     const savedToken = await app.store.get('mcp.token')
     mcpToken = typeof savedToken === 'string' && savedToken.length >= 16 ? savedToken : makeToken()
     if (savedToken !== mcpToken) await app.store.set('mcp.token', mcpToken)
+
+    const savedApiToken = await app.store.get('api.token')
+    apiToken = typeof savedApiToken === 'string' && savedApiToken.length >= 16 ? savedApiToken : makeToken()
+    if (savedApiToken !== apiToken) await app.store.set('api.token', apiToken)
     const savedPort = Number(await app.store.get('mcp.port'))
     if (savedPort > 0) mcpPort = savedPort
     const savedEnabled = await app.store.get('mcp.enabled')
     mcpEnabled = savedEnabled !== false
   } catch {
     mcpToken = mcpToken || makeToken()
+    apiToken = apiToken || makeToken()
   }
   if (mcpEnabled) void startMcp(app)
 
