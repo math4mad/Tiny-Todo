@@ -124,7 +124,10 @@ export function mapChatRoomBoard(raw: unknown): MappedRoomBoard {
         provider: nullableStr(rawPost.provider),
         billing: billingOf(rawPost.billing),
         durationMs: durationOf(rawPost.durationMs),
-        via: rawPost.via === 'strands' || rawPost.via === 'direct' ? rawPost.via : null,
+        via:
+          rawPost.via === 'strands' || rawPost.via === 'direct' || rawPost.via === 'surrogate'
+            ? rawPost.via
+            : null,
         error: nullableStr(rawPost.error),
         createdAt,
         updatedAt: createdAt,

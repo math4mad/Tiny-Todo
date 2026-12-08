@@ -178,6 +178,11 @@ function firstTextPart(parts: unknown): string | null {
 export function extractSurrogateText(payload: unknown): string {
   if (!isRecord(payload)) throw new Error('Surrogate response contained no text')
 
+  if (isRecord(payload.error)) {
+    const message = typeof payload.error.message === 'string' ? payload.error.message : ''
+    throw new Error(message ? `Surrogate error: ${message}` : 'Surrogate returned a JSON-RPC error')
+  }
+
   if (isRecord(payload.result)) {
     const result = payload.result
     const direct = firstTextPart(result.parts)

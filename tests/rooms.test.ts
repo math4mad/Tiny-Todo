@@ -235,7 +235,7 @@ describe('room summon', () => {
       role: 'system',
       kind: 'reply',
       authorId: 'agent_b',
-      body: 'Agent Agent B failed: MISSING_API_KEY',
+      body: 'Agent Agent B failed: no key',
       error: 'no key',
       via: null,
       model: null,

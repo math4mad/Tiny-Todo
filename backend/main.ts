@@ -7,12 +7,17 @@ import type { AgentModel, AgentProvider, Library, RepoRef } from '../src/shared/
 import { CHATROOM_BOARD_RELATIVE_PATH, importRoomBoard } from './roomImport'
 import {
   addRoomAgent,
-  createRoomTopic,
-  postRoomPost,
   removeRoomAgent,
-  resolveRoomTopic,
   summonRoom,
 } from './rooms'
+import {
+  createRoomTopicSynced,
+  listChatRoomAgents,
+  postRoomPostSynced,
+  resolveRoomTopicSynced,
+  summonChatRoomAgent,
+  type ChatRoomService,
+} from './chatRoomBridge'
 import { createMcpServer, sendChatToAgents, type McpServerHandle } from './mcp'
 import { openDb, type TodoDb } from './db'
 import { projectDocs, projectImage } from './docs'
@@ -30,7 +35,6 @@ import { Blackboard } from './blackboard'
 import { unloadOllamaModel, ResourceManager, type MemoryReading } from './modelResources'
 import { createBlackboardHandler } from './blackboardApi'
 import {
-  CHATROOM_DEV_URL,
   chatRoomRepoPath,
   createChatRoomSupervisor,
   isLoopbackUrl,
@@ -420,20 +424,6 @@ function roomStore(app: TinyApp) {
 
 let chatRoom: ChatRoomSupervisor | null = null
 
-/** Fast reachability check used for the ChatRoom dev server (no /health there). */
-async function canReach(url: string): Promise<boolean> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 600)
-  try {
-    const response = await fetch(url, { signal: controller.signal, redirect: 'error' })
-    return response.ok
-  } catch {
-    return false
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
 /** Copy a child's output into the supervisor's bounded log tail. */
 function pipeTail(
   stream: { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null,
@@ -479,7 +469,6 @@ async function ensureChatRoom(app: TinyApp): Promise<void> {
         home: paths.home,
         repoPath: chatRoomRepoPath(library),
         exists,
-        devServerUp: () => canReach(`${CHATROOM_DEV_URL}/`),
       })
     },
     spawn: (target) => {
@@ -502,6 +491,12 @@ async function ensureChatRoom(app: TinyApp): Promise<void> {
   })
   chatRoom = supervisor
   await supervisor.boot()
+}
+
+/** The board bridge only talks to a service that is actually answering. */
+function chatRoomService(): ChatRoomService | null {
+  const status = chatRoom?.status()
+  return status && status.state === 'running' ? { url: status.url } : null
 }
 
 /**
@@ -698,6 +693,8 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         catalog: async () => (await readSkillCatalog()).catalog,
         // Stage 20：网页端/本机触发同一段 ChatRoom 黑板导入。
         importRooms: () => importRoomBoardFromDisk(app),
+        // Stage 25：写黑板时同步到运行中的 ChatRoom（读也走同一个 /board）。
+        roomService: chatRoomService,
         // Stage 23：ChatRoom A2A 服务由 MCP 也能查看/拉起/停止。
         chatroom: {
           status: () => chatRoom?.status() ?? null,
@@ -1118,34 +1115,46 @@ export const api: Record<string, TinyApiHandler> = {
     }: { roomId?: string; title?: string; kind?: 'note' | 'request'; body?: string },
     app: TinyApp,
   ) =>
-    createRoomTopic(roomStore(app), {
-      roomId,
-      title: String(title ?? ''),
-      kind: kind === 'request' ? 'request' : 'note',
-      body: String(body ?? ''),
-      createdBy: (await readMachineName()) || 'human',
-    }),
+    createRoomTopicSynced(
+      roomStore(app),
+      {
+        roomId,
+        title: String(title ?? ''),
+        kind: kind === 'request' ? 'request' : 'note',
+        body: String(body ?? ''),
+        createdBy: (await readMachineName()) || 'human',
+      },
+      chatRoomService(),
+    ),
 
   /** Stage 20 — 在话题下以 human 身份追加回复。 */
   'room:post': async (
     { topicId, body }: { topicId?: string; body?: string },
     app: TinyApp,
   ) =>
-    postRoomPost(roomStore(app), {
-      topicId: String(topicId ?? ''),
-      body: String(body ?? ''),
-      sender: 'human',
-    }),
+    postRoomPostSynced(
+      roomStore(app),
+      {
+        topicId: String(topicId ?? ''),
+        body: String(body ?? ''),
+        sender: 'human',
+      },
+      chatRoomService(),
+    ),
 
   /** Stage 20 — 标记话题已解决 / 重新打开。 */
   'room:resolve': async (
     { topicId, resolved }: { topicId?: string; resolved?: boolean },
     app: TinyApp,
   ) =>
-    resolveRoomTopic(roomStore(app), {
-      topicId: String(topicId ?? ''),
-      resolved: Boolean(resolved),
-    }),
+    resolveRoomTopicSynced(
+      roomStore(app),
+      {
+        topicId: String(topicId ?? ''),
+        resolved: Boolean(resolved),
+      },
+      chatRoomService(),
+    ),
 
   /** 注册一个外部 A2A 代理卡（同 room 内 id 唯一）。 */
   'room:addAgent': async (
@@ -1195,6 +1204,30 @@ export const api: Record<string, TinyApiHandler> = {
       },
       (params) => dispatchAgents(app, params),
     ),
+
+  /** Stage 25 — ChatRoom 的实时 Agent 名册（无服务时为空）。 */
+  'room:chatRoomAgents': async () => {
+    const service = chatRoomService()
+    return service ? listChatRoomAgents(service) : []
+  },
+
+  /** Stage 25 — 召唤 ChatRoom 自己的 Agent（A2A），回答落回同一话题。 */
+  'room:summonAgent': async (
+    { topicId, agentId, agentName }: { topicId?: string; agentId?: string; agentName?: string },
+    app: TinyApp,
+  ) => {
+    const service = chatRoomService()
+    if (!service) throw new Error('ChatRoom 服务未运行 / ChatRoom service is not running')
+    return summonChatRoomAgent(
+      roomStore(app),
+      {
+        topicId: String(topicId ?? ''),
+        agentId: String(agentId ?? ''),
+        agentName,
+      },
+      service,
+    )
+  },
 
   setLocale: async ({ language }: { language: string }, app: TinyApp) => {
     const next = language === 'zh' ? 'zh' : 'en'

@@ -134,6 +134,8 @@ export interface PostRoomInput {
   sender?: 'human' | 'agent'
   agentId?: string
   agentName?: string
+  /** 覆盖默认署名（默认 human → You，agent → agentName）。 */
+  authorName?: string
 }
 
 /** 在话题下追加一条回复。 */
@@ -156,7 +158,8 @@ export async function postRoomPost(
       roomId: topic.roomId,
       topicId: topic.id,
       authorId: sender === 'agent' ? input.agentId || 'agent' : 'human',
-      authorName: sender === 'agent' ? input.agentName || 'Agent' : 'You',
+      authorName:
+        input.authorName || (sender === 'agent' ? input.agentName || 'Agent' : 'You'),
       role: sender,
       kind: 'reply',
       body,
@@ -295,7 +298,7 @@ export type SurrogateCall = (
 /** 进程内防重：同一个 topic 同时只允许一次召唤。 */
 const summoning = new Set<string>()
 
-function buildSummonPrompt(
+export function buildSummonPrompt(
   roomTitle: string | null,
   topic: RoomTopic,
   posts: RoomPost[],
@@ -320,7 +323,7 @@ function agentNameOf(library: Library, agentId: string): string {
   return library.agents.find((agent) => agent.id === agentId && !agent.deletedAt)?.name ?? ''
 }
 
-function failedPost(
+export function failedPost(
   topic: RoomTopic,
   agentId: string,
   agentName: string,
@@ -336,7 +339,7 @@ function failedPost(
     authorName: agentName || agentId || 'Agent',
     role: 'system',
     kind: 'reply',
-    body: `Agent ${agentName || agentId || 'Agent'} failed: ${errorCode}`,
+    body: `Agent ${agentName || agentId || 'Agent'} failed: ${error || errorCode}`,
     model: null,
     provider: null,
     billing: null,

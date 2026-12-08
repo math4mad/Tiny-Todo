@@ -174,6 +174,16 @@ describe('ChatRoom board import', () => {
             billing: 'weird',
             createdAt: iso(-7000),
           },
+          {
+            id: 'post_surrogate',
+            authorId: 'surrogate-x',
+            authorName: 'Stub',
+            role: 'agent',
+            kind: 'reply',
+            body: '代理回答',
+            via: 'surrogate',
+            createdAt: iso(-6000),
+          },
         ],
       },
     ],
@@ -207,6 +217,7 @@ describe('ChatRoom board import', () => {
     })
     // 未知计费方式留空，不猜
     expect(mapped.posts[1]).toMatchObject({ id: 'post_b', role: 'human', billing: null, via: null })
+    expect(mapped.posts[2]).toMatchObject({ id: 'post_surrogate', via: 'surrogate' })
   })
 
   it('rejects a value that is not a board', () => {
@@ -224,13 +235,13 @@ describe('ChatRoom board import', () => {
     }
 
     const first = await importRoomBoard(store, board)
-    expect(first.imported).toEqual({ rooms: 1, topics: 1, posts: 2 })
+    expect(first.imported).toEqual({ rooms: 1, topics: 1, posts: 3 })
     expect(first.library.rooms).toHaveLength(1)
-    expect(first.library.roomPosts).toHaveLength(2)
+    expect(first.library.roomPosts).toHaveLength(3)
 
     const again = await importRoomBoard(store, board)
     expect(again.imported).toEqual({ rooms: 0, topics: 0, posts: 0 })
-    expect(again.library.roomPosts).toHaveLength(2)
+    expect(again.library.roomPosts).toHaveLength(3)
 
     // 来源新增一条回复 → 只追加，不重复
     const grown = {
@@ -256,6 +267,6 @@ describe('ChatRoom board import', () => {
     }
     const third = await importRoomBoard(store, grown)
     expect(third.imported.posts).toBe(1)
-    expect(third.library.roomPosts.map((item) => item.id)).toEqual(['post_a', 'post_b', 'post_c'])
+    expect(third.library.roomPosts.map((item) => item.id)).toEqual(['post_a', 'post_b', 'post_surrogate', 'post_c'])
   })
 })

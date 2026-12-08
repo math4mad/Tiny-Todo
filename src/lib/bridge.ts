@@ -6,6 +6,7 @@
  */
 import type {
   ChatMessage,
+  ChatRoomAgentInfo,
   ChatRoomConfig,
   ChatRoomStatus,
   Library,
@@ -220,6 +221,34 @@ export async function summonRoomAgents(input: {
     }
   }
   return roomRequest('/api/rooms/summon', input)
+}
+
+/** The live ChatRoom roster (empty when the service is down). */
+export async function chatRoomAgents(): Promise<ChatRoomAgentInfo[]> {
+  if (isDesktop) return (await tiny.api.call('room:chatRoomAgents')) as ChatRoomAgentInfo[]
+  try {
+    const response = await fetch('/api/chatroom/agents', { cache: 'no-store' })
+    if (!response.ok) return []
+    const data = (await response.json()) as { agents?: ChatRoomAgentInfo[] }
+    return data.agents ?? []
+  } catch {
+    return []
+  }
+}
+
+/** Ask one ChatRoom-native agent to answer; the reply lands in the same topic. */
+export async function summonChatRoomAgent(input: {
+  topicId: string
+  agentId: string
+  agentName?: string
+}): Promise<{ posts: RoomPost[]; library?: Library }> {
+  if (isDesktop) {
+    return (await tiny.api.call('room:summonAgent', input)) as {
+      posts: RoomPost[]
+      library?: Library
+    }
+  }
+  return roomRequest('/api/chatroom/summon', input)
 }
 
 export interface RoomAgentInput {

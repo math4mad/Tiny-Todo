@@ -104,13 +104,14 @@ describe('health probe', () => {
 
 describe('launch target', () => {
   const existsIn = (paths: string[]) => async (path: string) => paths.includes(path)
+  const servicePaths = [
+    '/Users/me/.tinyjs/bin/tjs',
+    '/Users/me/.tinyjs/cli.js',
+    '/repo/service/tinyjs.json',
+  ]
 
   it('prefers an explicit command, then the env override', async () => {
-    const base = {
-      home: '/Users/me',
-      exists: async () => true,
-      devServerUp: async () => true,
-    }
+    const base = { home: '/Users/me', exists: async () => true }
     expect(await resolveLaunchTarget({ ...base, command: '/bin/chat --fast' })).toMatchObject({
       argv: ['/bin/chat', '--fast'],
       source: 'command',
@@ -120,64 +121,41 @@ describe('launch target', () => {
     ).toMatchObject({ argv: ['/bin/env-launch'], source: 'env' })
   })
 
-  it('uses the installed app before the dev checkout', async () => {
-    const binary = '/Applications/ChatRoom-4-Agent.app/Contents/MacOS/ChatRoom-4-Agent'
+  it('starts the headless service project, not the GUI entry', async () => {
     expect(
       await resolveLaunchTarget({
         home: '/Users/me',
         repoPath: '/repo',
-        exists: existsIn([binary, '/Users/me/.tinyjs/bin/tjs', '/repo/.build/app/entry.js']),
-        devServerUp: async () => true,
+        exists: existsIn(servicePaths),
       }),
-    ).toMatchObject({ argv: [binary], source: 'app' })
+    ).toMatchObject({
+      argv: ['/Users/me/.tinyjs/bin/tjs', 'run', '/Users/me/.tinyjs/cli.js', 'dev'],
+      cwd: '/repo/service',
+      source: 'dev',
+      env: { CHATROOM_ENV_FILE: '/repo/.env' },
+    })
   })
 
-  it('falls back to the dev entry only when its Vite server answers', async () => {
-    const paths = ['/Users/me/.tinyjs/bin/tjs', '/repo/.build/app/entry.js']
+  it('needs both the tinyjs CLI and a service project', async () => {
     expect(
       await resolveLaunchTarget({
         home: '/Users/me',
         repoPath: '/repo',
-        exists: existsIn(paths),
-        devServerUp: async () => false,
+        exists: existsIn(servicePaths.slice(0, 2)),
       }),
     ).toBeNull()
     expect(
       await resolveLaunchTarget({
         home: '/Users/me',
         repoPath: '/repo',
-        exists: existsIn(paths),
-        devServerUp: async () => true,
+        exists: existsIn(['/Users/me/.tinyjs/bin/tjs', '/repo/service/tinyjs.json']),
       }),
-    ).toMatchObject({
-      argv: ['/Users/me/.tinyjs/bin/tjs', 'run', '/repo/.build/app/entry.js'],
-      cwd: '/repo',
-      source: 'dev',
-    })
-  })
-
-  it('points a dev entry at the native launcher when it exists', async () => {
-    const launcher = '/Users/me/.tinyjs/native/launcher-macos'
-    const target = await resolveLaunchTarget({
-      home: '/Users/me',
-      repoPath: '/repo',
-      exists: existsIn([
-        '/Users/me/.tinyjs/bin/tjs',
-        '/repo/.build/app/entry.js',
-        launcher,
-      ]),
-      devServerUp: async () => true,
-    })
-    expect(target?.env).toEqual({ TINYJS_LAUNCHER: launcher })
+    ).toBeNull()
   })
 
   it('returns null when nothing is installed or checked out', async () => {
     expect(
-      await resolveLaunchTarget({
-        home: '/Users/me',
-        exists: async () => false,
-        devServerUp: async () => true,
-      }),
+      await resolveLaunchTarget({ home: '/Users/me', exists: async () => false }),
     ).toBeNull()
   })
 

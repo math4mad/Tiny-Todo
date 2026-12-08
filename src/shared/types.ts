@@ -635,6 +635,18 @@ export interface ChatRoomStatus {
   autoStart: boolean
 }
 
+/** One entry of the live ChatRoom roster (Stage 25 dock panel). */
+export interface ChatRoomAgentInfo {
+  id: string
+  name: string
+  description: string
+  role: string
+  provider: string
+  model: string
+  billing: string
+  enabled: boolean
+}
+
 export function emptyLibrary(): Library {
   return {
     version: LIBRARY_VERSION,

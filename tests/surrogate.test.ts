@@ -288,6 +288,13 @@ describe('A2A request and response', () => {
     expect(extractSurrogateText({ text: 'top-level' })).toBe('top-level')
   })
 
+  it('surfaces a JSON-RPC error message instead of "no text"', () => {
+    expect(() =>
+      extractSurrogateText({ jsonrpc: '2.0', error: { code: -32000, message: 'unknown agent: atlas' } }),
+    ).toThrow(/unknown agent: atlas/)
+    expect(() => extractSurrogateText({ error: {} })).toThrow(/JSON-RPC error/)
+  })
+
   it('takes the first non-empty text and throws when there is none', () => {
     expect(
       extractSurrogateText({

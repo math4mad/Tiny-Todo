@@ -5,7 +5,7 @@
  * the right. Humans can publish topics, reply, resolve/reopen and summon the
  * enabled agents; agents answer through the backend and land as posts.
  */
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   CheckCircle2,
   Circle,
@@ -32,6 +32,7 @@ import {
 } from '@/store/selectors'
 import {
   addRoomAgent,
+  chatRoomAgents,
   chatRoomStatus,
   configureChatRoom,
   createRoomTopic,
@@ -43,13 +44,14 @@ import {
   resolveRoomTopic,
   startChatRoom,
   stopChatRoom,
+  summonChatRoomAgent,
   summonRoomAgents,
 } from '@/lib/bridge'
 import { refreshFromServer } from '@/lib/sync'
 import { formatDateTime } from '@/shared/dates'
 import type { Lang, TranslateFn } from '@/i18n'
 import { useT } from '@/i18n'
-import type { ChatRoomStatus, RoomPost, RoomTopic } from '@/shared/types'
+import type { ChatRoomAgentInfo, ChatRoomStatus, RoomPost, RoomTopic } from '@/shared/types'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
 import { Input, Textarea } from './ui/input'
@@ -209,6 +211,8 @@ export function RoomsView() {
   const [addingAgent, setAddingAgent] = useState(false)
   const [service, setService] = useState<ChatRoomStatus | null>(null)
   const [serviceBusy, setServiceBusy] = useState(false)
+  const [liveAgents, setLiveAgents] = useState<ChatRoomAgentInfo[]>([])
+  const [agentBusyId, setAgentBusyId] = useState('')
 
   const selectedRoom = rooms.find((room) => room.id === selectedRoomId) ?? rooms[0] ?? null
   const roomId = selectedRoom?.id ?? ''
@@ -244,6 +248,23 @@ export function RoomsView() {
       clearInterval(timer)
     }
   }, [])
+
+  // Stage 25 — the live ChatRoom roster; only meaningful while the service answers.
+  const loadLiveAgents = useCallback(async () => {
+    try {
+      setLiveAgents(await chatRoomAgents())
+    } catch {
+      setLiveAgents([])
+    }
+  }, [])
+
+  useEffect(() => {
+    if (service?.state !== 'running') {
+      setLiveAgents([])
+      return
+    }
+    void loadLiveAgents()
+  }, [service?.state, loadLiveAgents])
 
   function toastError(error: unknown) {
     dispatch(
@@ -354,6 +375,24 @@ export function RoomsView() {
       toastError(error)
     } finally {
       setSummoning(false)
+    }
+  }
+
+  async function handleSummonAgent(agent: ChatRoomAgentInfo) {
+    if (!topic || agentBusyId) return
+    setAgentBusyId(agent.id)
+    try {
+      const result = await summonChatRoomAgent({
+        topicId: topic.id,
+        agentId: agent.id,
+        agentName: agent.name,
+      })
+      await refreshFromServer()
+      dispatch(uiActions.showToast({ message: t('rooms.summoned', { n: result.posts.length }) }))
+    } catch (error) {
+      toastError(error)
+    } finally {
+      setAgentBusyId('')
     }
   }
 
@@ -855,6 +894,71 @@ export function RoomsView() {
               </div>
             )}
           </section>
+
+          <aside className="flex w-[218px] shrink-0 flex-col border-l border-line">
+            <div className="shrink-0 border-b border-line px-3 py-2.5">
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <span>{t('rooms.agentRail')}</span>
+                <span className="tabular-nums text-muted/70">{liveAgents.length}</span>
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+              {!serviceRunning ? (
+                <p className="px-1 py-4 text-[11px] leading-relaxed text-muted">
+                  {t('rooms.agentRailOffline')}
+                </p>
+              ) : liveAgents.length === 0 ? (
+                <p className="px-1 py-4 text-[11px] text-muted">{t('rooms.agentRailEmpty')}</p>
+              ) : (
+                <div className="space-y-1">
+                  {liveAgents.map((agent) => (
+                    <div
+                      key={agent.id}
+                      className={cn(
+                        'rounded-lg border border-line/70 px-2 py-1.5',
+                        !agent.enabled && 'opacity-50',
+                      )}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={cn(
+                            'size-1.5 shrink-0 rounded-full',
+                            agent.enabled ? 'bg-success' : 'bg-muted/40',
+                          )}
+                        />
+                        <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+                          {agent.name}
+                        </span>
+                        <span
+                          className={cn(
+                            'rounded px-1 text-[9px] font-semibold uppercase tracking-wide',
+                            agent.billing === 'paid'
+                              ? 'bg-danger/10 text-danger'
+                              : 'bg-hover text-muted',
+                          )}
+                        >
+                          {agent.billing}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 truncate text-[10px] text-muted" title={agent.model}>
+                        {agent.provider}
+                        {agent.model ? ` · ${agent.model}` : ''}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!topic || !agent.enabled || Boolean(agentBusyId)}
+                        onClick={() => void handleSummonAgent(agent)}
+                        title={agent.description || undefined}
+                        className="mt-1 w-full rounded border border-line px-1.5 py-0.5 text-[10.5px] text-soft transition-colors hover:bg-hover hover:text-fg disabled:opacity-40"
+                      >
+                        {agentBusyId === agent.id ? t('rooms.summoningShort') : t('rooms.summonAgent')}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </aside>
         </div>
       )}
 

@@ -21,7 +21,6 @@ import type {
 } from '../src/shared/types'
 
 export const CHATROOM_DEFAULT_URL = 'http://127.0.0.1:8797'
-export const CHATROOM_DEV_URL = 'http://127.0.0.1:5273'
 export const CHATROOM_PROBE_TIMEOUT_MS = 800
 export const CHATROOM_START_TIMEOUT_MS = 12_000
 export const CHATROOM_POLL_INTERVAL_MS = 400
@@ -120,20 +119,21 @@ export async function probeChatRoom(
 export interface ResolveLaunchInput {
   /** explicit argv override from settings */
   command?: string
-  /** environment for `CHATROOM_LAUNCH` / `CHATROOM_DIR` */
+  /** environment for `CHATROOM_LAUNCH` */
   env?: Record<string, string | undefined>
   home: string
   /** the ChatRoom source checkout, if the todo library knows it */
   repoPath?: string | null
   exists: (path: string) => Promise<boolean>
-  /** the dev server must answer, otherwise `tjs run` would open a blank window */
-  devServerUp: () => Promise<boolean>
 }
 
 /**
- * What to start, in order: explicit command, `CHATROOM_LAUNCH`, the installed
- * `.app`, then the dev checkout with its Vite server running. Nothing here
- * assumes the ChatRoom repo is on this machine.
+ * What to start, in order: explicit command, `CHATROOM_LAUNCH`, then the
+ * headless service project (`<repo>/service`, `mainWindow: false`) driven by
+ * the tinyjs CLI. Nothing here assumes the ChatRoom repo is on this machine.
+ *
+ * The service is what makes the dock integration windowless: the GUI entry
+ * would open ChatRoom's own window, which Tiny-Todo does not want.
  */
 export async function resolveLaunchTarget(
   input: ResolveLaunchInput,
@@ -146,30 +146,21 @@ export async function resolveLaunchTarget(
     return { argv, source: input.command?.trim() ? 'command' : 'env', label: explicit }
   }
 
-  const macBinary = 'Contents/MacOS/ChatRoom-4-Agent'
-  for (const base of ['/Applications', `${input.home}/Applications`]) {
-    const binary = `${base}/ChatRoom-4-Agent.app/${macBinary}`
-    if (await input.exists(binary)) {
-      return { argv: [binary], source: 'app', label: binary }
-    }
-  }
-
   const repo = (input.repoPath ?? '').trim()
   if (!repo) return null
   const tjsBin = `${input.home}/.tinyjs/bin/tjs`
-  const entry = `${repo}/.build/app/entry.js`
-  if (!(await input.exists(tjsBin)) || !(await input.exists(entry))) return null
-  if (!(await input.devServerUp())) return null
-  // `tjs run entry.js` needs the launcher; the dev CLI exports it, but a
-  // packaged Tiny-Todo has no such env and must point at the native one.
-  const launcher = `${input.home}/.tinyjs/native/launcher-macos`
-  const launchEnv = (await input.exists(launcher)) ? { TINYJS_LAUNCHER: launcher } : undefined
+  const cli = `${input.home}/.tinyjs/cli.js`
+  const serviceDir = `${repo}/service`
+  const serviceConfig = `${serviceDir}/tinyjs.json`
+  if (!(await input.exists(tjsBin)) || !(await input.exists(cli))) return null
+  if (!(await input.exists(serviceConfig))) return null
   return {
-    argv: [tjsBin, 'run', entry],
-    cwd: repo,
-    env: launchEnv,
+    argv: [tjsBin, 'run', cli, 'dev'],
+    cwd: serviceDir,
+    // The service runs one level below the repo, so `.env` needs a pointer.
+    env: { CHATROOM_ENV_FILE: `${repo}/.env` },
     source: 'dev',
-    label: `${tjsBin} run ${entry}`,
+    label: `${tjsBin} run ${cli} dev (service)`,
   }
 }
 
@@ -300,7 +291,7 @@ export function createChatRoomSupervisor(options: CreateSupervisorOptions): Chat
       state = 'stopped'
       source = null
       command = null
-      error = `ChatRoom-4-Agent 未就绪：未安装应用且 ${CHATROOM_DEV_URL} 开发服务器未运行。设置 CHATROOM_LAUNCH 或启动 ChatRoom 后再试。`
+      error = `ChatRoom-4-Agent 服务未就绪：没有找到 <repo>/service 无头入口，也没有 CHATROOM_LAUNCH。请在库里登记 chatroom-4-agent 仓库，或设置启动命令。`
       return status()
     }
 

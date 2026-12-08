@@ -43,6 +43,14 @@ import {
   resolveRoomTopic,
   summonRoom,
 } from './rooms'
+import {
+  createRoomTopicSynced,
+  listChatRoomAgents,
+  postRoomPostSynced,
+  resolveRoomTopicSynced,
+  summonChatRoomAgent,
+  type ChatRoomService,
+} from './chatRoomBridge'
 import { fetchLinkContent } from './linkContent'
 import { memoUri, parseTodoUri, projectRef, projectUri, slugify, taskUri } from '../src/shared/uri'
 import { skillUri, type SkillCatalog, type SkillEntry } from '../src/shared/skills'
@@ -111,6 +119,8 @@ export interface McpOptions {
     stop: () => Promise<ChatRoomStatus | null>
     configure: (patch: Partial<ChatRoomConfig>) => Promise<ChatRoomStatus | null>
   }
+  /** Stage 25: the running ChatRoom service (null when it is down). */
+  roomService?: () => ChatRoomService | null
   /** Stage 24: project docs / git graph / snapshot bytes for the web build. */
   project?: {
     docs: (repo: RepoRef) => Promise<ProjectDocs>
@@ -1546,13 +1556,13 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       case 'room_create_topic': {
         const title = String(args.title ?? '').trim()
         if (!title) throw new RpcToolError('title is required')
-        const result = await createRoomTopic(store, {
+        const result = await createRoomTopicSynced(store, {
           roomId: typeof args.room === 'string' ? args.room : undefined,
           title,
           kind: args.kind === 'request' ? 'request' : 'note',
           body: typeof args.body === 'string' ? args.body : '',
           createdBy: 'human',
-        })
+        }, options.roomService?.() ?? null)
         return text({
           ok: true,
           topic: result.topic ? presentRoomTopic(result.library, result.topic) : null,
@@ -1563,23 +1573,23 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       case 'room_post': {
         const topicId = String(args.topic ?? '').trim()
         if (!topicId) throw new RpcToolError('topic is required')
-        const result = await postRoomPost(store, {
+        const result = await postRoomPostSynced(store, {
           topicId,
           body: String(args.body ?? ''),
           sender: args.sender === 'human' ? 'human' : 'agent',
           agentId: typeof args.agentId === 'string' ? args.agentId : undefined,
           agentName: typeof args.agentName === 'string' ? args.agentName : undefined,
-        })
+        }, options.roomService?.() ?? null)
         return text({ ok: true, post: result.post ? presentRoomPost(result.post) : null })
       }
 
       case 'room_resolve': {
         const topicId = String(args.topic ?? '').trim()
         if (!topicId) throw new RpcToolError('topic is required')
-        const result = await resolveRoomTopic(store, {
+        const result = await resolveRoomTopicSynced(store, {
           topicId,
           resolved: args.resolved !== false,
-        })
+        }, options.roomService?.() ?? null)
         return text({
           ok: true,
           topic: result.topic ? presentRoomTopic(result.library, result.topic) : null,
@@ -3056,7 +3066,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       const body = await readJson()
       if (!body) return json({ ok: false, error: 'Parse error' }, 400)
       try {
-        const result = await createRoomTopic(store, {
+        const result = await createRoomTopicSynced(store, {
           roomId:
             typeof body.roomId === 'string'
               ? body.roomId
@@ -3067,7 +3077,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           kind: body.kind === 'request' ? 'request' : 'note',
           body: typeof body.body === 'string' ? body.body : '',
           createdBy: typeof body.createdBy === 'string' && body.createdBy ? body.createdBy : 'human',
-        })
+        }, options.roomService?.() ?? null)
         options.onActivity?.({ tool: 'room_create_topic', at: nowIso() })
         return json({ ok: true, ...result })
       } catch (error) {
@@ -3122,13 +3132,13 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       const body = await readJson()
       if (!body) return json({ ok: false, error: 'Parse error' }, 400)
       try {
-        const result = await postRoomPost(store, {
+        const result = await postRoomPostSynced(store, {
           topicId: String(body.topicId ?? body.topic ?? ''),
           body: String(body.body ?? ''),
           sender: body.sender === 'agent' ? 'agent' : 'human',
           agentId: typeof body.agentId === 'string' ? body.agentId : undefined,
           agentName: typeof body.agentName === 'string' ? body.agentName : undefined,
-        })
+        }, options.roomService?.() ?? null)
         options.onActivity?.({ tool: 'room_post', at: nowIso() })
         return json({ ok: true, ...result })
       } catch (error) {
@@ -3140,11 +3150,47 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       const body = await readJson()
       if (!body) return json({ ok: false, error: 'Parse error' }, 400)
       try {
-        const result = await resolveRoomTopic(store, {
+        const result = await resolveRoomTopicSynced(store, {
           topicId: String(body.topicId ?? body.topic ?? ''),
           resolved: body.resolved !== false,
-        })
+        }, options.roomService?.() ?? null)
         options.onActivity?.({ tool: 'room_resolve', at: nowIso() })
+        return json({ ok: true, ...result })
+      } catch (error) {
+        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    }
+
+    // Stage 25 — ChatRoom 实时名册与「召唤它自己的 Agent」。
+    if (url.pathname === '/api/chatroom/agents' && request.method === 'GET') {
+      const service = options.roomService?.() ?? null
+      if (!service) return json({ ok: true, agents: [] })
+      try {
+        return json({ ok: true, agents: await listChatRoomAgents(service) })
+      } catch (error) {
+        return json(
+          { ok: false, agents: [], error: error instanceof Error ? error.message : String(error) },
+          502,
+        )
+      }
+    }
+
+    if (url.pathname === '/api/chatroom/summon' && request.method === 'POST') {
+      const body = await readJson()
+      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
+      const service = options.roomService?.() ?? null
+      if (!service) return json({ ok: false, error: 'ChatRoom service is not running' }, 503)
+      try {
+        const result = await summonChatRoomAgent(
+          store,
+          {
+            topicId: String(body.topicId ?? body.topic ?? ''),
+            agentId: String(body.agentId ?? ''),
+            agentName: typeof body.agentName === 'string' ? body.agentName : undefined,
+          },
+          service,
+        )
+        options.onActivity?.({ tool: 'room_summon_chatroom', at: nowIso() })
         return json({ ok: true, ...result })
       } catch (error) {
         return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
