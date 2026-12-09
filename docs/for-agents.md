@@ -1,8 +1,30 @@
 # Creating a project with the Tiny-Todo MCP server
 
+> **Project manager moved to Cora Atlas (2026-12).** New projects should be
+> registered with **Cora Atlas**, the project-first distillation of this app —
+> it owns the board, the git tree and the project page now, and reads
+> `.cora/project.json` instead of `todo.json`.
+>
+> - Config: `~/Library/Application Support/com.cora.atlas/mcp.json` (URL +
+>   bearer token; also Settings → MCP server → *Copy agent config* in the app).
+> - Endpoint: `http://127.0.0.1:60140/mcp` (the app falls back to 60141-60144
+>   when the port is taken; `mcp.json` always carries the live one).
+> - Tools: `ensure_project`, `list_projects`, `get_project`, `scan_projects`,
+>   `create_task`, `update_task`, `complete_task`, `list_tasks`, `get_task`.
+> - A project folder is a folder carrying `.cora/project.json`
+>   (`{ key, title, color, notes, stack, commands, hidden }`); Cora Atlas adopts
+>   it by scanning its configured roots, so `ensure_project` is only needed when
+>   no scan root covers the folder.
+> - `create_task` / `update_task` take `project` (key or title) and
+>   `commit` / `machine` / `model`, exactly as below.
+>
+> The Tiny-Todo instructions below remain accurate **for this repository only**
+> (its own MCP server, `~/Library/Application Support/com.todo.desktop/mcp.json`).
+
 For an agent that is dropped into a folder and told “start a project”. The
-Tiny-Todo app is the project manager: it owns the board, the git tree and the
-project page. Your job is to give it a project it can read.
+Tiny-Todo app is the project manager *for Tiny-Todo itself*: it owns the board,
+the git tree and the project page. Your job is to give it a project it can
+read. (For any other project, use Cora Atlas — see the note above.)
 
 ## 1. What a project folder looks like
 
