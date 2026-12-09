@@ -49,7 +49,6 @@ export function CommitDetail() {
   const dispatch = useAppDispatch()
   const { t, locale } = useT()
   const picked = useAppSelector((state) => state.ui.selectedCommit)
-  const detailOpen = useAppSelector((state) => state.ui.detailOpen)
   const project = useAppSelector((state) => selectProjectById(state, picked?.projectId ?? null))
   const related = useAppSelector((state) =>
     picked ? selectProjectTasksByCommit(state, picked.projectId, picked.hash) : EMPTY_TASKS,
@@ -133,7 +132,7 @@ export function CommitDetail() {
 
   return (
     <AnimatePresence initial={false}>
-      {detailOpen && picked ? (
+      {picked ? (
         <motion.aside
           key="commit-detail"
           initial={{ width: 0, opacity: 0 }}

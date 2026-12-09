@@ -228,6 +228,12 @@ const uiSlice = createSlice({
     },
     setProjectTab(state, action: PayloadAction<{ projectId: string; tab: ProjectTab }>) {
       state.projectTabs[action.payload.projectId] = action.payload.tab
+      // A project page's tabs are pages too: leaving one dismisses the to-do
+      // detail and the commit pane, exactly like `setView` does for the
+      // sidebar. Otherwise a to-do opened on Board leaked onto the Git tab.
+      state.selectedTaskId = null
+      state.selectedCommit = null
+      state.detailOpen = false
     },
     setPalette(state, action: PayloadAction<PaletteId>) {
       state.palette = action.payload

@@ -301,6 +301,10 @@ export function GitTree({
                         <button
                           type="button"
                           onClick={() => {
+                            // Picking a commit only swaps the commit pane. It must
+                            // not touch `detailOpen`: that flag now gates the task
+                            // detail *modal*, so flipping it here re-opened whatever
+                            // task was selected last (e.g. one opened from Board).
                             dispatch(
                               uiActions.selectCommit(
                                 commitHash === node.commit.hash
@@ -308,7 +312,6 @@ export function GitTree({
                                   : { projectId, hash: node.commit.hash },
                               ),
                             )
-                            dispatch(uiActions.setDetailOpen(true))
                           }}
                           aria-pressed={commit?.hash === node.commit.hash}
                           className={cn(
