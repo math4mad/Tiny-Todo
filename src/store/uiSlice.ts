@@ -119,6 +119,12 @@ export interface UiState {
    */
   chatPrelude: { key: string; text: string } | null
   /**
+   * Stage 32 — creating a to-do either drops it in place or opens its detail
+   * pane straight away, so the title/notes/checklist can be filled in. Persisted
+   * in the app store (`task.createOpenDetail`), default on.
+   */
+  createOpenDetail: boolean
+  /**
    * Cross-project pages narrow to one project with this. Scoped views (project,
    * area, tag) already carry their scope in `view`, so opening one clears it —
    * a filter that silently does nothing is worse than no filter.
@@ -161,6 +167,7 @@ const initialState: UiState = {
   projectPanels: {},
   projectTabs: {},
   chatPrelude: null,
+  createOpenDetail: true,
   filter: ALL_TASKS,
 }
 
@@ -256,6 +263,10 @@ const uiSlice = createSlice({
       state.selectedCommit = null
       state.detailOpen = false
     },
+    setCreateOpenDetail(state, action: PayloadAction<boolean>) {
+      state.createOpenDetail = action.payload
+    },
+
     chatPreludeTaken(state) {
       state.chatPrelude = null
     },

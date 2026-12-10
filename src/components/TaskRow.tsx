@@ -9,6 +9,7 @@ import { uiActions } from '@/store/uiSlice'
 import { selectTagMap } from '@/store/selectors'
 import type { Task } from '@/shared/types'
 import { taskUri } from '@/shared/uri'
+import { seatInfo } from '@/lib/seats'
 import { useT } from '@/i18n'
 import { call, isDesktop } from '@/lib/bridge'
 import { dayKey, daysFromToday, formatDay } from '@/shared/dates'
@@ -133,21 +134,26 @@ export const TaskRow = memo(function TaskRow({
   /**
    * Stage 32 — jump to the project chat with this URI already in the box.
    *
-   * Prefixed with `@pi` so the draft is ready to send to the pi seat: that is
-   * the default chair for "do something with this to-do". The prefix is plain
-   * text, so it can be swapped for `@opencode` or removed before sending.
+   * Prefixed with the seat the project actually has: `@pi` when pi is attached,
+   * otherwise `@opencode`, otherwise `@pi` (the chat will then explain that the
+   * seat has to be switched on). The prefix is plain text either way, so it can
+   * be swapped or deleted before sending.
    */
-  const openChat = () => {
+  const openChat = async () => {
     if (!project) {
       dispatch(uiActions.showToast({ message: t('task.chatNeedsProject') }))
       return
     }
-    dispatch(
-      uiActions.openProjectChat({
-        projectId: project.id,
-        text: `@pi ${taskUri(project, task.id)} `,
-      }),
-    )
+    const uri = taskUri(project, task.id)
+    let seat: 'pi' | 'opencode' = 'pi'
+    try {
+      const info = await seatInfo()
+      const attached = info.attached[project.id] ?? []
+      if (!attached.includes('pi') && attached.includes('opencode')) seat = 'opencode'
+    } catch {
+      // no probe: keep the default seat
+    }
+    dispatch(uiActions.openProjectChat({ projectId: project.id, text: `@${seat} ${uri} ` }))
   }
 
   const quickActions = (withPin: boolean) => (

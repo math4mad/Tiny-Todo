@@ -633,6 +633,46 @@ function SeatSettingsSection() {
   )
 }
 
+/**
+ * Stage 32 — what happens when a to-do is created: drop it in the list, or open
+ * its detail pane so it can be filled in immediately (the default).
+ */
+function CreateSection() {
+  const dispatch = useAppDispatch()
+  const { t } = useT()
+  const openDetail = useAppSelector((state) => state.ui.createOpenDetail)
+
+  return (
+    <section className="space-y-2">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+        {t('settings.createTask')}
+      </div>
+      <div className="flex gap-1">
+        {[
+          { value: true, label: t('settings.createOpenDetail') },
+          { value: false, label: t('settings.createInline') },
+        ].map((option) => (
+          <button
+            key={String(option.value)}
+            type="button"
+            onClick={() => dispatch(uiActions.setCreateOpenDetail(option.value))}
+            aria-pressed={openDetail === option.value}
+            className={cn(
+              'h-7 rounded-md border px-2.5 text-[11.5px] transition-colors',
+              openDetail === option.value
+                ? 'border-accent/40 bg-accent-soft font-medium text-accent'
+                : 'border-line text-soft hover:bg-hover',
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-[10.5px] leading-relaxed text-muted/80">{t('settings.createTaskHint')}</p>
+    </section>
+  )
+}
+
 function ProjectFoldersSection() {
   const { t } = useT()
   const [roots, setRoots] = useState<string[]>([])
@@ -886,6 +926,8 @@ export function SettingsDialog() {
           </section>
 
           <PeerSyncSection />
+
+          <CreateSection />
 
           <SeatSettingsSection />
 

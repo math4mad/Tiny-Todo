@@ -131,6 +131,27 @@ export default function App() {
     // `language` is the trigger: the labels come from the same dictionary.
   }, [uiLanguage, libraryLoaded, tagsSeeded, dispatch, translate, tags])
 
+  // Stage 32 — "create a to-do, open its detail". Read once, then persisted on
+  // every change like the appearance settings.
+  const createOpenDetail = useAppSelector((state) => state.ui.createOpenDetail)
+  const [createReady, setCreateReady] = useState(false)
+  useEffect(() => {
+    const apply = (value: unknown) => {
+      dispatch(uiActions.setCreateOpenDetail(value !== false))
+      setCreateReady(true)
+    }
+    if (isDesktop) {
+      void tiny.store.get('task.createOpenDetail').then(apply, () => apply(null))
+    } else {
+      apply(localStorage.getItem('todo.createOpenDetail'))
+    }
+  }, [dispatch])
+  useEffect(() => {
+    if (!createReady) return
+    if (isDesktop) void tiny.store.set('task.createOpenDetail', createOpenDetail)
+    else localStorage.setItem('todo.createOpenDetail', String(createOpenDetail))
+  }, [createOpenDetail, createReady])
+
   // Restore the saved appearance preference once.
   useEffect(() => {
     const apply = (value: unknown) => {

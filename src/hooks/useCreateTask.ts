@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { selectFilterProject, selectProjects, selectTags, selectView } from '@/store/selectors'
+import { uiActions } from '@/store/uiSlice'
 import type { Task, When } from '@/shared/types'
 import { dayKey } from '@/shared/dates'
 import { makeTag, makeTask, parseQuickAdd } from '@/lib/tasks'
@@ -14,6 +15,7 @@ export function useCreateTask() {
   const tags = useAppSelector(selectTags)
   const view = useAppSelector(selectView)
   const filterProject = useAppSelector(selectFilterProject)
+  const openDetail = useAppSelector((state) => state.ui.createOpenDetail)
 
   return useCallback(
     (input: string, overrides: Partial<Task> = {}) => {
@@ -55,8 +57,14 @@ export function useCreateTask() {
         tagIds: overrides.tagIds ?? tagIds,
       })
       dispatch(entitiesActions.taskCreated(task))
+      // Stage 32 — "create then fill it in" is the default: the new to-do opens
+      // in the detail pane so the placeholder title can be replaced at once.
+      if (openDetail) {
+        dispatch(uiActions.selectTask(task.id))
+        dispatch(uiActions.setDetailOpen(true))
+      }
       return task
     },
-    [dispatch, projects, tags, view, filterProject?.id, t],
+    [dispatch, projects, tags, view, filterProject?.id, t, openDetail],
   )
 }
