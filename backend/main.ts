@@ -860,6 +860,7 @@ function trayMenu(): TinyMenuItem[] {
   items.push(
     { separator: true },
     { id: 'sync', label: l.sync },
+    { id: 'settings', label: l.settings },
     { separator: true },
     { id: 'quit', label: l.quit },
   )
@@ -1579,6 +1580,11 @@ export function onTray(id: string | null, app: TinyApp): void {
   }
   if (id === 'sync') {
     app.push('menu:action', { id: 'sync' })
+    return
+  }
+  if (id === 'settings') {
+    activate(app)
+    app.push('menu:action', { id: 'settings' })
     return
   }
   activate(app)

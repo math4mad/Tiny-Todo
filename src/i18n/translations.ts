@@ -431,6 +431,9 @@ const en = {
   'settings.completed': 'Completed',
   'settings.projects': 'Projects',
   'settings.tags': 'Tags',
+  'settings.topTasks': 'Top Tasks',
+  'settings.topTasksEmpty': 'No open to-dos yet — add one from the tray or the ⌘N shortcut.',
+  'settings.noProject': 'Inbox',
   'settings.builtWith': 'Todo {{version}} · built with tinyjs',
 
   'settings.mcp': 'MCP · AI agents',
@@ -1168,6 +1171,9 @@ const zh: Record<MessageKey, string> = {
   'settings.completed': '已完成',
   'settings.projects': '项目',
   'settings.tags': '标签',
+  'settings.topTasks': '优先任务',
+  'settings.topTasksEmpty': '还没有未完成的待办 — 从托盘菜单或 ⌘N 快捷键添加一条吧。',
+  'settings.noProject': '收件箱',
   'settings.builtWith': 'Todo {{version}} · 基于 tinyjs 构建',
 
   'settings.mcp': 'MCP · AI 代理',

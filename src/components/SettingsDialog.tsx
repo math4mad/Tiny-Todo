@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Check,
   Cloud,
@@ -18,11 +18,12 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions, type LanguageMode, type PaletteId, type ThemeMode } from '@/store/uiSlice'
 import { PALETTES } from '@/store/uiSlice'
 import { PALETTE_PREVIEW } from '@/lib/palettes'
-import { selectCounts, selectTags, selectProjects } from '@/store/selectors'
+import { selectCounts, selectTags, selectProjects, selectTasks } from '@/store/selectors'
 import { syncNow } from '@/lib/sync'
 import { isDesktop, call, on, openExternal } from '@/lib/bridge'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
+import { PriorityFlag } from './bits'
 import { useT } from '@/i18n'
 
 /** Stage 13 — the payload of the backend's `db:info`. */
@@ -310,6 +311,61 @@ function McpSection() {
   )
 }
 
+function TopTasksSection() {
+  const { t } = useT()
+  const tasks = useAppSelector(selectTasks)
+  const projects = useAppSelector(selectProjects)
+  const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
+
+  const top = useMemo(() => {
+    return tasks
+      .filter((task) => task.status === 'open')
+      .slice()
+      .sort((a, b) => {
+        if (b.priority !== a.priority) return b.priority - a.priority
+        if (a.order !== b.order) return a.order - b.order
+        return a.createdAt.localeCompare(b.createdAt)
+      })
+      .slice(0, 5)
+  }, [tasks])
+
+  return (
+    <section className="space-y-2">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+        {t('settings.topTasks')}
+      </div>
+      {top.length === 0 ? (
+        <p className="rounded-xl border border-line bg-hover/40 p-3 text-[11px] text-muted">
+          {t('settings.topTasksEmpty')}
+        </p>
+      ) : (
+        <ul className="space-y-1.5">
+          {top.map((task, idx) => {
+            const project = task.projectId ? projectById.get(task.projectId) : undefined
+            return (
+              <li
+                key={task.id}
+                className="flex items-center gap-2 rounded-lg border border-line bg-hover/40 px-2.5 py-1.5 transition-colors hover:bg-hover"
+              >
+                <span className="w-4 text-center text-[10px] font-medium text-muted tabular-nums">
+                  {idx + 1}
+                </span>
+                <PriorityFlag value={task.priority} size={13} />
+                <span className="min-w-0 flex-1 truncate text-[12px]">{task.title}</span>
+                {project ? (
+                  <span className="shrink-0 text-[10px] text-muted">{project.title}</span>
+                ) : (
+                  <span className="shrink-0 text-[10px] text-muted/70">{t('settings.noProject')}</span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 export function SettingsDialog() {
   const dispatch = useAppDispatch()
   const { locale, t, tn } = useT()
@@ -435,6 +491,8 @@ export function SettingsDialog() {
           </section>
 
           <McpSection />
+
+          <TopTasksSection />
 
           <section className="space-y-2">
             <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{t('settings.data')}</div>
