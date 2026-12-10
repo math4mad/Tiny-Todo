@@ -11,7 +11,8 @@
 // library immediately (the same `sync:remote` path MCP mutations use) and the
 // JSON/SQLite pair on disk stays the local truth.
 import { mergeLibraries } from '../src/shared/library'
-import { clampIntervalMinutes, describeMerge, hasPendingChange, syncEndpoint } from '../src/shared/peerSync'
+import { clampIntervalMinutes, hasPendingChange, syncEndpoint } from '../src/shared/peerSync'
+import { describePeerRound, enabledPeers, normalizePeers, type PeerEntry } from '../src/shared/peers'
 import type { Library } from '../src/shared/types'
 import { startPeerServer, type PeerServerHandle } from './peerServer'
 
@@ -34,9 +35,8 @@ export interface PeerSettings {
   /** this device: where peers reach us, and the token they must carry */
   deviceUrl: string
   deviceToken: string
-  /** the other side */
-  peerUrl: string
-  peerToken: string
+  /** Stage 36 — the peers this device syncs with */
+  peers: PeerEntry[]
   /** background sync */
   auto: boolean
   intervalMinutes: number
@@ -47,8 +47,10 @@ export interface PeerSettings {
 const KEY = {
   deviceToken: 'sync.token',
   port: 'sync.port',
-  peerUrl: 'sync.peerUrl',
-  peerToken: 'sync.peerToken',
+  peers: 'sync.peers',
+  /** Stage 27's single peer, migrated on first read */
+  legacyUrl: 'sync.peerUrl',
+  legacyToken: 'sync.peerToken',
   auto: 'sync.auto',
   interval: 'sync.intervalMinutes',
   lastAt: 'sync.lastAt',
@@ -60,8 +62,7 @@ let server: PeerServerHandle | null = null
 let settings: PeerSettings = {
   deviceUrl: '',
   deviceToken: '',
-  peerUrl: '',
-  peerToken: '',
+  peers: [],
   auto: false,
   intervalMinutes: 15,
   lastAt: null,
@@ -91,8 +92,7 @@ export async function mergeIncoming(incoming: unknown): Promise<Library> {
 
 async function save(app: TinyApp): Promise<void> {
   try {
-    await app.store.set(KEY.peerUrl, settings.peerUrl)
-    await app.store.set(KEY.peerToken, settings.peerToken)
+    await app.store.set(KEY.peers, settings.peers)
     await app.store.set(KEY.auto, settings.auto)
     await app.store.set(KEY.interval, settings.intervalMinutes)
   } catch {
@@ -118,11 +118,20 @@ export async function initPeerSync(app: TinyApp, next: PeerSyncHost): Promise<vo
   }
   const savedPort = Number(await read(KEY.port))
 
+  const storedPeers = await read(KEY.peers)
+  const legacyUrl = await read(KEY.legacyUrl)
+  const legacyToken = await read(KEY.legacyToken)
+  const peers = normalizePeers(storedPeers, { url: legacyUrl, token: legacyToken })
+  if (Array.isArray(storedPeers) === false && peers.length > 0) {
+    // first run after Stage 36: keep the pair, drop the old keys
+    await app.store.set(KEY.peers, peers)
+    await app.store.set(KEY.legacyUrl, '')
+    await app.store.set(KEY.legacyToken, '')
+  }
   settings = {
     deviceUrl: '',
     deviceToken: token,
-    peerUrl: String((await read(KEY.peerUrl)) ?? ''),
-    peerToken: String((await read(KEY.peerToken)) ?? ''),
+    peers,
     auto: (await read(KEY.auto)) === true,
     intervalMinutes: clampIntervalMinutes(await read(KEY.interval)),
     lastAt: (await read(KEY.lastAt)) as string | null,
@@ -145,13 +154,12 @@ export async function initPeerSync(app: TinyApp, next: PeerSyncHost): Promise<vo
   restartAutoSync(app)
 }
 
-/** Patch the stored settings; `peerUrl: ''` turns sync off. */
+/** Patch the stored settings; an empty peer list turns sync off. */
 export async function setPeerSettings(
   app: TinyApp,
   patch: Partial<Omit<PeerSettings, 'deviceUrl' | 'deviceToken' | 'lastAt' | 'lastResult'>>,
 ): Promise<PeerSettings> {
-  if (typeof patch.peerUrl === 'string') settings.peerUrl = patch.peerUrl.trim()
-  if (typeof patch.peerToken === 'string') settings.peerToken = patch.peerToken.trim()
+  if (Array.isArray(patch.peers)) settings.peers = normalizePeers(patch.peers)
   if (typeof patch.auto === 'boolean') settings.auto = patch.auto
   if (patch.intervalMinutes !== undefined) settings.intervalMinutes = clampIntervalMinutes(patch.intervalMinutes)
   await save(app)
@@ -159,75 +167,88 @@ export async function setPeerSettings(
   return peerSettings()
 }
 
-/** Exchange the library with the peer. Never throws: the outcome is data. */
+/**
+ * Exchange the library with every enabled peer, one at a time.
+ *
+ * Sequential on purpose: the merged result of peer A is what B receives, so a
+ * star (B and C both pointing here) converges in one round. A failing peer does
+ * not stop the others — its row keeps its own message.
+ */
 export async function runPeerSync(app: TinyApp, mode: PeerSyncMode = 'both'): Promise<PeerSyncOutcome> {
   const at = new Date().toISOString()
   const fail = (message: string): PeerSyncOutcome => ({ ok: false, mode, message, at })
 
   if (!host) return fail('Sync is not ready yet')
-  const url = settings.peerUrl.trim()
-  const token = settings.peerToken.trim()
-  if (!url) return fail('No peer URL configured')
-  if (!token) return fail('No peer token configured')
+  const peers = enabledPeers(settings.peers)
+  if (peers.length === 0) return fail('No peer configured')
 
-  const endpoint = syncEndpoint(url)
-  const local = await host.read()
-  let merged = local
-  let message = 'already in sync'
+  const results: { id: string; ok: boolean; message: string }[] = []
+  let merged = await host.read()
 
-  try {
-    if (mode === 'pull' || mode === 'both') {
-      const response = await fetch(endpoint, {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(15_000),
-      })
-      if (!response.ok) return fail(`Peer answered ${response.status}`)
-      const remote = (await response.json()) as Library
-      if (!Array.isArray(remote?.tasks)) return fail('Peer sent no library')
-      merged = mergeLibraries(local, remote)
-      message = describeMerge(local, merged)
+  for (const peer of peers) {
+    const token = peer.token.trim()
+    if (!token) {
+      results.push({ id: peer.id, ok: false, message: 'no token' })
+      continue
     }
-
-    if (mode === 'push' || (mode === 'both' && hasPendingChange(merged, settings.lastAt))) {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(merged),
-        signal: AbortSignal.timeout(15_000),
-      })
-      if (!response.ok) return fail(`Peer answered ${response.status}`)
-      const remote = (await response.json()) as Library
-      if (!Array.isArray(remote?.tasks)) return fail('Peer sent no library')
-      const pushed = describeMerge(local, remote)
-      merged = mergeLibraries(merged, remote)
-      if (mode === 'push') message = pushed
-    }
-
-    // Persist + hand the page the merged library (one save, one push).
-    await host.write(merged)
-    const outcome: PeerSyncOutcome = { ok: true, mode, message, at }
-    settings.lastAt = at
-    settings.lastResult = outcome
-    await app.store.set(KEY.lastAt, at)
-    await app.store.set(KEY.lastResult, outcome)
-    return outcome
-  } catch (error) {
-    const outcome = fail(error instanceof Error ? error.message : String(error))
-    settings.lastResult = outcome
+    const endpoint = syncEndpoint(peer.url)
     try {
-      await app.store.set(KEY.lastResult, outcome)
-    } catch {
-      // status is best-effort
+      if (mode === 'pull' || mode === 'both') {
+        const response = await fetch(endpoint, {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(15_000),
+        })
+        if (!response.ok) throw new Error(`answered ${response.status}`)
+        const remote = (await response.json()) as Library
+        if (!Array.isArray(remote?.tasks)) throw new Error('sent no library')
+        merged = mergeLibraries(merged, remote)
+      }
+
+      if (mode === 'push' || (mode === 'both' && hasPendingChange(merged, peer.lastAt))) {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(merged),
+          signal: AbortSignal.timeout(15_000),
+        })
+        if (!response.ok) throw new Error(`answered ${response.status}`)
+        const remote = (await response.json()) as Library
+        if (!Array.isArray(remote?.tasks)) throw new Error('sent no library')
+        merged = mergeLibraries(merged, remote)
+      }
+
+      results.push({ id: peer.id, ok: true, message: 'synced' })
+      peer.lastAt = at
+      peer.lastResult = { ok: true, message: 'synced', at }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      results.push({ id: peer.id, ok: false, message })
+      peer.lastResult = { ok: false, message, at }
     }
-    return outcome
   }
+
+  // Persist + hand the page the merged library (one save, one push).
+  await host.write(merged)
+  const ok = results.every((result) => result.ok)
+  const outcome: PeerSyncOutcome = {
+    ok,
+    mode,
+    message: describePeerRound(results),
+    at,
+  }
+  settings.lastAt = at
+  settings.lastResult = outcome
+  await app.store.set(KEY.peers, settings.peers)
+  await app.store.set(KEY.lastAt, at)
+  await app.store.set(KEY.lastResult, outcome)
+  return outcome
 }
 
 function restartAutoSync(app: TinyApp): void {
   if (timer) clearTimeout(timer)
   timer = null
-  if (!settings.auto || !settings.peerUrl || !settings.peerToken) return
+  if (!settings.auto || enabledPeers(settings.peers).length === 0) return
   const schedule = (ms: number): void => {
     timer = setTimeout(() => {
       void tick(app).finally(() => {

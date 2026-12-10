@@ -4,6 +4,7 @@
 // one peer over Tailscale. Everything here is a thin typed wrapper — the merge,
 // the retry timing and the HTTP live in backend/peerSync.ts.
 import { call, isDesktop } from './bridge'
+import type { PeerEntry } from '@/shared/peers'
 
 export type PeerSyncMode = 'pull' | 'push' | 'both'
 
@@ -18,9 +19,8 @@ export interface PeerSettings {
   /** this device: where peers reach it, and the token they must carry */
   deviceUrl: string
   deviceToken: string
-  /** the other machine */
-  peerUrl: string
-  peerToken: string
+  /** Stage 36 — every peer this device syncs with */
+  peers: PeerEntry[]
   /** background sync on/off and how often */
   auto: boolean
   intervalMinutes: number
@@ -31,8 +31,7 @@ export interface PeerSettings {
 const EMPTY: PeerSettings = {
   deviceUrl: '',
   deviceToken: '',
-  peerUrl: '',
-  peerToken: '',
+  peers: [],
   auto: false,
   intervalMinutes: 15,
   lastAt: null,
@@ -49,7 +48,7 @@ export async function peerInfo(): Promise<PeerSettings> {
 }
 
 export async function setPeer(
-  patch: Partial<Pick<PeerSettings, 'peerUrl' | 'peerToken' | 'auto' | 'intervalMinutes'>>,
+  patch: Partial<Pick<PeerSettings, 'peers' | 'auto' | 'intervalMinutes'>>,
 ): Promise<PeerSettings> {
   if (!isDesktop) return EMPTY
   return { ...EMPTY, ...(await call<PeerSettings>('sync:setPeer', patch)) }

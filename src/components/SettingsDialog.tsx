@@ -6,6 +6,7 @@ import {
   HardDrive,
   Laptop,
   Moon,
+  Plus,
   Plug,
   RefreshCw,
   RotateCw,
@@ -397,7 +398,7 @@ function PeerSyncSection() {
   if (!isDesktop) return null
 
   const patch = async (
-    next: Partial<Pick<PeerSettings, 'peerUrl' | 'peerToken' | 'auto' | 'intervalMinutes'>>,
+    next: Partial<Pick<PeerSettings, 'peers' | 'auto' | 'intervalMinutes'>>,
   ) => {
     setSettings({ ...(settings ?? ({} as PeerSettings)), ...next })
     try {
@@ -452,26 +453,92 @@ function PeerSyncSection() {
           ) : null}
         </div>
 
-        <div className="pt-1">
-          <div className="mb-1 text-[10px] uppercase tracking-wide text-muted">
-            {t('settings.peerUrl')}
-          </div>
-          <Input
-            value={settings?.peerUrl ?? ''}
-            placeholder="http://mini.tailnet.ts.net:7318"
-            onChange={(event) => void patch({ peerUrl: event.target.value })}
-          />
-        </div>
-        <div>
-          <div className="mb-1 text-[10px] uppercase tracking-wide text-muted">
-            {t('settings.peerToken')}
-          </div>
-          <Input
-            type="password"
-            value={settings?.peerToken ?? ''}
-            placeholder={t('settings.peerTokenPlaceholder')}
-            onChange={(event) => void patch({ peerToken: event.target.value })}
-          />
+        <div className="space-y-1.5 pt-1">
+          <div className="text-[10px] uppercase tracking-wide text-muted">{t('settings.peers')}</div>
+          {(settings?.peers ?? []).map((peer) => (
+            <div key={peer.id} className="space-y-1 rounded-lg border border-line bg-panel px-2 py-1.5">
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={peer.enabled}
+                  onChange={(event) =>
+                    void patch({
+                      peers: (settings?.peers ?? []).map((item) =>
+                        item.id === peer.id ? { ...item, enabled: event.target.checked } : item,
+                      ),
+                    })
+                  }
+                  title={t('settings.peerEnabled')}
+                />
+                <Input
+                  value={peer.url}
+                  placeholder="http://mini.tailnet.ts.net:7318"
+                  onChange={(event) =>
+                    void patch({
+                      peers: (settings?.peers ?? []).map((item) =>
+                        item.id === peer.id ? { ...item, url: event.target.value } : item,
+                      ),
+                    })
+                  }
+                  className="h-7 font-mono text-[11px]"
+                />
+                <button
+                  type="button"
+                  title={t('settings.peerRemove')}
+                  onClick={() =>
+                    void patch({ peers: (settings?.peers ?? []).filter((item) => item.id !== peer.id) })
+                  }
+                  className="rounded p-1 text-muted transition-colors hover:bg-hover hover:text-danger"
+                >
+                  ×
+                </button>
+              </div>
+              <Input
+                type="password"
+                value={peer.token}
+                placeholder={t('settings.peerTokenPlaceholder')}
+                onChange={(event) =>
+                  void patch({
+                    peers: (settings?.peers ?? []).map((item) =>
+                      item.id === peer.id ? { ...item, token: event.target.value } : item,
+                    ),
+                  })
+                }
+                className="h-7 font-mono text-[11px]"
+              />
+              {peer.lastResult ? (
+                <div
+                  className={cn(
+                    'text-[10px]',
+                    peer.lastResult.ok ? 'text-muted' : 'text-danger',
+                  )}
+                >
+                  {peer.lastResult.message}
+                </div>
+              ) : null}
+            </div>
+          ))}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              void patch({
+                peers: [
+                  ...(settings?.peers ?? []),
+                  {
+                    id: `peer_${Date.now().toString(36)}`,
+                    url: '',
+                    token: '',
+                    enabled: true,
+                    lastAt: null,
+                    lastResult: null,
+                  },
+                ],
+              })
+            }
+          >
+            <Plus className="size-3.5" /> {t('settings.peerAdd')}
+          </Button>
         </div>
 
         <div className="flex items-center gap-2 pt-1">
