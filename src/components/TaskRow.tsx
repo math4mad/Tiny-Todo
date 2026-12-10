@@ -1,6 +1,6 @@
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { AlignLeft, CalendarDays, Link2, MoreHorizontal, Repeat2, Trash2, CheckCircle2, Circle } from 'lucide-react'
+import { AlignLeft, AtSign, CalendarDays, Link2, Loader2, MoreHorizontal, Repeat2, Trash2, CheckCircle2, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ICON_BTN, MENU_ITEM, MENU_ITEM_DANGER, MENU_SURFACE } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -10,6 +10,7 @@ import { selectTagMap } from '@/store/selectors'
 import type { Task } from '@/shared/types'
 import { taskUri } from '@/shared/uri'
 import { useT } from '@/i18n'
+import { call, isDesktop } from '@/lib/bridge'
 import { dayKey, daysFromToday, formatDay } from '@/shared/dates'
 import { TodoCheckbox, PriorityFlag, TagChip, ProgressRing } from './bits'
 import {
@@ -67,10 +68,49 @@ export const TaskRow = memo(function TaskRow({
   const done = task.status !== 'open'
   const checklistDone = task.checklist.filter((item) => item.done).length
   const tags = task.tagIds.map((id) => tagMap.get(id)).filter(Boolean)
+  const [starting, setStarting] = useState(false)
 
   const select = () => {
     dispatch(uiActions.selectTask(task.id))
     dispatch(uiActions.setDetailOpen(true))
+  }
+
+  /**
+   * Board card `@` — hand this card to TRAECLI, which works in the project's
+   * local repo. The backend writes both chat messages, so opening the to-do
+   * shows the request immediately and the reply when the run lands.
+   */
+  const runTrae = () => {
+    if (starting) return
+    if (!isDesktop) {
+      dispatch(uiActions.showToast({ message: t('task.runTraeDesktopOnly') }))
+      return
+    }
+    setStarting(true)
+    void call<{ ok: boolean; error?: string }>('trae:exec', { taskId: task.id })
+      .then((result) => {
+        if (!result?.ok) {
+          dispatch(
+            uiActions.showToast({
+              message: t('task.runTraeFailed', { error: result?.error ?? 'unknown' }),
+            }),
+          )
+          return
+        }
+        dispatch(uiActions.selectTask(task.id))
+        dispatch(uiActions.setDetailOpen(true))
+        dispatch(uiActions.showToast({ message: t('task.runTraeStarted', { title: task.title }) }))
+      })
+      .catch((error: unknown) => {
+        dispatch(
+          uiActions.showToast({
+            message: t('task.runTraeFailed', {
+              error: error instanceof Error ? error.message : String(error),
+            }),
+          }),
+        )
+      })
+      .finally(() => setStarting(false))
   }
 
   const remove = () => {
@@ -204,7 +244,33 @@ export const TaskRow = memo(function TaskRow({
             ) : null}
           </div>
 
-          {compact ? null : (
+          {compact ? (
+            <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className={cn(ICON_BTN, 'hover:bg-active')}
+                    aria-label={t('task.runTrae')}
+                    title={t('task.runTrae')}
+                    onClick={(event) => event.stopPropagation()}
+                    disabled={starting}
+                  >
+                    {starting ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <AtSign className="size-3.5" />
+                    )}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={runTrae}>
+                    <AtSign className="size-3.5" /> {t('task.runTrae')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          ) : (
             <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

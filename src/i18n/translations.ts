@@ -237,6 +237,10 @@ const en = {
   'task.removeTag': 'Remove {{tag}}',
   'task.copyLink': 'Copy link',
   'task.linkCopied': 'Link copied',
+  'task.runTrae': 'Run in Trae',
+  'task.runTraeStarted': 'Trae CLI started on “{{title}}”',
+  'task.runTraeFailed': 'Trae CLI failed: {{error}}',
+  'task.runTraeDesktopOnly': 'Trae CLI runs in the desktop app only',
 
   'detail.todo': 'To-do',
   'detail.when': 'When',
@@ -970,6 +974,10 @@ const zh: Record<MessageKey, string> = {
   'task.removeTag': '移除 {{tag}}',
   'task.copyLink': '复制链接',
   'task.linkCopied': '链接已复制',
+  'task.runTrae': '在 Trae 中执行',
+  'task.runTraeStarted': 'Trae CLI 已开始执行“{{title}}”',
+  'task.runTraeFailed': 'Trae CLI 启动失败：{{error}}',
+  'task.runTraeDesktopOnly': 'Trae CLI 仅支持桌面端',
 
   'detail.todo': '待办',
   'detail.when': '时间',
