@@ -34,6 +34,7 @@ export function makeTask(
     priority: 0,
     checklist: [],
     repeat: null,
+    pinned: false,
     order: Date.now(),
     commit: '',
     machine: '',
@@ -125,6 +126,7 @@ export function makeTag(fields: Partial<Tag> & Pick<Tag, 'title'>): Tag {
   return {
     id: createId('tag'),
     color: '#30b0c7',
+    preset: null,
     order: Date.now(),
     createdAt: stamp,
     updatedAt: stamp,

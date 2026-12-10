@@ -216,6 +216,7 @@ function presentTask(library: Library, task: Task) {
     notes: task.notes,
     status: task.status,
     stage: task.stage,
+    pinned: task.pinned,
     project: project ? project.title : null,
     projectId: task.projectId,
     projectKey: project ? projectRef(project) : null,
@@ -513,6 +514,7 @@ const TOOLS = [
         projectId: { type: 'string' },
         tags: { type: 'array', items: { type: 'string' } },
         stage: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done'] },
+        pinned: { type: 'boolean', description: 'sort above the rest of its list / board column' },
         commit: { type: 'string', description: 'git sha the work landed in (short is fine)' },
         machine: { type: 'string', description: 'machine that did the work' },
         model: { type: 'string', description: 'model that did the work' },
@@ -1409,6 +1411,7 @@ function ensureTags(library: Library, titles: string[], stamp: string) {
       id: createId('tag'),
       title,
       color: '#30b0c7',
+      preset: null,
       order: Date.now(),
       createdAt: stamp,
       updatedAt: stamp,
@@ -1542,7 +1545,12 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         }
 
         tasks = tasks
-          .sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt))
+          .sort(
+            (a, b) =>
+              Number(b.pinned) - Number(a.pinned) ||
+              a.order - b.order ||
+              a.createdAt.localeCompare(b.createdAt),
+          )
           .slice(0, limit)
 
         return text({
@@ -1788,6 +1796,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             priority,
             checklist: [],
             repeat: null,
+            pinned: args.pinned === true,
             order: Date.now(),
             commit: typeof args.commit === 'string' ? args.commit.trim() : '',
             machine: typeof args.machine === 'string' ? args.machine.trim() : '',
@@ -1812,6 +1821,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           if (!task) throw new RpcToolError(`No to-do with id ${id}`)
           const patch: Partial<Task> = { updatedAt: stamp }
 
+          if (typeof args.pinned === 'boolean') patch.pinned = args.pinned
           if (typeof args.title === 'string') patch.title = args.title.trim() || task.title
           if (typeof args.notes === 'string') patch.notes = args.notes
           if ('when' in args) patch.when = resolveWhen(args.when)

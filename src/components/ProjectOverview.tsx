@@ -1,83 +1,78 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, FileText } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import type { ProjectDoc } from '@/shared/docs'
 import { useT, type MessageKey } from '@/i18n'
-import { ProjectDocsPage, DocBody, Missing } from './ProjectDocPanels'
+import { ProjectDocsPage, DocDialog, Missing } from './ProjectDocPanels'
 
-/** `<details>` without the browser chrome — keeps the scroll position stable. */
-function Section({
-  icon: Icon,
-  title,
-  meta,
-  open,
-  onToggle,
-  children,
-}: {
-  icon: typeof FileText
-  title: string
-  meta?: string
-  open: boolean
-  onToggle: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <section className="overflow-hidden rounded-xl border border-line/80 bg-panel/50">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex h-10 w-full items-center gap-2 px-3.5 text-left transition-colors hover:bg-hover/50"
-      >
-        {open ? (
-          <ChevronDown className="size-3.5 shrink-0 text-muted/70" />
-        ) : (
-          <ChevronRight className="size-3.5 shrink-0 text-muted/70" />
-        )}
-        <Icon className="size-3.5 shrink-0 text-accent/80" />
-        <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">{title}</span>
-        {meta ? <span className="min-w-0 truncate text-[11.5px] text-muted/60">{meta}</span> : null}
-      </button>
-      {open ? <div className="border-t border-line/70 px-3.5 py-3">{children}</div> : null}
-    </section>
-  )
-}
-
-function DocSection({
+/**
+ * Stage 15 / 16 / 29 — the project page's front door.
+ *
+ * A project is a folder with a story: README, AGENTS.md, the `Stage/` notes it
+ * was built from, its screenshots, and the skills / MCP servers its agents use.
+ *
+ * Stage 29: the documents themselves open in a dialog — a card says *what* is
+ * there (title, file name, size), clicking it reads the document, and closing
+ * it puts you back exactly where you were. Rendering the README inline pushed
+ * the rest of the page down by a screen.
+ */
+function DocCard({
   doc,
   title,
   hint,
-  icon = FileText,
+  icon: Icon = FileText,
 }: {
   doc: ProjectDoc | null
   title: string
   hint: MessageKey
   icon?: typeof FileText
 }) {
-  const [open, setOpen] = useState(true)
+  const { t } = useT()
+  const [open, setOpen] = useState(false)
+
+  if (!doc) {
+    return (
+      <div className="rounded-xl border border-line/80 bg-panel/50 px-3.5 py-3">
+        <div className="mb-1 flex items-center gap-2">
+          <Icon className="size-3.5 shrink-0 text-muted/70" />
+          <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">{title}</span>
+        </div>
+        <Missing note={hint} />
+      </div>
+    )
+  }
+
   return (
-    <Section icon={icon} title={title} meta={doc?.name} open={open} onToggle={() => setOpen((value) => !value)}>
-      {doc ? <DocBody doc={doc} limit={20_000} /> : <Missing note={hint} />}
-    </Section>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex w-full items-center gap-2.5 rounded-xl border border-line/80 bg-panel/50 px-3.5 py-3 text-left transition-colors hover:bg-hover/60"
+      >
+        <Icon className="size-4 shrink-0 text-accent/80" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">
+            {title}
+          </span>
+          <span className="block truncate text-[12.5px] text-fg/90">{doc.heading}</span>
+        </span>
+        <span className="shrink-0 font-mono text-[10.5px] text-muted/60">
+          {doc.name} · {Math.max(1, Math.round(doc.bytes / 1024))} KB
+        </span>
+        <span className="shrink-0 text-[10.5px] text-muted/60">{t('overview.openDoc')}</span>
+      </button>
+      <DocDialog doc={doc} title={title} open={open} onOpenChange={setOpen} limit={200_000} />
+    </>
   )
 }
 
-/**
- * Stage 15 / 16 — the project page's front door.
- *
- * A project is a folder with a story: README, AGENTS.md, the `Stage/` notes it
- * was built from, its screenshots, and the skills / MCP servers its agents use.
- * The story stays here; the parts you go *into* (Stage notes, screenshots,
- * skills, MCP servers) are their own tabs, so none of them has to be a
- * collapsed accordion at the bottom of a long scroll.
- */
 export function ProjectOverview({ projectId }: { projectId: string }) {
   const { t } = useT()
   return (
     <ProjectDocsPage projectId={projectId}>
       {({ docs }) => (
         <>
-          <DocSection doc={docs.readme} title={t('overview.readme')} hint="overview.readmeHint" />
-          <DocSection doc={docs.agents} title={t('overview.agents')} hint="overview.agentsHint" />
+          <DocCard doc={docs.readme} title={t('overview.readme')} hint="overview.readmeHint" />
+          <DocCard doc={docs.agents} title={t('overview.agents')} hint="overview.agentsHint" />
         </>
       )}
     </ProjectDocsPage>

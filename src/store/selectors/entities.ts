@@ -228,6 +228,7 @@ export const selectRoomAgentCardById = (state: RootState, id: string | null): Ro
 
 export const selectLinksSeededAt = (state: RootState): string | null => state.entities.linksSeededAt
 export const selectAgentsSeededAt = (state: RootState): string | null => state.entities.agentsSeededAt
+export const selectTagsSeededAt = (state: RootState): string | null => state.entities.tagsSeededAt
 export const selectBillingPolicy = (state: RootState): BillingPolicy =>
   state.entities.billingPolicy ?? 'any'
 export const selectLibraryLoaded = (state: RootState): boolean => state.entities.loaded
@@ -256,6 +257,7 @@ export const selectLibrary = createSelector(
     selectAllRoomAgentCards,
     selectLinksSeededAt,
     selectAgentsSeededAt,
+    selectTagsSeededAt,
     selectBillingPolicy,
     selectLibraryUpdatedAt,
   ],
@@ -280,6 +282,7 @@ export const selectLibrary = createSelector(
     roomAgentCards,
     linksSeededAt,
     agentsSeededAt,
+    tagsSeededAt,
     billingPolicy,
     updatedAt,
   ): Library => ({
@@ -304,6 +307,7 @@ export const selectLibrary = createSelector(
     roomAgentCards,
     linksSeededAt,
     agentsSeededAt,
+    tagsSeededAt,
     billingPolicy,
     updatedAt,
   }),

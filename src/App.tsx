@@ -22,12 +22,16 @@ import { focusQuickAdd } from '@/components/QuickAdd'
 import {
   selectAgentsSeededAt,
   selectLibraryLoaded,
+  selectTags,
+  selectTagsSeededAt,
   selectMemos,
   selectProjects,
   selectTasks,
 } from '@/store/selectors'
 import { entitiesActions } from '@/store/librarySlice'
 import { starterAgentConfig } from '@/lib/agents'
+import { makeStarterTags, presetTagRelabels } from '@/lib/tagPresets'
+import { useT } from '@/i18n'
 import { parseTodoUri } from '@/shared/uri'
 import { startSync, syncNow } from '@/lib/sync'
 import { scanAndAdopt } from '@/lib/projectScan'
@@ -65,6 +69,9 @@ export default function App() {
   const viewKind = useAppSelector((state) => state.ui.view.kind)
   const memos = useAppSelector(selectMemos)
   const agentsSeeded = useAppSelector(selectAgentsSeededAt)
+  const tagsSeeded = useAppSelector(selectTagsSeededAt)
+  const { t: translate, lang: uiLanguage } = useT()
+  const tags = useAppSelector(selectTags)
   const libraryLoaded = useAppSelector(selectLibraryLoaded)
   const tasks = useAppSelector(selectTasks)
   const projects = useAppSelector(selectProjects)
@@ -100,6 +107,24 @@ export default function App() {
     if (agentsSeeded || !libraryLoaded) return
     dispatch(entitiesActions.agentsSeeded(starterAgentConfig()))
   }, [agentsSeeded, libraryLoaded, dispatch])
+
+  // Stage 29: the starter tag set (🔬 Research, 🐛 Bug fix, …) is laid down
+  // once, in the current language, and relabelled when the language changes —
+  // `preset` on the tag is what makes the second part possible.
+  useEffect(() => {
+    if (!libraryLoaded) return
+    if (!tagsSeeded) {
+      dispatch(entitiesActions.tagsSeeded(makeStarterTags(translate, tags.map((tag) => tag.title))))
+    }
+  }, [tagsSeeded, libraryLoaded, dispatch, translate])
+
+  useEffect(() => {
+    if (!libraryLoaded || !tagsSeeded) return
+    for (const relabel of presetTagRelabels(tags, translate)) {
+      dispatch(entitiesActions.tagUpdated({ id: relabel.id, patch: { title: relabel.title } }))
+    }
+    // `language` is the trigger: the labels come from the same dictionary.
+  }, [uiLanguage, libraryLoaded, tagsSeeded, dispatch, translate, tags])
 
   // Restore the saved appearance preference once.
   useEffect(() => {

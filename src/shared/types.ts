@@ -61,6 +61,8 @@ export interface Task {
   priority: Priority
   checklist: ChecklistItem[]
   repeat: RepeatRule | null
+  /** Stage 29 — pinned tasks sort above the rest of their list / column */
+  pinned: boolean
   /** manual ordering inside a list */
   order: number
   /**
@@ -482,6 +484,12 @@ export interface Tag {
   id: Id
   title: string
   color: string
+  /**
+   * Stage 29 — a starter tag the app owns. Its `title` is kept in sync with the
+   * UI language (`preset` names the pair in i18n), so a language switch
+   * relabels it instead of leaving “Research” in a Chinese sidebar.
+   */
+  preset: string | null
   order: number
   createdAt: string
   updatedAt: string
@@ -581,6 +589,8 @@ export interface Library {
   linksSeededAt: string | null
   /** set once the default providers / models / agents have been laid down */
   agentsSeededAt: string | null
+  /** Stage 29 — set once the starter tags have been laid down */
+  tagsSeededAt: string | null
   updatedAt: string
 }
 
@@ -680,6 +690,7 @@ export function emptyLibrary(): Library {
     billingPolicy: 'any',
     linksSeededAt: null,
     agentsSeededAt: null,
+    tagsSeededAt: null,
     updatedAt: new Date().toISOString(),
   }
 }

@@ -151,6 +151,7 @@ export interface EntitiesState {
   billingPolicy: BillingPolicy
   linksSeededAt: string | null
   agentsSeededAt: string | null
+  tagsSeededAt: string | null
   loaded: boolean
   updatedAt: string
 }
@@ -177,6 +178,7 @@ const initialState: EntitiesState = {
   billingPolicy: 'any',
   linksSeededAt: null,
   agentsSeededAt: null,
+  tagsSeededAt: null,
   loaded: false,
   updatedAt: new Date(0).toISOString(),
 }
@@ -204,6 +206,7 @@ function applyLibrary(state: EntitiesState, raw: Library) {
   state.billingPolicy = library.billingPolicy
   state.linksSeededAt = library.linksSeededAt
   state.agentsSeededAt = library.agentsSeededAt
+  state.tagsSeededAt = library.tagsSeededAt
   state.updatedAt = library.updatedAt
   state.loaded = true
 }
@@ -548,6 +551,14 @@ const librarySlice = createSlice({
     /* ── Stage 10: agent configuration ─────────────────────────────────── */
 
     /** The starter providers / models / MCP servers, laid down once per library. */
+    /** Stage 29 — lay down the starter tags exactly once. */
+    tagsSeeded(state, action: PayloadAction<Tag[]>) {
+      if (state.tagsSeededAt) return
+      tagsAdapter.upsertMany(state.tags, action.payload)
+      state.tagsSeededAt = nowIso()
+      touch(state)
+    },
+
     agentsSeeded(
       state,
       action: PayloadAction<{

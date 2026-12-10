@@ -1,6 +1,6 @@
 import { memo, useState } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { AlignLeft, AtSign, CalendarDays, Link2, Loader2, MoreHorizontal, Repeat2, Trash2, CheckCircle2, Circle } from 'lucide-react'
+import { AlignLeft, AtSign, CalendarDays, Link2, Loader2, MoreHorizontal, Pin, PinOff, Repeat2, Trash2, CheckCircle2, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ICON_BTN, MENU_ITEM, MENU_ITEM_DANGER, MENU_SURFACE } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -132,6 +132,15 @@ export const TaskRow = memo(function TaskRow({
         {done ? <Circle className="size-3.5 text-muted" /> : <CheckCircle2 className="size-3.5 text-muted" />}
         {done ? t('task.incomplete') : t('task.complete')}
       </ContextMenu.Item>
+      <ContextMenu.Item
+        className={MENU_ITEM}
+        onSelect={() =>
+          dispatch(entitiesActions.taskUpdated({ id: task.id, patch: { pinned: !task.pinned } }))
+        }
+      >
+        {task.pinned ? <PinOff className="size-3.5 text-muted" /> : <Pin className="size-3.5 text-muted" />}
+        {task.pinned ? t('task.unpin') : t('task.pin')}
+      </ContextMenu.Item>
       <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
       <ContextMenu.Item
         className={MENU_ITEM}
@@ -213,6 +222,9 @@ export const TaskRow = memo(function TaskRow({
               >
                 {task.title}
               </button>
+              {task.pinned ? (
+                <Pin className="size-3 shrink-0 text-accent/80" aria-label={t('task.pinned')} />
+              ) : null}
               {task.repeat ? <Repeat2 className="size-3 shrink-0 text-muted" /> : null}
             </div>
 

@@ -11,6 +11,7 @@ import {
   Monitor,
   NotebookPen,
   Pin,
+  PinOff,
   Plus,
   Repeat2,
   Tag as TagIcon,
@@ -672,6 +673,18 @@ export function TaskDetail() {
 
             <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-12 pt-5">
               <div className="flex items-start gap-2.5">
+                <button
+                  type="button"
+                  title={task.pinned ? t('task.unpin') : t('task.pin')}
+                  aria-pressed={task.pinned}
+                  onClick={() => patch({ pinned: !task.pinned })}
+                  className={cn(
+                    'mt-[3px] rounded p-0.5 transition-colors',
+                    task.pinned ? 'text-accent' : 'text-muted/60 hover:text-fg',
+                  )}
+                >
+                  {task.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+                </button>
                 <TodoCheckbox
                   checked={task.status !== 'open'}
                   priority={task.priority}

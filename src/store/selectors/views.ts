@@ -39,7 +39,14 @@ function flat(tasks: Task[]): TaskGroup[] {
 }
 
 export function sortByOrder(tasks: Task[]): Task[] {
-  return [...tasks].sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt))
+  // Stage 29 — pinned first, then the manual order. One place, so the board,
+  // every list view and the project pages all agree on what “on top” means.
+  return [...tasks].sort(
+    (a, b) =>
+      Number(b.pinned) - Number(a.pinned) ||
+      a.order - b.order ||
+      a.createdAt.localeCompare(b.createdAt),
+  )
 }
 
 export function sortByDeadline(tasks: Task[]): Task[] {

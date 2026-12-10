@@ -167,6 +167,7 @@ export function normalizeTask(raw: AnyRecord): Task {
     priority: [0, 1, 2, 3].includes(num(raw.priority)) ? (num(raw.priority) as Priority) : 0,
     checklist,
     repeat,
+    pinned: boolean(raw.pinned),
     order: num(raw.order),
     commit: str(raw.commit),
     machine: str(raw.machine),
@@ -523,6 +524,7 @@ export function normalizeTag(raw: AnyRecord, index = 0): Tag {
     id: str(raw.id),
     title: str(raw.title, 'tag'),
     color: str(raw.color, '#30b0c7'),
+    preset: nullableStr(raw.preset),
     order: num(raw.order, index),
     createdAt: isoOrNow(raw.createdAt),
     updatedAt: isoOrNow(raw.updatedAt),
@@ -556,6 +558,7 @@ export function normalizeLibrary(raw: unknown): Library {
       billingPolicy: 'any',
       linksSeededAt: null,
       agentsSeededAt: null,
+      tagsSeededAt: null,
       updatedAt: new Date(0).toISOString(),
     }
   }
@@ -684,6 +687,7 @@ export function normalizeLibrary(raw: unknown): Library {
     billingPolicy: raw.billingPolicy === 'strict' ? 'strict' : 'any',
     linksSeededAt: nullableStr(raw.linksSeededAt),
     agentsSeededAt: nullableStr(raw.agentsSeededAt),
+    tagsSeededAt: nullableStr(raw.tagsSeededAt),
     updatedAt: isoOrNow(raw.updatedAt),
   }
 }
@@ -760,6 +764,7 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
     // catalog, a device that never seeded must not lay it down again.
     linksSeededAt: a.linksSeededAt ?? b.linksSeededAt,
     agentsSeededAt: a.agentsSeededAt ?? b.agentsSeededAt,
+    tagsSeededAt: a.tagsSeededAt ?? b.tagsSeededAt,
     updatedAt: new Date(Math.max(updatedA, updatedB)).toISOString(),
   })
 }

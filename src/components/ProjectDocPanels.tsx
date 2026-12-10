@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ChevronDown,
-  ChevronRight,
+  FileText,
   FolderOpen,
   Image as ImageIcon,
   Loader2,
@@ -63,32 +62,63 @@ export function DocBody({ doc, limit }: { doc: ProjectDoc; limit?: number }) {
   )
 }
 
+/**
+ * Stage 29 — documents open in a dialog instead of unfolding inline.
+ *
+ * A README or a Stage note is read once and then closed; growing it inside the
+ * page pushed everything below it down and made the scroll position jump.
+ */
+export function DocDialog({
+  doc,
+  title,
+  open,
+  onOpenChange,
+  limit = 120_000,
+}: {
+  doc: ProjectDoc | null
+  title: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  limit?: number
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title={title}
+        description={doc?.name}
+        className="flex max-h-[min(86vh,820px)] w-[min(94vw,820px)] flex-col"
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-1">
+          {doc ? <DocBody doc={doc} limit={limit} /> : null}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function StageRow({ doc, index }: { doc: ProjectDoc; index: number }) {
   const [open, setOpen] = useState(false)
   return (
     <li className="border-t border-line/60 first:border-t-0">
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
+        onClick={() => setOpen(true)}
         className="flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors hover:bg-hover/50"
       >
-        {open ? (
-          <ChevronDown className="size-3.5 shrink-0 text-muted/60" />
-        ) : (
-          <ChevronRight className="size-3.5 shrink-0 text-muted/60" />
-        )}
+        <FileText className="size-3.5 shrink-0 text-muted/50" />
         <span className="w-6 shrink-0 text-right font-mono text-[10.5px] tabular-nums text-muted/50">
           {index + 1}
         </span>
         <span className="min-w-0 flex-1 truncate text-[12.5px] text-fg/90">{doc.heading}</span>
         <span className="shrink-0 font-mono text-[10.5px] text-muted/60">{doc.name}</span>
       </button>
-      {open ? (
-        <div className="px-3 pb-3 pl-12">
-          <DocBody doc={doc} limit={40_000} />
-        </div>
-      ) : null}
+      <DocDialog
+        doc={doc}
+        title={doc.heading || doc.name}
+        open={open}
+        onOpenChange={setOpen}
+        limit={200_000}
+      />
     </li>
   )
 }

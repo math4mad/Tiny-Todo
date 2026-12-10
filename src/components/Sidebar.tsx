@@ -179,9 +179,37 @@ function RailButton({
   )
 }
 
-function SectionHeader({ title, addLabel, onAdd }: { title: string; addLabel?: string; onAdd?: () => void }) {  return (
+function SectionHeader({
+  title,
+  addLabel,
+  onAdd,
+  collapsed,
+  onToggle,
+}: {
+  title: string
+  addLabel?: string
+  onAdd?: () => void
+  /** pass both to make the header itself a collapse toggle */
+  collapsed?: boolean
+  onToggle?: () => void
+}) {
+  return (
     <div className="mb-1 flex h-6 items-center justify-between px-2.5">
-      <span className={cn(SECTION_LABEL, 'text-muted/75')}>{title}</span>
+      {onToggle ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={!collapsed}
+          className="flex min-w-0 items-center gap-1 rounded text-muted/75 transition-colors hover:text-fg"
+        >
+          <ChevronRight
+            className={cn('size-3 shrink-0 transition-transform', !collapsed && 'rotate-90')}
+          />
+          <span className={SECTION_LABEL}>{title}</span>
+        </button>
+      ) : (
+        <span className={cn(SECTION_LABEL, 'text-muted/75')}>{title}</span>
+      )}
       {onAdd ? (
         <button
           type="button"
@@ -320,8 +348,33 @@ export function Sidebar() {
   const [rail, setRail] = useState(false)
   const [dialog, setDialog] = useState<{ kind: LibraryItemKind; editingId: string | null } | null>(null)
   const suspendedProjects = projects.filter((project) => Boolean(project.suspendedAt))
+  // Stage 29 — the to-do views moved below projects and start collapsed; the
+  // tag list gets a collapse toggle too, so a long tag list stops pushing the
+  // footer off screen.
+  const [todoCollapsed, setTodoCollapsed] = useState(true)
+  const [tagsCollapsed, setTagsCollapsed] = useState(false)
 
   const active = (kind: ViewKind, id?: string) => view.kind === kind && view.id === id
+
+  /** Sidebar badge for a to-do view (the board shows the whole open pool). */
+  const viewCount = (kind: ViewKind): number | undefined => {
+    switch (kind) {
+      case 'inbox':
+        return counts.inbox
+      case 'today':
+        return counts.today
+      case 'upcoming':
+        return counts.upcoming
+      case 'anytime':
+        return counts.anytime
+      case 'someday':
+        return counts.someday
+      case 'kanban':
+        return counts.open
+      default:
+        return undefined
+    }
+  }
 
   return (
     <aside
@@ -375,9 +428,9 @@ export function Sidebar() {
         )}
       </div>
 
-      <nav className={cn(rail ? 'space-y-1 px-2' : 'space-y-px px-2.5')}>
-        {PRIMARY.map((item) =>
-          rail ? (
+      {rail ? (
+        <nav className="space-y-1 px-2">
+          {PRIMARY.map((item) => (
             <RailButton
               key={item.kind}
               viewKind={item.kind}
@@ -386,34 +439,9 @@ export function Sidebar() {
               icon={item.icon}
               onClick={() => dispatch(uiActions.setView({ kind: item.kind }))}
             />
-          ) : (
-            <NavButton
-              key={item.kind}
-              viewKind={item.kind}
-              active={active(item.kind)}
-              label={t(`view.${item.kind}`)}
-              icon={item.icon}
-              danger={item.kind === 'today' && counts.overdue > 0}
-              count={
-                item.kind === 'inbox'
-                  ? counts.inbox
-                  : item.kind === 'today'
-                    ? counts.today
-                    : item.kind === 'upcoming'
-                      ? counts.upcoming
-                      : item.kind === 'anytime'
-                        ? counts.anytime
-                        : item.kind === 'someday'
-                          ? counts.someday
-                          : item.kind === 'kanban'
-                            ? counts.open
-                            : undefined
-              }
-              onClick={() => dispatch(uiActions.setView({ kind: item.kind }))}
-            />
-          ),
-        )}
-      </nav>
+          ))}
+        </nav>
+      ) : null}
 
       {rail ? (
         <div className="mt-auto flex flex-col items-center gap-1 px-2 pb-2">
@@ -566,9 +594,41 @@ export function Sidebar() {
           </div>
         </div>
 
+        {!rail ? (
+          <div className="group/section mt-5">
+            <SectionHeader
+              title={t('sidebar.todo')}
+              collapsed={todoCollapsed}
+              onToggle={() => setTodoCollapsed((value) => !value)}
+            />
+            {todoCollapsed ? null : (
+              <div className="space-y-px">
+                {PRIMARY.map((item) => (
+                  <NavButton
+                    key={item.kind}
+                    viewKind={item.kind}
+                    active={active(item.kind)}
+                    label={t(`view.${item.kind}`)}
+                    icon={item.icon}
+                    danger={item.kind === 'today' && counts.overdue > 0}
+                    count={viewCount(item.kind)}
+                    onClick={() => dispatch(uiActions.setView({ kind: item.kind }))}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        ) : null}
+
         <div className="group/section mt-5">
-          <SectionHeader title={t('sidebar.tags')} addLabel={t('sidebar.add', { name: t('sidebar.tags') })} onAdd={() => setDialog({ kind: 'tag', editingId: null })} />
-          <div className="space-y-px">
+          <SectionHeader
+            title={t('sidebar.tags')}
+            addLabel={t('sidebar.add', { name: t('sidebar.tags') })}
+            onAdd={() => setDialog({ kind: 'tag', editingId: null })}
+            collapsed={tagsCollapsed}
+            onToggle={() => setTagsCollapsed((value) => !value)}
+          />
+          <div className={cn('space-y-px', tagsCollapsed && 'hidden')}>
             {tags.map((tag) => (
               <ContextMenu.Root key={tag.id}>
                 <ContextMenu.Trigger asChild>
