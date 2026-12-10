@@ -12,6 +12,7 @@ import type { MessageKey } from '@/i18n'
 import { translate } from '@/i18n/translations'
 import type { Lang } from '@/i18n/translations'
 import type { Tag } from '@/shared/types'
+import { tagKey } from '@/shared/tags'
 import { makeTag } from './tasks'
 
 export interface TagPreset {
@@ -43,13 +44,7 @@ export function presetTitle(item: TagPreset, t: (key: MessageKey) => string): st
   return `${item.emoji} ${t(item.label)}`
 }
 
-/** `💻 Research` → `research`: what “already have this tag?” compares. */
-export function tagKey(title: string): string {
-  return title
-    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
-    .trim()
-    .toLowerCase()
-}
+export { tagKey } from '@/shared/tags'
 
 /** Every label a preset answers to, in every language — emoji and case aside. */
 function presetKeys(item: TagPreset): Set<string> {

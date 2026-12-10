@@ -56,13 +56,24 @@ export type ProjectTab =
   | 'home'
   | 'list'
   | 'board'
+  | 'research'
   | 'chat'
   | 'git'
   | 'stages'
   | 'skills'
   | 'mcp'
   | 'snapshots'
-export const PROJECT_TABS: ProjectTab[] = ['home', 'list', 'board', 'git', 'stages', 'skills', 'mcp', 'snapshots']
+export const PROJECT_TABS: ProjectTab[] = [
+  'home',
+  'list',
+  'board',
+  'research',
+  'git',
+  'stages',
+  'skills',
+  'mcp',
+  'snapshots',
+]
 
 /** Agent Academy sections: configuration first, then what agents may call. */
 export type AgentTab = 'providers' | 'models' | 'agents' | 'mcp' | 'runs'

@@ -63,6 +63,12 @@ export interface Task {
   repeat: RepeatRule | null
   /** Stage 29 — pinned tasks sort above the rest of their list / column */
   pinned: boolean
+  /**
+   * Stage 30 — the research to-do this one was spun out of. A completed
+   * research task leaves a memo that is really “now go build this”; the follow-
+   * up task points back so both ends can show the link.
+   */
+  sourceTaskId: Id | null
   /** manual ordering inside a list */
   order: number
   /**

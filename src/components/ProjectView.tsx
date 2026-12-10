@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { Columns3, GitBranch, House, Image, List, MessagesSquare, Plug, ScrollText, Sparkles, type LucideIcon } from 'lucide-react'
+import { Columns3, FlaskConical, GitBranch, House, Image, List, MessagesSquare, Plug, ScrollText, Sparkles, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions, type ProjectTab } from '@/store/uiSlice'
@@ -14,6 +14,7 @@ import {
   ProjectStagesPanel,
 } from './ProjectDocPanels'
 import { ProjectOverview } from './ProjectOverview'
+import { ResearchPanel } from './ResearchPanel'
 import { TaskListBody } from './TaskList'
 import { ChatThread } from './chat/ChatThread'
 
@@ -32,6 +33,8 @@ const TABS: { id: ProjectTab; icon: LucideIcon; label: MessageKey }[] = [
   { id: 'home', icon: House, label: 'project.tab.home' },
   { id: 'list', icon: List, label: 'project.tab.list' },
   { id: 'board', icon: Columns3, label: 'project.tab.board' },
+  // Stage 30 — research gets its own page: it ends in a finding, not a column.
+  { id: 'research', icon: FlaskConical, label: 'research.tab' },
   { id: 'chat', icon: MessagesSquare, label: 'project.tab.chat' },
   { id: 'git', icon: GitBranch, label: 'project.tab.git' },
   // Stage 16 — the folder's story, each part a page of its own instead of an
@@ -94,6 +97,8 @@ export function ProjectView({ projectId }: { projectId: string }) {
         <ProjectOverview key={projectId} projectId={projectId} />
       ) : tab === 'board' ? (
         <KanbanBoard projectId={projectId} />
+      ) : tab === 'research' ? (
+        <ResearchPanel projectId={projectId} />
       ) : tab === 'chat' ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[760px] px-7 pb-24 pt-4">

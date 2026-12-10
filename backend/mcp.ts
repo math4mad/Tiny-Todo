@@ -217,6 +217,7 @@ function presentTask(library: Library, task: Task) {
     status: task.status,
     stage: task.stage,
     pinned: task.pinned,
+    sourceTaskId: task.sourceTaskId,
     project: project ? project.title : null,
     projectId: task.projectId,
     projectKey: project ? projectRef(project) : null,
@@ -515,6 +516,10 @@ const TOOLS = [
         tags: { type: 'array', items: { type: 'string' } },
         stage: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done'] },
         pinned: { type: 'boolean', description: 'sort above the rest of its list / board column' },
+        sourceTaskId: {
+          type: 'string',
+          description: 'the research to-do this one came out of (Stage 30 follow-up)',
+        },
         commit: { type: 'string', description: 'git sha the work landed in (short is fine)' },
         machine: { type: 'string', description: 'machine that did the work' },
         model: { type: 'string', description: 'model that did the work' },
@@ -1797,6 +1802,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             checklist: [],
             repeat: null,
             pinned: args.pinned === true,
+            sourceTaskId: typeof args.sourceTaskId === 'string' ? args.sourceTaskId : null,
             order: Date.now(),
             commit: typeof args.commit === 'string' ? args.commit.trim() : '',
             machine: typeof args.machine === 'string' ? args.machine.trim() : '',
@@ -1822,6 +1828,8 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           const patch: Partial<Task> = { updatedAt: stamp }
 
           if (typeof args.pinned === 'boolean') patch.pinned = args.pinned
+          if (args.sourceTaskId === null) patch.sourceTaskId = null
+          else if (typeof args.sourceTaskId === 'string') patch.sourceTaskId = args.sourceTaskId
           if (typeof args.title === 'string') patch.title = args.title.trim() || task.title
           if (typeof args.notes === 'string') patch.notes = args.notes
           if ('when' in args) patch.when = resolveWhen(args.when)

@@ -1,0 +1,247 @@
+import { useState } from 'react'
+import { ChevronRight, FlaskConical, NotebookPen, Pin, Plus, Sparkles } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { entitiesActions } from '@/store/librarySlice'
+import { uiActions } from '@/store/uiSlice'
+import { selectProjectById, selectProjectResearch } from '@/store/selectors'
+import { makeTask } from '@/lib/tasks'
+import { followUpDraft, type ResearchItem } from '@/shared/research'
+import { markdown } from '@/lib/markdown'
+import { formatDateTime } from '@/shared/dates'
+import { useT } from '@/i18n'
+import { Button } from './ui/button'
+import { PageShell, Panel } from './ProjectDocPanels'
+
+/**
+ * Stage 30 — research, listed apart from the build work.
+ *
+ * A research to-do ends with a *finding*, not a shipped change: the memo is the
+ * deliverable, and the thing that still needs doing is deciding what to build
+ * from it. This page says exactly that:
+ *
+ *   still digging  → research to-dos that are open, with their running notes
+ *   has a finding  → completed research, its memos, and the follow-up to-dos
+ *                    spun out of them (one click when there is none yet)
+ */
+export function ResearchPanel({ projectId }: { projectId: string }) {
+  const { t, lang } = useT()
+  const groups = useAppSelector((state) => selectProjectResearch(state, projectId))
+
+  return (
+    <PageShell width="max-w-[820px]">
+      {groups.open.length === 0 && groups.done.length === 0 ? (
+        <Panel>
+          <div className="flex items-start gap-2.5">
+            <FlaskConical className="mt-0.5 size-4 shrink-0 text-muted/70" />
+            <div className="min-w-0 space-y-1">
+              <div className="text-[12.5px] font-medium">{t('research.emptyTitle')}</div>
+              <p className="text-[11.5px] leading-relaxed text-muted">{t('research.emptyBody')}</p>
+            </div>
+          </div>
+        </Panel>
+      ) : null}
+
+      {groups.open.length > 0 ? (
+        <section className="space-y-1.5">
+          <h2 className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+            {t('research.digging')} · {groups.open.length}
+          </h2>
+          {groups.open.map((item) => (
+            <ResearchCard key={item.task.id} item={item} projectId={projectId} />
+          ))}
+        </section>
+      ) : null}
+
+      {groups.done.length > 0 ? (
+        <section className="space-y-1.5">
+          <div className="px-0.5">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+              {t('research.findings')} · {groups.done.length}
+            </h2>
+            <p className="mt-0.5 text-[10.5px] text-muted/70">{t('research.findingsHint')}</p>
+          </div>
+          {groups.done.map((item) => (
+            <ResearchCard key={item.task.id} item={item} projectId={projectId} />
+          ))}
+        </section>
+      ) : null}
+
+      {groups.open.length > 0 || groups.done.length > 0 ? (
+        <p className="px-0.5 pt-1 text-[10.5px] text-muted/70">
+          {t('research.tagHint')} · {formatDateTime(new Date().toISOString(), lang)}
+        </p>
+      ) : null}
+    </PageShell>
+  )
+}
+
+function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: string }) {
+  const dispatch = useAppDispatch()
+  const { t, lang } = useT()
+  const [open, setOpen] = useState(item.task.status === 'open' && item.memos.length > 0)
+  const project = useAppSelector((state) => selectProjectById(state, projectId))
+  const featureTag = useAppSelector((state) =>
+    Object.values(state.entities.tags.entities).find(
+      (tag) => tag && !tag.deletedAt && tag.preset === 'feature',
+    ),
+  )
+  const done = item.task.status !== 'open'
+
+  const createFollowUp = (memoId: string | null) => {
+    const memo = item.memos.find((candidate) => candidate.id === memoId) ?? item.memos[0]
+    if (!memo) return
+    const draft = followUpDraft(item.task, memo, project ?? null)
+    const task = makeTask({
+      title: draft.title,
+      notes: draft.notes,
+      projectId,
+      stage: 'todo',
+      tagIds: featureTag ? [featureTag.id] : [],
+      sourceTaskId: item.task.id,
+    })
+    dispatch(entitiesActions.taskCreated(task))
+    dispatch(
+      uiActions.showToast({
+        message: t('research.followUpCreated', { title: task.title }),
+      }),
+    )
+  }
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-line/80 bg-panel/50">
+      <div className="flex items-start gap-2 px-3.5 py-2.5">
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          className="min-w-0 flex-1 text-left"
+          aria-expanded={open}
+        >
+          <div className="flex items-center gap-1.5">
+            <ChevronRight
+              className={cn('size-3 shrink-0 text-muted/60 transition-transform', open && 'rotate-90')}
+            />
+            <span
+              className={cn(
+                'min-w-0 truncate text-[12.5px] font-medium',
+                done && 'text-muted line-through decoration-1',
+              )}
+            >
+              {item.task.title}
+            </span>
+            {item.task.pinned ? <Pin className="size-2.5 shrink-0 text-accent" /> : null}
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 pl-[18px] text-[10.5px] text-muted/75">
+            <span>
+              {item.memos.length > 0
+                ? t('research.memoCount', { n: item.memos.length })
+                : t('research.noMemo')}
+            </span>
+            <span>·</span>
+            <span className="font-mono">{item.task.stage}</span>
+            {done ? (
+              <>
+                <span>·</span>
+                <span>{formatDateTime(item.task.completedAt ?? item.task.updatedAt, lang)}</span>
+              </>
+            ) : null}
+            {item.followUps.length > 0 ? (
+              <>
+                <span>·</span>
+                <span className="text-accent">
+                  {t('research.followUps', { n: item.followUps.length })}
+                </span>
+              </>
+            ) : null}
+          </div>
+        </button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="shrink-0 text-muted"
+          onClick={() => {
+            dispatch(uiActions.selectTask(item.task.id))
+            dispatch(uiActions.setDetailOpen(true))
+          }}
+        >
+          {t('research.openTask')}
+        </Button>
+      </div>
+
+      {open ? (
+        <div className="space-y-1 border-t border-line/70 px-3 py-2">
+          {item.memos.length === 0 ? (
+            <p className="px-1 py-1 text-[11px] text-muted/80">{t('research.noMemoHint')}</p>
+          ) : (
+            item.memos.map((memo) => (
+              <div
+                key={memo.id}
+                className="flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-hover/60"
+              >
+                <NotebookPen className="mt-[3px] size-3.5 shrink-0 text-muted/70" />
+                <button
+                  type="button"
+                  onClick={() => dispatch(uiActions.openMemo(memo.id))}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-[12px] font-medium">
+                      {memo.title.trim() || t('memo.untitled')}
+                    </span>
+                    {memo.pinned ? <Pin className="size-2.5 shrink-0 text-accent" /> : null}
+                  </div>
+                  <div className="mt-0.5 line-clamp-2 text-[11px] leading-[1.45] text-muted">
+                    {markdown.plain(memo.body, 110) || t('memo.noContent')}
+                  </div>
+                </button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="shrink-0 text-[11px] text-accent hover:bg-accent-soft"
+                  onClick={() => createFollowUp(memo.id)}
+                  title={t('research.followUpHint')}
+                >
+                  <Plus className="size-3" /> {t('research.followUp')}
+                </Button>
+              </div>
+            ))
+          )}
+
+          {item.followUps.length > 0 ? (
+            <div className="mt-1 space-y-1 border-t border-line/60 pt-2">
+              {item.followUps.map((followUp) => (
+                <button
+                  key={followUp.id}
+                  type="button"
+                  onClick={() => {
+                    dispatch(uiActions.selectTask(followUp.id))
+                    dispatch(uiActions.setDetailOpen(true))
+                  }}
+                  className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg"
+                >
+                  <Sparkles className="size-3 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{followUp.title}</span>
+                  <span className="shrink-0 font-mono text-[10px]">{followUp.stage}</span>
+                </button>
+              ))}
+            </div>
+          ) : done ? (
+            <div className="mt-1 flex items-center gap-2 border-t border-line/60 pt-2">
+              <span className="min-w-0 flex-1 text-[10.5px] text-muted/75">
+                {t('research.noFollowUp')}
+              </span>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => createFollowUp(null)}
+                disabled={item.memos.length === 0}
+              >
+                <Plus className="size-3" /> {t('research.followUp')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}

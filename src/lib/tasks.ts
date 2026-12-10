@@ -35,6 +35,7 @@ export function makeTask(
     checklist: [],
     repeat: null,
     pinned: false,
+    sourceTaskId: null,
     order: Date.now(),
     commit: '',
     machine: '',

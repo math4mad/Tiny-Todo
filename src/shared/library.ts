@@ -168,6 +168,7 @@ export function normalizeTask(raw: AnyRecord): Task {
     checklist,
     repeat,
     pinned: boolean(raw.pinned),
+    sourceTaskId: nullableStr(raw.sourceTaskId),
     order: num(raw.order),
     commit: str(raw.commit),
     machine: str(raw.machine),

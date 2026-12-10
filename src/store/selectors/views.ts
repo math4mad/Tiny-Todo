@@ -12,7 +12,8 @@ import { dayKey, formatDay, formatLongDay } from '@/shared/dates'
 import { translate, type Lang } from '@/i18n/translations'
 import type { View } from '../uiSlice'
 import { isOpenTask, taskIsToday } from '../predicates'
-import { selectProjects, selectTasks } from './entities'
+import { selectLibrary, selectProjects, selectTasks } from './entities'
+import { groupResearch, type ResearchGroups } from '@/shared/research'
 import { selectFilteredTasks } from './filters'
 import { selectFilter } from './filters'
 import { selectWorkspaceIndex, type WorkspaceIndex } from './workspace'
@@ -253,6 +254,17 @@ export const selectProjectTasksByCommit = createSelector(
       }),
     )
   },
+)
+
+/**
+ * Stage 30 — the research side of a project: every to-do carrying the research
+ * tag, split into “still digging” and “has a finding”, with its memos and the
+ * follow-up to-dos that came out of it. Built from the whole library (not the
+ * filtered task list): research is a reading view, not a board column.
+ */
+export const selectProjectResearch = createSelector(
+  [selectLibrary, (_state: RootState, projectId: string | null) => projectId],
+  (library, projectId): ResearchGroups => groupResearch(library, projectId),
 )
 
 function kanbanColumns(tasks: Task[], query: string): KanbanColumn[] {
