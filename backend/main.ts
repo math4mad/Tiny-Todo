@@ -23,6 +23,7 @@ import {
 import { createMcpServer, sendChatToAgents, type McpServerHandle } from './mcp'
 import { openDb, type TodoDb } from './db'
 import { inspectFolder, scanProjectFolders, writeProjectFile } from './projectScan'
+import { planScan } from '../src/shared/projectScan'
 import { PROJECT_FILE, projectFileFrom } from '../src/shared/projectFile'
 import type { ScanResult } from '../src/shared/projectScan'
 import { projectDocs, projectImage } from './docs'
@@ -1831,10 +1832,39 @@ export const api: Record<string, TinyApiHandler> = {
   /** Stage 33 — create `.ProjectTask/`, README, AGENTS.MD, Stage/init.md … */
   'project:init': async (input: Parameters<typeof runProjectInit>[0], app: TinyApp) => {
     const paths = await app.paths()
-    return runProjectInit(input ?? { path: '', title: '', readme: '', stack: '' }, {
+    const result = await runProjectInit(input ?? { path: '', title: '', readme: '', stack: '' }, {
       home: paths.home,
       library: await currentLibrary(),
     })
+    if (!result.ok) return { ...result, projectId: null }
+
+    // Adopt the folder right away: it may sit outside the configured scan
+    // roots, and a project created in the app must appear on the board in the
+    // same breath — not after the next scan.
+    const folder = await inspectFolder(result.path)
+    if (!folder?.hasFile) return { ...result, projectId: null }
+    const plan = planScan(await currentLibrary(), [folder])
+    if (plan.creates.length === 0 && plan.updates.length === 0) {
+      const existing = (await currentLibrary()).projects.find(
+        (project) => !project.deletedAt && project.key === result.key,
+      )
+      return { ...result, projectId: existing?.id ?? null }
+    }
+    const merged = await mutateLibrary(app, (library) => {
+      const patches = new Map(plan.updates.map((update) => [update.id, update.patch]))
+      const projects = library.projects.map((project) => {
+        const patch = patches.get(project.id)
+        return patch ? { ...project, ...patch } : project
+      })
+      return { ...library, projects: [...projects, ...plan.creates] }
+    })
+    const created = plan.creates[0]?.id ?? null
+    const adopted =
+      created ??
+      merged.projects.find((project) => !project.deletedAt && project.key === result.key)?.id ??
+      null
+    updateTray(app)
+    return { ...result, projectId: adopted }
   },
 
   /** Stage 26 — which folders a scan walks (Settings → Project folders). */

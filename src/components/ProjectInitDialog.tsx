@@ -20,6 +20,8 @@ interface InitResult {
   gitInitialised: boolean
   error?: string
   prompt: string
+  /** the project the backend adopted for this folder (null when it did not) */
+  projectId?: string | null
 }
 
 const EMPTY: InitPlan | null = null
@@ -128,14 +130,16 @@ export function ProjectInitDialog({
     }
   }
 
-  // look the freshly adopted project up by key, so “send to chat” can open it
-  const adoptedId = useAppSelector((state) =>
-    result?.ok
-      ? (Object.values(state.entities.projects.entities).find(
-          (project) => project && !project.deletedAt && project.key === result.key,
-        )?.id ?? null)
-      : null,
-  )
+  // the backend adopts the folder on success; fall back to a key lookup
+  const adoptedId = useAppSelector((state) => {
+    if (!result?.ok) return null
+    if (result.projectId) return result.projectId
+    return (
+      Object.values(state.entities.projects.entities).find(
+        (project) => project && !project.deletedAt && project.key === result.key,
+      )?.id ?? null
+    )
+  })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

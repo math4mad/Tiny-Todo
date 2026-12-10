@@ -46,6 +46,13 @@
 - 成功后：显示创建/跳过的文件，以及**提示词**（复制 / **发给 @pi**——
   自动扫描采纳新项目，再跳该项目 Chat 并把提示词填进输入框）。
 
+### 3.5 立刻采纳（无需等扫描）
+
+`project:init` 成功后直接用 Stage 26 的 `planScan()` 把刚写的
+`.ProjectTask/project.json` 采纳进库，并把 `projectId` 返回给弹窗 ——
+**即使目录在扫描根之外**（例如 `/tmp/...`）也会立刻出现在侧栏，
+「发给 @pi」因此总能打开那个项目的 Chat。
+
 ### 4. 侧栏
 
 「PROJECTS」标题右侧由 hover 才出现的小 `+` 换成常驻的
@@ -60,6 +67,11 @@
     新建目录时 5 个文件全部创建、**不覆盖已存在文件**、
     已有 `.ProjectTask` 时拒绝、相对路径拒绝、已是 git 仓库时跳过 `git init`、
     `planProjectInit` 读盘报告 `folder-not-empty` + `key-taken`。
+- **端到端（真实窗口，输入法切到英文后）**：`+ Add` → 填 `/tmp/proj-init-probe2`
+  → 预览 → Create project → 磁盘上出现
+  `.ProjectTask/project.json`、`README.md`、`AGENTS.MD`、`Stage/init.md`、
+  `Snapshot/.gitkeep`，并完成了 `git init`；库里**立刻**多出
+  `proj-init-probe2`（repo 指向 `/tmp/proj-init-probe2`）。探针已清理。
 - 真实窗口（辅助功能驱动）：侧栏 `+ Add` 常驻；点开弹窗，输入 `/…` 后
   **WILL BE CREATED** 预览正好是
   `proj-init-probe/ ├── .ProjectTask/project.json ├── README.md ├── AGENTS.MD
