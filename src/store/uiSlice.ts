@@ -183,6 +183,7 @@ const uiSlice = createSlice({
     },
     openMemo(state, action: PayloadAction<string>) {
       state.memoId = action.payload
+      state.detailOpen = false
     },
     closeMemo(state) {
       state.memoId = null
