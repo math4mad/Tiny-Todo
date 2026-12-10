@@ -44,8 +44,10 @@ import { initPeerSync, peerSettings, runPeerSync, setPeerSettings, type PeerSync
 import { describeSeats, probeSeats } from './seats'
 import {
   configureSeatRuntime,
+  reapIdleSeats,
   respondPermission,
   savedThreads,
+  seatPolicy,
   seatThreads,
   sendOpencode,
   sendPi,
@@ -771,7 +773,12 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
               // behalf: deny it, and let pi explain that it was blocked. A
               // caller that really means it passes `approve`.
               if (event.kind === 'permission') {
-                respondPermission(input.threadKey, event.requestId, input.approve === true)
+                // trust mode answers for the human; otherwise the default is no
+                respondPermission(
+                  input.threadKey,
+                  event.requestId,
+                  input.approve === true || seatPolicy(input.seat) === 'trust',
+                )
                 return
               }
               if (event.kind === 'error') {
@@ -1140,6 +1147,13 @@ async function resolveSeatRuntime(app: TinyApp): Promise<void> {
   }
   const probes = await probeSeats(paths.home).catch(() => [])
   const gate = await ensureGateExtension(paths.data)
+  // Stage 34 — a seat process is an expensive child: close it after 15 idle
+  // minutes. The CLI session stays on disk, so the next prompt resumes it.
+  const reap = setInterval(() => {
+    const closed = reapIdleSeats(15 * 60_000)
+    if (closed > 0) console.log(`todo seat: reaped ${closed} idle session(s)`)
+  }, 60_000)
+  ;(reap as { unref?: () => void }).unref?.()
   configureSeatRuntime({
     sessionsDir: `${paths.data}/pi-sessions`,
     saved,
