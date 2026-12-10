@@ -130,7 +130,13 @@ export const TaskRow = memo(function TaskRow({
     dispatch(uiActions.showToast({ message: t('task.linkCopied') }))
   }
 
-  /** Stage 32 — jump to the project chat with this URI already in the box. */
+  /**
+   * Stage 32 — jump to the project chat with this URI already in the box.
+   *
+   * Prefixed with `@pi` so the draft is ready to send to the pi seat: that is
+   * the default chair for "do something with this to-do". The prefix is plain
+   * text, so it can be swapped for `@opencode` or removed before sending.
+   */
   const openChat = () => {
     if (!project) {
       dispatch(uiActions.showToast({ message: t('task.chatNeedsProject') }))
@@ -139,7 +145,7 @@ export const TaskRow = memo(function TaskRow({
     dispatch(
       uiActions.openProjectChat({
         projectId: project.id,
-        text: `${taskUri(project, task.id)} `,
+        text: `@pi ${taskUri(project, task.id)} `,
       }),
     )
   }

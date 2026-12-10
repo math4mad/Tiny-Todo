@@ -17,7 +17,7 @@
 | 按钮 | 行为 |
 |---|---|
 | 📋 Copy to-do URI | `taskUri(project, task.id)` 写剪贴板 + toast（复用 `task.linkCopied`） |
-| 💬 Open in chat | `uiActions.openProjectChat({ projectId, text: uri + ' ' })` |
+| 💬 Open in chat | `uiActions.openProjectChat({ projectId, text: '@pi ' + uri + ' ' })` —— 默认交给 pi 坐席 |
 | 📌 置顶（列表行） | 之前只有右键菜单，现在卡片上也能一键切换 |
 
 没有项目的待办点「Open in chat」会提示「先给这条待办指定项目」。
@@ -62,7 +62,8 @@ chips 放 `PromptInputTools`，按钮与提示语在 `PromptInputFooter`。
 
 - 项目 → Board → 任一卡片 → 点「Open in chat」：
   view 切到 `project#chat`，输入框里的值是
-  `tiny-todo://projects/tinytodo/tasks/task_5e96cc5a9d18 `（截图确认，带尾随空格）；
+  `@pi tiny-todo://projects/tinytodo/tasks/task_5e96cc5a9d18 `（截图 + AX 确认，带尾随空格）；
+  前缀是普通文本，可改成 `@opencode` 或删掉再发；
 - 输入框已换成新组件（screenshot：圆形 ↑ 提交按钮、chips 移到输入框下方）；
 - 65 张卡片各有一组按钮（AX 树里 65 个 "Open in chat"），说明列表/看板都生效；
 - `npx tsc -b`、`npm run build`、`npx vitest run`（227 passed）、oxlint 全绿。
