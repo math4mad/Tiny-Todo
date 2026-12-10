@@ -1,6 +1,6 @@
 import { memo, useState } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { AlignLeft, AtSign, CalendarDays, Link2, Loader2, MoreHorizontal, Pin, PinOff, Repeat2, Trash2, CheckCircle2, Circle } from 'lucide-react'
+import { AlignLeft, AtSign, CalendarDays, Copy, Link2, Loader2, MessageSquare, MoreHorizontal, Pin, PinOff, Repeat2, Trash2, CheckCircle2, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ICON_BTN, MENU_ITEM, MENU_ITEM_DANGER, MENU_SURFACE } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -122,6 +122,70 @@ export const TaskRow = memo(function TaskRow({
   const schedule = (when: string | null) => {
     dispatch(entitiesActions.taskUpdated({ id: task.id, patch: { when } }))
   }
+
+  /** Stage 32 — the to-do's own URI, on the clipboard. */
+  const copyUri = () => {
+    const uri = taskUri(project, task.id)
+    void navigator.clipboard.writeText(uri)
+    dispatch(uiActions.showToast({ message: t('task.linkCopied') }))
+  }
+
+  /** Stage 32 — jump to the project chat with this URI already in the box. */
+  const openChat = () => {
+    if (!project) {
+      dispatch(uiActions.showToast({ message: t('task.chatNeedsProject') }))
+      return
+    }
+    dispatch(
+      uiActions.openProjectChat({
+        projectId: project.id,
+        text: `${taskUri(project, task.id)} `,
+      }),
+    )
+  }
+
+  const quickActions = (withPin: boolean) => (
+    <>
+      <button
+        type="button"
+        className={cn(ICON_BTN, 'hover:bg-active')}
+        aria-label={t('task.copyUri')}
+        title={t('task.copyUri')}
+        onClick={(event) => {
+          event.stopPropagation()
+          copyUri()
+        }}
+      >
+        <Copy className="size-3.5" />
+      </button>
+      <button
+        type="button"
+        className={cn(ICON_BTN, 'hover:bg-active')}
+        aria-label={t('task.openChat')}
+        title={t('task.openChat')}
+        onClick={(event) => {
+          event.stopPropagation()
+          openChat()
+        }}
+      >
+        <MessageSquare className="size-3.5" />
+      </button>
+      {withPin ? (
+        <button
+          type="button"
+          className={cn(ICON_BTN, 'hover:bg-active', task.pinned && 'text-accent')}
+          aria-label={task.pinned ? t('task.unpin') : t('task.pin')}
+          title={task.pinned ? t('task.unpin') : t('task.pin')}
+          onClick={(event) => {
+            event.stopPropagation()
+            dispatch(entitiesActions.taskUpdated({ id: task.id, patch: { pinned: !task.pinned } }))
+          }}
+        >
+          <Pin className="size-3.5" />
+        </button>
+      ) : null}
+    </>
+  )
 
   const menuItems = (
     <>
@@ -258,6 +322,7 @@ export const TaskRow = memo(function TaskRow({
 
           {compact ? (
             <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+              {quickActions(false)}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -284,6 +349,7 @@ export const TaskRow = memo(function TaskRow({
             </div>
           ) : (
             <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+              {quickActions(true)}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button

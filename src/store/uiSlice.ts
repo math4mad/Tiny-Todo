@@ -114,6 +114,11 @@ export interface UiState {
   /** which project page (list / board / git …) each project was left on */
   projectTabs: Record<string, ProjectTab>
   /**
+   * Stage 32 — a one-shot draft for a chat thread. A to-do card can hand its URI
+   * to the project chat this way; the composer takes it, the field is cleared.
+   */
+  chatPrelude: { key: string; text: string } | null
+  /**
    * Cross-project pages narrow to one project with this. Scoped views (project,
    * area, tag) already carry their scope in `view`, so opening one clears it —
    * a filter that silently does nothing is worse than no filter.
@@ -155,6 +160,7 @@ const initialState: UiState = {
   detailOpen: true,
   projectPanels: {},
   projectTabs: {},
+  chatPrelude: null,
   filter: ALL_TASKS,
 }
 
@@ -238,6 +244,22 @@ const uiSlice = createSlice({
       row[panel] = open
       state.projectPanels[projectId] = row
     },
+    /** Jump to a project's Chat page with a draft already in the box. */
+    openProjectChat(state, action: PayloadAction<{ projectId: string; text: string }>) {
+      state.view = { kind: 'project', id: action.payload.projectId }
+      state.projectTabs[action.payload.projectId] = 'chat'
+      state.chatPrelude = {
+        key: `project:${action.payload.projectId}`,
+        text: action.payload.text,
+      }
+      state.selectedTaskId = null
+      state.selectedCommit = null
+      state.detailOpen = false
+    },
+    chatPreludeTaken(state) {
+      state.chatPrelude = null
+    },
+
     setProjectTab(state, action: PayloadAction<{ projectId: string; tab: ProjectTab }>) {
       state.projectTabs[action.payload.projectId] = action.payload.tab
       // A project page's tabs are pages too: leaving one dismisses the to-do

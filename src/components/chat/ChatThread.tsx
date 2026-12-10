@@ -67,6 +67,7 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
   // Stage 31 (S2) — a seat answer streams in here, not in the library: one save
   // per reply instead of one per token.
   const [, setSeatState] = useState<SeatState | null>(null)
+  const prelude = useAppSelector((state) => state.ui.chatPrelude)
   const [streaming, setStreaming] = useState<{
     runId: string
     seat: string
@@ -81,6 +82,15 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
   const listRef = useRef<HTMLDivElement>(null)
   const knownCount = useRef(0)
   const readMarked = useRef('')
+
+  // Stage 32 — a to-do card hands its URI here: put it in the box once.
+  useEffect(() => {
+    if (!prelude) return
+    const key = scope.kind === 'task' ? `task:${scope.taskId}` : `project:${scope.projectId}`
+    if (prelude.key !== key) return
+    setDraft(prelude.text)
+    dispatch(uiActions.chatPreludeTaken())
+  }, [prelude, scope, dispatch])
 
   // Which seats this project has attached (the chip decides that).
   useEffect(() => {
