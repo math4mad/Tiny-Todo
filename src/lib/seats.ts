@@ -2,7 +2,7 @@
 import { call, isDesktop } from './bridge'
 import type { SeatId, SeatState } from '@/shared/seats'
 
-const EMPTY: SeatState = { seats: [], attached: {}, models: {}, at: '' }
+const EMPTY: SeatState = { seats: [], attached: {}, models: {}, policies: {}, at: '' }
 
 /**
  * `deep` also asks each CLI who it is logged in as (`pi` reads its auth file,
@@ -22,14 +22,16 @@ export async function setSeats(patch: {
   projectId?: string
   attached?: string[]
   models?: Partial<Record<SeatId, string>>
+  policies?: Partial<Record<SeatId, string>>
 }): Promise<SeatState | null> {
   if (!isDesktop) return null
   try {
-    const result = await call<{ attached: SeatState['attached']; models: SeatState['models'] }>(
-      'seats:set',
-      patch,
-    )
-    return { ...EMPTY, attached: result.attached, models: result.models }
+    const result = await call<{
+      attached: SeatState['attached']
+      models: SeatState['models']
+      policies: SeatState['policies']
+    }>('seats:set', patch)
+    return { ...EMPTY, attached: result.attached, models: result.models, policies: result.policies }
   } catch {
     return null
   }

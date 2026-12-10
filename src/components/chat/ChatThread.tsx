@@ -16,6 +16,11 @@ import type { ChatAction, ChatMessage } from '@/shared/types'
 import { projectUri, taskUri } from '@/shared/uri'
 import { makeChatMessage, makeMemo, makeTask } from '@/lib/tasks'
 import { isDesktop, sendChat } from '@/lib/bridge'
+import { Button } from '../ui/button'
+import { onSeatEvent, respondSeat, sendSeatMessage } from '@/lib/seatChat'
+import { seatInfo } from '@/lib/seats'
+import { parseSeatMention, seatMentions, threadKeyFor, threadKeyWithSeat } from '@/shared/seatChat'
+import { seatStatus, type SeatState } from '@/shared/seats'
 import { refreshFromServer } from '@/lib/sync'
 import { useT, type MessageKey } from '@/i18n'
 import { ChatComposer } from './ChatComposer'
@@ -59,9 +64,94 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
   const [newIds, setNewIds] = useState<Set<string>>(new Set())
   const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([])
   const [atBottom, setAtBottom] = useState(true)
+  // Stage 31 (S2) — a seat answer streams in here, not in the library: one save
+  // per reply instead of one per token.
+  const [seatState, setSeatState] = useState<SeatState | null>(null)
+  const [streaming, setStreaming] = useState<{
+    runId: string
+    seat: string
+    threadKey: string
+    text: string
+    tools: { name: string; status: 'start' | 'end' | 'error'; summary: string }[]
+    permission: { requestId: string; title: string; message: string } | null
+  } | null>(null)
+  const streamingRef = useRef<{ runId: string; seat: string; threadKey: string; text: string } | null>(
+    null,
+  )
   const listRef = useRef<HTMLDivElement>(null)
   const knownCount = useRef(0)
   const readMarked = useRef('')
+
+  // Which seats this project has attached (the chip decides that).
+  useEffect(() => {
+    if (!isDesktop || !project?.id) return
+    let live = true
+    void seatInfo().then((next) => {
+      if (live) setSeatState(next)
+    })
+    return () => {
+      live = false
+    }
+  }, [project?.id])
+
+  // Stage 31 (S2) — the seat streams its answer as events; the finished text is
+  // written once, when the run reports `done`.
+  useEffect(() => {
+    return onSeatEvent((event) => {
+      const current = streamingRef.current
+      if (!current || current.runId !== event.runId) return
+      if (event.kind === 'delta') {
+        streamingRef.current = { ...current, text: current.text + event.text }
+        setStreaming((state) => (state ? { ...state, text: state.text + event.text } : state))
+        return
+      }
+      if (event.kind === 'permission') {
+        setStreaming((state) =>
+          state
+            ? {
+                ...state,
+                permission: {
+                  requestId: event.requestId,
+                  title: event.title,
+                  message: event.message,
+                },
+              }
+            : state,
+        )
+        return
+      }
+      if (event.kind === 'tool') {
+        setStreaming((state) =>
+          state ? { ...state, tools: [...state.tools, { name: event.name, status: event.status, summary: event.summary }] } : state,
+        )
+        return
+      }
+      if (event.kind === 'error') {
+        streamingRef.current = null
+        setStreaming(null)
+        dispatch(uiActions.showToast({ message: t('chat.seatFailed', { error: event.message }) }))
+        return
+      }
+      if (event.kind === 'done') {
+        const text = event.text.trim() || t('chat.seatEmpty')
+        dispatch(
+          entitiesActions.chatMessageCreated(
+            makeChatMessage({
+              taskId: scopeTaskId,
+              projectId: scope.projectId ?? null,
+              sender: 'agent',
+              content: text,
+              agentName: current.seat,
+              meta: { seat: current.seat, sessionId: event.sessionId ?? undefined },
+            }),
+          ),
+        )
+        streamingRef.current = null
+        setStreaming(null)
+        void refreshFromServer()
+      }
+    })
+  }, [dispatch, scope.projectId, scopeTaskId, t])
 
   // Only follow new messages while the user is near the bottom; once they
   // scroll up to read history, leave the viewport where it is.
@@ -190,6 +280,47 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
     }
   }
 
+  /**
+   * Stage 31 (S2) — hand the prompt to the CLI seat.
+   *
+   * The seat must be attached to the project (the chip next to the title) and
+   * the project needs a local folder, because that folder is the CLI's cwd —
+   * it decides which AGENTS.md, tools and history the agent sees.
+   */
+  const askSeat = async (seat: 'pi' | 'opencode', prompt: string) => {
+    let info = seatState
+    if (!info) {
+      info = await seatInfo()
+      setSeatState(info)
+    }
+    const probe = info.seats.find((item) => item.id === seat)
+    const attached = project?.id ? info.attached[project.id]?.includes(seat) : false
+    if (!probe?.installed) {
+      dispatch(uiActions.showToast({ message: t('chat.seatMissing', { name: seat }) }))
+      return
+    }
+    if (!attached) {
+      dispatch(uiActions.showToast({ message: t('chat.seatNotAttached', { name: seat }) }))
+      return
+    }
+    if (seatStatus(probe) === 'login') {
+      dispatch(uiActions.showToast({ message: t('seat.loginHint', { name: seat }) }))
+      return
+    }
+    if (project?.repo?.kind !== 'local' || !project.repo.target) {
+      dispatch(uiActions.showToast({ message: t('chat.seatNoFolder') }))
+      return
+    }
+    const key = threadKeyWithSeat(threadKeyFor({ taskId: scopeTaskId, projectId: scope.projectId }), seat)
+    const result = await sendSeatMessage({ threadKey: key, backend: seat, cwd: project.repo.target, text: prompt })
+    if (!result.ok || !result.runId) {
+      dispatch(uiActions.showToast({ message: t('chat.seatFailed', { error: result.error ?? '?' }) }))
+      return
+    }
+    streamingRef.current = { runId: result.runId, seat, threadKey: key, text: '' }
+    setStreaming({ runId: result.runId, seat, threadKey: key, text: '', tools: [], permission: null })
+  }
+
   const send = (content: string) => {
     const text = content.trim()
     if (!text) return
@@ -203,6 +334,23 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
       ),
     )
     setDraft('')
+
+    // Stage 31 (S2) — a leading @pi / @opencode hands the message to a CLI seat.
+    const seat = parseSeatMention(text)
+    if (seat) {
+      void askSeat(seat.seat, seat.prompt)
+      return
+    }
+    const mentioned = seatMentions(text)
+    if (mentioned.length > 0) {
+      dispatch(
+        uiActions.showToast({
+          message: t('chat.seatPlacement', { names: mentioned.map((id) => `@${id}`).join(' / ') }),
+        }),
+      )
+      return
+    }
+
     if (/@[^\s@]+/.test(text)) {
       if (enabledAgents.length === 0) {
         dispatch(uiActions.showToast({ message: t('chat.noAgent') }))
@@ -415,6 +563,68 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
             </div>
           ) : null}
         </div>
+        {streaming ? (
+          <div className="flex items-start gap-2 px-1 py-2">
+            <span className="mt-[3px] size-1.5 shrink-0 animate-pulse rounded-full bg-accent" />
+            <div className="min-w-0 flex-1">
+              <div className="mb-1 text-[10.5px] font-mono text-muted/80">{streaming.seat}</div>
+              {streaming.tools.length > 0 ? (
+                <div className="mb-1 flex flex-wrap gap-1">
+                  {streaming.tools.map((tool, index) => (
+                    <span
+                      key={`${tool.name}-${index}`}
+                      className={cn(
+                        'rounded border px-1.5 py-[1px] font-mono text-[10px]',
+                        tool.status === 'error'
+                          ? 'border-danger/40 text-danger'
+                          : tool.status === 'end'
+                            ? 'border-line text-muted'
+                            : 'border-accent/40 text-accent',
+                      )}
+                    >
+                      {tool.name}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              {streaming.permission ? (
+                <div className="mb-2 rounded-lg border border-warning/50 bg-warning/10 px-2.5 py-2">
+                  <div className="text-[12px] font-medium">{streaming.permission.title}</div>
+                  {streaming.permission.message ? (
+                    <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-words font-mono text-[10.5px] text-muted">
+                      {streaming.permission.message}
+                    </pre>
+                  ) : null}
+                  <div className="mt-2 flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        void respondSeat(streaming.threadKey, streaming.permission!.requestId, true)
+                        setStreaming((state) => (state ? { ...state, permission: null } : state))
+                      }}
+                    >
+                      {t('chat.seatAllow')}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        void respondSeat(streaming.threadKey, streaming.permission!.requestId, false)
+                        setStreaming((state) => (state ? { ...state, permission: null } : state))
+                      }}
+                    >
+                      {t('chat.seatDeny')}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+              <div className="whitespace-pre-wrap break-words text-[13px] leading-[1.55] text-fg/90">
+                {streaming.text || t('chat.seatThinking', { name: streaming.seat })}
+                <span className="ml-0.5 inline-block h-[13px] w-[6px] animate-pulse bg-accent/70 align-[-2px]" />
+              </div>
+            </div>
+          </div>
+        ) : null}
         {!atBottom ? (
           <button
             type="button"

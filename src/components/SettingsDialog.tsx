@@ -21,7 +21,7 @@ import { selectCounts, selectTags, selectProjects, selectTasks } from '@/store/s
 import { syncNow } from '@/lib/sync'
 import { peerInfo, runPeerSync, setPeer, type PeerSettings, type PeerSyncMode } from '@/lib/peerSync'
 import { seatInfo, setSeats } from '@/lib/seats'
-import { seatStatus, type SeatId, type SeatState } from '@/shared/seats'
+import { SEAT_POLICIES, seatStatus, type SeatId, type SeatPolicy, type SeatState } from '@/shared/seats'
 import {
   addRootFromPicker,
   adoptAllProjects,
@@ -543,6 +543,12 @@ function SeatSettingsSection() {
 
   if (!isDesktop) return null
 
+  const savePolicy = async (id: SeatId, policy: SeatPolicy) => {
+    if (!state) return
+    setState({ ...state, policies: { ...state.policies, [id]: policy } })
+    await setSeats({ policies: { [id]: policy } })
+  }
+
   const saveModel = async (id: SeatId, value: string) => {
     if (!state) return
     setState({ ...state, models: { ...state.models, [id]: value } })
@@ -583,7 +589,33 @@ function SeatSettingsSection() {
               ) : null}
             </div>
             {seat.installed ? (
-              <div className="mt-1.5">
+              <div className="mt-1.5 space-y-1.5">
+                <div>
+                  <div className="mb-1 text-[10px] uppercase tracking-wide text-muted">
+                    {t('settings.seatPolicy')}
+                  </div>
+                  <div className="flex gap-1">
+                    {SEAT_POLICIES.map((policy) => {
+                      const selected = (state.policies[seat.id] ?? 'confirm') === policy
+                      return (
+                        <button
+                          key={policy}
+                          type="button"
+                          onClick={() => void savePolicy(seat.id, policy)}
+                          aria-pressed={selected}
+                          className={cn(
+                            'h-7 rounded-md border px-2 text-[11.5px] transition-colors',
+                            selected
+                              ? 'border-accent/40 bg-accent-soft font-medium text-accent'
+                              : 'border-line text-soft hover:bg-hover',
+                          )}
+                        >
+                          {t(`seat.policy.${policy}`)}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
                 <Input
                   value={state.models[seat.id] ?? ''}
                   placeholder={t('settings.seatModelPlaceholder')}

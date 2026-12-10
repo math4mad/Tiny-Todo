@@ -36,6 +36,8 @@ export interface SeatState {
   attached: Record<string, SeatId[]>
   /** preferred model per seat, passed to the CLI when a session starts */
   models: Partial<Record<SeatId, string>>
+  /** S3 — how much the seat may do unaided */
+  policies: Partial<Record<SeatId, SeatPolicy>>
   at: string
 }
 
@@ -58,6 +60,68 @@ export function normalizeAttached(raw: unknown): Record<string, SeatId[]> {
     if (seats.length) out[projectId] = seats
   }
   return out
+}
+
+/**
+ * Stage 31 (S3) — how much a seat may do on its own.
+ *
+ *  read    the CLI only gets read-only tools; nothing can change the folder
+ *  confirm every bash / edit / write asks the app first (the gate extension)
+ *  trust   no questions: the seat runs with the CLI's own permissions
+ */
+export type SeatPolicy = 'read' | 'confirm' | 'trust'
+
+export const SEAT_POLICIES: readonly SeatPolicy[] = ['read', 'confirm', 'trust'] as const
+
+export function isSeatPolicy(value: unknown): value is SeatPolicy {
+  return value === 'read' || value === 'confirm' || value === 'trust'
+}
+
+/** Read-only tool set handed to a `read` seat (pi's tool names). */
+export const READ_ONLY_TOOLS = ['read', 'grep', 'find', 'ls'] as const
+
+export interface PiArgsInput {
+  sessionsDir: string
+  sessionPath?: string | null
+  sessionId?: string | null
+  threadKey: string
+  model?: string
+  policy?: SeatPolicy
+  gatePath?: string | null
+}
+
+/**
+ * The argv for a `pi --mode rpc` process.
+ *
+ * Kept pure so the policy → flags mapping is testable: the difference between a
+ * read-only chair and a trusted one is exactly these strings.
+ */
+export function piArgs(input: PiArgsInput): string[] {
+  const args = ['--mode', 'rpc', '--session-dir', input.sessionsDir]
+  if (input.sessionPath) args.push('--session', input.sessionPath)
+  else if (input.sessionId) args.push('--session', input.sessionId)
+  else args.push('--name', input.threadKey.replace(/[^\w.:-]+/g, '-'))
+  if (input.model) args.push('--model', input.model)
+
+  const policy = input.policy ?? 'confirm'
+  if (policy === 'read') args.push('--tools', READ_ONLY_TOOLS.join(','))
+  if (policy === 'confirm' && input.gatePath) args.push('--extension', input.gatePath)
+  return args
+}
+
+/** `opencode run` argv; `--auto` only when the user chose “trust”. */
+export function opencodeArgs(input: {
+  sessionId?: string | null
+  model?: string
+  policy?: SeatPolicy
+  text: string
+}): string[] {
+  const args = ['run', '--format', 'json', '--archived']
+  if (input.sessionId) args.push('-s', input.sessionId)
+  if (input.model) args.push('-m', input.model)
+  if ((input.policy ?? 'confirm') === 'trust') args.push('--auto')
+  args.push(input.text)
+  return args
 }
 
 /** A seat is usable when it is installed; login is a warning, not a blocker. */

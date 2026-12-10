@@ -41,6 +41,18 @@ import { unloadOllamaModel, ResourceManager, type MemoryReading } from './modelR
 import { createBlackboardHandler } from './blackboardApi'
 import { initPeerSync, peerSettings, runPeerSync, setPeerSettings, type PeerSyncMode } from './peerSync'
 import { describeSeats, probeSeats } from './seats'
+import {
+  configureSeatRuntime,
+  respondPermission,
+  savedThreads,
+  seatThreads,
+  sendOpencode,
+  sendPi,
+  stopSeat,
+} from './seatRuntime'
+import { ensureGateExtension } from './piGate'
+import { isSeatPolicy, type SeatPolicy } from '../src/shared/seats'
+import type { SeatRunEvent, SeatThread } from '../src/shared/seatChat'
 import { normalizeAttached, type SeatId, type SeatState } from '../src/shared/seats'
 import {
   chatRoomRepoPath,
@@ -249,8 +261,12 @@ const SCAN_ROOTS_KEY = 'project.scanRoots'
 let scanRoots: string[] = []
 /** Stage 31 — CLI agent seats: which project uses which, and the model per seat. */
 const SEAT_KEY = 'agents.seats'
+/** Stage 31 (S2) — seat sessions: threadKey → CLI session id/file (per machine). */
+const SEAT_THREADS_KEY = 'agents.threads'
 let seatAttached: Record<string, SeatId[]> = {}
 let seatModels: Partial<Record<SeatId, string>> = {}
+/** S3 — how much each seat may do unaided: read / confirm / trust. */
+let seatPolicies: Partial<Record<SeatId, SeatPolicy>> = {}
 /** Last catalog read off disk, handed to the MCP server too. */
 let skillCatalog: ReturnType<typeof normalizeCatalog> | null = null
 
@@ -729,6 +745,51 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
     try {
       const blackboardHandler = await ensureBlackboard(app)
       const server = createMcpServer({
+        // Stage 31 (S2) — an agent (or a script) can hand work to a CLI seat.
+        seatSend: (input) =>
+          new Promise((resolve) => {
+            const runId = `seat_mcp_${Date.now().toString(36)}`
+            let collected = ''
+            let settled = false
+            const finish = (value: {
+              ok: boolean
+              text?: string
+              sessionId?: string | null
+              error?: string
+            }) => {
+              if (settled) return
+              settled = true
+              resolve(value)
+            }
+            const timer = setTimeout(() => finish({ ok: false, error: 'seat timeout' }), 180_000)
+            const emit = (event: SeatRunEvent) => {
+              if (event.runId !== runId) return
+              if (event.kind === 'delta') collected += event.text
+              // A gate request cannot be answered by a script on the user's
+              // behalf: deny it, and let pi explain that it was blocked. A
+              // caller that really means it passes `approve`.
+              if (event.kind === 'permission') {
+                respondPermission(input.threadKey, event.requestId, input.approve === true)
+                return
+              }
+              if (event.kind === 'error') {
+                clearTimeout(timer)
+                finish({ ok: false, error: event.message })
+              }
+              if (event.kind === 'done') {
+                clearTimeout(timer)
+                void saveSeatThreads(app)
+                finish({ ok: true, text: event.text || collected, sessionId: event.sessionId })
+              }
+            }
+            try {
+              if (input.seat === 'pi') sendPi({ ...input, runId, emit })
+              else sendOpencode({ ...input, runId, emit })
+            } catch (error) {
+              clearTimeout(timer)
+              finish({ ok: false, error: error instanceof Error ? error.message : String(error) })
+            }
+          }),
         token: mcpToken,
         apiToken,
         port: mcpPort,
@@ -1024,7 +1085,11 @@ async function resolveScanRoots(app: TinyApp): Promise<void> {
 /** Stage 31 — read the seat preferences (per machine; never in the library). */
 async function resolveSeats(app: TinyApp): Promise<void> {
   try {
-    const saved = (await app.store.get(SEAT_KEY)) as { attached?: unknown; models?: unknown } | null
+    const saved = (await app.store.get(SEAT_KEY)) as {
+      attached?: unknown
+      models?: unknown
+      policies?: unknown
+    } | null
     seatAttached = normalizeAttached(saved?.attached)
     const models = saved?.models
     seatModels = {}
@@ -1035,15 +1100,68 @@ async function resolveSeats(app: TinyApp): Promise<void> {
         }
       }
     }
+    const policies = saved?.policies
+    seatPolicies = {}
+    if (policies && typeof policies === 'object') {
+      for (const [id, value] of Object.entries(policies as Record<string, unknown>)) {
+        if ((id === 'pi' || id === 'opencode') && isSeatPolicy(value)) seatPolicies[id] = value
+      }
+    }
   } catch {
     seatAttached = {}
     seatModels = {}
   }
 }
 
+/** Load the seat sessions and hand everything the runtime needs to the module. */
+async function resolveSeatRuntime(app: TinyApp): Promise<void> {
+  const paths = await app.paths()
+  let saved: Record<string, SeatThread> = {}
+  try {
+    const raw = (await app.store.get(SEAT_THREADS_KEY)) as unknown
+    if (raw && typeof raw === 'object') {
+      for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+        const thread = value as Partial<SeatThread>
+        if (!thread || (thread.backend !== 'pi' && thread.backend !== 'opencode')) continue
+        if (typeof thread.cwd !== 'string' || !thread.cwd) continue
+        saved[key] = {
+          backend: thread.backend,
+          cwd: thread.cwd,
+          sessionId: typeof thread.sessionId === 'string' ? thread.sessionId : null,
+          sessionPath: typeof thread.sessionPath === 'string' ? thread.sessionPath : null,
+          lastAt: typeof thread.lastAt === 'string' ? thread.lastAt : new Date().toISOString(),
+        }
+      }
+    }
+  } catch {
+    saved = {}
+  }
+  const probes = await probeSeats(paths.home).catch(() => [])
+  const gate = await ensureGateExtension(paths.data)
+  configureSeatRuntime({
+    sessionsDir: `${paths.data}/pi-sessions`,
+    saved,
+    policyFor: (seat) => seatPolicies[seat] ?? 'confirm',
+    gatePath: gate?.path ?? null,
+    bins: Object.fromEntries(
+      probes.filter((seat) => seat.installed && seat.binary).map((seat) => [seat.id, seat.binary as string]),
+    ),
+    modelFor: (seat) => seatModels[seat],
+    log: (message) => console.log(`todo seat: ${message}`),
+  })
+}
+
+async function saveSeatThreads(app: TinyApp): Promise<void> {
+  try {
+    await app.store.set(SEAT_THREADS_KEY, savedThreads())
+  } catch {
+    // best effort: the session itself is already on disk
+  }
+}
+
 async function saveSeats(app: TinyApp): Promise<void> {
   try {
-    await app.store.set(SEAT_KEY, { attached: seatAttached, models: seatModels })
+    await app.store.set(SEAT_KEY, { attached: seatAttached, models: seatModels, policies: seatPolicies })
   } catch {
     // the in-memory values stay authoritative for this run
   }
@@ -1494,11 +1612,82 @@ export const api: Record<string, TinyApiHandler> = {
     const paths = await app.paths()
     const seats = await probeSeats(paths.home, Boolean(deep))
     console.log('todo seats:', describeSeats(seats))
-    return { seats, attached: seatAttached, models: seatModels, at: new Date().toISOString() }
+    return {
+      seats,
+      attached: seatAttached,
+      models: seatModels,
+      policies: seatPolicies,
+      at: new Date().toISOString(),
+    }
+  },
+
+  /**
+   * Stage 31 (S2) — send one message to a seat. Returns at once; the answer
+   * arrives as `seat:event` pushes so the page can render it as it streams.
+   */
+  'seat:send': async (
+    {
+      threadKey,
+      backend,
+      cwd,
+      text,
+    }: { threadKey?: string; backend?: string; cwd?: string; text?: string },
+    app: TinyApp,
+  ) => {
+    const key = String(threadKey ?? '').trim()
+    const dir = String(cwd ?? '').trim()
+    const prompt = String(text ?? '').trim()
+    const seat = backend === 'opencode' ? 'opencode' : backend === 'pi' ? 'pi' : null
+    if (!key || !dir || !prompt || !seat) {
+      return { ok: false, error: 'threadKey / cwd / text / backend are required' }
+    }
+    if (!(await exists(dir))) return { ok: false, error: `目录不存在：${dir}` }
+
+    const runId = `seat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+    const emit = (event: SeatRunEvent) => {
+      app.push('seat:event', event)
+      if (event.kind === 'done' || event.kind === 'error') {
+        void saveSeatThreads(app)
+        updateTray(app)
+      }
+    }
+    try {
+      if (seat === 'pi') sendPi({ threadKey: key, cwd: dir, text: prompt, runId, emit })
+      else sendOpencode({ threadKey: key, cwd: dir, text: prompt, runId, emit })
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+    return { ok: true, runId }
+  },
+
+  /** S3 — the Allow / Deny answer for a gate request. */
+  'seat:respond': async ({
+    threadKey,
+    requestId,
+    allow,
+  }: {
+    threadKey?: string
+    requestId?: string
+    allow?: boolean
+  }) => ({
+    ok: respondPermission(String(threadKey ?? ''), String(requestId ?? ''), allow === true),
+  }),
+
+  'seat:threads': async () => seatThreads(),
+
+  'seat:stop': async ({ threadKey }: { threadKey?: string } = {}, app: TinyApp) => {
+    stopSeat(threadKey)
+    await saveSeatThreads(app)
+    return { ok: true }
   },
 
   'seats:set': async (
-    patch: { projectId?: string; attached?: string[]; models?: Record<string, string> },
+    patch: {
+      projectId?: string
+      attached?: string[]
+      models?: Record<string, string>
+      policies?: Record<string, string>
+    },
     app: TinyApp,
   ) => {
     if (typeof patch.projectId === 'string') {
@@ -1513,8 +1702,15 @@ export const api: Record<string, TinyApiHandler> = {
         else delete seatModels[id as SeatId]
       }
     }
+    if (patch.policies && typeof patch.policies === 'object') {
+      for (const [id, value] of Object.entries(patch.policies)) {
+        if (id !== 'pi' && id !== 'opencode') continue
+        if (isSeatPolicy(value)) seatPolicies[id as SeatId] = value
+        else delete seatPolicies[id as SeatId]
+      }
+    }
     await saveSeats(app)
-    return { attached: seatAttached, models: seatModels }
+    return { attached: seatAttached, models: seatModels, policies: seatPolicies }
   },
 
   mcpStatus: async () => mcpStatus(),
@@ -1769,6 +1965,7 @@ export async function init(app: TinyApp): Promise<void> {
   await resolveSkillRoute(app)
   await resolveScanRoots(app)
   await resolveSeats(app)
+  await resolveSeatRuntime(app)
   // Stage 31 — say once per launch what the seat chips will show, so a missing
   // CLI or a missing login is visible in the log and not only in the UI.
   void app

@@ -336,6 +336,10 @@ export interface ChatMessageMeta {
   runId?: string
   modelId?: string
   errorCode?: string
+  /** Stage 31 — the CLI seat that answered (`pi` / `opencode`) */
+  seat?: string
+  /** that seat's own session id, so a reader can resume the real thread */
+  sessionId?: string
 }
 
 export interface ChatMessage {
