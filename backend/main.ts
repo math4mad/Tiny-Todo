@@ -1119,8 +1119,11 @@ export const api: Record<string, TinyApiHandler> = {
       cwd: repo.target,
     })
 
-    // The request lands immediately so the card's thread shows it right away.
+    // Two messages land immediately: the request and a "running" placeholder.
+    // The placeholder is replaced in place when the CLI finishes, so a run that
+    // takes minutes is visible from the first second.
     const at = new Date().toISOString()
+    const placeholderId = createId('chat')
     await mutateLibrary(app, (current) => ({
       ...current,
       chatMessages: [
@@ -1133,6 +1136,20 @@ export const api: Record<string, TinyApiHandler> = {
           content: `@Trae 执行：${task.title}`,
           agentId: null,
           agentName: '',
+          action: null,
+          meta: null,
+          createdAt: at,
+          updatedAt: at,
+          deletedAt: null,
+        } satisfies ChatMessage,
+        {
+          id: placeholderId,
+          taskId: task.id,
+          projectId: project?.id ?? null,
+          sender: 'agent',
+          content: 'Trae 正在执行…（完成后会在这里更新）',
+          agentId: 'trae-cli',
+          agentName: 'Trae CLI',
           action: null,
           meta: null,
           createdAt: at,
@@ -1169,26 +1186,28 @@ export const api: Record<string, TinyApiHandler> = {
       }
 
       const finished = new Date().toISOString()
+      const finalMessage = {
+        id: placeholderId,
+        taskId: task.id,
+        projectId: project?.id ?? null,
+        sender: 'agent' as const,
+        content,
+        agentId: 'trae-cli',
+        agentName: 'Trae CLI',
+        action: null,
+        meta,
+        createdAt: finished,
+        updatedAt: finished,
+        deletedAt: null,
+      } satisfies ChatMessage
       try {
         await mutateLibrary(app, (current) => ({
           ...current,
-          chatMessages: [
-            ...current.chatMessages,
-            {
-              id: createId('chat'),
-              taskId: task.id,
-              projectId: project?.id ?? null,
-              sender: 'agent',
-              content,
-              agentId: 'trae-cli',
-              agentName: 'Trae CLI',
-              action: null,
-              meta,
-              createdAt: finished,
-              updatedAt: finished,
-              deletedAt: null,
-            } satisfies ChatMessage,
-          ],
+          chatMessages: current.chatMessages.some((message) => message.id === placeholderId)
+            ? current.chatMessages.map((message) =>
+                message.id === placeholderId ? finalMessage : message,
+              )
+            : [...current.chatMessages, finalMessage],
         }))
       } catch {
         // the window is gone; the run is over either way
