@@ -331,6 +331,38 @@ const librarySlice = createSlice({
       })
       touch(state)
     },
+    /** Stage 38 — an agent (or a person) hands the work in: stays in Doing, 待验收. */
+    taskReviewRequested(state, action: PayloadAction<string>) {
+      const stamp = nowIso()
+      tasksAdapter.updateOne(state.tasks, {
+        id: action.payload,
+        changes: { reviewAt: stamp, updatedAt: stamp },
+      })
+      touch(state)
+    },
+    /** Accept (→ done) or send back (→ in progress, still in Doing). */
+    taskReviewResolved(state, action: PayloadAction<{ id: string; accept: boolean }>) {
+      const stamp = nowIso()
+      if (action.payload.accept) {
+        tasksAdapter.updateOne(state.tasks, {
+          id: action.payload.id,
+          changes: {
+            reviewAt: null,
+            stage: 'done',
+            status: 'completed',
+            completedAt: stamp,
+            updatedAt: stamp,
+          },
+        })
+      } else {
+        tasksAdapter.updateOne(state.tasks, {
+          id: action.payload.id,
+          changes: { reviewAt: null, stage: 'doing', status: 'open', updatedAt: stamp },
+        })
+      }
+      touch(state)
+    },
+
     taskStageChanged(state, action: PayloadAction<{ id: string; stage: KanbanStage }>) {
       const task = state.tasks.entities[action.payload.id]
       if (!task) return

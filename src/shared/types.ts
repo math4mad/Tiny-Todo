@@ -64,6 +64,12 @@ export interface Task {
   /** Stage 29 — pinned tasks sort above the rest of their list / column */
   pinned: boolean
   /**
+   * Stage 38 — an agent finished this and handed it in: it stays in `doing`
+   * but sits in the board's 待验收 half until a human accepts (→ done) or sends
+   * it back (→ null). Null = not waiting for review.
+   */
+  reviewAt: string | null
+  /**
    * Stage 30 — the research to-do this one was spun out of. A completed
    * research task leaves a memo that is really “now go build this”; the follow-
    * up task points back so both ends can show the link.

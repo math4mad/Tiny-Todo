@@ -35,6 +35,7 @@ export function makeTask(
     checklist: [],
     repeat: null,
     pinned: false,
+    reviewAt: null,
     sourceTaskId: null,
     sourceMemoId: null,
     order: Date.now(),

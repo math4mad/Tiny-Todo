@@ -227,6 +227,7 @@ function presentTask(library: Library, task: Task) {
     status: task.status,
     stage: task.stage,
     pinned: task.pinned,
+    reviewAt: task.reviewAt,
     sourceTaskId: task.sourceTaskId,
     sourceMemoId: task.sourceMemoId,
     project: project ? project.title : null,
@@ -527,6 +528,10 @@ const TOOLS = [
         tags: { type: 'array', items: { type: 'string' } },
         stage: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done'] },
         pinned: { type: 'boolean', description: 'sort above the rest of its list / board column' },
+        review: {
+          type: 'boolean',
+          description: 'hand the work in for review (keeps it in Doing, lower half of the board)',
+        },
         sourceTaskId: {
           type: 'string',
           description: 'the research to-do this one came out of (Stage 30 follow-up)',
@@ -1841,6 +1846,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             checklist: [],
             repeat: null,
             pinned: args.pinned === true,
+            reviewAt: args.review === true ? stamp : null,
             sourceTaskId: typeof args.sourceTaskId === 'string' ? args.sourceTaskId : null,
             sourceMemoId: typeof args.sourceMemoId === 'string' ? args.sourceMemoId : null,
             order: Date.now(),
@@ -1868,6 +1874,8 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           const patch: Partial<Task> = { updatedAt: stamp }
 
           if (typeof args.pinned === 'boolean') patch.pinned = args.pinned
+          if (args.review === true) patch.reviewAt = stamp
+          else if (args.review === false) patch.reviewAt = null
           if (args.sourceTaskId === null) patch.sourceTaskId = null
           else if (typeof args.sourceTaskId === 'string') patch.sourceTaskId = args.sourceTaskId
           if (args.sourceMemoId === null) patch.sourceMemoId = null

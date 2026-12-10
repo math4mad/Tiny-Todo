@@ -731,6 +731,36 @@ export function TaskDetail() {
                 />
               </div>
 
+              {task.reviewAt ? (
+                <div className="mt-3 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12px] font-medium text-warning">{t('detail.reviewTitle')}</div>
+                    <div className="mt-0.5 text-[11px] leading-relaxed text-muted">
+                      {t('detail.reviewBody')}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        dispatch(entitiesActions.taskReviewResolved({ id: task.id, accept: true }))
+                      }
+                    >
+                      {t('task.reviewAccept')}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        dispatch(entitiesActions.taskReviewResolved({ id: task.id, accept: false }))
+                      }
+                    >
+                      {t('task.reviewBack')}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
               <div className="mt-4 flex flex-wrap gap-1.5">
                 <DatePicker
                   value={task.when}

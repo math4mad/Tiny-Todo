@@ -1,6 +1,6 @@
 import { memo, useState } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { AlignLeft, AtSign, CalendarDays, Copy, Link2, Loader2, MessageSquare, MoreHorizontal, Pin, PinOff, Repeat2, Trash2, CheckCircle2, Circle } from 'lucide-react'
+import { AlignLeft, AtSign, CalendarDays, Check, Copy, Link2, Loader2, MessageSquare, MoreHorizontal, Pin, PinOff, Repeat2, RotateCcw, Trash2, CheckCircle2, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ICON_BTN, MENU_ITEM, MENU_ITEM_DANGER, MENU_SURFACE } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -158,6 +158,11 @@ export const TaskRow = memo(function TaskRow({
 
   const quickActions = (withPin: boolean) => (
     <>
+      {task.reviewAt ? (
+        <span className="mr-0.5 rounded-full bg-warning/15 px-1.5 text-[10px] font-medium text-warning">
+          {t('task.reviewBadge')}
+        </span>
+      ) : null}
       <button
         type="button"
         className={cn(ICON_BTN, 'hover:bg-active')}
@@ -217,6 +222,29 @@ export const TaskRow = memo(function TaskRow({
         {task.pinned ? <PinOff className="size-3.5 text-muted" /> : <Pin className="size-3.5 text-muted" />}
         {task.pinned ? t('task.unpin') : t('task.pin')}
       </ContextMenu.Item>
+      {task.reviewAt ? (
+        <>
+          <ContextMenu.Item
+            className={MENU_ITEM}
+            onSelect={() => dispatch(entitiesActions.taskReviewResolved({ id: task.id, accept: true }))}
+          >
+            <Check className="size-3.5 text-muted" /> {t('task.reviewAccept')}
+          </ContextMenu.Item>
+          <ContextMenu.Item
+            className={MENU_ITEM}
+            onSelect={() => dispatch(entitiesActions.taskReviewResolved({ id: task.id, accept: false }))}
+          >
+            <RotateCcw className="size-3.5 text-muted" /> {t('task.reviewBack')}
+          </ContextMenu.Item>
+        </>
+      ) : (
+        <ContextMenu.Item
+          className={MENU_ITEM}
+          onSelect={() => dispatch(entitiesActions.taskReviewRequested(task.id))}
+        >
+          <CheckCircle2 className="size-3.5 text-muted" /> {t('task.requestReview')}
+        </ContextMenu.Item>
+      )}
       <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
       <ContextMenu.Item
         className={MENU_ITEM}

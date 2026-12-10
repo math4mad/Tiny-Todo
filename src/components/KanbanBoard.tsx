@@ -6,6 +6,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { selectKanbanColumns, selectProjectKanbanColumns, selectProjectMap } from '@/store/selectors'
 import type { KanbanStage, Task } from '@/shared/types'
+import { splitDoing } from '@/shared/review'
 import type { KanbanColumn } from '@/store/selectors'
 import { useT, type MessageKey } from '@/i18n'
 import { useCreateTask } from '@/hooks/useCreateTask'
@@ -104,7 +105,10 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
 
               <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-1.5 pb-4">
                 <AnimatePresence initial={false}>
-                  {column.tasks.map((task, index) => (
+                  {(column.stage === 'doing'
+                    ? splitDoing(column.tasks).active
+                    : column.tasks
+                  ).map((task, index) => (
                     <KanbanCard
                       key={task.id}
                       task={task}
@@ -124,6 +128,44 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
                     />
                   ))}
                 </AnimatePresence>
+
+                {column.stage === 'doing' ? (
+                  (() => {
+                    const split = splitDoing(column.tasks)
+                    return (
+                      <div className="mt-2 space-y-1 border-t border-line/70 pt-2">
+                        <div className="flex items-center gap-1.5 px-1 text-[10px] font-semibold uppercase tracking-[0.07em] text-muted/70">
+                          {t('kanban.review')}
+                          <span className="tabular-nums">{split.review.length}</span>
+                        </div>
+                        {split.review.map((task) => (
+                          <KanbanCard
+                            key={task.id}
+                            task={task}
+                            index={0}
+                            dragging={dragging === task.id}
+                            projectTitle={task.projectId ? projectMap.get(task.projectId)?.title : undefined}
+                            projectColor={task.projectId ? projectMap.get(task.projectId)?.color : undefined}
+                            onDragStart={(event) => {
+                              event.dataTransfer.setData('text/task-id', task.id)
+                              event.dataTransfer.effectAllowed = 'move'
+                              setDragging(task.id)
+                            }}
+                            onDragEnd={() => {
+                              setDragging(null)
+                              setOver(null)
+                            }}
+                          />
+                        ))}
+                        {split.review.length === 0 ? (
+                          <div className="px-1 py-2 text-[10.5px] leading-relaxed text-muted/60">
+                            {t('kanban.reviewEmpty')}
+                          </div>
+                        ) : null}
+                      </div>
+                    )
+                  })()
+                ) : null}
 
                 {column.tasks.length === 0 ? (
                   <div className="px-3 py-8 text-center text-[11.5px] leading-relaxed text-muted/70">
