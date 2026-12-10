@@ -201,11 +201,9 @@ function SyncFooter() {
       ? t('sync.waking')
       : sync.status === 'saving'
         ? t('sync.saving')
-        : sync.mode === 'icloud'
-          ? t('sync.icloud')
-          : sync.mode === 'local'
-            ? t('sync.local')
-            : t('sync.browser')
+        : sync.mode === 'local'
+          ? t('sync.local')
+          : t('sync.browser')
 
   return (
     <div className="flex items-center gap-1 px-2 pb-2">

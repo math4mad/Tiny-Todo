@@ -20,7 +20,7 @@ export interface SaveResult {
   path: string | null
   /** Stage 13 — the SQLite file this went through (null when unusable). */
   db?: string | null
-  mode: 'icloud' | 'local' | 'browser'
+  mode: 'local' | 'browser'
   savedAt: string
 }
 
@@ -29,7 +29,7 @@ export interface LoadResult {
   path: string | null
   /** Stage 13 — the SQLite file behind this read (null in a plain browser). */
   db?: string | null
-  mode: 'icloud' | 'local' | 'browser'
+  mode: 'local' | 'browser'
   found: boolean
 }
 

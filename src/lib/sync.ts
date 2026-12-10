@@ -11,6 +11,7 @@ import type { Library } from '@/shared/types'
 import { emptyLibrary } from '@/shared/types'
 import { mergeLibraries, normalizeLibrary } from '@/shared/library'
 import { call, isDesktop, on, type LoadResult, type SaveResult } from './bridge'
+import { runPeerSync } from './peerSync'
 
 const SAVE_DEBOUNCE = 450
 /** A failed save is retried a few times before waiting for the next edit. */
@@ -61,7 +62,7 @@ let started = false
 
 function applyRemote(
   library: Library,
-  mode: 'icloud' | 'local' | 'browser',
+  mode: 'local' | 'browser',
   path: string | null,
   initial = false,
 ) {
@@ -154,7 +155,7 @@ async function flush() {
 }
 
 async function handleRemote(payload: unknown) {
-  const data = payload as { library?: Library; mode?: 'icloud' | 'local' | 'browser'; path?: string | null }
+  const data = payload as { library?: Library; mode?: 'local' | 'browser'; path?: string | null }
   if (!data?.library) return
   const remote = normalizeLibrary(data.library)
   const local = selectLibrary(store.getState())
@@ -162,7 +163,7 @@ async function handleRemote(payload: unknown) {
   const remoteSerialized = JSON.stringify(remote)
   const mergedSerialized = JSON.stringify(merged)
 
-  applyRemote(merged, data.mode ?? 'icloud', data.path ?? null)
+  applyRemote(merged, data.mode ?? 'local', data.path ?? null)
 
   if (mergedSerialized !== remoteSerialized) {
     // Local edits were newer than what landed on disk — write the merged
@@ -278,12 +279,14 @@ export async function syncNow() {
     clearTimeout(saveTimer)
     saveTimer = null
   }
+  // Stage 27: saving is local now; syncing means asking the backend to talk to
+  // the peer over the tailnet. The merged library comes back as `sync:remote`,
+  // exactly like an agent edit, so there is nothing to merge here.
   await flush()
   if (!isDesktop) return
   try {
-    const result = await call<LoadResult>('pull')
-    if (result?.library) await handleRemote(result)
+    await runPeerSync('both')
   } catch {
-    // pull is best-effort; the file watcher covers real changes
+    // the outcome stays in Settings; the menu item must not throw
   }
 }

@@ -2,8 +2,8 @@
 
 A small, fast desktop to-do app — built with TinyJS (native webview + txiki.js
 backend), React, Redux Toolkit, TypeScript, Tailwind CSS and shadcn-style
-primitives. It lives in the menu bar, syncs through iCloud Drive, and animates
-every state change with Motion.
+primitives. It lives in the menu bar, syncs device-to-device over Tailscale, and
+animates every state change with Motion.
 
 ## Features
 
@@ -51,9 +51,10 @@ every state change with Motion.
 - **SQLite storage (Stage 13)** — every entity lives in one `todo.db`
   (`tjs:sqlite`, one table per entity + indexed columns + a JSON payload), so two
   agents writing at once can't drop each other's rows; changes export to the
-  iCloud `todo.json` that other Macs merge from
-- **iCloud sync** — the JSON export in iCloud Drive, merged per item with
-  last-write-wins, live file watching for changes made on other Macs
+  `todo.json` beside it in the app's data folder
+- **Tailnet sync (Stage 27)** — no iCloud: two copies of the app exchange their
+  library directly over Tailscale (`/sync/library`, bearer token), merged per
+  item with last-write-wins. Storage itself stays local to each machine.
 - **Light and dark** — follows the system by default, or pin a theme
 - **English / 中文** — follows the system language by default; switch it in
   Settings → Language. The native menu bar and tray menus follow too.
@@ -173,9 +174,9 @@ matches — so it is safe to re-run at project init or in CI. It prints the
 canonical `tiny-todo://` link to paste into `AGENTS.md` / the README.
 
 Writes go through the same queue as the UI: merged item-by-item with the file on
-disk (so iCloud edits from another Mac are kept), written atomically, then pushed
-into the window, which updates live. Dates are local `YYYY-MM-DD` keys; `when`
-also accepts `today`, `tomorrow`, `someday`.
+disk (so a peer's edits are kept), written atomically, then pushed into the
+window, which updates live. Dates are local `YYYY-MM-DD` keys; `when` also
+accepts `today`, `tomorrow`, `someday`.
 
 ## Memos
 

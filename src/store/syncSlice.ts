@@ -4,7 +4,7 @@ export type SyncStatus = 'booting' | 'idle' | 'saving' | 'saved' | 'error'
 
 export interface SyncState {
   status: SyncStatus
-  mode: 'icloud' | 'local' | 'browser'
+  mode: 'local' | 'browser'
   path: string | null
   lastSavedAt: string | null
   error: string | null
@@ -30,7 +30,7 @@ const syncSlice = createSlice({
     },
     syncSucceeded(
       state,
-      action: PayloadAction<{ mode: 'icloud' | 'local' | 'browser'; path: string | null; savedAt: string }>,
+      action: PayloadAction<{ mode: 'local' | 'browser'; path: string | null; savedAt: string }>,
     ) {
       state.status = 'saved'
       state.mode = action.payload.mode
@@ -44,7 +44,7 @@ const syncSlice = createSlice({
     },
     remoteApplied(
       state,
-      action: PayloadAction<{ mode: 'icloud' | 'local' | 'browser'; path: string | null; initial?: boolean }>,
+      action: PayloadAction<{ mode: 'local' | 'browser'; path: string | null; initial?: boolean }>,
     ) {
       state.mode = action.payload.mode
       state.path = action.payload.path

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Check,
-  Cloud,
   Copy,
   FolderOpen,
   HardDrive,
@@ -20,6 +19,7 @@ import { PALETTES } from '@/store/uiSlice'
 import { PALETTE_PREVIEW } from '@/lib/palettes'
 import { selectCounts, selectTags, selectProjects, selectTasks } from '@/store/selectors'
 import { syncNow } from '@/lib/sync'
+import { peerInfo, runPeerSync, setPeer, type PeerSettings, type PeerSyncMode } from '@/lib/peerSync'
 import {
   addRootFromPicker,
   adoptAllProjects,
@@ -31,6 +31,7 @@ import {
 } from '@/lib/projectScan'
 import { isDesktop, call, on, openExternal } from '@/lib/bridge'
 import { Button } from './ui/button'
+import { Input } from './ui/input'
 import { Dialog, DialogContent } from './ui/dialog'
 import { PriorityFlag } from './bits'
 import { useT } from '@/i18n'
@@ -375,6 +376,150 @@ function TopTasksSection() {
   )
 }
 
+function PeerSyncSection() {
+  const { locale, t } = useT()
+  const [settings, setSettings] = useState<PeerSettings | null>(null)
+  const [busy, setBusy] = useState<PeerSyncMode | null>(null)
+
+  useEffect(() => {
+    if (!isDesktop) return
+    let live = true
+    void peerInfo().then((info) => {
+      if (live) setSettings(info)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+
+  if (!isDesktop) return null
+
+  const patch = async (
+    next: Partial<Pick<PeerSettings, 'peerUrl' | 'peerToken' | 'auto' | 'intervalMinutes'>>,
+  ) => {
+    setSettings({ ...(settings ?? ({} as PeerSettings)), ...next })
+    try {
+      setSettings(await setPeer(next))
+    } catch {
+      // keep what the user typed; the next read reconciles
+    }
+  }
+
+  const run = async (mode: PeerSyncMode) => {
+    setBusy(mode)
+    try {
+      await runPeerSync(mode)
+      setSettings(await peerInfo())
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const last = settings?.lastResult ?? null
+  const lastAt = settings?.lastAt ?? last?.at ?? null
+
+  return (
+    <section className="space-y-2">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+        {t('settings.peerSync')}
+      </div>
+      <p className="text-[10.5px] leading-relaxed text-muted/80">{t('settings.peerSyncHint')}</p>
+
+      <div className="space-y-1.5 rounded-xl border border-line bg-hover/40 p-3">
+        <div className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2 py-1">
+          <span className="text-[10px] uppercase tracking-wide text-muted">
+            {t('settings.peerThisDevice')}
+          </span>
+          <code className="min-w-0 flex-1 truncate text-[11px]" title={settings?.deviceUrl}>
+            {settings?.deviceUrl || t('settings.peerOffline')}
+          </code>
+          {settings?.deviceUrl ? (
+            <CopyButton value={settings.deviceUrl} label={t('settings.mcpCopy')} />
+          ) : null}
+        </div>
+        <div className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2 py-1">
+          <span className="text-[10px] uppercase tracking-wide text-muted">
+            {t('settings.mcpToken')}
+          </span>
+          <code className="min-w-0 flex-1 truncate text-[11px] text-muted">
+            {'•'.repeat(12)}
+            {settings?.deviceToken.slice(-4) ?? ''}
+          </code>
+          {settings?.deviceToken ? (
+            <CopyButton value={settings.deviceToken} label={t('settings.mcpCopy')} />
+          ) : null}
+        </div>
+
+        <div className="pt-1">
+          <div className="mb-1 text-[10px] uppercase tracking-wide text-muted">
+            {t('settings.peerUrl')}
+          </div>
+          <Input
+            value={settings?.peerUrl ?? ''}
+            placeholder="http://mini.tailnet.ts.net:7318"
+            onChange={(event) => void patch({ peerUrl: event.target.value })}
+          />
+        </div>
+        <div>
+          <div className="mb-1 text-[10px] uppercase tracking-wide text-muted">
+            {t('settings.peerToken')}
+          </div>
+          <Input
+            type="password"
+            value={settings?.peerToken ?? ''}
+            placeholder={t('settings.peerTokenPlaceholder')}
+            onChange={(event) => void patch({ peerToken: event.target.value })}
+          />
+        </div>
+
+        <div className="flex items-center gap-2 pt-1">
+          <label className="flex items-center gap-1.5 text-[11px] text-muted">
+            <input
+              type="checkbox"
+              checked={settings?.auto ?? false}
+              onChange={(event) => void patch({ auto: event.target.checked })}
+            />
+            {t('settings.peerAuto')}
+          </label>
+          <input
+            type="number"
+            min={1}
+            max={180}
+            value={settings?.intervalMinutes ?? 15}
+            onChange={(event) => void patch({ intervalMinutes: Number(event.target.value) })}
+            className="h-7 w-14 rounded-md border border-line bg-panel px-1.5 text-[11px] tabular-nums outline-none focus:border-accent/60"
+          />
+          <span className="text-[10.5px] text-muted">{t('settings.peerMinutes')}</span>
+        </div>
+
+        <div className="flex items-center gap-1.5 pt-1">
+          <Button variant="secondary" size="sm" onClick={() => void run('both')} disabled={busy !== null}>
+            <RefreshCw className={cn('size-3.5', busy === 'both' && 'animate-spin')} />
+            {t('settings.peerSyncNow')}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => void run('pull')} disabled={busy !== null}>
+            {t('settings.peerPull')}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => void run('push')} disabled={busy !== null}>
+            {t('settings.peerPush')}
+          </Button>
+          <span className="ml-auto text-[10.5px] text-muted">
+            {lastAt
+              ? new Date(lastAt).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
+              : t('settings.peerNever')}
+          </span>
+        </div>
+
+        {last ? (
+          <div className={cn('text-[10.5px]', last.ok ? 'text-muted' : 'text-danger')}>
+            {last.message}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  )
+}
+
 function ProjectFoldersSection() {
   const { t } = useT()
   const [roots, setRoots] = useState<string[]>([])
@@ -574,24 +719,17 @@ export function SettingsDialog() {
           </section>
 
           <section className="space-y-2">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{t('settings.icloud')}</div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+              {t('settings.storage')}
+            </div>
             <div className="rounded-xl border border-line bg-hover/40 p-3">
               <div className="flex items-center gap-2">
-                <div
-                  className={cn(
-                    'flex size-7 items-center justify-center rounded-lg',
-                    sync.mode === 'icloud' ? 'bg-[#0a84ff]/12 text-[#0a84ff]' : 'bg-hover text-muted',
-                  )}
-                >
-                  {sync.mode === 'icloud' ? <Cloud className="size-4" /> : <HardDrive className="size-4" />}
+                <div className="flex size-7 items-center justify-center rounded-lg bg-hover text-muted">
+                  <HardDrive className="size-4" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-[12.5px] font-medium">
-                    {sync.mode === 'icloud'
-                      ? t('settings.icloud')
-                      : sync.mode === 'local'
-                        ? t('settings.localStorage')
-                        : t('settings.browserPreview')}
+                    {sync.mode === 'local' ? t('settings.localStorage') : t('settings.browserPreview')}
                   </div>
                   <div className="truncate text-[11px] text-muted" title={sync.path ?? undefined}>
                     {sync.path ?? t('settings.browserPreviewDesc')}
@@ -605,9 +743,7 @@ export function SettingsDialog() {
                     </div>
                   ) : null}
                 </div>
-                {sync.mode === 'icloud' ? <Check className="size-4 text-[#30d158]" /> : null}
               </div>
-
               <div className="mt-2.5 flex items-center gap-1.5">
                 <Button variant="secondary" size="sm" onClick={() => void syncNow()}>
                   <RefreshCw className={cn('size-3.5', sync.status === 'saving' && 'animate-spin')} />
@@ -635,6 +771,8 @@ export function SettingsDialog() {
               ) : null}
             </div>
           </section>
+
+          <PeerSyncSection />
 
           <McpSection />
 

@@ -39,6 +39,7 @@ import {
 import { Blackboard } from './blackboard'
 import { unloadOllamaModel, ResourceManager, type MemoryReading } from './modelResources'
 import { createBlackboardHandler } from './blackboardApi'
+import { initPeerSync, peerSettings, runPeerSync, setPeerSettings, type PeerSyncMode } from './peerSync'
 import {
   chatRoomRepoPath,
   createChatRoomSupervisor,
@@ -54,12 +55,11 @@ import { DEFAULT_BLACKBOARD_CONFIG } from '../src/shared/blackboard'
 const FILE_NAME = 'todo.json'
 /** Stage 13 — the local source of truth, rebuilt from the export when unusable. */
 const DB_NAME = 'todo.db'
-const FOLDER_NAME = 'Todo'
 
 /** Default localhost port for the MCP endpoint. */
 const MCP_PORT = 7317
 
-type SyncMode = 'icloud' | 'local'
+type SyncMode = 'local'
 
 interface Summary {
   today: number
@@ -131,14 +131,9 @@ function detectNativeLang(tag?: string | null): NativeLang {
 let syncDir: string | null = null
 let syncFile: string | null = null
 let syncMode: SyncMode = 'local'
-/** App-data folder, the fallback when the synced folder refuses writes. */
-let localDir = ''
 /** the SQLite file lives beside the export, in the same synced folder */
 let dbFile: string | null = null
 let db: TodoDb | null = null
-let lastWritten = ''
-let watcher: { close: () => void } | null = null
-let remoteTimer: ReturnType<typeof setTimeout> | null = null
 let summary: Summary = { today: 0, overdue: 0, inbox: 0 }
 let writeQueue: Promise<unknown> = Promise.resolve()
 
@@ -280,34 +275,48 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 
 async function resolveStorage(app: TinyApp): Promise<void> {
   const paths = await app.paths()
-  localDir = paths.data
-  const iCloudDrive = `${paths.home}/Library/Mobile Documents/com~apple~CloudDocs`
-
-  if (await exists(iCloudDrive)) {
-    syncMode = 'icloud'
-    syncDir = `${iCloudDrive}/${FOLDER_NAME}`
-  } else {
-    syncMode = 'local'
-    syncDir = paths.data
-  }
-
-  try {
-    await tjs.makeDir(syncDir, { recursive: true })
-    // iCloud Drive can be visible but not readable (no Files-and-Folders
-    // permission, data not yet downloaded). Fall back to app data rather than
-    // failing every save with EPERM.
-    const probe = `${syncDir}/.write-probe`
-    await tjs.writeFile(probe, 'ok')
-    await tjs.remove(probe)
-  } catch (error) {
-    console.error('todo: storage probe failed, using app data', error)
-    syncMode = 'local'
-    syncDir = paths.data
-    await tjs.makeDir(syncDir, { recursive: true })
-  }
-
+  // Stage 27 — no iCloud Drive: the library is local to this machine and the
+  // devices talk directly over the tailnet (backend/peerSync.ts).
+  syncMode = 'local'
+  syncDir = paths.data
+  await tjs.makeDir(syncDir, { recursive: true })
   syncFile = `${syncDir}/${FILE_NAME}`
   dbFile = `${syncDir}/${DB_NAME}`
+  await importLegacyStorage(paths.home)
+}
+
+/**
+ * One-time migration: Stage 26 and earlier kept the library in iCloud Drive.
+ *
+ * Without this, the first launch after the change would see an empty store, the
+ * page would draw an empty board, and the next debounced save would overwrite
+ * the only copy of the user's data. Copy (never move) the old pair, and leave
+ * iCloud exactly as it is so a downgrade still works.
+ */
+async function importLegacyStorage(home: string): Promise<void> {
+  if (!syncFile || !syncDir) return
+  if (await exists(syncFile)) return
+  const legacyDir = `${home}/Library/Mobile Documents/com~apple~CloudDocs/Todo`
+  const legacyJson = `${legacyDir}/${FILE_NAME}`
+  if (!(await exists(legacyJson))) {
+    console.log('todo: no iCloud library to import', legacyJson)
+    return
+  }
+  try {
+    await tjs.copyFile(legacyJson, syncFile)
+    console.log('todo: imported the iCloud library into app data', legacyJson)
+  } catch (error) {
+    console.error('todo: could not import the iCloud library', error)
+    return
+  }
+  // The database is only a cache of the export, but reusing it keeps ids of
+  // rows that are already there (and costs one copy).
+  const legacyDb = `${legacyDir}/${DB_NAME}`
+  try {
+    if (await exists(legacyDb)) await tjs.copyFile(legacyDb, `${syncDir}/${DB_NAME}`)
+  } catch {
+    // the export alone is enough; the db is rebuilt from it
+  }
 }
 
 interface DiskRead {
@@ -330,27 +339,16 @@ async function readExport(): Promise<DiskRead> {
 async function writeExport(library: Library): Promise<void> {
   if (!syncFile) throw new Error('Storage is not ready yet')
   const json = JSON.stringify(library)
-  try {
-    await writeExportFile(syncFile, json)
-  } catch (error) {
-    // iCloud can lock a single file (EPERM on write *and* rename) while the
-    // folder itself stays writable. Falling back keeps editing possible instead
-    // of failing every save.
-    if (syncMode !== 'icloud') throw error
-    await fallBackToLocal(error, library)
-    if (!syncFile) throw error
-    await writeExportFile(syncFile, json)
-  }
-  lastWritten = json
+  await writeExportFile(syncFile, json)
 }
 
 /**
  * Write the export through a *unique* temp name.
  *
- * The old fixed `todo.json.tmp` was the trap: when iCloud refused the rename it
- * left the temp file behind, macOS then kept that file locked, and every later
- * save died on `writeFile(todo.json.tmp)` with EPERM — even after the cause was
- * gone. A fresh name every time means a stale temp can never block a save.
+ * The old fixed `todo.json.tmp` was a trap: when the rename failed (iCloud used
+ * to own this folder, Stage 26 and earlier) the temp file stayed behind, macOS
+ * kept it locked, and every later save died on `writeFile(todo.json.tmp)` with
+ * EPERM. A fresh name every time cannot get stuck that way.
  */
 async function writeExportFile(file: string, json: string): Promise<void> {
   const temp = `${file}.${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.tmp`
@@ -360,36 +358,6 @@ async function writeExportFile(file: string, json: string): Promise<void> {
   } catch (error) {
     await tjs.remove(temp).catch(() => undefined)
     throw error
-  }
-}
-
-/**
- * Keep writing, but to app data: the synced copy is unreadable/unwritable this
- * run. The page learns the new `path`/`mode` from the next save's result.
- */
-async function fallBackToLocal(reason: unknown, library: Library): Promise<void> {
-  console.error('todo: synced folder refused the write, falling back to app data', reason)
-  syncMode = 'local'
-  syncDir = localDir || syncDir
-  if (!syncDir) return
-  await tjs.makeDir(syncDir, { recursive: true }).catch(() => undefined)
-  syncFile = `${syncDir}/${FILE_NAME}`
-  dbFile = `${syncDir}/${DB_NAME}`
-  watcher?.close()
-  watcher = null
-  try {
-    db?.close()
-  } catch {
-    // a locked database may refuse to close; the handle is dropped below
-  }
-  db = dbFile ? openDb(dbFile) : null
-  if (db) {
-    try {
-      db.writeLibrary(library)
-    } catch (error) {
-      console.error('todo: sqlite unavailable in app data too', error)
-      db = null
-    }
   }
 }
 
@@ -905,32 +873,6 @@ async function readMachineName(): Promise<string> {
   return machineName
 }
 
-function beginWatching(app: TinyApp): void {
-  if (!syncDir || watcher) return
-  try {
-    watcher = tjs.watch(syncDir, (filename) => {
-      if (!filename.endsWith(FILE_NAME)) return
-      if (remoteTimer) clearTimeout(remoteTimer)
-      remoteTimer = setTimeout(() => {
-        remoteTimer = null
-        // Another device wrote the export: merge it into the database so this
-        // machine keeps one row-level truth, then hand the page the result.
-        void readExport().then(async (disk) => {
-          if (!disk.library) return
-          if (disk.raw === lastWritten) return
-          lastWritten = disk.raw
-          const merged = lastKnown ? mergeLibraries(lastKnown, disk.library) : disk.library
-          db?.writeLibrary(merged)
-          lastKnown = merged
-          app.push('sync:remote', { library: merged, path: syncFile, mode: syncMode })
-        })
-      }, 200)
-    })
-  } catch (error) {
-    console.error('todo: file watcher failed', error)
-  }
-}
-
 function trayMenu(): TinyMenuItem[] {
   const l = NATIVE[uiLanguage]
   const items: TinyMenuItem[] = [
@@ -1144,7 +1086,6 @@ const traeRuns = new Set<string>()
 export const api: Record<string, TinyApiHandler> = {
   load: async () => {
     const disk = await readExport()
-    if (disk.library && disk.raw) lastWritten = disk.raw
     const library = await currentLibrary()
     lastKnown = library
     return {
@@ -1158,7 +1099,6 @@ export const api: Record<string, TinyApiHandler> = {
 
   pull: async () => {
     const disk = await readExport()
-    if (disk.library && disk.raw) lastWritten = disk.raw
     const library = await currentLibrary()
     if (disk.library) db?.writeLibrary(library)
     lastKnown = library
@@ -1517,6 +1457,18 @@ export const api: Record<string, TinyApiHandler> = {
 
   mcpStatus: async () => mcpStatus(),
 
+  /** Stage 27 — tailnet sync: this device's endpoint and the peer settings. */
+  'sync:info': async () => peerSettings(),
+
+  'sync:setPeer': async (
+    patch: Partial<{ peerUrl: string; peerToken: string; auto: boolean; intervalMinutes: number }>,
+    app: TinyApp,
+  ) => setPeerSettings(app, patch ?? {}),
+
+  /** Pull / push / both against the configured peer. Never throws. */
+  'sync:run': async ({ mode }: { mode?: PeerSyncMode } = {}, app: TinyApp) =>
+    runPeerSync(app, mode ?? 'both'),
+
   /** Stage 12 — where the work ran: this machine's hostname. */
   'env:info': async () => ({ machine: await readMachineName() }),
 
@@ -1731,9 +1683,17 @@ export async function init(app: TinyApp): Promise<void> {
 
   await resolveStorage(app)
   await openDatabase()
+
+  // Stage 27 — device-to-device sync over the tailnet. Reads/writes go through
+  // the same mutateLibrary the MCP server uses, so a merged library lands on
+  // the page exactly like an agent edit.
+  await initPeerSync(app, {
+    read: currentLibrary,
+    write: (library) => mutateLibrary(app, () => library),
+    onLog: (message) => console.log(`todo sync: ${message}`),
+  })
   await resolveSkillRoute(app)
   await resolveScanRoots(app)
-  beginWatching(app)
 
   // MCP: localhost JSON-RPC for agents. The token is generated once and kept
   // in the app store; the endpoint is only reachable from this machine.
