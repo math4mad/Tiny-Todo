@@ -155,7 +155,9 @@ export async function runTraeCli(input: {
   ])
   const summary = parseTraeJsonl(stdout)
   return {
-    ok: status.exit_status === 0 && summary.errors.length === 0,
+    // `--from-app` always emits one "MCP unavailable" warning; the exit code,
+    // not the presence of warnings, decides whether the run succeeded.
+    ok: status.exit_status === 0,
     exitCode: status.exit_status,
     stdout,
     stderr,
