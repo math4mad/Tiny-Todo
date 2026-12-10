@@ -20,6 +20,8 @@ import { PALETTE_PREVIEW } from '@/lib/palettes'
 import { selectCounts, selectTags, selectProjects, selectTasks } from '@/store/selectors'
 import { syncNow } from '@/lib/sync'
 import { peerInfo, runPeerSync, setPeer, type PeerSettings, type PeerSyncMode } from '@/lib/peerSync'
+import { seatInfo, setSeats } from '@/lib/seats'
+import { seatStatus, type SeatId, type SeatState } from '@/shared/seats'
 import {
   addRootFromPicker,
   adoptAllProjects,
@@ -520,6 +522,85 @@ function PeerSyncSection() {
   )
 }
 
+/**
+ * Stage 31 — one row per CLI seat: what the probe found, and the model that
+ * session should start with (empty = the CLI's own default).
+ */
+function SeatSettingsSection() {
+  const { t } = useT()
+  const [state, setState] = useState<SeatState | null>(null)
+
+  useEffect(() => {
+    if (!isDesktop) return
+    let live = true
+    void seatInfo(true).then((next) => {
+      if (live) setState(next)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+
+  if (!isDesktop) return null
+
+  const saveModel = async (id: SeatId, value: string) => {
+    if (!state) return
+    setState({ ...state, models: { ...state.models, [id]: value } })
+    await setSeats({ models: { [id]: value } })
+  }
+
+  return (
+    <section className="space-y-2">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+        {t('settings.seats')}
+      </div>
+      <p className="text-[10.5px] leading-relaxed text-muted/80">{t('settings.seatsHint')}</p>
+      {state?.seats.map((seat) => {
+        const status = seatStatus(seat)
+        return (
+          <div key={seat.id} className="rounded-xl border border-line bg-hover/40 p-3">
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  'size-1.5 shrink-0 rounded-full',
+                  status === 'ready'
+                    ? 'bg-success'
+                    : status === 'running'
+                      ? 'bg-accent'
+                      : status === 'login'
+                        ? 'bg-warning'
+                        : 'bg-muted/40',
+                )}
+              />
+              <span className="font-mono text-[12.5px] font-medium">{seat.label}</span>
+              {seat.version ? (
+                <span className="text-[10.5px] text-muted">{seat.version}</span>
+              ) : (
+                <span className="text-[10.5px] text-muted">{t('seat.missing')}</span>
+              )}
+              {status === 'login' ? (
+                <span className="text-[10.5px] text-warning">{t('seat.login')}</span>
+              ) : null}
+            </div>
+            {seat.installed ? (
+              <div className="mt-1.5">
+                <Input
+                  value={state.models[seat.id] ?? ''}
+                  placeholder={t('settings.seatModelPlaceholder')}
+                  onChange={(event) => void saveModel(seat.id, event.target.value)}
+                  className="h-7 font-mono text-[11px]"
+                />
+              </div>
+            ) : (
+              <p className="mt-1 text-[10.5px] text-muted/80">{t('seat.missingHint', { name: seat.label })}</p>
+            )}
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
 function ProjectFoldersSection() {
   const { t } = useT()
   const [roots, setRoots] = useState<string[]>([])
@@ -773,6 +854,8 @@ export function SettingsDialog() {
           </section>
 
           <PeerSyncSection />
+
+          <SeatSettingsSection />
 
           <McpSection />
 

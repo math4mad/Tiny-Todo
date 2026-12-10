@@ -40,6 +40,8 @@ import { Blackboard } from './blackboard'
 import { unloadOllamaModel, ResourceManager, type MemoryReading } from './modelResources'
 import { createBlackboardHandler } from './blackboardApi'
 import { initPeerSync, peerSettings, runPeerSync, setPeerSettings, type PeerSyncMode } from './peerSync'
+import { describeSeats, probeSeats } from './seats'
+import { normalizeAttached, type SeatId, type SeatState } from '../src/shared/seats'
 import {
   chatRoomRepoPath,
   createChatRoomSupervisor,
@@ -245,6 +247,10 @@ let skillRouteDir = ''
 /** Stage 26 — folders scanned for `.ProjectTask/project.json`. Per machine. */
 const SCAN_ROOTS_KEY = 'project.scanRoots'
 let scanRoots: string[] = []
+/** Stage 31 — CLI agent seats: which project uses which, and the model per seat. */
+const SEAT_KEY = 'agents.seats'
+let seatAttached: Record<string, SeatId[]> = {}
+let seatModels: Partial<Record<SeatId, string>> = {}
 /** Last catalog read off disk, handed to the MCP server too. */
 let skillCatalog: ReturnType<typeof normalizeCatalog> | null = null
 
@@ -1015,6 +1021,34 @@ async function resolveScanRoots(app: TinyApp): Promise<void> {
   }
 }
 
+/** Stage 31 — read the seat preferences (per machine; never in the library). */
+async function resolveSeats(app: TinyApp): Promise<void> {
+  try {
+    const saved = (await app.store.get(SEAT_KEY)) as { attached?: unknown; models?: unknown } | null
+    seatAttached = normalizeAttached(saved?.attached)
+    const models = saved?.models
+    seatModels = {}
+    if (models && typeof models === 'object') {
+      for (const [id, value] of Object.entries(models as Record<string, unknown>)) {
+        if ((id === 'pi' || id === 'opencode') && typeof value === 'string' && value.trim()) {
+          seatModels[id] = value.trim()
+        }
+      }
+    }
+  } catch {
+    seatAttached = {}
+    seatModels = {}
+  }
+}
+
+async function saveSeats(app: TinyApp): Promise<void> {
+  try {
+    await app.store.set(SEAT_KEY, { attached: seatAttached, models: seatModels })
+  } catch {
+    // the in-memory values stay authoritative for this run
+  }
+}
+
 async function saveScanRoots(app: TinyApp, roots: string[]): Promise<string[]> {
   const clean = [
     ...new Set(
@@ -1455,6 +1489,34 @@ export const api: Record<string, TinyApiHandler> = {
     return true
   },
 
+  /** Stage 31 — installed? logged in? running? for the seat chips. */
+  'seats:info': async ({ deep }: { deep?: boolean } = {}, app: TinyApp): Promise<SeatState> => {
+    const paths = await app.paths()
+    const seats = await probeSeats(paths.home, Boolean(deep))
+    console.log('todo seats:', describeSeats(seats))
+    return { seats, attached: seatAttached, models: seatModels, at: new Date().toISOString() }
+  },
+
+  'seats:set': async (
+    patch: { projectId?: string; attached?: string[]; models?: Record<string, string> },
+    app: TinyApp,
+  ) => {
+    if (typeof patch.projectId === 'string') {
+      const seats = normalizeAttached({ [patch.projectId]: patch.attached ?? [] })[patch.projectId] ?? []
+      if (seats.length) seatAttached[patch.projectId] = seats
+      else delete seatAttached[patch.projectId]
+    }
+    if (patch.models && typeof patch.models === 'object') {
+      for (const [id, value] of Object.entries(patch.models)) {
+        if (id !== 'pi' && id !== 'opencode') continue
+        if (typeof value === 'string' && value.trim()) seatModels[id as SeatId] = value.trim()
+        else delete seatModels[id as SeatId]
+      }
+    }
+    await saveSeats(app)
+    return { attached: seatAttached, models: seatModels }
+  },
+
   mcpStatus: async () => mcpStatus(),
 
   /** Stage 27 — tailnet sync: this device's endpoint and the peer settings. */
@@ -1706,6 +1768,14 @@ export async function init(app: TinyApp): Promise<void> {
   })
   await resolveSkillRoute(app)
   await resolveScanRoots(app)
+  await resolveSeats(app)
+  // Stage 31 — say once per launch what the seat chips will show, so a missing
+  // CLI or a missing login is visible in the log and not only in the UI.
+  void app
+    .paths()
+    .then((paths) => probeSeats(paths.home))
+    .then((seats) => console.log(`todo seats: ${describeSeats(seats)}`))
+    .catch(() => undefined)
 
   // MCP: localhost JSON-RPC for agents. The token is generated once and kept
   // in the app store; the endpoint is only reachable from this machine.

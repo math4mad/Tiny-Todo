@@ -1,0 +1,128 @@
+import { useCallback, useEffect, useState } from 'react'
+import { RefreshCw, Terminal } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { isDesktop } from '@/lib/bridge'
+import { seatInfo, setSeats } from '@/lib/seats'
+import { seatStatus, type SeatId, type SeatProbe, type SeatState } from '@/shared/seats'
+import { useT } from '@/i18n'
+
+const STATUS_DOT: Record<ReturnType<typeof seatStatus>, string> = {
+  ready: 'bg-success',
+  running: 'bg-accent',
+  login: 'bg-warning',
+  missing: 'bg-muted/40',
+}
+
+/**
+ * Stage 31 — the agent seats of one project, as chips next to the title.
+ *
+ * A seat is a real CLI agent (`pi`, `opencode`) this project may hand work to.
+ * The chip answers three questions at a glance — installed? signed in? running?
+ * — and clicking it attaches/detaches the seat for this project. Nothing is
+ * started here (that is S2); the chip is the place the sessions will hang off.
+ */
+export function SeatBar({
+  projectId,
+  compact = false,
+}: {
+  projectId: string | null
+  compact?: boolean
+}) {
+  const { t } = useT()
+  const [state, setState] = useState<SeatState | null>(null)
+  const [busy, setBusy] = useState<SeatId | 'refresh' | null>(null)
+
+  const load = useCallback(async (deep: boolean) => {
+    const next = await seatInfo(deep)
+    setState(next)
+    return next
+  }, [])
+
+  useEffect(() => {
+    if (!isDesktop) return
+    let live = true
+    void seatInfo().then((next) => {
+      if (live) setState(next)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+
+  if (!isDesktop || !state) return null
+
+  const attached = (projectId ? state.attached[projectId] ?? [] : []) as SeatId[]
+
+  const toggle = async (seat: SeatProbe) => {
+    if (!projectId) return
+    const next = attached.includes(seat.id)
+      ? attached.filter((id) => id !== seat.id)
+      : [...attached, seat.id]
+    setBusy(seat.id)
+    // optimistic: the chip flips now, the store confirms right after
+    setState({ ...state, attached: { ...state.attached, [projectId]: next } })
+    const saved = await setSeats({ projectId, attached: next })
+    if (saved) setState({ ...state, ...saved })
+    setBusy(null)
+  }
+
+  const refresh = async () => {
+    setBusy('refresh')
+    try {
+      await load(true)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {state.seats.map((seat) => {
+        const status = seatStatus(seat)
+        const on = attached.includes(seat.id)
+        return (
+          <button
+            key={seat.id}
+            type="button"
+            onClick={() => void toggle(seat)}
+            disabled={!projectId || busy !== null || (!seat.installed && !on)}
+            title={
+              seat.installed
+                ? status === 'login'
+                  ? t('seat.loginHint', { name: seat.label })
+                  : t('seat.toggleHint', {
+                      name: seat.label,
+                      version: seat.version ?? '?',
+                      state: on ? t('seat.on') : t('seat.off'),
+                    })
+                : t('seat.missingHint', { name: seat.label })
+            }
+            className={cn(
+              'flex items-center gap-1.5 rounded-full border px-2 py-[3px] text-[11px] transition-colors',
+              on
+                ? 'border-accent/40 bg-accent-soft font-medium text-accent'
+                : 'border-line text-muted hover:border-line-strong hover:text-fg',
+              !seat.installed && 'opacity-55',
+            )}
+          >
+            <span className={cn('size-1.5 rounded-full', STATUS_DOT[status])} />
+            <Terminal className="size-3" />
+            <span className="font-mono">{seat.label}</span>
+            {seat.version && !compact ? (
+              <span className="text-[10px] text-muted/70">{seat.version}</span>
+            ) : null}
+            {status === 'login' ? <span className="text-[10px] text-warning">{t('seat.login')}</span> : null}
+          </button>
+        )
+      })}
+      <button
+        type="button"
+        onClick={() => void refresh()}
+        title={t('seat.refresh')}
+        className="rounded-full border border-transparent p-1 text-muted/70 transition-colors hover:border-line hover:text-fg"
+      >
+        <RefreshCw className={cn('size-3', busy === 'refresh' && 'animate-spin')} />
+      </button>
+    </div>
+  )
+}

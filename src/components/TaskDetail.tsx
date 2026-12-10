@@ -42,6 +42,7 @@ import { markdown } from '@/lib/markdown'
 import { useT, type MessageKey } from '@/i18n'
 import { TodoCheckbox, PriorityFlag, TagChip } from './bits'
 import { ChatThread } from './chat/ChatThread'
+import { SeatBar } from './SeatBar'
 import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { Dialog, DialogContent } from './ui/dialog'
@@ -784,6 +785,11 @@ export function TaskDetail() {
               </div>
 
               <div className="mt-5 border-t border-line pt-4">
+                {/* Stage 31 — the seats this project can hand the to-do to. */}
+                <div className="mb-2 flex items-center gap-2">
+                  <div className={SECTION_LABEL}>{t('seat.title')}</div>
+                  <SeatBar projectId={task.projectId} compact />
+                </div>
                 <ChatThread
                   scope={{ kind: 'task', taskId: task.id, projectId: task.projectId }}
                 />

@@ -18,6 +18,7 @@ import { currentSkillCatalog } from '@/lib/skillCatalog'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { focusQuickAdd } from './QuickAdd'
+import { SeatBar } from './SeatBar'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -76,7 +77,11 @@ export function Header() {
       className="flex h-[62px] shrink-0 items-center gap-4 border-b border-line bg-bg/80 px-6 backdrop-blur-xl"
     >
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[21px] font-bold leading-[1.15] tracking-[-0.035em]">{title}</h1>
+        <div className="flex min-w-0 items-center gap-2">
+          <h1 className="truncate text-[21px] font-bold leading-[1.15] tracking-[-0.035em]">{title}</h1>
+          {/* Stage 31 — the project's agent seats, right beside its name. */}
+          {view.kind === 'project' && view.id ? <SeatBar projectId={view.id} compact /> : null}
+        </div>
         <p className="mt-0.5 truncate text-[11px] leading-tight text-muted">{subtitle}</p>
       </div>
 
