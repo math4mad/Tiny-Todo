@@ -31,6 +31,7 @@ import { starterAgentConfig } from '@/lib/agents'
 import { parseTodoUri } from '@/shared/uri'
 import { startSync, syncNow } from '@/lib/sync'
 import { scanAndAdopt } from '@/lib/projectScan'
+import { evaluateSuspend } from '@/lib/projectSuspend'
 import { call, isDesktop, on } from '@/lib/bridge'
 import { detectLang } from '@/i18n/translations'
 
@@ -81,7 +82,15 @@ export default function App() {
   useEffect(() => {
     if (!isDesktop || !libraryLoaded || scannedRef.current) return
     scannedRef.current = true
-    void scanAndAdopt()
+    void scanAndAdopt().then(() => evaluateSuspend())
+  }, [libraryLoaded])
+
+  // Stage 28: idle projects fall asleep on launch and every six hours — a
+  // project that just saw a commit wakes up on the same pass.
+  useEffect(() => {
+    if (!isDesktop || !libraryLoaded) return
+    const timer = setInterval(() => void evaluateSuspend(), 6 * 60 * 60 * 1000)
+    return () => clearInterval(timer)
   }, [libraryLoaded])
 
   // Stage 10: lay down the default providers / models / agent roster once the

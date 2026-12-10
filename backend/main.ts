@@ -26,7 +26,7 @@ import { inspectFolder, scanProjectFolders, writeProjectFile } from './projectSc
 import { PROJECT_FILE, projectFileFrom } from '../src/shared/projectFile'
 import type { ScanResult } from '../src/shared/projectScan'
 import { projectDocs, projectImage } from './docs'
-import { gitCommitDetail, gitGraph } from './git'
+import { gitCommitDetail, gitGraph, lastCommitTimes } from './git'
 import { keyFor, loadEnv, providerStatuses, testModel } from './agents'
 import {
   blockedRun,
@@ -1539,6 +1539,18 @@ export const api: Record<string, TinyApiHandler> = {
     const paths = await app.paths()
     const kind = repo?.kind === 'remote' ? 'remote' : 'local'
     return projectDocs({ kind, target: String(repo?.target ?? '') }, paths.home)
+  },
+
+  /** Stage 28 — newest commit per project, for the suspend check. */
+  'project:activity': async (
+    { repos }: { repos?: { id: string; target: string }[] } = {},
+    app: TinyApp,
+  ) => {
+    const paths = await app.paths()
+    const wanted = (Array.isArray(repos) ? repos : [])
+      .filter((item) => item && typeof item.id === 'string' && typeof item.target === 'string')
+      .slice(0, 500)
+    return { commits: await lastCommitTimes(wanted, paths.home) }
   },
 
   /** Stage 15 — one snapshot as a data URL (the webview cannot read file://). */

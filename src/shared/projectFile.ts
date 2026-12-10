@@ -15,6 +15,7 @@
 // project. `project.json` is the distributable form; the library stays the
 // per-device index.
 import { slugify } from './uri'
+import { normalizeSuspendDays } from './suspend'
 import type { Project, RepoKind } from './types'
 
 /** Hidden folder the app owns inside a project folder. */
@@ -37,6 +38,8 @@ export interface ProjectFile {
   order?: number
   /** tracked by the app, but not listed as a project card */
   hidden?: boolean
+  /** Stage 28 — go dormant after this many days without a commit */
+  suspendAfterDays?: number | null
   /** agent-facing hints, shown on the project page */
   stack?: string[]
   commands?: Record<string, string>
@@ -94,6 +97,8 @@ export function parseProjectFile(raw: unknown): ProjectFile | null {
   if (area) file.area = area
   if (typeof source.order === 'number' && Number.isFinite(source.order)) file.order = source.order
   if (typeof source.hidden === 'boolean' && source.hidden) file.hidden = true
+  const suspendAfterDays = normalizeSuspendDays(source.suspendAfterDays)
+  if (suspendAfterDays) file.suspendAfterDays = suspendAfterDays
   const stack = list(source.stack)
   if (stack.length) file.stack = stack
   const commands = commandMap(source.commands)
@@ -111,6 +116,7 @@ export function projectFileFrom(project: Project): ProjectFile {
   if (project.color) file.color = project.color
   if (project.icon) file.icon = project.icon
   if (typeof project.order === 'number') file.order = project.order
+  if (project.suspendAfterDays) file.suspendAfterDays = project.suspendAfterDays
   return file
 }
 
@@ -129,6 +135,7 @@ export function serializeProjectFile(file: ProjectFile): string {
   if (file.area) ordered.area = file.area
   if (typeof file.order === 'number') ordered.order = file.order
   if (file.hidden) ordered.hidden = true
+  if (file.suspendAfterDays) ordered.suspendAfterDays = file.suspendAfterDays
   if (file.stack?.length) ordered.stack = file.stack
   if (file.commands && Object.keys(file.commands).length) ordered.commands = file.commands
   if (file.skills?.length) ordered.skills = file.skills
@@ -157,6 +164,7 @@ export function projectPatchFromFile(
   if (file.color) patch.color = file.color
   if (file.icon) patch.icon = file.icon
   if (typeof file.order === 'number') patch.order = file.order
+  if (file.suspendAfterDays) patch.suspendAfterDays = file.suspendAfterDays
   return patch
 }
 
@@ -169,5 +177,8 @@ export function projectFileDiffers(project: Project, file: ProjectFile, path: st
   if (patch.color && patch.color !== project.color) return true
   if (patch.icon && patch.icon !== project.icon) return true
   if (patch.order !== undefined && patch.order !== project.order) return true
+  if (patch.suspendAfterDays !== undefined && patch.suspendAfterDays !== project.suspendAfterDays) {
+    return true
+  }
   return false
 }

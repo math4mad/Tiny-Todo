@@ -35,6 +35,7 @@ import {
   type WebLink,
 } from './types'
 import { slugify } from './uri'
+import { normalizeSuspendDays } from './suspend'
 
 const TOMBSTONE_TTL_DAYS = 60
 
@@ -478,6 +479,13 @@ export function normalizeAgentRun(raw: AnyRecord, index = 0): AgentRun {
 
 export function normalizeProject(raw: AnyRecord, index = 0): Project {
   const id = str(raw.id)
+  const suspendedAt = nullableStr(raw.suspendedAt)
+  const suspendedBy =
+    raw.suspendedBy === 'auto' || raw.suspendedBy === 'manual'
+      ? raw.suspendedBy
+      : suspendedAt
+        ? 'manual'
+        : null
   return {
     id,
     key: slugify(str(raw.key) || str(raw.title), slugify(id, `p-${index + 1}`)),
@@ -487,6 +495,9 @@ export function normalizeProject(raw: AnyRecord, index = 0): Project {
     color: str(raw.color, '#6d5efc'),
     icon: str(raw.icon, 'list'),
     repo: normalizeRepo(raw.repo),
+    suspendAfterDays: normalizeSuspendDays(raw.suspendAfterDays),
+    suspendedAt,
+    suspendedBy,
     order: num(raw.order, index),
     createdAt: isoOrNow(raw.createdAt),
     updatedAt: isoOrNow(raw.updatedAt),

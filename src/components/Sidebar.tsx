@@ -14,6 +14,7 @@ import {
   Layers,
   LayoutDashboard,
   Loader2,
+  Moon,
   Plus,
   Link2,
   Columns3,
@@ -30,7 +31,9 @@ import { entitiesActions } from '@/store/librarySlice'
 import { uiActions, type ViewKind } from '@/store/uiSlice'
 import { selectAreas, selectCounts, selectProjects, selectTags, selectView } from '@/store/selectors'
 import { syncNow } from '@/lib/sync'
+import { setProjectSuspended } from '@/lib/projectSuspend'
 import { projectUri } from '@/shared/uri'
+import type { Project } from '@/shared/types'
 import { Button } from './ui/button'
 import {
   DropdownMenu,
@@ -76,6 +79,7 @@ function NavButton({
   indent = false,
   dotColor,
   viewKind,
+  muted = false,
 }: {
   active: boolean
   label: string
@@ -87,6 +91,7 @@ function NavButton({
   indent?: boolean
   dotColor?: string
   viewKind?: ViewKind
+  muted?: boolean
 }) {
   const tint = viewKind ? NAV_TINT[viewKind] : undefined
   return (
@@ -97,6 +102,7 @@ function NavButton({
         'group relative flex h-[31px] w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-[13px] transition-colors duration-150',
         active ? 'font-medium text-fg' : 'text-soft hover:bg-hover hover:text-fg',
         indent && 'pl-[29px]',
+        muted && 'text-muted/85',
       )}
     >
       {active ? (
@@ -173,8 +179,7 @@ function RailButton({
   )
 }
 
-function SectionHeader({ title, addLabel, onAdd }: { title: string; addLabel?: string; onAdd?: () => void }) {
-  return (
+function SectionHeader({ title, addLabel, onAdd }: { title: string; addLabel?: string; onAdd?: () => void }) {  return (
     <div className="mb-1 flex h-6 items-center justify-between px-2.5">
       <span className={cn(SECTION_LABEL, 'text-muted/75')}>{title}</span>
       {onAdd ? (
@@ -188,6 +193,74 @@ function SectionHeader({ title, addLabel, onAdd }: { title: string; addLabel?: s
         </button>
       ) : null}
     </div>
+  )
+}
+
+function ProjectNavRow({
+  project,
+  count,
+  active,
+  indent = false,
+  onEdit,
+}: {
+  project: Project
+  count: number
+  active: boolean
+  indent?: boolean
+  onEdit: () => void
+}) {
+  const { t } = useT()
+  const dispatch = useAppDispatch()
+  const suspended = Boolean(project.suspendedAt)
+
+  return (
+    <ContextMenu.Root>
+      <ContextMenu.Trigger asChild>
+        <div>
+          <NavButton
+            active={active}
+            label={project.title}
+            count={count}
+            dotColor={suspended ? undefined : project.color}
+            indent={indent}
+            icon={suspended ? Moon : undefined}
+            muted={suspended}
+            onClick={() => dispatch(uiActions.setView({ kind: 'project', id: project.id }))}
+          />
+        </div>
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content className={cn(MENU_SURFACE, 'min-w-[180px]')}>
+          <ContextMenu.Item
+            className={MENU_ITEM}
+            onSelect={() => {
+              void navigator.clipboard.writeText(projectUri(project))
+              dispatch(
+                uiActions.showToast({ message: t('project.linkCopied', { uri: projectUri(project) }) }),
+              )
+            }}
+          >
+            <Link2 className="size-3.5 text-muted" /> {t('project.copyLink')}
+          </ContextMenu.Item>
+          <ContextMenu.Item className={MENU_ITEM} onSelect={onEdit}>
+            <Pencil className="size-3.5 text-muted" /> {t('sidebar.editProject')}
+          </ContextMenu.Item>
+          <ContextMenu.Item
+            className={MENU_ITEM}
+            onSelect={() => setProjectSuspended(project.id, !suspended)}
+          >
+            <Moon className="size-3.5 text-muted" />
+            {suspended ? t('project.resume') : t('project.suspend')}
+          </ContextMenu.Item>
+          <ContextMenu.Item
+            className={MENU_ITEM_DANGER}
+            onSelect={() => dispatch(entitiesActions.projectDeleted(project.id))}
+          >
+            <Trash2 className="size-3.5" /> {t('sidebar.deleteProject')}
+          </ContextMenu.Item>
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
   )
 }
 
@@ -246,6 +319,7 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [rail, setRail] = useState(false)
   const [dialog, setDialog] = useState<{ kind: LibraryItemKind; editingId: string | null } | null>(null)
+  const suspendedProjects = projects.filter((project) => Boolean(project.suspendedAt))
 
   const active = (kind: ViewKind, id?: string) => view.kind === kind && view.id === id
 
@@ -436,51 +510,18 @@ export function Sidebar() {
                         transition={{ duration: 0.2, ease: [0.25, 0.1, 0.25, 1] }}
                         className="overflow-hidden"
                       >
-                        {areaProjects.map((project) => (
-                          <ContextMenu.Root key={project.id}>
-                            <ContextMenu.Trigger asChild>
-                              <div>
-                                <NavButton
-                                  active={active('project', project.id)}
-                                  label={project.title}
-                                  count={counts.projects[project.id]}
-                                  dotColor={project.color}
-                                  indent
-                                  onClick={() => dispatch(uiActions.setView({ kind: 'project', id: project.id }))}
-                                />
-                              </div>
-                            </ContextMenu.Trigger>
-                            <ContextMenu.Portal>
-                              <ContextMenu.Content className={cn(MENU_SURFACE, 'min-w-[180px]')}>
-                                <ContextMenu.Item
-                                  className={MENU_ITEM}
-                                  onSelect={() => {
-                                    void navigator.clipboard.writeText(projectUri(project))
-                                    dispatch(
-                                      uiActions.showToast({
-                                        message: t('project.linkCopied', { uri: projectUri(project) }),
-                                      }),
-                                    )
-                                  }}
-                                >
-                                  <Link2 className="size-3.5 text-muted" /> {t('project.copyLink')}
-                                </ContextMenu.Item>
-                                <ContextMenu.Item
-                                  className={MENU_ITEM}
-                                  onSelect={() => setDialog({ kind: 'project', editingId: project.id })}
-                                >
-                                  <Pencil className="size-3.5 text-muted" /> {t('sidebar.editProject')}
-                                </ContextMenu.Item>
-                                <ContextMenu.Item
-                                  className={MENU_ITEM_DANGER}
-                                  onSelect={() => dispatch(entitiesActions.projectDeleted(project.id))}
-                                >
-                                  <Trash2 className="size-3.5" /> {t('sidebar.deleteProject')}
-                                </ContextMenu.Item>
-                              </ContextMenu.Content>
-                            </ContextMenu.Portal>
-                          </ContextMenu.Root>
-                        ))}
+                        {areaProjects
+                          .filter((project) => !project.suspendedAt)
+                          .map((project) => (
+                            <ProjectNavRow
+                              key={project.id}
+                              project={project}
+                              count={counts.projects[project.id]}
+                              active={active('project', project.id)}
+                              indent
+                              onEdit={() => setDialog({ kind: 'project', editingId: project.id })}
+                            />
+                          ))}
                         {areaProjects.length === 0 ? (
                           <button
                             type="button"
@@ -503,50 +544,15 @@ export function Sidebar() {
           <SectionHeader title={t('sidebar.projects')} addLabel={t('sidebar.add', { name: t('sidebar.projects') })} onAdd={() => setDialog({ kind: 'project', editingId: null })} />
           <div className="space-y-px">
             {projects
-              .filter((project) => !project.areaId)
+              .filter((project) => !project.areaId && !project.suspendedAt)
               .map((project) => (
-                <ContextMenu.Root key={project.id}>
-                  <ContextMenu.Trigger asChild>
-                    <div>
-                      <NavButton
-                        active={active('project', project.id)}
-                        label={project.title}
-                        count={counts.projects[project.id]}
-                        dotColor={project.color}
-                        onClick={() => dispatch(uiActions.setView({ kind: 'project', id: project.id }))}
-                      />
-                    </div>
-                  </ContextMenu.Trigger>
-                  <ContextMenu.Portal>
-                    <ContextMenu.Content className={cn(MENU_SURFACE, 'min-w-[180px]')}>
-                      <ContextMenu.Item
-                        className={MENU_ITEM}
-                        onSelect={() => {
-                          void navigator.clipboard.writeText(projectUri(project))
-                          dispatch(
-                            uiActions.showToast({
-                              message: t('project.linkCopied', { uri: projectUri(project) }),
-                            }),
-                          )
-                        }}
-                      >
-                        <Link2 className="size-3.5 text-muted" /> {t('project.copyLink')}
-                      </ContextMenu.Item>
-                      <ContextMenu.Item
-                        className={MENU_ITEM}
-                        onSelect={() => setDialog({ kind: 'project', editingId: project.id })}
-                      >
-                        <Pencil className="size-3.5 text-muted" /> {t('sidebar.editProject')}
-                      </ContextMenu.Item>
-                      <ContextMenu.Item
-                        className={MENU_ITEM_DANGER}
-                        onSelect={() => dispatch(entitiesActions.projectDeleted(project.id))}
-                      >
-                        <Trash2 className="size-3.5" /> {t('sidebar.deleteProject')}
-                      </ContextMenu.Item>
-                    </ContextMenu.Content>
-                  </ContextMenu.Portal>
-                </ContextMenu.Root>
+                <ProjectNavRow
+                  key={project.id}
+                  project={project}
+                  count={counts.projects[project.id]}
+                  active={active('project', project.id)}
+                  onEdit={() => setDialog({ kind: 'project', editingId: project.id })}
+                />
               ))}
             {projects.filter((project) => !project.areaId).length === 0 ? (
               <button
@@ -606,6 +612,25 @@ export function Sidebar() {
             ) : null}
           </div>
         </div>
+
+        {/* Stage 28 — dormant projects: still openable, just not scanned. */}
+        {suspendedProjects.length > 0 ? (
+          <div className="group/section mt-5">
+            <SectionHeader title={t('sidebar.suspended')} />
+            <div className="space-y-px">
+              {suspendedProjects.map((project) => (
+                <ProjectNavRow
+                  key={project.id}
+                  project={project}
+                  count={counts.projects[project.id]}
+                  active={active('project', project.id)}
+                  indent
+                  onEdit={() => setDialog({ kind: 'project', editingId: project.id })}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="border-t border-line bg-sidebar/80 pt-1.5 backdrop-blur-xl">

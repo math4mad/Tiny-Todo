@@ -5,6 +5,7 @@ import {
   FolderOpen,
   Image as ImageIcon,
   Loader2,
+  Moon,
   RefreshCw,
   Sparkles,
   TriangleAlert,
@@ -17,6 +18,7 @@ import type { ProjectDoc, ProjectDocs, ProjectSnapshot } from '@/shared/docs'
 import { skillById, type SkillCatalog } from '@/shared/skills'
 import { repoLabel } from '@/shared/git'
 import { call, isDesktop } from '@/lib/bridge'
+import { setProjectSuspended } from '@/lib/projectSuspend'
 import { markdown } from '@/lib/markdown'
 import { projectImageUrl } from '@/lib/projectApi'
 import { currentSkillCatalog, loadSkillCatalog } from '@/lib/skillCatalog'
@@ -115,7 +117,7 @@ export function ProjectDocsPage({
   children: (context: DocsContext) => React.ReactNode
 }) {
   const { t } = useT()
-  const { project, repo, docs, loading, reload } = useProjectDocs(projectId)
+  const { project, repo, docs, loading, reload, suspended } = useProjectDocs(projectId)
 
   if (!project) return null
 
@@ -143,7 +145,9 @@ export function ProjectDocsPage({
         </Button>
       </header>
 
-      {!repo ? (
+      {suspended ? (
+        <SuspendedNotice projectId={projectId} since={project.suspendedAt} />
+      ) : !repo ? (
         <Panel>
           <p className="text-[12px] leading-relaxed text-muted">{t('overview.noRepo')}</p>
         </Panel>
@@ -164,6 +168,36 @@ export function ProjectDocsPage({
         </>
       )}
     </PageShell>
+  )
+}
+
+/**
+ * Stage 28 — what a sleeping project shows instead of its folder.
+ *
+ * The check stopped reading README / Stage/ / Snapshot; one click wakes it and
+ * the page loads as usual. Nothing was deleted, so this is reversible.
+ */
+function SuspendedNotice({ projectId, since }: { projectId: string; since: string | null }) {
+  const { t } = useT()
+  const suspendedFor = since
+    ? Math.max(0, Math.floor((Date.now() - Date.parse(since)) / 86_400_000))
+    : 0
+  return (
+    <Panel>
+      <div className="flex items-start gap-2.5">
+        <Moon className="mt-0.5 size-4 shrink-0 text-muted/70" />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="text-[13px] font-medium">{t('overview.suspendedTitle')}</div>
+          <p className="text-[12px] leading-relaxed text-muted">
+            {t('overview.suspendedBody')}
+            {suspendedFor > 0 ? ` · ${suspendedFor}d` : ''}
+          </p>
+          <Button variant="secondary" size="sm" onClick={() => setProjectSuspended(projectId, false)}>
+            {t('overview.resume')}
+          </Button>
+        </div>
+      </div>
+    </Panel>
   )
 }
 

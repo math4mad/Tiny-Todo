@@ -38,6 +38,7 @@ import { byRoomPostCreated } from '../src/shared/library'
 import type { ProjectFile } from '../src/shared/projectFile'
 import { PROJECT_FILE } from '../src/shared/projectFile'
 import { planScan, type ScanResult } from '../src/shared/projectScan'
+import { normalizeSuspendDays } from '../src/shared/suspend'
 import {
   addRoomAgent,
   createRoomTopic,
@@ -592,6 +593,11 @@ const TOOLS = [
         notes: { type: 'string' },
         area: { type: 'string' },
         color: { type: 'string' },
+        suspendAfterDays: {
+          type: 'number',
+          description:
+            'Stage 28 — put the project to sleep after this many days without a commit (0 or omit = never).',
+        },
         repo: {
           type: 'object',
           description:
@@ -619,6 +625,11 @@ const TOOLS = [
         notes: { type: 'string' },
         area: { type: 'string' },
         color: { type: 'string' },
+        suspendAfterDays: {
+          type: 'number',
+          description:
+            'Stage 28 — put the project to sleep after this many days without a commit (0 or omit = leave as is).',
+        },
         repo: {
           type: 'object',
           description: 'Git repository for this project (local folder or remote URL).',
@@ -1924,6 +1935,9 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             color: typeof args.color === 'string' ? args.color : '#6d5efc',
             icon: 'list',
             repo: parseRepoArg(args.repo) ?? null,
+            suspendAfterDays: normalizeSuspendDays(args.suspendAfterDays),
+            suspendedAt: null,
+            suspendedBy: null,
             order: Date.now(),
             createdAt: stamp,
             updatedAt: stamp,
@@ -1958,10 +1972,18 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
 
           if (existing) {
             const repo = parseRepoArg(args.repo)
-            if (existing.key !== requestedKey || repo !== undefined) {
+            const suspendAfterDays =
+              args.suspendAfterDays === undefined ? undefined : normalizeSuspendDays(args.suspendAfterDays)
+            if (existing.key !== requestedKey || repo !== undefined || suspendAfterDays !== undefined) {
               lib.projects = lib.projects.map((item) =>
                 item.id === existing.id
-                  ? { ...item, key: requestedKey, ...(repo !== undefined ? { repo } : {}), updatedAt: stamp }
+                  ? {
+                      ...item,
+                      key: requestedKey,
+                      ...(repo !== undefined ? { repo } : {}),
+                      ...(suspendAfterDays !== undefined ? { suspendAfterDays } : {}),
+                      updatedAt: stamp,
+                    }
                   : item,
               )
             }
@@ -1977,6 +1999,9 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             color: typeof args.color === 'string' ? args.color : '#6d5efc',
             icon: 'list',
             repo: parseRepoArg(args.repo) ?? null,
+            suspendAfterDays: normalizeSuspendDays(args.suspendAfterDays),
+            suspendedAt: null,
+            suspendedBy: null,
             order: Date.now(),
             createdAt: stamp,
             updatedAt: stamp,

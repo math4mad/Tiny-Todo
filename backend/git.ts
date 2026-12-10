@@ -191,6 +191,31 @@ async function remoteGraph(target: string, cacheDir: string, repo: RepoRef): Pro
   return readGraph(dir, repo, true)
 }
 
+/**
+ * Stage 28 — the newest commit time per project, for the idle-project check.
+ *
+ * One `git log -1` per folder: cheap enough to run on launch, and it answers
+ * the only question the check asks (“did anyone commit here lately?”). A folder
+ * that is gone, not a repo, or a remote URL simply answers `null` and the
+ * caller falls back to the task/project timestamps.
+ */
+export async function lastCommitTimes(
+  refs: { id: string; target: string }[],
+  home: string,
+): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {}
+  for (const ref of refs) {
+    const dir = expandHome(String(ref.target ?? '').trim(), home)
+    if (!dir || !(await isDir(dir))) {
+      out[ref.id] = null
+      continue
+    }
+    const run = await runGit(['log', '-1', '--format=%cI'], dir)
+    out[ref.id] = run.code === 0 ? firstLine(run.out) || null : null
+  }
+  return out
+}
+
 /** Entry point behind `tiny.api.call('git:graph', …)`. */export async function gitGraph(repo: RepoRef, cacheDir: string, home: string): Promise<GitGraph> {
   const target = repo.target.trim()
   if (!target) {

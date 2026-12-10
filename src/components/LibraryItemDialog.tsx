@@ -6,6 +6,7 @@ import { entitiesActions } from '@/store/librarySlice'
 import { selectAreas, selectProjectById, selectAreaById, selectTagById } from '@/store/selectors'
 import { makeArea, makeProject, makeTag } from '@/lib/tasks'
 import { PROJECT_COLORS } from '@/shared/types'
+import { SUSPEND_WINDOWS, normalizeSuspendDays } from '@/shared/suspend'
 import { projectUri, slugify } from '@/shared/uri'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
@@ -46,6 +47,7 @@ export function LibraryItemDialog({
   const [key, setKey] = useState('')
   const [color, setColor] = useState<string>(PROJECT_COLORS[0])
   const [areaId, setAreaId] = useState<string>('none')
+  const [suspendAfterDays, setSuspendAfterDays] = useState<number | null>(null)
 
   // Seed the form when the dialog opens (or switches to another item). The
   // entity is read from the store here rather than taken from props/render
@@ -61,6 +63,7 @@ export function LibraryItemDialog({
       setKey(project?.key ?? '')
       setColor(project?.color ?? pick())
       setAreaId(project?.areaId ?? defaultAreaId ?? 'none')
+      setSuspendAfterDays(normalizeSuspendDays(project?.suspendAfterDays))
     } else {
       const item = kind === 'area' ? selectAreaById(state, editingId) : selectTagById(state, editingId)
       setTitle(item?.title ?? '')
@@ -83,6 +86,7 @@ export function LibraryItemDialog({
               key: slugify(key || name, project?.key ?? ''),
               color,
               areaId: areaId === 'none' ? null : areaId,
+              suspendAfterDays,
             },
           }),
         )
@@ -94,7 +98,13 @@ export function LibraryItemDialog({
     } else if (kind === 'project') {
       dispatch(
         entitiesActions.projectCreated(
-          makeProject({ title: name, key: slugify(key || name), color, areaId: areaId === 'none' ? null : areaId }),
+          makeProject({
+            title: name,
+            key: slugify(key || name),
+            color,
+            areaId: areaId === 'none' ? null : areaId,
+            suspendAfterDays,
+          }),
         ),
       )
     } else if (kind === 'area') {
@@ -173,6 +183,46 @@ export function LibraryItemDialog({
                   }),
                 })}
               </p>
+            </div>
+          ) : null}
+
+          {kind === 'project' ? (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-medium uppercase tracking-wide text-muted">
+                {t('dialog.suspendAfter')}
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {[
+                  { days: null as number | null, label: t('dialog.suspendNever') },
+                  ...SUSPEND_WINDOWS.map((days) => ({
+                    days: days as number | null,
+                    label:
+                      days === 7
+                        ? t('dialog.suspendWeek')
+                        : days === 14
+                          ? t('dialog.suspendTwoWeeks')
+                          : t('dialog.suspendMonth'),
+                  })),
+                ].map((option) => {
+                  const selected = suspendAfterDays === option.days
+                  return (
+                    <button
+                      key={String(option.days)}
+                      type="button"
+                      onClick={() => setSuspendAfterDays(option.days)}
+                      aria-pressed={selected}
+                      className={cn(
+                        'h-7 rounded-md border px-2 text-[12px] transition-colors',
+                        selected
+                          ? 'border-accent/40 bg-accent-soft font-medium text-accent'
+                          : 'border-line text-soft hover:bg-hover',
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           ) : null}
 

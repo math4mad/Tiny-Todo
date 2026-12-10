@@ -452,6 +452,15 @@ export interface Project {
   icon: string
   /** null = this project has no git repo, so no git tree is shown */
   repo: RepoRef | null
+  /**
+   * Stage 28 — put the project to sleep after this many days without a commit.
+   * `null` disables the automatic check; a manual suspension still works.
+   */
+  suspendAfterDays: number | null
+  /** set = asleep: no document/Snapshot scan, listed under “Suspended” */
+  suspendedAt: string | null
+  /** who put it to sleep — the inactivity check, or the person in the app */
+  suspendedBy: 'auto' | 'manual' | null
   order: number
   createdAt: string
   updatedAt: string

@@ -31,7 +31,10 @@ export interface RepoRef {
  */
 export function useProjectDocs(projectId: string) {
   const project = useAppSelector((state) => selectProjectById(state, projectId))
-  const repo: RepoRef | null = project?.repo ?? null
+  const suspended = Boolean(project?.suspendedAt)
+  // Stage 28 — a suspended project is not scanned at all: no README, no
+  // Stage/, no Snapshot listing. That is the point of putting it to sleep.
+  const repo: RepoRef | null = suspended ? null : (project?.repo ?? null)
   const key = repo ? `${repo.kind}:${repo.target}` : ''
 
   const [loaded, setLoaded] = useState<{ key: string; docs: ProjectDocs } | null>(null)
@@ -71,12 +74,13 @@ export function useProjectDocs(projectId: string) {
   )
 
   useEffect(() => {
-    if (!repo) return
+    if (!repo || suspended) return
     void load(repo)
-  }, [repo, load])
+  }, [repo, load, suspended])
 
   const docs = loaded && loaded.key === key ? loaded.docs : null
   const reload = useMemo(() => () => (repo ? void load(repo) : undefined), [repo, load])
 
-  return { project, repo, docs, loading, reload }
+  const displayRepo: RepoRef | null = project?.repo ?? null
+  return { project, repo: displayRepo, docs, loading, reload, suspended }
 }
