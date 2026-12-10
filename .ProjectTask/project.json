@@ -1,0 +1,14 @@
+{
+  "key": "tinytodo",
+  "title": "TinyTodo",
+  "color": "#0a84ff",
+  "area": "TinyJS",
+  "stack": ["typescript", "react", "redux-toolkit", "tailwind", "shadcn", "tinyjs"],
+  "commands": {
+    "dev": "npm run dev",
+    "build": "npm run build",
+    "test": "npx vitest run",
+    "lint": "npx oxlint"
+  },
+  "skills": ["tinyjs"]
+}

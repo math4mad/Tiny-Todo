@@ -35,6 +35,9 @@ import {
   type WebLink,
 } from '../src/shared/types'
 import { byRoomPostCreated } from '../src/shared/library'
+import type { ProjectFile } from '../src/shared/projectFile'
+import { PROJECT_FILE } from '../src/shared/projectFile'
+import { planScan, type ScanResult } from '../src/shared/projectScan'
 import {
   addRoomAgent,
   createRoomTopic,
@@ -127,6 +130,12 @@ export interface McpOptions {
     graph: (repo: RepoRef) => Promise<GitGraph>
     image: (repo: RepoRef, rel: string) => Promise<{ ok: boolean; dataUrl?: string; error?: string }>
   }
+  /** Stage 26: folders carrying `.ProjectTask/project.json`. */
+  projectScan?: (roots?: string[]) => Promise<ScanResult>
+  /** the roots configured in Settings, for tools that scan without arguments */
+  scanRoots?: () => string[]
+  writeProjectFile?: (dir: string, file: ProjectFile) => Promise<string | null>
+  projectFileFor?: (project: Project) => ProjectFile
 }
 
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
@@ -621,6 +630,40 @@ const TOOLS = [
         },
       },
       required: ['key'],
+    },
+  },
+  {
+    name: 'scan_projects',
+    title: 'Scan project folders',
+    description:
+      'Walk the folders configured in Settings → Project folders (or the `roots` you pass) for `.ProjectTask/project.json`, and adopt what is found into the board: new folders become projects, known ones refresh their title/notes/color/repo. Returns created/updated plus the folders that only have `.git` and need a `.ProjectTask/project.json`.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        roots: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'absolute folders to walk; omit to use the configured roots',
+        },
+        dryRun: { type: 'boolean', description: 'report what would change, write nothing' },
+      },
+    },
+  },
+  {
+    name: 'write_project_file',
+    title: 'Write .ProjectTask/project.json',
+    description:
+      'Write the hidden project file into a folder, so the folder describes itself and another machine can adopt it. Takes a project (key or id) or a folder path plus the fields to write.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: 'project key, id or tiny-todo:// link' },
+        path: { type: 'string', description: 'absolute folder path; defaults to the project repo' },
+        key: { type: 'string', description: 'key to write when the folder is not a project yet' },
+        title: { type: 'string' },
+        notes: { type: 'string' },
+        color: { type: 'string' },
+      },
     },
   },
   {
@@ -1944,11 +1987,78 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         })
         options.onActivity?.({ tool: name, at: stamp })
         const project = findProject(next, requestedKey)
+        // Stage 26: a project that has a local folder also describes itself
+        // there, so the folder can be copied (or re-scanned) elsewhere.
+        let file: string | null = null
+        if (project?.repo?.kind === 'local' && options.writeProjectFile && options.projectFileFor) {
+          try {
+            file = await options.writeProjectFile(project.repo.target, options.projectFileFor(project))
+          } catch {
+            file = null // the key is reserved either way; the file is best-effort
+          }
+        }
         return text({
           ok: true,
           created,
           project: project ? presentProject(next, project) : null,
+          ...(file ? { file } : {}),
         })
+      }
+
+      case 'scan_projects': {
+        if (!options.projectScan) throw new RpcToolError('Folder scanning needs the desktop app')
+        const roots = Array.isArray(args.roots)
+          ? args.roots.filter((root): root is string => typeof root === 'string' && root.trim().length > 0)
+          : undefined
+        const result = await options.projectScan(roots)
+        const plan = planScan(library, result.folders)
+        const dryRun = args.dryRun === true
+        if (!dryRun && (plan.creates.length || plan.updates.length)) {
+          await store.write((lib) => {
+            const patches = new Map(plan.updates.map((update) => [update.id, update.patch]))
+            const projects = lib.projects.map((item) => {
+              const patch = patches.get(item.id)
+              return patch ? { ...item, ...patch } : item
+            })
+            return { ...lib, projects: [...projects, ...plan.creates] }
+          })
+        }
+        options.onActivity?.({ tool: name, at: stamp })
+        return text({
+          ok: true,
+          dryRun,
+          roots: result.roots.length ? result.roots : options.scanRoots?.() ?? [],
+          visited: result.visited,
+          created: plan.creates.map((project) => ({ key: project.key, path: project.repo?.target ?? '' })),
+          updated: plan.updates.map((update) => update.patch.key ?? update.id),
+          conflicts: plan.conflicts,
+          candidates: result.folders
+            .filter((folder) => !folder.hasFile && folder.hasGit)
+            .map((folder) => ({ path: folder.path, key: folder.key })),
+        })
+      }
+
+      case 'write_project_file': {
+        if (!options.writeProjectFile) throw new RpcToolError('Writing project files needs the desktop app')
+        const ref = typeof args.project === 'string' ? args.project : ''
+        const known = ref ? findProject(library, ref) : undefined
+        if (ref && !known) throw new RpcToolError(`No project matching “${ref}”`)
+        const dir = String(args.path ?? known?.repo?.target ?? '').trim()
+        if (!dir) throw new RpcToolError('`project` (with a local repo) or `path` is required')
+        const base: ProjectFile = known && options.projectFileFor
+          ? options.projectFileFor(known)
+          : {
+              key: slugify(String(args.key ?? args.title ?? dir.split('/').filter(Boolean).pop() ?? '')),
+              title: typeof args.title === 'string' ? args.title.trim() : undefined,
+            }
+        if (typeof args.title === 'string' && args.title.trim()) base.title = args.title.trim()
+        if (typeof args.notes === 'string') base.notes = args.notes
+        if (typeof args.color === 'string') base.color = args.color
+        if (!base.key) throw new RpcToolError('A key (or a folder name) is required')
+        const written = await options.writeProjectFile(dir, base)
+        if (!written) throw new RpcToolError(`Could not write into ${dir}`)
+        options.onActivity?.({ tool: name, at: stamp })
+        return text({ ok: true, path: written, key: base.key, relative: PROJECT_FILE })
       }
 
       case 'list_agents': {

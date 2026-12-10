@@ -30,6 +30,7 @@ read. (For any other project, use Cora Atlas — see the note above.)
 
 ```
 my-project/
+├── .ProjectTask/  project.json — the project's own identity (you write this)
 ├── README.md      what it is + how to run it          (the agent writes this)
 ├── AGENTS.MD      the rules an agent must follow here (the agent writes this)
 ├── Stage/         one Markdown per stage, see below
@@ -39,6 +40,40 @@ my-project/
 The folder is a git repository with a remote (`git init && git remote add …`,
 or `gh repo create`), because the app draws its history in the project's **Git**
 tab.
+
+`.ProjectTask/project.json` is the part that makes the folder a *project*. It
+is hidden on purpose, the way `.git/` and `.vscode/` are: the metadata travels
+with the code instead of living in one machine's `todo.json`. Create it first —
+a folder without it is only a checkout, and the app will not adopt it by itself.
+
+```jsonc
+// my-project/.ProjectTask/project.json — only "key" is required
+{
+  "key": "my-project",            // identity: tiny-todo://projects/<key>/… links
+  "title": "My Project",          // sidebar label (defaults to the folder name)
+  "color": "#6d5efc",             // one of PROJECT_COLORS
+  "icon": "list",
+  "notes": "one line about it",
+  "area": "TinyJS",               // area title or key, linked on adoption
+  "order": 1,
+  "hidden": false,                // tracked, but not listed as a card
+  "stack": ["typescript", "tinyjs"],
+  "commands": { "dev": "npm run dev", "test": "npx vitest run" },
+  "skills": ["tinyjs"]            // skill names linked to the project
+}
+```
+
+Rules that matter:
+
+- **`key` is the identity.** Changing it breaks existing links; `title` is free
+  to change.
+- The file is written with two-space JSON and a stable field order. Keep it
+  that way — a file that rewrites itself on every save shows up as a git diff.
+- The app writes this file for you when a project is created through MCP
+  (`ensure_project` with a local `repo`) or from Settings → **Project folders →
+  Write project files**. Hand-writing it is fine too; a scan picks it up.
+- Do not put machine-local paths in it. The folder *is* the location; the app
+  records the absolute path in its own index.
 
 `Stage/` is the project's own history of decisions: one file per stage, named
 `Stage<number>.md`, holding the **requirement, the implementation and the
@@ -57,7 +92,8 @@ Copy config). Nothing else needs to be configured.
 
 `ensure_project` is the call for this: it is idempotent, so running it again
 (by hand, or in CI) never creates a second project. Pass the **local folder** as
-the repo so the Git tab and the project page have something to read.
+the repo so the Git tab and the project page have something to read — and the
+app writes that folder's `.ProjectTask/project.json` for you.
 
 ```sh
 TODO_TOKEN=$(python3 -c "import json;print(json.load(open('$HOME/Library/Application Support/com.todo.desktop/mcp.json'))['token'])")
@@ -91,6 +127,13 @@ Then:
 | `update_task` | move it (`stage`), annotate it (`commit`, `machine`, `model`) |
 | `complete_task` | mark it done when the work landed |
 | `list_tasks` / `get_task` | what is left, what was decided |
+| `scan_projects` | walk Settings → Project folders and adopt every `.ProjectTask/project.json` found |
+| `write_project_file` | write the hidden file into a folder that already has a project |
+
+Scanning is what replaces central registration: the app walks the roots you set
+once in Settings → **Project folders** (and again on every launch and on
+`scan_projects`), so a checkout dropped under `~/Programming` shows up on its
+own as soon as it has a `.ProjectTask/project.json`.
 
 Annotate as you finish — it is cheap and it is what makes the app useful:
 
@@ -123,10 +166,14 @@ Overview tab says so — that is the same checklist as section 1, just in the UI
 - **The project key is the identity.** `tiny-todo://projects/<key>/tasks` links
   depend on it; renaming the title is fine, changing the key breaks links and
   the AGENTS.md pointer. `ensure_project` will not duplicate one.
+- **The folder is the registration.** `.ProjectTask/project.json` + a configured
+  scan root is all it takes; there is no central list to append to. Two folders
+  claiming the same key is reported as a conflict and neither is adopted.
 - **Writes go through MCP, not through the files.** Do not edit `todo.json` or
   `todo.db` by hand while the app is running: the app owns them and will
   overwrite you on the next save. `todo.json` is the portable export, not an
-  input.
+  input. `.ProjectTask/project.json` is different — it is *yours*, and the app
+  only reads it (and writes it when you ask it to).
 - **Merge is per entity, last write wins.** Two agents editing the same to-do
   from stale snapshots can drop each other's fields; prefer `update_task` with
   only the fields you changed.
@@ -139,10 +186,12 @@ Overview tab says so — that is the same checklist as section 1, just in the UI
 
 ```
 [ ] folder exists, git repo with a remote
+[ ] .ProjectTask/project.json — key (+ title, color, area, commands)
 [ ] README.md   — what it is, how to run it
 [ ] AGENTS.MD   — rules for agents working here
 [ ] Stage/      — Stage1.md … one per stage, requirement + implementation + verification
 [ ] Snapshot/   — screenshots (optional)
+[ ] folder is under a Settings → Project folders root (or run scan_projects)
 [ ] ensure_project {key, title, repo:{kind:"local", target:<abs path>}}
 [ ] create_task for the work; update_task with commit/machine/model when done
 ```

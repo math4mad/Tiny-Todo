@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MotionConfig } from 'motion/react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
@@ -30,6 +30,7 @@ import { entitiesActions } from '@/store/librarySlice'
 import { starterAgentConfig } from '@/lib/agents'
 import { parseTodoUri } from '@/shared/uri'
 import { startSync, syncNow } from '@/lib/sync'
+import { scanAndAdopt } from '@/lib/projectScan'
 import { call, isDesktop, on } from '@/lib/bridge'
 import { detectLang } from '@/i18n/translations'
 
@@ -71,6 +72,17 @@ export default function App() {
   useEffect(() => {
     void startSync()
   }, [])
+
+  // Stage 26: a project folder describes itself (`.ProjectTask/project.json`),
+  // so the app looks for new ones once per launch instead of asking the user to
+  // register each checkout. Runs after the first library load, otherwise the
+  // dispatches would be overwritten by the load that is still in flight.
+  const scannedRef = useRef(false)
+  useEffect(() => {
+    if (!isDesktop || !libraryLoaded || scannedRef.current) return
+    scannedRef.current = true
+    void scanAndAdopt()
+  }, [libraryLoaded])
 
   // Stage 10: lay down the default providers / models / agent roster once the
   // library is on screen. The reducer is idempotent, so a second device that

@@ -436,8 +436,19 @@ const en = {
   'settings.noProject': 'Inbox',
   'settings.builtWith': 'Todo {{version}} · built with tinyjs',
 
-  'settings.mcp': 'MCP · AI agents',
-  'settings.mcpRunning': 'MCP server is listening',
+  'settings.projectFolders': 'Project folders',
+  'settings.projectFoldersHint':
+    'Folders walked for .ProjectTask/project.json. A project folder describes itself, so a checkout dropped here is adopted on the next scan — nothing is registered centrally.',
+  'settings.projectFoldersEmpty': 'No folder yet. Add the directory your projects live in, e.g. ~/Programming.',
+  'settings.projectFoldersAdd': 'Add folder',
+  'settings.projectFoldersRemove': 'Remove',
+  'settings.projectFoldersScan': 'Scan now',
+  'settings.projectFoldersAdopt': 'Write project files',
+  'settings.projectFoldersResult': 'Looked at {{visited}} folders · {{created}} new · {{updated}} updated',
+  'settings.projectFoldersCandidates': 'Git repositories without .ProjectTask/project.json — write one to make them portable:',
+  'settings.projectFoldersWrite': 'Write',
+
+  'settings.mcp': 'MCP · AI agents',  'settings.mcpRunning': 'MCP server is listening',
   'settings.mcpStopped': 'MCP server is off',
   'settings.mcpUnavailable': 'Not running yet',
   'settings.mcpEnable': 'Turn on',
@@ -1175,6 +1186,18 @@ const zh: Record<MessageKey, string> = {
   'settings.topTasksEmpty': '还没有未完成的待办 — 从托盘菜单或 ⌘N 快捷键添加一条吧。',
   'settings.noProject': '收件箱',
   'settings.builtWith': 'Todo {{version}} · 基于 tinyjs 构建',
+
+  'settings.projectFolders': '项目文件夹',
+  'settings.projectFoldersHint':
+    '扫描 .ProjectTask/project.json 的目录。项目文件夹自带描述，放进扫描目录后下次扫描就会自动纳入，不需要在集中存储里登记。',
+  'settings.projectFoldersEmpty': '还没有目录。添加项目所在目录，例如 ~/Programming。',
+  'settings.projectFoldersAdd': '添加目录',
+  'settings.projectFoldersRemove': '移除',
+  'settings.projectFoldersScan': '立即扫描',
+  'settings.projectFoldersAdopt': '写入项目文件',
+  'settings.projectFoldersResult': '检查 {{visited}} 个目录 · 新建 {{created}} · 更新 {{updated}}',
+  'settings.projectFoldersCandidates': '这些 git 仓库还没有 .ProjectTask/project.json，写一个就能随身携带：',
+  'settings.projectFoldersWrite': '写入',
 
   'settings.mcp': 'MCP · AI 代理',
   'settings.mcpRunning': 'MCP 服务运行中',

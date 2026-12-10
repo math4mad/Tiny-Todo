@@ -22,6 +22,9 @@ import {
 } from './chatRoomBridge'
 import { createMcpServer, sendChatToAgents, type McpServerHandle } from './mcp'
 import { openDb, type TodoDb } from './db'
+import { inspectFolder, scanProjectFolders, writeProjectFile } from './projectScan'
+import { PROJECT_FILE, projectFileFrom } from '../src/shared/projectFile'
+import type { ScanResult } from '../src/shared/projectScan'
 import { projectDocs, projectImage } from './docs'
 import { gitCommitDetail, gitGraph } from './git'
 import { keyFor, loadEnv, providerStatuses, testModel } from './agents'
@@ -244,6 +247,9 @@ async function ensureBlackboard(app: TinyApp): Promise<BlackboardHandler> {
 /** Where SKILL-ROUTE lives; overridable through the app store. */
 const SKILL_ROUTE_DIR_KEY = 'skills.root'
 let skillRouteDir = ''
+/** Stage 26 — folders scanned for `.ProjectTask/project.json`. Per machine. */
+const SCAN_ROOTS_KEY = 'project.scanRoots'
+let scanRoots: string[] = []
 /** Last catalog read off disk, handed to the MCP server too. */
 let skillCatalog: ReturnType<typeof normalizeCatalog> | null = null
 
@@ -765,6 +771,14 @@ async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         onLog: (message) => console.log(`todo mcp: ${message}`),
         tokenHint: `${(await app.paths()).data}/mcp.json`,
         catalog: async () => (await readSkillCatalog()).catalog,
+        // Stage 26：项目文件夹自带的 .ProjectTask/project.json。
+        projectScan: async (roots) => {
+          const paths = await app.paths()
+          return scanProjectFolders(roots && roots.length ? roots : scanRoots, paths.home)
+        },
+        scanRoots: () => scanRoots,
+        writeProjectFile: async (dir, file) => writeProjectFile(dir, file),
+        projectFileFor: (project) => projectFileFrom(project),
         // Stage 20：网页端/本机触发同一段 ChatRoom 黑板导入。
         importRooms: () => importRoomBoardFromDisk(app),
         // Stage 25：写黑板时同步到运行中的 ChatRoom（读也走同一个 /board）。
@@ -1034,6 +1048,46 @@ async function resolveSkillRoute(app: TinyApp): Promise<void> {
     configured = `${paths.home}/Programming/SKILL-ROUTE`
   }
   skillRouteDir = configured
+}
+
+/**
+ * Stage 26 — the roots scanned for `.ProjectTask/project.json`.
+ *
+ * Kept in the app store, not in the library: an absolute path belongs to the
+ * machine it was typed on, and syncing `~/Programming` from a Mac to a Windows
+ * box would only produce a dead root.
+ */
+async function resolveScanRoots(app: TinyApp): Promise<void> {
+  let saved: unknown = null
+  try {
+    saved = await app.store.get(SCAN_ROOTS_KEY)
+  } catch {
+    // first run
+  }
+  if (Array.isArray(saved)) {
+    scanRoots = saved.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+  }
+  if (!scanRoots.length) {
+    const paths = await app.paths()
+    scanRoots = [`${paths.home}/Programming`]
+  }
+}
+
+async function saveScanRoots(app: TinyApp, roots: string[]): Promise<string[]> {
+  const clean = [
+    ...new Set(
+      roots
+        .map((root) => String(root ?? '').trim().replace(/\/+$/, ''))
+        .filter((root) => root.length > 0),
+    ),
+  ]
+  scanRoots = clean
+  try {
+    await app.store.set(SCAN_ROOTS_KEY, clean)
+  } catch {
+    // a failing store must not lose the in-memory roots
+  }
+  return scanRoots
 }
 
 /**
@@ -1542,6 +1596,72 @@ export const api: Record<string, TinyApiHandler> = {
     return projectImage({ kind, target: String(repo?.target ?? '') }, rel, paths.home)
   },
 
+  /** Stage 26 — which folders a scan walks (Settings → Project folders). */
+  'project:roots': async () => ({ roots: scanRoots }),
+
+  'project:setRoots': async ({ roots }: { roots?: unknown }, app: TinyApp) => ({
+    roots: await saveScanRoots(
+      app,
+      Array.isArray(roots) ? roots.filter((root): root is string => typeof root === 'string') : [],
+    ),
+  }),
+
+  /**
+   * Stage 26 — walk the roots for `.ProjectTask/project.json`.
+   *
+   * Read-only: the page decides what to adopt (shared/projectScan.planScan), so
+   * the MCP server can run the same scan without the two disagreeing.
+   */
+  'project:scan': async ({ roots }: { roots?: string[] } = {}, app: TinyApp): Promise<ScanResult> => {
+    const paths = await app.paths()
+    const wanted = Array.isArray(roots) && roots.length ? roots : scanRoots
+    return scanProjectFolders(wanted, paths.home)
+  },
+
+  /** Stage 26 — write `.ProjectTask/project.json` into one folder. */
+  'project:writeFile': async ({
+    path,
+    project,
+  }: { path?: string; project?: { key?: string } } = {}) => {
+    const dir = String(path ?? '').trim()
+    if (!dir) return { ok: false, error: 'path is required' }
+    const found = await inspectFolder(dir)
+    if (!found) return { ok: false, error: 'not a folder' }
+    const library = await currentLibrary()
+    const known = project?.key
+      ? library.projects.find((item) => !item.deletedAt && item.key === project.key)
+      : library.projects.find(
+          (item) => !item.deletedAt && item.repo?.kind === 'local' && item.repo.target === dir,
+        )
+    const file = known
+      ? projectFileFrom(known)
+      : { key: found.key, title: found.key.replace(/-/g, ' '), color: '#6d5efc' }
+    const written = await writeProjectFile(dir, file)
+    if (!written) return { ok: false, error: 'folder is not writable' }
+    return { ok: true, path: written, key: file.key, relative: PROJECT_FILE }
+  },
+
+  /**
+   * Stage 26 — write the file for every project that has a local folder.
+   * What the “make my existing projects distributable” button runs.
+   */
+  'project:adopt': async () => {
+    const library = await currentLibrary()
+    let written = 0
+    const failed: { key: string; path: string }[] = []
+    for (const project of library.projects) {
+      if (project.deletedAt || project.repo?.kind !== 'local' || !project.repo.target) continue
+      try {
+        const path = await writeProjectFile(project.repo.target, projectFileFrom(project))
+        if (path) written += 1
+        else failed.push({ key: project.key, path: project.repo.target })
+      } catch {
+        failed.push({ key: project.key, path: project.repo.target })
+      }
+    }
+    return { written, failed, relative: PROJECT_FILE }
+  },
+
   /** Point the catalog at another SKILL-ROUTE checkout. */
   'skills:setRoot': async ({ path }: { path: string }, app: TinyApp) => {
     const next = String(path ?? '').trim()
@@ -1612,6 +1732,7 @@ export async function init(app: TinyApp): Promise<void> {
   await resolveStorage(app)
   await openDatabase()
   await resolveSkillRoute(app)
+  await resolveScanRoots(app)
   beginWatching(app)
 
   // MCP: localhost JSON-RPC for agents. The token is generated once and kept
