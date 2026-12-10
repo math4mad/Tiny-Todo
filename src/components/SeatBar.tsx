@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import { RefreshCw, Terminal } from 'lucide-react'
+import { ChevronDown, RefreshCw, Terminal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { isDesktop } from '@/lib/bridge'
 import { seatInfo, setSeats } from '@/lib/seats'
-import { seatStatus, type SeatId, type SeatProbe, type SeatState } from '@/shared/seats'
+import { policyFor, seatStatus, SEAT_POLICIES, type SeatId, type SeatPolicy, type SeatProbe, type SeatState } from '@/shared/seats'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu'
 import { useT } from '@/i18n'
 
 const STATUS_DOT: Record<ReturnType<typeof seatStatus>, string> = {
@@ -74,6 +80,21 @@ export function SeatBar({
     setBusy(null)
   }
 
+  /** Stage 35 — the policy this project uses for one seat. */
+  const setPolicy = async (seat: SeatId, policy: SeatPolicy) => {
+    if (!projectId) return
+    const next = { ...(state?.projectPolicies ?? {}), [projectId]: { ...(state?.projectPolicies?.[projectId] ?? {}), [seat]: policy } }
+    setState((current) => (current ? { ...current, projectPolicies: next } : current))
+    const saved = await setSeats({ projectPolicies: { [projectId]: next[projectId] } })
+    if (saved) {
+      setState((current) =>
+        current
+          ? { ...current, attached: saved.attached, models: saved.models, policies: saved.policies, projectPolicies: saved.projectPolicies }
+          : current,
+      )
+    }
+  }
+
   const refresh = async () => {
     setBusy('refresh')
     try {
@@ -123,6 +144,35 @@ export function SeatBar({
           </button>
         )
       })}
+      {attached.length > 0
+        ? attached.map((id) => {
+            const seat = state.seats.find((item) => item.id === id)
+            if (!seat) return null
+            const policy = policyFor(id, state.policies, state.projectPolicies, projectId)
+            return (
+              <DropdownMenu key={`policy-${id}`}>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    title={t('seat.policyFor', { name: id, policy: t(`seat.policy.${policy}`) })}
+                    className="flex items-center gap-1 rounded-full border border-line px-1.5 py-[3px] text-[10.5px] text-muted transition-colors hover:text-fg"
+                  >
+                    {t(`seat.policy.short.${policy}`)}
+                    <ChevronDown className="size-2.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {SEAT_POLICIES.map((option) => (
+                    <DropdownMenuItem key={option} onSelect={() => void setPolicy(id, option)}>
+                      {policy === option ? '● ' : ''}
+                      {t(`seat.policy.${option}`)} · {id}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )
+          })
+        : null}
       <button
         type="button"
         onClick={() => void refresh()}

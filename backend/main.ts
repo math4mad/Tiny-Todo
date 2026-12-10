@@ -55,7 +55,14 @@ import {
 } from './seatRuntime'
 import { ensureGateExtension } from './piGate'
 import { planProjectInit, runProjectInit } from './projectInit'
-import { isSeatPolicy, type SeatPolicy } from '../src/shared/seats'
+import {
+  isSeatPolicy,
+  normalizeProjectPolicies,
+  policyFor,
+  type ProjectPolicies,
+  type SeatId as SeatIdAlias,
+  type SeatPolicy,
+} from '../src/shared/seats'
 import type { SeatRunEvent, SeatThread } from '../src/shared/seatChat'
 import { normalizeAttached, type SeatId, type SeatState } from '../src/shared/seats'
 import {
@@ -271,6 +278,8 @@ let seatAttached: Record<string, SeatId[]> = {}
 let seatModels: Partial<Record<SeatId, string>> = {}
 /** S3 — how much each seat may do unaided: read / confirm / trust. */
 let seatPolicies: Partial<Record<SeatId, SeatPolicy>> = {}
+/** S35 — per-project overrides of the policy above */
+let seatProjectPolicies: ProjectPolicies = {}
 /** Last catalog read off disk, handed to the MCP server too. */
 let skillCatalog: ReturnType<typeof normalizeCatalog> | null = null
 
@@ -1109,6 +1118,9 @@ async function resolveSeats(app: TinyApp): Promise<void> {
         }
       }
     }
+    seatProjectPolicies = normalizeProjectPolicies(
+      (saved as { projectPolicies?: unknown } | null)?.projectPolicies,
+    )
     const policies = saved?.policies
     seatPolicies = {}
     if (policies && typeof policies === 'object') {
@@ -1177,7 +1189,12 @@ async function saveSeatThreads(app: TinyApp): Promise<void> {
 
 async function saveSeats(app: TinyApp): Promise<void> {
   try {
-    await app.store.set(SEAT_KEY, { attached: seatAttached, models: seatModels, policies: seatPolicies })
+    await app.store.set(SEAT_KEY, {
+      attached: seatAttached,
+      models: seatModels,
+      policies: seatPolicies,
+      projectPolicies: seatProjectPolicies,
+    })
   } catch {
     // the in-memory values stay authoritative for this run
   }
@@ -1633,6 +1650,7 @@ export const api: Record<string, TinyApiHandler> = {
       attached: seatAttached,
       models: seatModels,
       policies: seatPolicies,
+      projectPolicies: seatProjectPolicies,
       at: new Date().toISOString(),
     }
   },
@@ -1647,7 +1665,8 @@ export const api: Record<string, TinyApiHandler> = {
       backend,
       cwd,
       text,
-    }: { threadKey?: string; backend?: string; cwd?: string; text?: string },
+      projectId,
+    }: { threadKey?: string; backend?: string; cwd?: string; text?: string; projectId?: string },
     app: TinyApp,
   ) => {
     const key = String(threadKey ?? '').trim()
@@ -1659,6 +1678,12 @@ export const api: Record<string, TinyApiHandler> = {
     }
     if (!(await exists(dir))) return { ok: false, error: `目录不存在：${dir}` }
 
+    const policy = policyFor(
+      seat as SeatIdAlias,
+      seatPolicies,
+      seatProjectPolicies,
+      projectId ?? null,
+    )
     const runId = `seat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
     const emit = (event: SeatRunEvent) => {
       app.push('seat:event', event)
@@ -1668,8 +1693,8 @@ export const api: Record<string, TinyApiHandler> = {
       }
     }
     try {
-      if (seat === 'pi') sendPi({ threadKey: key, cwd: dir, text: prompt, runId, emit })
-      else sendOpencode({ threadKey: key, cwd: dir, text: prompt, runId, emit })
+      if (seat === 'pi') sendPi({ threadKey: key, cwd: dir, text: prompt, runId, emit, policy })
+      else sendOpencode({ threadKey: key, cwd: dir, text: prompt, runId, emit, policy })
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
@@ -1703,6 +1728,7 @@ export const api: Record<string, TinyApiHandler> = {
       attached?: string[]
       models?: Record<string, string>
       policies?: Record<string, string>
+      projectPolicies?: ProjectPolicies
     },
     app: TinyApp,
   ) => {
@@ -1725,8 +1751,21 @@ export const api: Record<string, TinyApiHandler> = {
         else delete seatPolicies[id as SeatId]
       }
     }
+    if (patch.projectPolicies && typeof patch.projectPolicies === 'object') {
+      for (const [projectId, value] of Object.entries(patch.projectPolicies)) {
+        if (!projectId) continue
+        const clean = normalizeProjectPolicies({ [projectId]: value })[projectId]
+        if (clean) seatProjectPolicies[projectId] = clean
+        else delete seatProjectPolicies[projectId]
+      }
+    }
     await saveSeats(app)
-    return { attached: seatAttached, models: seatModels, policies: seatPolicies }
+    return {
+      attached: seatAttached,
+      models: seatModels,
+      policies: seatPolicies,
+      projectPolicies: seatProjectPolicies,
+    }
   },
 
   mcpStatus: async () => mcpStatus(),

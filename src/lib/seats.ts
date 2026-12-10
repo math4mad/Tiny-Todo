@@ -1,8 +1,15 @@
 // Stage 31 — the page's handle on agent seats (CLI agents the app can drive).
 import { call, isDesktop } from './bridge'
-import type { SeatId, SeatState } from '@/shared/seats'
+import type { ProjectPolicies, SeatId, SeatState } from '@/shared/seats'
 
-const EMPTY: SeatState = { seats: [], attached: {}, models: {}, policies: {}, at: '' }
+const EMPTY: SeatState = {
+  seats: [],
+  attached: {},
+  models: {},
+  policies: {},
+  projectPolicies: {},
+  at: '',
+}
 
 /**
  * `deep` also asks each CLI who it is logged in as (`pi` reads its auth file,
@@ -23,6 +30,7 @@ export interface SeatsPatch {
   attached: SeatState['attached']
   models: SeatState['models']
   policies: SeatState['policies']
+  projectPolicies: SeatState['projectPolicies']
 }
 
 export async function setSeats(patch: {
@@ -30,6 +38,8 @@ export async function setSeats(patch: {
   attached?: string[]
   models?: Partial<Record<SeatId, string>>
   policies?: Partial<Record<SeatId, string>>
+  /** set the policy of one seat inside one project */
+  projectPolicies?: ProjectPolicies
 }): Promise<SeatsPatch | null> {
   if (!isDesktop) return null
   try {

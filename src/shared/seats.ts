@@ -36,8 +36,10 @@ export interface SeatState {
   attached: Record<string, SeatId[]>
   /** preferred model per seat, passed to the CLI when a session starts */
   models: Partial<Record<SeatId, string>>
-  /** S3 — how much the seat may do unaided */
+  /** S3 — how much the seat may do unaided (global default) */
   policies: Partial<Record<SeatId, SeatPolicy>>
+  /** S35 — per-project overrides */
+  projectPolicies: ProjectPolicies
   at: string
 }
 
@@ -122,6 +124,41 @@ export function opencodeArgs(input: {
   if ((input.policy ?? 'confirm') === 'trust') args.push('--auto')
   args.push(input.text)
   return args
+}
+
+/** projectId → the policy that project chose for a seat ('' = use the global). */
+export type ProjectPolicies = Record<string, Partial<Record<SeatId, SeatPolicy>>>
+
+/**
+ * Stage 35 — the policy in force for one seat in one project.
+ *
+ * A project may tighten or loosen what a seat does there (a scratch project can
+ * be `trust`, a repo you care about `read`). Falling back to the global choice
+ * keeps the common case one setting.
+ */
+export function policyFor(
+  seat: SeatId,
+  global: Partial<Record<SeatId, SeatPolicy>>,
+  projectPolicies: ProjectPolicies | undefined,
+  projectId: string | null | undefined,
+): SeatPolicy {
+  const local = projectId ? projectPolicies?.[projectId]?.[seat] : undefined
+  return local ?? global[seat] ?? 'confirm'
+}
+
+/** Only known project ids / seats / policies survive a stored blob. */
+export function normalizeProjectPolicies(raw: unknown): ProjectPolicies {
+  if (!raw || typeof raw !== 'object') return {}
+  const out: ProjectPolicies = {}
+  for (const [projectId, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!projectId || !value || typeof value !== 'object') continue
+    const entry: Partial<Record<SeatId, SeatPolicy>> = {}
+    for (const [seat, policy] of Object.entries(value as Record<string, unknown>)) {
+      if ((seat === 'pi' || seat === 'opencode') && isSeatPolicy(policy)) entry[seat] = policy
+    }
+    if (Object.keys(entry).length) out[projectId] = entry
+  }
+  return out
 }
 
 /** A seat is usable when it is installed; login is a warning, not a blocker. */

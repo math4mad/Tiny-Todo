@@ -332,7 +332,13 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
       return
     }
     const key = threadKeyWithSeat(threadKeyFor({ taskId: scopeTaskId, projectId: scope.projectId }), seat)
-    const result = await sendSeatMessage({ threadKey: key, backend: seat, cwd: project.repo.target, text: prompt })
+    const result = await sendSeatMessage({
+      threadKey: key,
+      backend: seat,
+      cwd: project.repo.target,
+      text: prompt,
+      projectId: project.id,
+    })
     if (!result.ok || !result.runId) {
       dispatch(uiActions.showToast({ message: t('chat.seatFailed', { error: result.error ?? '?' }) }))
       return

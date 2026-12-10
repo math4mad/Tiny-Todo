@@ -244,7 +244,12 @@ function handlePiRecord(session: PiSession, record: Record<string, unknown>): vo
   }
 }
 
-function ensurePiSession(threadKey: string, cwd: string, resume: SeatThread | undefined): PiSession {
+function ensurePiSession(
+  threadKey: string,
+  cwd: string,
+  resume: SeatThread | undefined,
+  override?: SeatPolicy,
+): PiSession {
   const existing = piSessions.get(threadKey)
   if (existing?.proc) return existing
 
@@ -257,7 +262,7 @@ function ensurePiSession(threadKey: string, cwd: string, resume: SeatThread | un
       sessionId: resume?.sessionId ?? null,
       threadKey,
       model: modelFor('pi'),
-      policy: policyFor('pi'),
+      policy: override ?? policyFor('pi'),
       gatePath,
     }),
   ]
@@ -301,8 +306,15 @@ export function sendPi(input: {
   text: string
   runId: string
   emit: (event: SeatRunEvent) => void
+  /** S35 — per-project override, applied when the process is spawned */
+  policy?: SeatPolicy
 }): void {
-  const session = ensurePiSession(input.threadKey, input.cwd, threads[input.threadKey])
+  const session = ensurePiSession(
+    input.threadKey,
+    input.cwd,
+    threads[input.threadKey],
+    input.policy,
+  )
   if (session.current) {
     input.emit({ runId: input.runId, kind: 'error', message: '该坐席还在回答上一条，稍等' })
     return
@@ -322,6 +334,7 @@ export function sendOpencode(input: {
   text: string
   runId: string
   emit: (event: SeatRunEvent) => void
+  policy?: SeatPolicy
 }): void {
   const resume = threads[input.threadKey]
   void sendOpencodeAcp({

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { isSeatId, normalizeAttached, seatStatus, seatUsable, type SeatProbe } from '../src/shared/seats'
+import {
+  isSeatId,
+  normalizeAttached,
+  normalizeProjectPolicies,
+  policyFor,
+  seatStatus,
+  seatUsable,
+  type SeatProbe,
+} from '../src/shared/seats'
 
 const seat = (overrides: Partial<SeatProbe> = {}): SeatProbe => ({
   id: 'pi',
@@ -57,5 +65,35 @@ describe('seatUsable', () => {
     expect(seatUsable(seat({ loggedIn: false }))).toBe(true)
     expect(seatUsable(seat({ installed: false }))).toBe(false)
     expect(seatUsable(undefined)).toBe(false)
+  })
+})
+
+describe('policyFor', () => {
+  it('prefers the project override, then the global, then confirm', () => {
+    const global = { pi: 'read' as const }
+    const project = { proj_1: { pi: 'trust' as const } }
+    expect(policyFor('pi', global, project, 'proj_1')).toBe('trust')
+    expect(policyFor('pi', global, project, 'proj_2')).toBe('read')
+    expect(policyFor('pi', global, project, null)).toBe('read')
+    expect(policyFor('opencode', {}, {}, 'proj_1')).toBe('confirm')
+    expect(policyFor('opencode', {}, undefined, 'proj_1')).toBe('confirm')
+  })
+})
+
+describe('normalizeProjectPolicies', () => {
+  it('keeps known projects / seats / policies only', () => {
+    expect(
+      normalizeProjectPolicies({
+        proj_1: { pi: 'trust', opencode: 'read' },
+        proj_2: { pi: 'nonsense' },
+        proj_3: { trae: 'trust' },
+        proj_4: 'pi',
+      }),
+    ).toEqual({ proj_1: { pi: 'trust', opencode: 'read' } })
+  })
+
+  it('survives junk', () => {
+    expect(normalizeProjectPolicies(null)).toEqual({})
+    expect(normalizeProjectPolicies('x')).toEqual({})
   })
 })

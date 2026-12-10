@@ -8,6 +8,8 @@ export async function sendSeatMessage(input: {
   backend: SeatId
   cwd: string
   text: string
+  /** so the backend can apply the project's own seat policy */
+  projectId?: string | null
 }): Promise<{ ok: boolean; runId?: string; error?: string }> {
   if (!isDesktop) return { ok: false, error: 'Desktop only' }
   try {
