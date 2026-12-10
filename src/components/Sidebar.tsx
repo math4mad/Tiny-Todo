@@ -45,6 +45,7 @@ import {
 import { LibraryItemDialog, type LibraryItemKind } from './LibraryItemDialog'
 import { Kbd } from './bits'
 import { useT } from '@/i18n'
+import { ProjectInitDialog } from './ProjectInitDialog'
 
 const PRIMARY: { kind: ViewKind; icon: typeof Inbox; key: string }[] = [
   { kind: 'inbox', icon: Inbox, key: '1' },
@@ -347,6 +348,8 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [rail, setRail] = useState(false)
   const [dialog, setDialog] = useState<{ kind: LibraryItemKind; editingId: string | null } | null>(null)
+  // Stage 33 — “Add” opens the project initialiser, not just a name dialog.
+  const [initOpen, setInitOpen] = useState(false)
   const suspendedProjects = projects.filter((project) => Boolean(project.suspendedAt))
   // Stage 29 — the to-do views moved below projects and start collapsed; the
   // tag list gets a collapse toggle too, so a long tag list stops pushing the
@@ -569,7 +572,19 @@ export function Sidebar() {
         </div>
 
         <div className="group/section mt-5">
-          <SectionHeader title={t('sidebar.projects')} addLabel={t('sidebar.add', { name: t('sidebar.projects') })} onAdd={() => setDialog({ kind: 'project', editingId: null })} />
+          <div className="mb-1 flex h-6 items-center justify-between px-2.5">
+            <span className={cn(SECTION_LABEL, 'text-muted/75')}>{t('sidebar.projects')}</span>
+            {/* Stage 33 — a real button: adding a project now initialises its folder. */}
+            <button
+              type="button"
+              onClick={() => setInitOpen(true)}
+              className="flex items-center gap-1 rounded-md bg-accent-soft px-1.5 py-[2px] text-[11px] font-medium text-accent transition-colors hover:bg-accent/15"
+              title={t('init.title')}
+            >
+              <Plus className="size-3" />
+              {t('sidebar.projectAdd')}
+            </button>
+          </div>
           <div className="space-y-px">
             {projects
               .filter((project) => !project.areaId && !project.suspendedAt)
@@ -729,6 +744,8 @@ export function Sidebar() {
       </div>
         </>
       )}
+
+      <ProjectInitDialog open={initOpen} onOpenChange={setInitOpen} />
 
       <LibraryItemDialog
         open={dialog !== null}

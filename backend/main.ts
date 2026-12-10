@@ -51,6 +51,7 @@ import {
   stopSeat,
 } from './seatRuntime'
 import { ensureGateExtension } from './piGate'
+import { planProjectInit, runProjectInit } from './projectInit'
 import { isSeatPolicy, type SeatPolicy } from '../src/shared/seats'
 import type { SeatRunEvent, SeatThread } from '../src/shared/seatChat'
 import { normalizeAttached, type SeatId, type SeatState } from '../src/shared/seats'
@@ -1816,6 +1817,24 @@ export const api: Record<string, TinyApiHandler> = {
     const paths = await app.paths()
     const kind = repo?.kind === 'remote' ? 'remote' : 'local'
     return projectImage({ kind, target: String(repo?.target ?? '') }, rel, paths.home)
+  },
+
+  /** Stage 33 — dry run for the “add project” dialog. */
+  'project:initPlan': async (input: Parameters<typeof planProjectInit>[0], app: TinyApp) => {
+    const paths = await app.paths()
+    return planProjectInit(input ?? { path: '', title: '', readme: '', stack: '' }, {
+      home: paths.home,
+      library: await currentLibrary(),
+    })
+  },
+
+  /** Stage 33 — create `.ProjectTask/`, README, AGENTS.MD, Stage/init.md … */
+  'project:init': async (input: Parameters<typeof runProjectInit>[0], app: TinyApp) => {
+    const paths = await app.paths()
+    return runProjectInit(input ?? { path: '', title: '', readme: '', stack: '' }, {
+      home: paths.home,
+      library: await currentLibrary(),
+    })
   },
 
   /** Stage 26 — which folders a scan walks (Settings → Project folders). */
