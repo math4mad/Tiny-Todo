@@ -62,7 +62,15 @@ export function SeatBar({
     // optimistic: the chip flips now, the store confirms right after
     setState({ ...state, attached: { ...state.attached, [projectId]: next } })
     const saved = await setSeats({ projectId, attached: next })
-    if (saved) setState({ ...state, ...saved })
+    // merge only what the call returns — spreading the whole state would take
+    // its placeholder `seats: []` and blank the chips
+    if (saved) {
+      setState((current) =>
+        current
+          ? { ...current, attached: saved.attached, models: saved.models, policies: saved.policies }
+          : current,
+      )
+    }
     setBusy(null)
   }
 

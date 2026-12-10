@@ -66,7 +66,7 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
   const [atBottom, setAtBottom] = useState(true)
   // Stage 31 (S2) — a seat answer streams in here, not in the library: one save
   // per reply instead of one per token.
-  const [seatState, setSeatState] = useState<SeatState | null>(null)
+  const [, setSeatState] = useState<SeatState | null>(null)
   const [streaming, setStreaming] = useState<{
     runId: string
     seat: string
@@ -288,14 +288,24 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
    * it decides which AGENTS.md, tools and history the agent sees.
    */
   const askSeat = async (seat: 'pi' | 'opencode', prompt: string) => {
-    let info = seatState
-    if (!info) {
-      info = await seatInfo()
-      setSeatState(info)
-    }
+    // Always read fresh: the chips next to the title can be toggled while this
+    // thread is open, and a stale `seats: []` would silently refuse to send.
+    const info = await seatInfo()
+    setSeatState(info)
     const probe = info.seats.find((item) => item.id === seat)
     const attached = project?.id ? info.attached[project.id]?.includes(seat) : false
-    if (!probe?.installed) {
+    console.warn('[seat] ask', {
+      seat,
+      installed: probe?.installed ?? null,
+      attached,
+      folder: project?.repo?.target ?? null,
+      seats: info.seats.length,
+    })
+    if (!probe) {
+      dispatch(uiActions.showToast({ message: t('chat.seatProbeFailed') }))
+      return
+    }
+    if (!probe.installed) {
       dispatch(uiActions.showToast({ message: t('chat.seatMissing', { name: seat }) }))
       return
     }

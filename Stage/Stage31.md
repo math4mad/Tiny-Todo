@@ -67,6 +67,29 @@ seat_send(pi, ..., approve:true)             → **seat-gate-ok**（bash 真的�
   `piArgs` 的 resume/只读/闸门/信任、`opencodeArgs` 的 `-s` 与 `--auto`；`tests/seats.test.ts` 10 个）；
 - `tsc -b`、backend tsc、`npm run build`、oxlint 全绿；app 重启后 `todo seats: pi 1.8.0 · opencode 2.5.0`。
 
+## UI 验证（用 macOS 辅助功能驱动真实窗口）
+
+用 `find_roots` / `observe_ui` / `act_ui` 在真实窗口里点了整套流程，发现了 3 个只有点界面才会暴露的问题：
+
+| 现象 | 原因 | 修法 |
+|---|---|---|
+| 点完 chip 后两个坐席 chip **消失** | `setSeats()` 返回 `{...EMPTY}`（含 `seats: []`），调用处 `setState({...state, ...saved})` 把探测结果覆盖成空 | `setSeats` 只返回 `attached/models/policies`；调用处理只合并这三项 |
+| 回复的 `meta` 存不进库（`meta= None`） | 类型加了 `seat/sessionId`，但 `normalizeChatMeta()` 只保留 `runId/modelId/errorCode` | normalize 保留新字段；新增 `tests/chatMeta.test.ts` 覆盖往返 |
+| 英文界面里流式提示是中文「正在工作…」 | `chat.seatThinking` 的 en 值写成了中文 | 改回 `{{name}} is working…` |
+
+另外把 `askSeat` 从「用缓存里的探测结果」改成**每次现取**（并区分「探测失败」），避免界面打开后切换 chip 导致的静默拒绝。
+
+验证结果：
+
+```
+项目标题旁        pi 1.8.0 · opencode 2.5.0 两枚 chip + 刷新
+点击 chip          agents.seats.attached = {proj_…: ["pi","opencode"]}
+设置 → Agent 坐席  两个坐席各有 read only / ask me / act freely 三档，可切换
+Chat 输入 @pi …   用户消息入库 → 气泡显示「pi is working…」→ 完成后署名 pi
+库里的回复        agent | pi | META2_OK | meta={seat:"pi", sessionId:"01a25ee2-…"}
+                  （与之前 MCP 用的同一 session —— 页面侧也真的在续会话）
+```
+
 ## 未做（下一步）
 
 - **opencode 的 ACP 通路**：现在是一轮一进程（`run`），不能中途打断/插话；ACP 才能拿到原生权限请求与流式中断。

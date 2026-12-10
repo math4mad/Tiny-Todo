@@ -18,20 +18,22 @@ export async function seatInfo(deep = false): Promise<SeatState> {
   }
 }
 
+/** Only the stored parts — `seats` is a probe result, never a stored value. */
+export interface SeatsPatch {
+  attached: SeatState['attached']
+  models: SeatState['models']
+  policies: SeatState['policies']
+}
+
 export async function setSeats(patch: {
   projectId?: string
   attached?: string[]
   models?: Partial<Record<SeatId, string>>
   policies?: Partial<Record<SeatId, string>>
-}): Promise<SeatState | null> {
+}): Promise<SeatsPatch | null> {
   if (!isDesktop) return null
   try {
-    const result = await call<{
-      attached: SeatState['attached']
-      models: SeatState['models']
-      policies: SeatState['policies']
-    }>('seats:set', patch)
-    return { ...EMPTY, attached: result.attached, models: result.models, policies: result.policies }
+    return await call<SeatsPatch>('seats:set', patch)
   } catch {
     return null
   }

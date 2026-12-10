@@ -212,8 +212,11 @@ function normalizeChatMeta(raw: unknown): ChatMessage['meta'] {
     runId: nullableStr(raw.runId) ?? undefined,
     modelId: nullableStr(raw.modelId) ?? undefined,
     errorCode: nullableStr(raw.errorCode) ?? undefined,
+    // Stage 31 — which CLI seat answered, and its own session id
+    seat: nullableStr(raw.seat) ?? undefined,
+    sessionId: nullableStr(raw.sessionId) ?? undefined,
   }
-  return meta.runId || meta.modelId || meta.errorCode ? meta : null
+  return Object.values(meta).some(Boolean) ? meta : null
 }
 
 export function normalizeChatMessage(raw: AnyRecord): ChatMessage {
