@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   keyFromFolder,
+  mergeProjectFile,
   parseProjectFile,
   projectFileDiffers,
   projectFileFrom,
@@ -119,6 +120,44 @@ describe('patch and diff', () => {
     expect(projectFileDiffers(project(), file, '/Users/me/Programming/Tiny-Todo')).toBe(false)
     expect(projectFileDiffers(project(), { ...file, color: '#ff453a' }, '/Users/me/Programming/Tiny-Todo')).toBe(true)
     expect(projectFileDiffers(project(), file, '/elsewhere')).toBe(true)
+  })
+})
+
+describe('mergeProjectFile', () => {
+  const handWritten = {
+    key: 'tinytodo',
+    title: 'TinyTodo',
+    area: 'TinyJS',
+    stack: ['typescript'],
+    commands: { dev: 'npm run dev' },
+    skills: ['tinyjs'],
+    hidden: true,
+  }
+
+  it('keeps the fields the app does not manage', () => {
+    const merged = mergeProjectFile(handWritten, { key: 'tinytodo', title: 'Renamed', icon: 'list' })
+    expect(merged).toMatchObject({
+      key: 'tinytodo',
+      title: 'Renamed',
+      icon: 'list',
+      area: 'TinyJS',
+      stack: ['typescript'],
+      commands: { dev: 'npm run dev' },
+      skills: ['tinyjs'],
+      hidden: true,
+    })
+  })
+
+  it('lets the new value win where both have one', () => {
+    const merged = mergeProjectFile(
+      { ...handWritten, stack: ['old'] },
+      { key: 'tinytodo', stack: ['new'] },
+    )
+    expect(merged.stack).toEqual(['new'])
+  })
+
+  it('is a plain copy when there was no file', () => {
+    expect(mergeProjectFile(null, { key: 'x' })).toEqual({ key: 'x' })
   })
 })
 

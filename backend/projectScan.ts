@@ -13,6 +13,7 @@ import {
   PROJECT_FILE_NAME,
   keyFromFolder,
   parseProjectFile,
+  mergeProjectFile,
   serializeProjectFile,
   type ProjectFile,
 } from '../src/shared/projectFile'
@@ -185,7 +186,10 @@ export async function writeProjectFile(dir: string, file: ProjectFile): Promise<
   if (!(await isDir(dir))) return null
   const folder = `${dir}/${PROJECT_DIR}`
   const path = `${folder}/${PROJECT_FILE_NAME}`
-  const json = serializeProjectFile(file)
+  // Refresh rather than overwrite: `area` / `stack` / `commands` / `skills` /
+  // `hidden` are written by hand and the app has nothing to say about them.
+  const merged = mergeProjectFile(await readProjectFile(dir), file)
+  const json = serializeProjectFile(merged)
   await tjs.makeDir(folder, { recursive: true })
   try {
     if (decoder.decode(await tjs.readFile(path)) === json) return path

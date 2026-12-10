@@ -107,7 +107,10 @@ function boolean(value: unknown, fallback = false): boolean {
 }
 
 function idArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+  if (!Array.isArray(value)) return []
+  // A tag id twice on the same task is not a tag twice: merge two copies of the
+  // same tag (or a preset adopted onto a hand-made one) and keep it singular.
+  return [...new Set(value.filter((item): item is string => typeof item === 'string'))]
 }
 
 function isoOrNow(value: unknown): string {

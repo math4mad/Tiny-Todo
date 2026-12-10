@@ -39,6 +39,7 @@ import type { ProjectFile } from '../src/shared/projectFile'
 import { PROJECT_FILE } from '../src/shared/projectFile'
 import { planScan, type ScanResult } from '../src/shared/projectScan'
 import { normalizeSuspendDays } from '../src/shared/suspend'
+import { tagKey } from '../src/shared/tags'
 import {
   addRoomAgent,
   createRoomTopic,
@@ -1410,9 +1411,12 @@ function ensureTags(library: Library, titles: string[], stamp: string) {
   for (const raw of titles) {
     const title = raw.trim().replace(/^#/, '')
     if (!title) continue
-    const existing = library.tags.find(
-      (tag) => !tag.deletedAt && tag.title.toLowerCase() === title.toLowerCase(),
-    )
+    // Stage 30: match the way the UI does — emoji and case aside — so asking for
+    // “Research” reuses the 💻 Research preset instead of inventing a twin.
+    const key = tagKey(title)
+    const existing =
+      library.tags.find((tag) => !tag.deletedAt && tag.title.toLowerCase() === title.toLowerCase()) ??
+      library.tags.find((tag) => !tag.deletedAt && tagKey(tag.title) === key)
     if (existing) {
       ids.push(existing.id)
       continue

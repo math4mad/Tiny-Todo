@@ -121,6 +121,26 @@ export function projectFileFrom(project: Project): ProjectFile {
 }
 
 /**
+ * What to write when the app refreshes a file it does not fully own.
+ *
+ * The app manages identity and presentation (key, title, notes, color, icon,
+ * order, suspend window); the agent-facing parts of the file — `area`, `stack`,
+ * `commands`, `skills`, `hidden` — belong to whoever wrote them by hand. A
+ * refresh must not wipe them, so `next` wins only where it has a value.
+ */
+export function mergeProjectFile(base: ProjectFile | null, next: ProjectFile): ProjectFile {
+  if (!base) return next
+  const merged: ProjectFile = { ...base, ...next }
+  for (const key of ['area', 'stack', 'commands', 'skills', 'hidden'] as const) {
+    if (next[key] === undefined && base[key] !== undefined) {
+      // keep the hand-written field
+      ;(merged as unknown as Record<string, unknown>)[key] = base[key]
+    }
+  }
+  return merged
+}
+
+/**
  * Stable JSON: two-space indent, a fixed field order, trailing newline.
  *
  * A file that rewrites itself on every save would show up as a git diff (and
