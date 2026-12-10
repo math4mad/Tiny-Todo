@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeLibrary } from '../src/shared/library'
-import { researchTagIds, groupResearch, followUpDraft } from '../src/shared/research'
+import {
+  researchTagIds,
+  groupResearch,
+  followUpDraft,
+  followUpForMemo,
+} from '../src/shared/research'
 import { isResearchTag } from '../src/shared/tags'
 import type { Library, Memo, Task } from '../src/shared/types'
 
@@ -129,6 +134,44 @@ describe('groupResearch', () => {
     expect(item.followUps.map((entry) => entry.id)).toEqual(['follow'])
   })
 
+  it('orders both groups pinned-first, then manual order', () => {
+    const lib = library({
+      tasks: [
+        { id: 'a', title: 'a', tagIds: ['tag_research'], order: 1 },
+        {
+          id: 'done_old',
+          title: 'old',
+          tagIds: ['tag_research'],
+          status: 'completed',
+          completedAt: '2026-12-01T00:00:00.000Z',
+          order: 2,
+        },
+        {
+          id: 'done_pinned',
+          title: 'pinned',
+          tagIds: ['tag_research'],
+          status: 'completed',
+          completedAt: '2026-11-01T00:00:00.000Z',
+          pinned: true,
+          order: 90,
+        },
+        {
+          id: 'done_new',
+          title: 'new',
+          tagIds: ['tag_research'],
+          status: 'completed',
+          completedAt: '2026-12-09T00:00:00.000Z',
+          order: 3,
+        },
+      ],
+    })
+    expect(groupResearch(lib, null).done.map((item) => item.task.id)).toEqual([
+      'done_pinned',
+      'done_old',
+      'done_new',
+    ])
+  })
+
   it('ignores deleted research tasks and other projects’ follow-ups', () => {
     const lib = library({
       tasks: [
@@ -136,6 +179,29 @@ describe('groupResearch', () => {
       ],
     })
     expect(groupResearch(lib, null).open).toEqual([])
+  })
+})
+
+describe('followUpForMemo', () => {
+  const item = (followUps: Task[]) => ({ task: task(), memos: [memo()], followUps })
+
+  it('finds the follow-up by its sourceMemoId', () => {
+    const followUp = task({ id: 'follow', sourceTaskId: 'task_r', sourceMemoId: 'memo_1' })
+    expect(followUpForMemo(item([followUp]), 'memo_1')?.id).toBe('follow')
+  })
+
+  it('also recognises an older follow-up by the memo link in its notes', () => {
+    const legacy = task({
+      id: 'legacy',
+      sourceTaskId: 'task_r',
+      notes: '来源 memo：tiny-todo://memos/memo_1\n\n结论',
+    })
+    expect(followUpForMemo(item([legacy]), 'memo_1')?.id).toBe('legacy')
+  })
+
+  it('does not match a follow-up drafted from another memo', () => {
+    const other = task({ id: 'other', sourceTaskId: 'task_r', sourceMemoId: 'memo_2' })
+    expect(followUpForMemo(item([other]), 'memo_1')).toBeNull()
   })
 })
 

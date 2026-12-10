@@ -218,6 +218,7 @@ function presentTask(library: Library, task: Task) {
     stage: task.stage,
     pinned: task.pinned,
     sourceTaskId: task.sourceTaskId,
+    sourceMemoId: task.sourceMemoId,
     project: project ? project.title : null,
     projectId: task.projectId,
     projectKey: project ? projectRef(project) : null,
@@ -519,6 +520,10 @@ const TOOLS = [
         sourceTaskId: {
           type: 'string',
           description: 'the research to-do this one came out of (Stage 30 follow-up)',
+        },
+        sourceMemoId: {
+          type: 'string',
+          description: 'the memo the follow-up was drafted from (one memo → one follow-up)',
         },
         commit: { type: 'string', description: 'git sha the work landed in (short is fine)' },
         machine: { type: 'string', description: 'machine that did the work' },
@@ -1803,6 +1808,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             repeat: null,
             pinned: args.pinned === true,
             sourceTaskId: typeof args.sourceTaskId === 'string' ? args.sourceTaskId : null,
+            sourceMemoId: typeof args.sourceMemoId === 'string' ? args.sourceMemoId : null,
             order: Date.now(),
             commit: typeof args.commit === 'string' ? args.commit.trim() : '',
             machine: typeof args.machine === 'string' ? args.machine.trim() : '',
@@ -1830,6 +1836,8 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           if (typeof args.pinned === 'boolean') patch.pinned = args.pinned
           if (args.sourceTaskId === null) patch.sourceTaskId = null
           else if (typeof args.sourceTaskId === 'string') patch.sourceTaskId = args.sourceTaskId
+          if (args.sourceMemoId === null) patch.sourceMemoId = null
+          else if (typeof args.sourceMemoId === 'string') patch.sourceMemoId = args.sourceMemoId
           if (typeof args.title === 'string') patch.title = args.title.trim() || task.title
           if (typeof args.notes === 'string') patch.notes = args.notes
           if ('when' in args) patch.when = resolveWhen(args.when)

@@ -36,6 +36,7 @@ export function makeTask(
     repeat: null,
     pinned: false,
     sourceTaskId: null,
+    sourceMemoId: null,
     order: Date.now(),
     commit: '',
     machine: '',

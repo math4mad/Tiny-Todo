@@ -69,6 +69,12 @@ export interface Task {
    * up task points back so both ends can show the link.
    */
   sourceTaskId: Id | null
+  /**
+   * Stage 30 — the memo the follow-up was drafted from. One memo yields one
+   * follow-up; the link is what the Research page checks before offering the
+   * button again.
+   */
+  sourceMemoId: Id | null
   /** manual ordering inside a list */
   order: number
   /**

@@ -169,6 +169,7 @@ export function normalizeTask(raw: AnyRecord): Task {
     repeat,
     pinned: boolean(raw.pinned),
     sourceTaskId: nullableStr(raw.sourceTaskId),
+    sourceMemoId: nullableStr(raw.sourceMemoId),
     order: num(raw.order),
     commit: str(raw.commit),
     machine: str(raw.machine),

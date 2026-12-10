@@ -87,13 +87,26 @@ export function groupResearch(
     if (task.status === 'open') groups.open.push(item)
     else groups.done.push(item)
   }
+  // Same order in both groups — pinned first, then the manual order. A finished
+  // research item keeps the place the user dragged it to instead of jumping to
+  // the top the moment it is completed.
   groups.open.sort((a, b) => byOrder(a.task, b.task))
-  groups.done.sort(
-    (a, b) =>
-      (Date.parse(b.task.completedAt ?? b.task.updatedAt) || 0) -
-      (Date.parse(a.task.completedAt ?? a.task.updatedAt) || 0),
-  )
+  groups.done.sort((a, b) => byOrder(a.task, b.task))
   return groups
+}
+
+/**
+ * The follow-up already drafted from this memo, if any.
+ *
+ * One memo yields one follow-up. `sourceMemoId` is the real link; tasks written
+ * before that field existed are recognised by the memo URI in their notes, so a
+ * second click cannot silently duplicate an older follow-up.
+ */
+export function followUpForMemo(item: ResearchItem, memoId: string): Task | null {
+  const byField = item.followUps.find((task) => task.sourceMemoId === memoId)
+  if (byField) return byField
+  const needle = `tiny-todo://memos/${memoId}`
+  return item.followUps.find((task) => task.notes.includes(needle)) ?? null
 }
 
 export interface FollowUpDraft {

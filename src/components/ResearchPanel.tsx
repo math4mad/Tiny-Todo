@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { ChevronRight, FlaskConical, NotebookPen, Pin, Plus, Sparkles } from 'lucide-react'
+import { Check, ChevronRight, FlaskConical, NotebookPen, Pin, Plus, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectProjectById, selectProjectResearch } from '@/store/selectors'
 import { makeTask } from '@/lib/tasks'
-import { followUpDraft, type ResearchItem } from '@/shared/research'
+import { followUpDraft, followUpForMemo, type ResearchItem } from '@/shared/research'
 import { markdown } from '@/lib/markdown'
 import { formatDateTime } from '@/shared/dates'
 import { useT } from '@/i18n'
@@ -88,9 +88,17 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
   )
   const done = item.task.status !== 'open'
 
+  /** One memo → one follow-up: an existing one is opened, never duplicated. */
   const createFollowUp = (memoId: string | null) => {
     const memo = item.memos.find((candidate) => candidate.id === memoId) ?? item.memos[0]
     if (!memo) return
+    const existing = followUpForMemo(item, memo.id)
+    if (existing) {
+      dispatch(uiActions.selectTask(existing.id))
+      dispatch(uiActions.setDetailOpen(true))
+      dispatch(uiActions.showToast({ message: t('research.followUpExists') }))
+      return
+    }
     const draft = followUpDraft(item.task, memo, project ?? null)
     const task = makeTask({
       title: draft.title,
@@ -99,6 +107,7 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
       stage: 'todo',
       tagIds: featureTag ? [featureTag.id] : [],
       sourceTaskId: item.task.id,
+      sourceMemoId: memo.id,
     })
     dispatch(entitiesActions.taskCreated(task))
     dispatch(
@@ -194,15 +203,32 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
                     {markdown.plain(memo.body, 110) || t('memo.noContent')}
                   </div>
                 </button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="shrink-0 text-[11px] text-accent hover:bg-accent-soft"
-                  onClick={() => createFollowUp(memo.id)}
-                  title={t('research.followUpHint')}
-                >
-                  <Plus className="size-3" /> {t('research.followUp')}
-                </Button>
+                {(() => {
+                  const existing = followUpForMemo(item, memo.id)
+                  return existing ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        dispatch(uiActions.selectTask(existing.id))
+                        dispatch(uiActions.setDetailOpen(true))
+                      }}
+                      title={existing.title}
+                      className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-accent transition-colors hover:bg-accent-soft"
+                    >
+                      <Check className="size-3" /> {t('research.followUpDone')}
+                    </button>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="shrink-0 text-[11px] text-accent hover:bg-accent-soft"
+                      onClick={() => createFollowUp(memo.id)}
+                      title={t('research.followUpHint')}
+                    >
+                      <Plus className="size-3" /> {t('research.followUp')}
+                    </Button>
+                  )
+                })()}
               </div>
             ))
           )}
@@ -234,7 +260,7 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
                 variant="secondary"
                 size="sm"
                 onClick={() => createFollowUp(null)}
-                disabled={item.memos.length === 0}
+                disabled={item.memos.length === 0 || item.memos.every((memo) => Boolean(followUpForMemo(item, memo.id)))}
               >
                 <Plus className="size-3" /> {t('research.followUp')}
               </Button>
