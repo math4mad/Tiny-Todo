@@ -2,7 +2,16 @@
 //
 // `git` runs as a subprocess with an argv array (never a shell), so a repo path
 // or URL taken from the page can only ever be an argument, not a command.
-import { MAX_COMMITS, repoSyncKey, type CommitRef, type GitCommit, type GitCommitDetail, type GitCommitFile, type GitGraph } from '../src/shared/git'
+import {
+  MAX_COMMITS,
+  repoSyncKey,
+  type CommitRef,
+  type GitCommit,
+  type GitCommitDetail,
+  type GitCommitFile,
+  type GitGraph,
+  type GitWorktree,
+} from '../src/shared/git'
 import type { RepoRef } from '../src/shared/types'
 
 const FIELD = '\x1f'
@@ -389,5 +398,82 @@ export async function gitCommitDetail(
       additions: 0,
       deletions: 0,
     }
+  }
+}
+
+/**
+ * Stage 37 — every working tree of a local repository, read-only.
+ *
+ * `git worktree list --porcelain` prints one block per tree:
+ *   worktree <path> / HEAD <sha> / branch refs/heads/<name> | detached
+ *   [bare] [locked [reason]] [prunable]
+ * The first block is the main tree. Dirty state costs one `status` per tree.
+ */
+export async function gitWorktrees(
+  repo: RepoRef,
+  home: string,
+): Promise<{ ok: boolean; error?: string; path?: string; worktrees: GitWorktree[]; readAt: string }> {
+  const readAt = new Date().toISOString()
+  const target = String(repo?.target ?? '').trim()
+  if (repo?.kind === 'remote' || !target) {
+    return { ok: false, error: 'A remote repository has no working trees', worktrees: [], readAt }
+  }
+  const dir = expandHome(target, home)
+  if (!(await isDir(dir))) {
+    return { ok: false, error: `Not a folder: ${dir}`, worktrees: [], readAt }
+  }
+
+  const list = await runGit(['worktree', 'list', '--porcelain'], dir)
+  if (list.code !== 0) {
+    return {
+      ok: false,
+      error: firstLine(list.err) || 'git worktree list failed',
+      worktrees: [],
+      readAt,
+    }
+  }
+
+  const blocks = list.out.split('\n\n')
+  const trees: GitWorktree[] = []
+  for (const block of blocks) {
+    const lines = block.split('\n').map((line) => line.trim()).filter(Boolean)
+    if (lines.length === 0) continue
+    const tree: GitWorktree = {
+      path: '',
+      head: null,
+      branch: null,
+      isMain: trees.length === 0,
+      bare: false,
+      detached: false,
+      locked: null,
+      prunable: false,
+      dirty: false,
+    }
+    for (const line of lines) {
+      if (line.startsWith('worktree ')) tree.path = line.slice('worktree '.length).trim()
+      else if (line.startsWith('HEAD ')) tree.head = line.slice('HEAD '.length).trim() || null
+      else if (line.startsWith('branch ')) {
+        tree.branch = line.slice('branch '.length).replace('refs/heads/', '').trim()
+      } else if (line === 'bare') tree.bare = true
+      else if (line === 'detached') tree.detached = true
+      else if (line.startsWith('locked')) {
+        tree.locked = line.slice('locked'.length).trim() || 'locked'
+      } else if (line.startsWith('prunable')) {
+        tree.prunable = true
+      }
+    }
+    if (!tree.path) continue
+    if (!tree.bare && !tree.prunable && (await isDir(tree.path))) {
+      const status = await runGit(['status', '--porcelain'], tree.path)
+      tree.dirty = status.code === 0 && status.out.trim().length > 0
+    }
+    trees.push(tree)
+  }
+
+  return {
+    ok: true,
+    path: trees.find((tree) => tree.isMain)?.path ?? dir,
+    worktrees: trees,
+    readAt,
   }
 }

@@ -15,7 +15,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectProjectById } from '@/store/selectors'
-import type { GitGraph } from '@/shared/git'
+import type { GitGraph, GitWorktrees } from '@/shared/git'
 import { MAX_COMMITS, repoLabel } from '@/shared/git'
 import type { RepoKind, RepoRef } from '@/shared/types'
 import { call, isDesktop } from '@/lib/bridge'
@@ -74,6 +74,9 @@ export function GitTree({
     dispatch(uiActions.setProjectPanel({ projectId, panel: 'git', open: value }))
   /** kept together with the repo it belongs to, so switching projects can't show stale commits */
   const [loaded, setLoaded] = useState<{ key: string; graph: GitGraph } | null>(null)
+  // Stage 37 — the repository's working trees, and the one being shown
+  const [trees, setTrees] = useState<GitWorktrees | null>(null)
+  const [treeOverride, setTreeOverride] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const request = useRef(0)
   /**
@@ -135,13 +138,44 @@ export function GitTree({
     [t],
   )
 
+  // Stage 37 — read the working trees once per repo, so a linked worktree can be
+  // picked without cloning or switching anything.
+  useEffect(() => {
+    if (!open || kind !== 'local' || !target) {
+      setTrees(null)
+      return
+    }
+    let live = true
+    void call<GitWorktrees>('git:worktrees', { repo: { kind, target } })
+      .then((next) => {
+        if (live) setTrees(next)
+      })
+      .catch(() => {
+        if (live) setTrees(null)
+      })
+    return () => {
+      live = false
+    }
+  }, [open, kind, target])
+
+  // a picked worktree wins until the repo changes
+  const shown: RepoRef | null = useMemo(() => {
+    if (!repo) return null
+    if (treeOverride) return { kind: 'local', target: treeOverride }
+    return repo
+  }, [repo, treeOverride])
+
+  useEffect(() => {
+    setTreeOverride(null)
+  }, [target])
+
   // Read once when the section is opened, and again whenever the repo changes.
   useEffect(() => {
-    if (!open || !kind || !target) return
-    void load({ kind, target })
-  }, [open, kind, target, load])
+    if (!open || !shown) return
+    void load(shown)
+  }, [open, shown, load])
 
-  const graph = loaded && loaded.key === repoKey(repo) ? loaded.graph : null
+  const graph = loaded && shown && loaded.key === repoKey(shown) ? loaded.graph : null
   const layout = useMemo(() => layoutGitGraph(graph?.commits ?? []), [graph?.commits])
   // Derived, not stored: a reloaded or swapped history must not keep a hash that
   // is no longer in it.
@@ -173,6 +207,36 @@ export function GitTree({
             {graph?.branch ? (
               <span className="shrink-0 rounded-full border border-accent/35 px-1.5 text-[10.5px] leading-[16px] text-accent">
                 {graph.branch}
+              </span>
+            ) : null}
+            {trees && trees.worktrees.length > 1 ? (
+              <span className="ml-1 flex shrink-0 flex-wrap items-center gap-1">
+                {trees.worktrees.map((tree) => {
+                  const label = tree.bare
+                    ? 'bare'
+                    : (tree.branch ?? (tree.head ? tree.head.slice(0, 7) : 'detached'))
+                  const active = (treeOverride ?? target) === tree.path
+                  return (
+                    <button
+                      key={tree.path}
+                      type="button"
+                      onClick={() => setTreeOverride(tree.isMain ? null : tree.path)}
+                      title={`${tree.path}${tree.locked ? ` · ${tree.locked}` : ''}${
+                        tree.prunable ? ' · prunable' : ''
+                      }`}
+                      className={cn(
+                        'flex items-center gap-1 rounded-full border px-1.5 text-[10.5px] leading-[16px] transition-colors',
+                        active
+                          ? 'border-accent/40 bg-accent-soft text-accent'
+                          : 'border-line text-muted hover:text-fg',
+                        tree.prunable && 'opacity-50',
+                      )}
+                    >
+                      {tree.isMain ? '⌂' : '⑂'} {label}
+                      {tree.dirty ? <span className="size-1.5 rounded-full bg-warning" /> : null}
+                    </button>
+                  )
+                })}
               </span>
             ) : null}
             {graph?.ok ? (

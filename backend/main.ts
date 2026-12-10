@@ -27,7 +27,7 @@ import { planScan } from '../src/shared/projectScan'
 import { PROJECT_FILE, projectFileFrom } from '../src/shared/projectFile'
 import type { ScanResult } from '../src/shared/projectScan'
 import { projectDocs, projectImage } from './docs'
-import { gitCommitDetail, gitGraph, lastCommitTimes } from './git'
+import { gitCommitDetail, gitGraph, gitWorktrees, lastCommitTimes } from './git'
 import { keyFor, loadEnv, providerStatuses, testModel } from './agents'
 import {
   blockedRun,
@@ -1838,6 +1838,13 @@ export const api: Record<string, TinyApiHandler> = {
     const paths = await app.paths()
     const kind = repo?.kind === 'remote' ? 'remote' : 'local'
     return gitGraph({ kind, target: String(repo?.target ?? '') }, paths.cache, paths.home)
+  },
+
+  /** Stage 37 — the repository's working trees (read-only). */
+  'git:worktrees': async ({ repo }: { repo: RepoRef }, app: TinyApp) => {
+    const paths = await app.paths()
+    const kind = repo?.kind === 'remote' ? 'remote' : 'local'
+    return gitWorktrees({ kind, target: String(repo?.target ?? '') }, paths.home)
   },
 
   /** Stage 14 — one commit in full, for the right-hand pane on the Git tab. */

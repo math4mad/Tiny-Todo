@@ -43,6 +43,40 @@ export interface GitGraph {
   fetchedAt?: string
 }
 
+/**
+ * Stage 37 — one working tree of a repository (read-only).
+ *
+ * A linked worktree has a `.git` *file* pointing into the main tree's
+ * `worktrees/<name>/`; it shares objects and refs but has its own HEAD, so it is
+ * usually checked out on a different branch. Copying a project folder to another
+ * machine does not copy its siblings — they are local state, like the graph.
+ */
+export interface GitWorktree {
+  path: string
+  /** commit the tree is checked out at */
+  head: string | null
+  /** branch name (no `refs/heads/`), null when detached or bare */
+  branch: string | null
+  isMain: boolean
+  bare: boolean
+  detached: boolean
+  /** reason string when the tree is locked */
+  locked: string | null
+  /** the folder is gone; `git worktree prune` would clear the metadata */
+  prunable: boolean
+  /** uncommitted changes (only checked for trees that exist) */
+  dirty: boolean
+}
+
+export interface GitWorktrees {
+  ok: boolean
+  error?: string
+  /** the main working tree's folder */
+  path?: string
+  worktrees: GitWorktree[]
+  readAt: string
+}
+
 /** History window per request — enough to read a project's shape, cheap to send. */
 export const MAX_COMMITS = 250
 
