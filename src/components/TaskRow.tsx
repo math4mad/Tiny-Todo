@@ -1,6 +1,6 @@
 import { memo, useState } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { AlignLeft, AtSign, CalendarDays, Check, Copy, Link2, Loader2, MessageSquare, MoreHorizontal, Pin, PinOff, Repeat2, RotateCcw, Trash2, CheckCircle2, Circle } from 'lucide-react'
+import { AlignLeft, AtSign, CalendarDays, Check, Copy, Link2, Loader2, MessageSquare, MoreHorizontal, Pin, PinOff, Repeat2, RotateCcw, Sparkles, Trash2, CheckCircle2, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ICON_BTN, MENU_ITEM, MENU_ITEM_DANGER, MENU_SURFACE } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -10,6 +10,7 @@ import { selectTagMap } from '@/store/selectors'
 import type { Task } from '@/shared/types'
 import { taskUri } from '@/shared/uri'
 import { seatInfo } from '@/lib/seats'
+import { autopilotFor, maybeStartAutopilot } from '@/lib/autopilot'
 import { useT } from '@/i18n'
 import { call, isDesktop } from '@/lib/bridge'
 import { dayKey, daysFromToday, formatDay } from '@/shared/dates'
@@ -204,8 +205,21 @@ export const TaskRow = memo(function TaskRow({
     </>
   )
 
+  // Stage 39 — the same start as dragging into Doing, from the card's menu
+  const autopilot = autopilotFor(task.projectId)
+
+  const startAutopilot = () => {
+    dispatch(entitiesActions.taskStageChanged({ id: task.id, stage: 'doing' }))
+    void maybeStartAutopilot(task.id)
+  }
+
   const menuItems = (
     <>
+      {autopilot && !task.reviewAt && task.stage !== 'doing' ? (
+        <ContextMenu.Item className={MENU_ITEM} onSelect={startAutopilot}>
+          <Sparkles className="size-3.5 text-muted" /> {t('task.startAutopilot', { seat: autopilot.seat })}
+        </ContextMenu.Item>
+      ) : null}
       <ContextMenu.Item
         className={MENU_ITEM}
         onSelect={() => dispatch(entitiesActions.taskCompletionToggled(task.id))}

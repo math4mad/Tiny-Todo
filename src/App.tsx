@@ -31,7 +31,7 @@ import {
 import { entitiesActions } from '@/store/librarySlice'
 import { starterAgentConfig } from '@/lib/agents'
 import { makeStarterTags, presetTagAdoptions, presetTagRelabels } from '@/lib/tagPresets'
-import { loadAutopilot } from '@/lib/autopilot'
+import { loadAutopilot, markInterruptedRuns } from '@/lib/autopilot'
 import { useT } from '@/i18n'
 import { parseTodoUri } from '@/shared/uri'
 import { startSync, syncNow } from '@/lib/sync'
@@ -113,7 +113,11 @@ export default function App() {
   useEffect(() => {
     if (!isDesktop || !libraryLoaded) return
     void call<Record<string, unknown>>('autopilot:get')
-      .then((saved) => loadAutopilot(saved))
+      .then((saved) => {
+        loadAutopilot(saved)
+        // a run whose listener died with the previous page cannot finish
+        markInterruptedRuns()
+      })
       .catch(() => loadAutopilot(null))
   }, [libraryLoaded])
 

@@ -20,7 +20,7 @@ import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectLanguage, selectProjectById, selectTaskById } from '@/store/selectors'
 import { makeAgentRun, makeChatMessage } from '@/lib/tasks'
-import { onSeatEvent, sendSeatMessage } from '@/lib/seatChat'
+import { onSeatEvent, respondSeat, sendSeatMessage } from '@/lib/seatChat'
 import { threadKeyFor, threadKeyWithSeat } from '@/shared/seatChat'
 import type { SeatId } from '@/shared/seats'
 import { taskUri } from '@/shared/uri'
@@ -50,6 +50,31 @@ export function loadAutopilot(saved: unknown): void {
       prompt: typeof source.prompt === 'string' ? source.prompt : '',
     }
   }
+}
+
+/**
+ * A run cannot survive the page reloading (its event listener is gone), so a
+ * `running` row found at boot is a lie: mark it interrupted instead of blocking
+ * that card's autopilot forever.
+ */
+export function markInterruptedRuns(): number {
+  const snapshot = state()
+  let count = 0
+  for (const run of Object.values(snapshot.entities.agentRuns.entities)) {
+    if (!run || run.deletedAt || run.status !== 'running') continue
+    store.dispatch(
+      entitiesActions.runFinished({
+        id: run.id,
+        patch: {
+          status: 'error',
+          error: 'interrupted (app restarted)',
+          finishedAt: new Date().toISOString(),
+        },
+      }),
+    )
+    count += 1
+  }
+  return count
 }
 
 export function autopilotConfigs(): Record<string, AutopilotConfig> {
@@ -210,8 +235,14 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
       return
     }
     if (event.kind === 'permission') {
-      // the gate stays with the human: point at the task chat and keep waiting
+      // The run is not rendered in a chat bubble, so ask with the native panel:
+      // the gate stays with the human, and the run never hangs on a click that
+      // has nowhere to happen.
       store.dispatch(uiActions.showToast({ message: tr('autopilot.permission', { seat: config.seat }) }))
+      void tiny.dialog
+        .confirm(event.title, { detail: event.message })
+        .then((allow) => respondSeat(threadKey, event.requestId, allow))
+        .catch(() => respondSeat(threadKey, event.requestId, false))
       return
     }
     if (event.kind === 'error') {
