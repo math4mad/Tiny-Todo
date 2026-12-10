@@ -6,9 +6,11 @@
 // is readable at a glance.
 //
 // The label is localized: `Tag.preset` names the pair in i18n and the title is
-// rewritten when the language changes (see `relabelPresetTags`), so a Chinese
+// rewritten when the language changes (see `presetTagRelabels`), so a Chinese
 // sidebar never shows “Research” and an English one never shows “调研”.
 import type { MessageKey } from '@/i18n'
+import { translate } from '@/i18n/translations'
+import type { Lang } from '@/i18n/translations'
 import type { Tag } from '@/shared/types'
 import { makeTag } from './tasks'
 
@@ -20,8 +22,8 @@ export interface TagPreset {
 }
 
 export const TAG_PRESETS: readonly TagPreset[] = [
-  { preset: 'research', emoji: '🔬', color: '#0a84ff', label: 'tag.preset.research' },
-  { preset: 'fixbug', emoji: '🐛', color: '#ff453a', label: 'tag.preset.fixbug' },
+  { preset: 'research', emoji: '💻', color: '#0a84ff', label: 'tag.preset.research' },
+  { preset: 'fixbug', emoji: '🔥', color: '#ff453a', label: 'tag.preset.fixbug' },
   { preset: 'feature', emoji: '✨', color: '#bf5af2', label: 'tag.preset.feature' },
   { preset: 'refactor', emoji: '♻️', color: '#30d158', label: 'tag.preset.refactor' },
   { preset: 'docs', emoji: '📄', color: '#30b0c7', label: 'tag.preset.docs' },
@@ -30,16 +32,18 @@ export const TAG_PRESETS: readonly TagPreset[] = [
   { preset: 'design', emoji: '🎨', color: '#ff375f', label: 'tag.preset.design' },
 ] as const
 
+const LANGS: readonly Lang[] = ['en', 'zh']
+
 export function presetOf(preset: string): TagPreset | undefined {
   return TAG_PRESETS.find((item) => item.preset === preset)
 }
 
-/** `🔬 调研` — the title the tag carries. */
+/** `💻 Research` — the title the tag carries. */
 export function presetTitle(item: TagPreset, t: (key: MessageKey) => string): string {
   return `${item.emoji} ${t(item.label)}`
 }
 
-/** `🔬 Research` → `research`: what “already have this tag?” compares. */
+/** `💻 Research` → `research`: what “already have this tag?” compares. */
 export function tagKey(title: string): string {
   return title
     .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
@@ -47,12 +51,18 @@ export function tagKey(title: string): string {
     .toLowerCase()
 }
 
+/** Every label a preset answers to, in every language — emoji and case aside. */
+function presetKeys(item: TagPreset): Set<string> {
+  return new Set(LANGS.map((lang) => tagKey(translate(lang, item.label))))
+}
+
 /**
  * The starter set for a fresh library, in the current language.
  *
  * A library that already tagged something `Research` (before presets existed)
- * must not end up with both `Research` and `🔬 Research`, so an existing title
- * — emoji and case ignored — skips that preset.
+ * must not end up with both `Research` and `💻 Research` — that tag is adopted
+ * instead (see `presetTagAdoptions`), and a title that matches nothing here is
+ * skipped rather than duplicated.
  */
 export function makeStarterTags(
   t: (key: MessageKey) => string,
@@ -60,16 +70,47 @@ export function makeStarterTags(
 ): Tag[] {
   const stamp = Date.now()
   const taken = new Set(existingTitles.map(tagKey))
-  return TAG_PRESETS.filter((item) => !taken.has(tagKey(t(item.label))))
-    .map((item, index) =>
-      makeTag({
-        id: `tag_preset_${item.preset}`,
-        title: `${item.emoji} ${t(item.label)}`,
-        color: item.color,
-        order: stamp + index,
-        preset: item.preset,
-      }),
-    )
+  return TAG_PRESETS.filter((item) => {
+    for (const key of presetKeys(item)) if (taken.has(key)) return false
+    return true
+  }).map((item, index) =>
+    makeTag({
+      id: `tag_preset_${item.preset}`,
+      title: presetTitle(item, t),
+      color: item.color,
+      order: stamp + index,
+      preset: item.preset,
+    }),
+  )
+}
+
+/**
+ * Tags that already carry a preset label but no `preset` key — the ones a user
+ * made by hand before presets existed (`Research`, `♨️Fix-Bug`).
+ *
+ * Adopting them (instead of seeding a second, nearly identical tag) is what
+ * makes an existing library localize: the title becomes `💻 Research` today and
+ * `💻 调研` after a language switch, and the tag id — with every task that uses
+ * it — stays put.
+ */
+export function presetTagAdoptions(tags: Tag[]): { id: string; preset: string }[] {
+  const out: { id: string; preset: string }[] = []
+  const claimed = new Set(
+    tags.filter((tag) => tag.preset && !tag.deletedAt).map((tag) => tag.preset as string),
+  )
+  for (const tag of tags) {
+    if (tag.preset || tag.deletedAt) continue
+    const key = tagKey(tag.title)
+    if (!key) continue
+    const item = TAG_PRESETS.find((preset) => {
+      if (claimed.has(preset.preset)) return false
+      return presetKeys(preset).has(key)
+    })
+    if (!item) continue
+    claimed.add(item.preset)
+    out.push({ id: tag.id, preset: item.preset })
+  }
+  return out
 }
 
 /**

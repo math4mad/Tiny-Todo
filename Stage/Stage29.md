@@ -45,8 +45,8 @@
 
 | preset | emoji | 英文 | 中文 |
 |---|---|---|---|
-| research | 🔬 | Research | 调研 |
-| fixbug | 🐛 | Bug fix | 修复 Bug |
+| research | 💻 | Research | 调研 |
+| fixbug | 🔥 | Fix-Bug | 修复 Bug |
 | feature | ✨ | Feature | 新功能 |
 | refactor | ♻️ | Refactor | 重构 |
 | docs | 📄 | Docs | 文档 |
@@ -60,18 +60,26 @@
 - **语言切换**：`presetTagRelabels(tags, t)` 只对自己带 `preset` 的标签重写
   `title`（`🔬 调研` ↔ `🔬 Research`），App 里一个 effect 监听语言并派发
   `tagUpdated`；用户自建标签永远不动。
-- **不重复**：落种子时用 `tagKey()` 比较已有标题（去掉 emoji、忽略大小写），
-  库里已经有 `Research` 就不再生成 `🔬 Research`。
+- **不重复 + 收养**：落种子时用 `tagKey()` 比较已有标题（去掉 emoji、忽略大小写），
+  库里已经有 `Research` 就不再生成 `💻 Research`；同时 `presetTagAdoptions()`
+  把**手建的同名标签**（`Research`、`♨️Fix-Bug`、`调研`）识别出来，直接给它加上
+  `preset` 键 —— 于是它会被本地化（`💻 Research` ↔ `💻 调研`），而 tag id 和
+  引用它的任务都不变。已经有一个真正的预设标签占着这个 preset 时不再收养，
+  避免两个标签抢同一个 preset。
 
 ## 验证
 
 - `npx tsc -b`、backend tsc、`npm run build`、`npm run test` 全绿。
-- `npx vitest run`：**181 passed**，新增 `tests/pinAndTags.test.ts`（10 个）：
+- `npx vitest run`：**184 passed**，新增 `tests/pinAndTags.test.ts`（14 个）：
   置顶排序（含 pinned 内部相对顺序、不修改入参）、预置标签生成与本地化、
-  已有同名标签跳过、只重标 preset 标签、`normalizeLibrary` 保留 `pinned`/`preset`。
+  已有同名标签跳过、收养手建标签（含中文标签、不抢已被占用的 preset）、
+  只重标 preset 标签、`normalizeLibrary` 保留 `pinned`/`preset`。
 - `vitest.config.ts` 增加 `@ → src` 别名，测试可以直接导入用别名写的前端模块。
-- 实机：重启后库中出现 8 个 `tag_preset_*` 标签（🔬 Research … 🎨 Design）且
+- 实机：重启后库中出现 8 个 `tag_preset_*` 标签（💻 Research … 🎨 Design）且
   `tagsSeededAt` 已写入；原有 17 个自建标签保持不变。
+- 追加（用户要求把 `💻Research` / `🔥Fix-Bug` 作为预制标签）：预置改为 💻 / 🔥，
+  英文标签 `Fix-Bug`；本机把两个重复的种子标签墓碑掉，`Research` 与 `♨️Fix-Bug`
+  被收养 → 变成 `💻 Research` / `🔥 Fix-Bug`（`preset` 已写入，任务引用不变）。
 
 ## 已知边界
 

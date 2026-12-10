@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeLibrary } from '../src/shared/library'
 import { sortByOrder } from '../src/store/selectors/views'
-import { makeStarterTags, presetTagRelabels, TAG_PRESETS } from '../src/lib/tagPresets'
+import {
+  makeStarterTags,
+  presetTagAdoptions,
+  presetTagRelabels,
+  TAG_PRESETS,
+} from '../src/lib/tagPresets'
 import { translate } from '../src/i18n/translations'
 import type { Lang } from '../src/i18n/translations'
 import type { Task } from '../src/shared/types'
@@ -72,21 +77,47 @@ describe('starter tags', () => {
     expect(tags[0]).toMatchObject({
       id: 'tag_preset_research',
       preset: 'research',
-      title: '🔬 Research',
+      title: '💻 Research',
     })
     expect(tags.map((tag) => tag.preset)).toEqual(TAG_PRESETS.map((item) => item.preset))
   })
 
   it('is localized', () => {
     const tags = makeStarterTags(tZh)
-    expect(tags.find((tag) => tag.preset === 'fixbug')?.title).toBe('🐛 修复 Bug')
+    expect(tags.find((tag) => tag.preset === 'fixbug')?.title).toBe('🔥 修复 Bug')
   })
 
   it('skips a preset the library already tagged by hand', () => {
-    const tags = makeStarterTags(t, ['Research', 'BUG FIX', 'unrelated'])
+    const tags = makeStarterTags(t, ['Research', 'FIX-BUG', 'unrelated'])
     expect(tags.map((tag) => tag.preset)).not.toContain('research')
     expect(tags.map((tag) => tag.preset)).not.toContain('fixbug')
     expect(tags.map((tag) => tag.preset)).toContain('feature')
+  })
+
+  it('adopts a hand-made tag instead of duplicating it', () => {
+    const tags = [
+      { id: 'tag_mine', title: 'Research', preset: null },
+      { id: 'tag_bug', title: '♨️Fix-Bug', preset: null },
+      { id: 'tag_docs', title: '📄 Docs', preset: 'docs' },
+      { id: 'tag_other', title: 'ui', preset: null },
+    ] as never[]
+    expect(presetTagAdoptions(tags)).toEqual([
+      { id: 'tag_mine', preset: 'research' },
+      { id: 'tag_bug', preset: 'fixbug' },
+    ])
+  })
+
+  it('does not adopt a preset that a real preset tag already holds', () => {
+    const tags = [
+      { id: 'tag_keep', title: '💻 Research', preset: 'research' },
+      { id: 'tag_mine', title: 'Research', preset: null },
+    ] as never[]
+    expect(presetTagAdoptions(tags)).toEqual([])
+  })
+
+  it('adopts a Chinese label too', () => {
+    const tags = [{ id: 'tag_zh', title: '调研', preset: null }] as never[]
+    expect(presetTagAdoptions(tags)).toEqual([{ id: 'tag_zh', preset: 'research' }])
   })
 
   it('relabels only preset tags, and only when the label changed', () => {
@@ -95,7 +126,7 @@ describe('starter tags', () => {
     const relabels = presetTagRelabels(en, tZh)
     expect(relabels).toHaveLength(en.length)
     expect(relabels[0].id).toBe('tag_preset_research')
-    expect(relabels[0].title).toBe('🔬 调研')
+    expect(relabels[0].title).toBe('💻 调研')
 
     const mine = { ...en[0], id: 'tag_mine', preset: null, title: 'keep me' }
     expect(presetTagRelabels([mine], tZh)).toEqual([])

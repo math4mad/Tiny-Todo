@@ -147,7 +147,7 @@ const en = {
   'sidebar.editTag': 'Edit tag…',
   'sidebar.deleteTag': 'Delete tag',
   'tag.preset.research': 'Research',
-  'tag.preset.fixbug': 'Bug fix',
+  'tag.preset.fixbug': 'Fix-Bug',
   'tag.preset.feature': 'Feature',
   'tag.preset.refactor': 'Refactor',
   'tag.preset.docs': 'Docs',

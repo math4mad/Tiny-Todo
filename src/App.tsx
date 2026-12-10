@@ -30,7 +30,7 @@ import {
 } from '@/store/selectors'
 import { entitiesActions } from '@/store/librarySlice'
 import { starterAgentConfig } from '@/lib/agents'
-import { makeStarterTags, presetTagRelabels } from '@/lib/tagPresets'
+import { makeStarterTags, presetTagAdoptions, presetTagRelabels } from '@/lib/tagPresets'
 import { useT } from '@/i18n'
 import { parseTodoUri } from '@/shared/uri'
 import { startSync, syncNow } from '@/lib/sync'
@@ -120,6 +120,11 @@ export default function App() {
 
   useEffect(() => {
     if (!libraryLoaded || !tagsSeeded) return
+    // A tag the user made before presets existed is adopted, not duplicated:
+    // it gains the preset key, so the relabel below keeps it in sync too.
+    for (const adopt of presetTagAdoptions(tags)) {
+      dispatch(entitiesActions.tagUpdated({ id: adopt.id, patch: { preset: adopt.preset } }))
+    }
     for (const relabel of presetTagRelabels(tags, translate)) {
       dispatch(entitiesActions.tagUpdated({ id: relabel.id, patch: { title: relabel.title } }))
     }
