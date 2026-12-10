@@ -98,6 +98,21 @@ export function autopilotFor(projectId: string | null | undefined): AutopilotCon
   return configs[projectId] ?? null
 }
 
+/**
+ * Edit the project-level prompt only. An empty string is meaningful: it means
+ * "use the default for-agents template", so it is stored as-is.
+ */
+export async function setAutopilotPrompt(
+  projectId: string,
+  prompt: string,
+): Promise<AutopilotConfig | null> {
+  const current = configs[projectId]
+  if (!current) return null
+  const next = { ...current, prompt: prompt.trim() }
+  await saveAutopilot(projectId, next)
+  return next
+}
+
 /** Default prompt: enough context for a CLI agent to start without guessing. */
 export function defaultPrompt(uri: string): string {
   return [

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronDown, RefreshCw, Terminal } from 'lucide-react'
+import { ChevronDown, Pencil, RefreshCw, Terminal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { isDesktop } from '@/lib/bridge'
 import { seatInfo, setSeats } from '@/lib/seats'
-import { autopilotFor, saveAutopilot, type AutopilotConfig } from '@/lib/autopilot'
+import { autopilotFor, saveAutopilot, setAutopilotPrompt, type AutopilotConfig } from '@/lib/autopilot'
 import { policyFor, seatStatus, SEAT_POLICIES, type SeatId, type SeatPolicy, type SeatProbe, type SeatState } from '@/shared/seats'
 import {
   DropdownMenu,
@@ -11,6 +11,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { Textarea } from './ui/input'
+import { Button } from './ui/button'
 import { useT } from '@/i18n'
 
 const STATUS_DOT: Record<ReturnType<typeof seatStatus>, string> = {
@@ -44,6 +47,8 @@ export function SeatBar({
     () => autopilotFor(projectId) ?? null,
   )
   const [busy, setBusy] = useState<SeatId | 'refresh' | null>(null)
+  const [promptOpen, setPromptOpen] = useState(false)
+  const [draft, setDraft] = useState('')
 
   const load = useCallback(async (deep: boolean) => {
     const next = await seatInfo(deep)
@@ -108,6 +113,14 @@ export function SeatBar({
     const next = seat ? { seat, prompt: autopilot?.prompt ?? '' } : null
     setAutopilot(next)
     await saveAutopilot(projectId, next)
+  }
+
+  /** Stage 39 — the project-level prompt; empty keeps the default template. */
+  const savePrompt = async () => {
+    if (!projectId) return
+    const next = await setAutopilotPrompt(projectId, draft)
+    if (next) setAutopilot(next)
+    setPromptOpen(false)
   }
 
   const refresh = async () => {
@@ -210,6 +223,53 @@ export function SeatBar({
               {autopilot?.seat === id ? '⚡' : '○'} {id}
             </button>
           ))}
+          {autopilot ? (
+            <Popover
+              open={promptOpen}
+              onOpenChange={(open) => {
+                setPromptOpen(open)
+                if (open) setDraft(autopilot.prompt)
+              }}
+            >
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  title={t('autopilot.promptLabel')}
+                  aria-label={t('autopilot.promptLabel')}
+                  className={cn(
+                    'rounded-full p-1 transition-colors hover:bg-hover',
+                    autopilot.prompt ? 'text-accent' : 'text-muted/70 hover:text-fg',
+                  )}
+                >
+                  <Pencil className="size-2.5" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80 space-y-2">
+                <span className="block text-[10px] uppercase tracking-wide text-muted/70">
+                  {t('autopilot.promptLabel')}
+                </span>
+                <Textarea
+                  rows={5}
+                  autoFocus
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') setPromptOpen(false)
+                    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void savePrompt()
+                  }}
+                  placeholder={t('autopilot.promptPlaceholder')}
+                />
+                <div className="flex justify-end gap-1.5">
+                  <Button size="sm" variant="ghost" onClick={() => setPromptOpen(false)}>
+                    {t('common.cancel')}
+                  </Button>
+                  <Button size="sm" onClick={() => void savePrompt()}>
+                    {t('common.save')}
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+          ) : null}
         </div>
       ) : null}
       <button

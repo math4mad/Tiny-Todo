@@ -11,6 +11,8 @@
 - `src/lib/autopilot.ts`：`{ projectId → { seat, prompt } }`，存 app store
   `agents.autopilot`（坐席是本机的 CLI + 本机策略，跟着库同步没有意义）；
 - 项目标题旁出现 **AUTOPILOT ○ pi / ⚡ pi**：点一下就绑定/解绑该项目的执行者；
+- 绑定后旁边有 **✎**：点开编辑项目级提示词（留空 = 默认模板，✎ 变 accent 表示
+  自定义了）；Esc 取消，⌘↵ / 保存落库（`setAutopilotPrompt`）。
 - 提示词留空时用默认模板（读 AGENTS.MD / README / Stage/init.md → 做最小一步 →
   写备注 + `update_task` 的 commit/machine/model → 不确定就先问）。
 
@@ -39,7 +41,11 @@
 
 ## 验证
 
-- `npx vitest run` 265 passed（新增 `defaultPrompt` 2 个）；
+- `npx vitest run` 268 passed（新增 `defaultPrompt` 2 个、`setAutopilotPrompt` 3 个），
+  `npx tsc -b` 与 `oxlint` 通过；
+- 提示词编辑器：只改 `prompt` 不动 `seat`；`''` 保留为「用默认模板」；未绑定时
+  `setAutopilotPrompt` 返回 null 且不写库（上述三条即单测覆盖）。UI 本身未做窗口
+  实测（`SeatBar` 在非桌面环境返回 null，浏览器里看不到），留给下一轮真实回合一并观察；
 - 真实窗口（探针项目 `/tmp/autopilot-probe`，AGENTS.MD 写明「不要改文件」）：
   - 绑定后 store 出现 `agents.autopilot = { project: { seat: "pi" } }`，头部显示 `⚡ pi`；
   - 右键 **Start pi on this card** → 卡片进 Doing、`AgentRun` 变 running、
@@ -53,5 +59,5 @@
 
 - 用真实项目跑一次完整回合（人工确认也能跑通）；
 - 排队（同一项目多个卡片同时进来）；
-- 项目级 prompt 编辑框（数据已支持 `prompt` 字段，UI 还是空）；
+- 提示词编辑器的窗口实测（数据与 UI 已就位，尚未在真实窗口里点过）；
 - opencode 作为执行者同样可用（未单独验证）。
