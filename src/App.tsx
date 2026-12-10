@@ -31,6 +31,7 @@ import {
 import { entitiesActions } from '@/store/librarySlice'
 import { starterAgentConfig } from '@/lib/agents'
 import { makeStarterTags, presetTagAdoptions, presetTagRelabels } from '@/lib/tagPresets'
+import { loadAutopilot } from '@/lib/autopilot'
 import { useT } from '@/i18n'
 import { parseTodoUri } from '@/shared/uri'
 import { startSync, syncNow } from '@/lib/sync'
@@ -107,6 +108,14 @@ export default function App() {
     if (agentsSeeded || !libraryLoaded) return
     dispatch(entitiesActions.agentsSeeded(starterAgentConfig()))
   }, [agentsSeeded, libraryLoaded, dispatch])
+
+  // Stage 39 — which projects run a seat when a card lands in Doing.
+  useEffect(() => {
+    if (!isDesktop || !libraryLoaded) return
+    void call<Record<string, unknown>>('autopilot:get')
+      .then((saved) => loadAutopilot(saved))
+      .catch(() => loadAutopilot(null))
+  }, [libraryLoaded])
 
   // Stage 29: the starter tag set (🔬 Research, 🐛 Bug fix, …) is laid down
   // once, in the current language, and relabelled when the language changes —

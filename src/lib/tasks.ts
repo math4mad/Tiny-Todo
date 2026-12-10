@@ -1,5 +1,6 @@
 import {
   createId,
+  type AgentRun,
   type Area,
   type ChatMessage,
   type Memo,
@@ -224,5 +225,37 @@ export function parseQuickAdd(
     newTags,
     when,
     priority,
+  }
+}
+
+/**
+ * Stage 39 — a run row for a seat-driven autopilot pass.
+ *
+ * `agentId`/`agentName` carry the seat id (`pi` / `opencode`) rather than an
+ * Agent Academy profile: the run is the CLI agent, and the Runs list has to say
+ * so honestly.
+ */
+export function makeAgentRun(fields: Partial<AgentRun> & Pick<AgentRun, 'prompt'>): AgentRun {
+  const stamp = nowIso()
+  return {
+    id: createId('run'),
+    agentId: 'seat',
+    agentName: 'seat',
+    modelId: '',
+    billing: 'free',
+    role: 'worker',
+    taskType: 'coding',
+    taskId: null,
+    projectId: null,
+    status: 'running',
+    errorCode: null,
+    error: '',
+    output: '',
+    durationMs: 0,
+    startedAt: stamp,
+    finishedAt: null,
+    deletedAt: null,
+    updatedAt: stamp,
+    ...fields,
   }
 }

@@ -10,6 +10,7 @@ import { splitDoing } from '@/shared/review'
 import type { KanbanColumn } from '@/store/selectors'
 import { useT, type MessageKey } from '@/i18n'
 import { useCreateTask } from '@/hooks/useCreateTask'
+import { maybeStartAutopilot } from '@/lib/autopilot'
 import { FilterBar } from './FilterBar'
 import { TaskRow } from './TaskRow'
 
@@ -53,7 +54,10 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
     const id = event.dataTransfer.getData('text/task-id') || dragging
     setOver(null)
     setDragging(null)
-    if (id) dispatch(entitiesActions.taskStageChanged({ id, stage }))
+    if (!id) return
+    dispatch(entitiesActions.taskStageChanged({ id, stage }))
+    // Stage 39 — dropping into Doing is the "start working" gesture
+    if (stage === 'doing') void maybeStartAutopilot(id)
   }
 
   return (

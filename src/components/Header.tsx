@@ -80,7 +80,9 @@ export function Header() {
         <div className="flex min-w-0 items-center gap-2">
           <h1 className="truncate text-[21px] font-bold leading-[1.15] tracking-[-0.035em]">{title}</h1>
           {/* Stage 31 — the project's agent seats, right beside its name. */}
-          {view.kind === 'project' && view.id ? <SeatBar projectId={view.id} compact /> : null}
+          {view.kind === 'project' && view.id ? (
+            <SeatBar projectId={view.id} compact withAutopilot />
+          ) : null}
         </div>
         <p className="mt-0.5 truncate text-[11px] leading-tight text-muted">{subtitle}</p>
       </div>

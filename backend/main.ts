@@ -274,6 +274,8 @@ let scanRoots: string[] = []
 const SEAT_KEY = 'agents.seats'
 /** Stage 31 (S2) — seat sessions: threadKey → CLI session id/file (per machine). */
 const SEAT_THREADS_KEY = 'agents.threads'
+/** Stage 39 — autopilot bindings: projectId → { seat, prompt } (per machine). */
+const AUTOPILOT_KEY = 'agents.autopilot'
 let seatAttached: Record<string, SeatId[]> = {}
 let seatModels: Partial<Record<SeatId, string>> = {}
 /** S3 — how much each seat may do unaided: read / confirm / trust. */
@@ -1638,6 +1640,19 @@ export const api: Record<string, TinyApiHandler> = {
     if (!syncDir || !path || !path.startsWith(syncDir)) return false
     await app.shell.reveal(path)
     return true
+  },
+
+  /** Stage 39 — which seat starts when a card lands in Doing. */
+  'autopilot:get': async (_params: unknown, app: TinyApp) => {
+    try {
+      return (await app.store.get(AUTOPILOT_KEY)) ?? {}
+    } catch {
+      return {}
+    }
+  },
+  'autopilot:set': async ({ configs }: { configs?: Record<string, unknown> }, app: TinyApp) => {
+    await app.store.set(AUTOPILOT_KEY, configs ?? {})
+    return { ok: true }
   },
 
   /** Stage 31 — installed? logged in? running? for the seat chips. */

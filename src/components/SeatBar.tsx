@@ -3,6 +3,7 @@ import { ChevronDown, RefreshCw, Terminal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { isDesktop } from '@/lib/bridge'
 import { seatInfo, setSeats } from '@/lib/seats'
+import { autopilotFor, saveAutopilot, type AutopilotConfig } from '@/lib/autopilot'
 import { policyFor, seatStatus, SEAT_POLICIES, type SeatId, type SeatPolicy, type SeatProbe, type SeatState } from '@/shared/seats'
 import {
   DropdownMenu,
@@ -30,12 +31,18 @@ const STATUS_DOT: Record<ReturnType<typeof seatStatus>, string> = {
 export function SeatBar({
   projectId,
   compact = false,
+  withAutopilot = false,
 }: {
   projectId: string | null
   compact?: boolean
+  /** the project header shows the autopilot switch; the task pane does not */
+  withAutopilot?: boolean
 }) {
   const { t } = useT()
   const [state, setState] = useState<SeatState | null>(null)
+  const [autopilot, setAutopilot] = useState<AutopilotConfig | null>(
+    () => autopilotFor(projectId) ?? null,
+  )
   const [busy, setBusy] = useState<SeatId | 'refresh' | null>(null)
 
   const load = useCallback(async (deep: boolean) => {
@@ -93,6 +100,14 @@ export function SeatBar({
           : current,
       )
     }
+  }
+
+  /** Stage 39 — bind a seat to this project so a drop into Doing starts it. */
+  const setAutopilotSeat = async (seat: SeatId | null) => {
+    if (!projectId) return
+    const next = seat ? { seat, prompt: autopilot?.prompt ?? '' } : null
+    setAutopilot(next)
+    await saveAutopilot(projectId, next)
   }
 
   const refresh = async () => {
@@ -173,6 +188,30 @@ export function SeatBar({
             )
           })
         : null}
+      {withAutopilot && projectId && attached.length > 0 ? (
+        <div className="flex items-center gap-1 rounded-full border border-line px-1.5 py-[2px]">
+          <span className="text-[10px] uppercase tracking-wide text-muted/70">
+            {t('autopilot.title')}
+          </span>
+          {attached.map((id) => (
+            <button
+              key={`auto-${id}`}
+              type="button"
+              onClick={() => void setAutopilotSeat(autopilot?.seat === id ? null : id)}
+              aria-pressed={autopilot?.seat === id}
+              title={t('autopilot.hint')}
+              className={cn(
+                'rounded-full px-1.5 text-[10.5px] font-mono transition-colors',
+                autopilot?.seat === id
+                  ? 'bg-accent text-accent-fg'
+                  : 'text-muted hover:bg-hover hover:text-fg',
+              )}
+            >
+              {autopilot?.seat === id ? '⚡' : '○'} {id}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <button
         type="button"
         onClick={() => void refresh()}
