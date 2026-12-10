@@ -62,6 +62,8 @@ export function useCreateTask() {
       if (openDetail) {
         dispatch(uiActions.selectTask(task.id))
         dispatch(uiActions.setDetailOpen(true))
+        // the title is a placeholder ("New to-do"): select it so typing replaces
+        dispatch(uiActions.selectTitle(task.id))
       }
       return task
     },

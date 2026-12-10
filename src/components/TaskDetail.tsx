@@ -602,6 +602,27 @@ export function TaskDetail() {
     element.style.height = `${element.scrollHeight}px`
   }, [task?.id, task?.title])
 
+  // Stage 32 — a to-do created with “open its detail” starts with its title
+  // selected, so the placeholder is replaced by what you type.
+  const selectTitleFor = useAppSelector((state) => state.ui.selectTitleFor)
+  useEffect(() => {
+    if (!task || selectTitleFor !== task.id) return
+    // The pane is a Radix dialog: it moves focus to its first field *after*
+    // mount, which would clear a selection made right now. Two frames later the
+    // autofocus has settled, so select then.
+    let frame = 0
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const element = titleRef.current
+        if (!element) return
+        element.focus()
+        element.select()
+        dispatch(uiActions.selectTitle(null))
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [task, selectTitleFor, dispatch])
+
   const patch = (changes: Partial<Task>) => {
     if (!task) return
     dispatch(entitiesActions.taskUpdated({ id: task.id, patch: changes }))

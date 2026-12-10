@@ -124,6 +124,8 @@ export interface UiState {
    * in the app store (`task.createOpenDetail`), default on.
    */
   createOpenDetail: boolean
+  /** Stage 32 — the to-do whose title should be selected once (freshly created) */
+  selectTitleFor: string | null
   /**
    * Cross-project pages narrow to one project with this. Scoped views (project,
    * area, tag) already carry their scope in `view`, so opening one clears it —
@@ -168,6 +170,7 @@ const initialState: UiState = {
   projectTabs: {},
   chatPrelude: null,
   createOpenDetail: true,
+  selectTitleFor: null,
   filter: ALL_TASKS,
 }
 
@@ -265,6 +268,9 @@ const uiSlice = createSlice({
     },
     setCreateOpenDetail(state, action: PayloadAction<boolean>) {
       state.createOpenDetail = action.payload
+    },
+    selectTitle(state, action: PayloadAction<string | null>) {
+      state.selectTitleFor = action.payload
     },
 
     chatPreludeTaken(state) {

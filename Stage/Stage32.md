@@ -65,7 +65,9 @@ chips 放 `PromptInputTools`，按钮与提示语在 `PromptInputFooter`。
 - `uiSlice.createOpenDetail`（默认 `true`），落在 app store 的 `task.createOpenDetail`；
 - `useCreateTask` 建完任务后按它决定是否 `selectTask` + `setDetailOpen(true)`；
   快速添加、看板列头 `+`、⌘K 都走同一个 hook，所以三处行为一致；
-- 提纲里的标题是占位符时先把光标/焦点交到详情面板，改标题不用再点一次。
+- 建完自动**选中标题**（`uiSlice.selectTitleFor`），直接打字就是替换占位符
+  「New to-do」。注意：详情面板是 Radix Dialog，它会在挂载后把焦点抢到第一个字段，
+  所以选中动作放在**两帧之后**（`requestAnimationFrame` ×2）才不会被清掉 —— 这是实测出来的。
 
 ### 5. 「Open in chat」的默认坐席
 
@@ -82,6 +84,7 @@ chips 放 `PromptInputTools`，按钮与提示语在 `PromptInputFooter`。
 - 65 张卡片各有一组按钮（AX 树里 65 个 "Open in chat"），说明列表/看板都生效；
 - 新建（默认「弹出详情」）：QuickAdd 输入标题回车 → 右侧详情面板自动打开（`Close details`
   按钮出现、标题在详情里的 textarea 中）；
+- 标题自动全选：探针日志 `[select-title] 0-15 of 15 active=true`（整段选中且焦点在标题框）；
 - 切到「直接添加」后同样操作 → 详情**不**打开；设置写入
   `task.createOpenDetail`（真→假都持久化）；验证后已恢复默认（true）并删掉两个探针任务；
 - `npx tsc -b`、`npm run build`、`npx vitest run`（227 passed）、oxlint 全绿。
