@@ -128,6 +128,8 @@ function detectNativeLang(tag?: string | null): NativeLang {
 let syncDir: string | null = null
 let syncFile: string | null = null
 let syncMode: SyncMode = 'local'
+/** App-data folder, the fallback when the synced folder refuses writes. */
+let localDir = ''
 /** the SQLite file lives beside the export, in the same synced folder */
 let dbFile: string | null = null
 let db: TodoDb | null = null
@@ -272,6 +274,7 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 
 async function resolveStorage(app: TinyApp): Promise<void> {
   const paths = await app.paths()
+  localDir = paths.data
   const iCloudDrive = `${paths.home}/Library/Mobile Documents/com~apple~CloudDocs`
 
   if (await exists(iCloudDrive)) {
@@ -321,10 +324,67 @@ async function readExport(): Promise<DiskRead> {
 async function writeExport(library: Library): Promise<void> {
   if (!syncFile) throw new Error('Storage is not ready yet')
   const json = JSON.stringify(library)
-  const temp = `${syncFile}.tmp`
-  await tjs.writeFile(temp, json)
-  await tjs.rename(temp, syncFile)
+  try {
+    await writeExportFile(syncFile, json)
+  } catch (error) {
+    // iCloud can lock a single file (EPERM on write *and* rename) while the
+    // folder itself stays writable. Falling back keeps editing possible instead
+    // of failing every save.
+    if (syncMode !== 'icloud') throw error
+    await fallBackToLocal(error, library)
+    if (!syncFile) throw error
+    await writeExportFile(syncFile, json)
+  }
   lastWritten = json
+}
+
+/**
+ * Write the export through a *unique* temp name.
+ *
+ * The old fixed `todo.json.tmp` was the trap: when iCloud refused the rename it
+ * left the temp file behind, macOS then kept that file locked, and every later
+ * save died on `writeFile(todo.json.tmp)` with EPERM — even after the cause was
+ * gone. A fresh name every time means a stale temp can never block a save.
+ */
+async function writeExportFile(file: string, json: string): Promise<void> {
+  const temp = `${file}.${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.tmp`
+  await tjs.writeFile(temp, json)
+  try {
+    await tjs.rename(temp, file)
+  } catch (error) {
+    await tjs.remove(temp).catch(() => undefined)
+    throw error
+  }
+}
+
+/**
+ * Keep writing, but to app data: the synced copy is unreadable/unwritable this
+ * run. The page learns the new `path`/`mode` from the next save's result.
+ */
+async function fallBackToLocal(reason: unknown, library: Library): Promise<void> {
+  console.error('todo: synced folder refused the write, falling back to app data', reason)
+  syncMode = 'local'
+  syncDir = localDir || syncDir
+  if (!syncDir) return
+  await tjs.makeDir(syncDir, { recursive: true }).catch(() => undefined)
+  syncFile = `${syncDir}/${FILE_NAME}`
+  dbFile = `${syncDir}/${DB_NAME}`
+  watcher?.close()
+  watcher = null
+  try {
+    db?.close()
+  } catch {
+    // a locked database may refuse to close; the handle is dropped below
+  }
+  db = dbFile ? openDb(dbFile) : null
+  if (db) {
+    try {
+      db.writeLibrary(library)
+    } catch (error) {
+      console.error('todo: sqlite unavailable in app data too', error)
+      db = null
+    }
+  }
 }
 
 function hasRows(info: { rows: Record<string, number> }): boolean {
@@ -378,7 +438,19 @@ async function currentLibrary(): Promise<Library> {
 
 /** Persist to SQLite (one transaction) and then to the export others pull. */
 async function writeToStore(library: Library): Promise<void> {
-  db?.writeLibrary(library)
+  try {
+    db?.writeLibrary(library)
+  } catch (error) {
+    // The `.db` is only a cache of the export: a database iCloud has locked
+    // must not stop the JSON — the portable copy — from landing.
+    console.error('todo: sqlite write failed, exporting JSON only', error)
+    try {
+      db?.close()
+    } catch {
+      // broken handle: nothing to close
+    }
+    db = null
+  }
   await writeExport(library)
   lastKnown = library
 }

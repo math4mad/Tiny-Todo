@@ -13,6 +13,9 @@ import { mergeLibraries, normalizeLibrary } from '@/shared/library'
 import { call, isDesktop, on, type LoadResult, type SaveResult } from './bridge'
 
 const SAVE_DEBOUNCE = 450
+/** A failed save is retried a few times before waiting for the next edit. */
+const SAVE_RETRY = 4000
+const MAX_RETRIES = 3
 
 /**
  * One canonical serialization for every "did it change?" comparison.
@@ -49,6 +52,8 @@ function reportMismatch(local: string, merged: string): void {
 
 let lastSerialized = ''
 let saveTimer: ReturnType<typeof setTimeout> | null = null
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+let failureStreak = 0
 let saving = false
 let pendingSave = false
 let suppressSubscription = false
@@ -84,6 +89,20 @@ function scheduleSave() {
   }, SAVE_DEBOUNCE)
 }
 
+/** One bounded retry chain per failure streak — never an endless one. */
+function scheduleRetry() {
+  if (retryTimer || failureStreak > MAX_RETRIES) return
+  retryTimer = setTimeout(() => {
+    retryTimer = null
+    void flush()
+  }, SAVE_RETRY)
+}
+
+function clearRetry() {
+  if (retryTimer) clearTimeout(retryTimer)
+  retryTimer = null
+}
+
 async function flush() {
   if (saving) {
     pendingSave = true
@@ -107,6 +126,8 @@ async function flush() {
       applyRemote(merged, result.mode, result.path)
     }
     lastSerialized = mergedSerialized
+    failureStreak = 0
+    clearRetry()
     store.dispatch(
       syncActions.syncSucceeded({
         mode: result.mode,
@@ -116,8 +137,13 @@ async function flush() {
     )
     pushSummary()
   } catch (error) {
-    lastSerialized = ''
+    // Do *not* clear `lastSerialized` here. The store subscription compares
+    // against it, so an empty value makes the app's own `syncStarted` /
+    // `syncFailed` actions look like edits: one failed save then re-scheduled
+    // itself forever (`saving → error → saving …`) and hammered the disk.
+    failureStreak += 1
     store.dispatch(syncActions.syncFailed(error instanceof Error ? error.message : String(error)))
+    scheduleRetry()
   } finally {
     saving = false
     if (pendingSave) {
@@ -213,6 +239,7 @@ export async function startSync() {
     const serialized = serialize(selectLibrary(store.getState()))
     if (serialized === lastSerialized) return
     lastSerialized = serialized
+    failureStreak = 0
     scheduleSave()
     pushSummary()
   })
