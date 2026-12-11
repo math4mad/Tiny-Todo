@@ -25,6 +25,13 @@ import { threadKeyFor, threadKeyWithSeat } from '@/shared/seatChat'
 import type { SeatId } from '@/shared/seats'
 import { taskUri } from '@/shared/uri'
 import { translate, type MessageKey, type Vars } from '@/i18n/translations'
+import {
+  DEFAULT_QUEUE_LIMIT,
+  decideAutopilotDrop,
+  guardrailsFor,
+  interruptedPatch,
+  isStaleRunning,
+} from '@/shared/execution'
 import type { RootState } from '@/store'
 
 export interface AutopilotConfig {
@@ -32,8 +39,11 @@ export interface AutopilotConfig {
   prompt: string
 }
 
-/** How many cards may wait behind a project's running run before new drops are refused. */
-export const AUTOPILOT_QUEUE_LIMIT = 5
+/**
+ * How many cards may wait behind a project's running run before new drops are
+ * refused. The number lives in the shared execution guardrails (Stage 40).
+ */
+export const AUTOPILOT_QUEUE_LIMIT = DEFAULT_QUEUE_LIMIT
 
 /**
  * The scheduling decision for a card that just landed in Doing. Pure so the
@@ -46,9 +56,15 @@ export function decideAutopilot(flags: {
   queueLength: number
   limit: number
 }): 'start' | 'queue' | 'drop' | 'skip' {
-  if (flags.taskRunning || flags.taskQueued) return 'skip'
-  if (flags.projectRunning) return flags.queueLength >= flags.limit ? 'drop' : 'queue'
-  return 'start'
+  return decideAutopilotDrop(
+    {
+      taskRunning: flags.taskRunning,
+      taskQueued: flags.taskQueued,
+      projectRunning: flags.projectRunning ? 1 : 0,
+      projectQueued: flags.queueLength,
+    },
+    { ...guardrailsFor({ backend: 'pi', queueLimit: flags.limit }) },
+  )
 }
 
 /** projectId → what to run when a card lands in Doing */
@@ -81,16 +97,9 @@ export function markInterruptedRuns(): number {
   const snapshot = state()
   let count = 0
   for (const run of Object.values(snapshot.entities.agentRuns.entities)) {
-    if (!run || run.deletedAt || run.status !== 'running') continue
+    if (!isStaleRunning(run)) continue
     store.dispatch(
-      entitiesActions.runFinished({
-        id: run.id,
-        patch: {
-          status: 'error',
-          error: 'interrupted (app restarted)',
-          finishedAt: new Date().toISOString(),
-        },
-      }),
+      entitiesActions.runFinished({ id: run.id, patch: interruptedPatch(new Date().toISOString()) }),
     )
     count += 1
   }
@@ -215,18 +224,24 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
   if (!project || project.repo?.kind !== 'local' || !project.repo.target) return null
 
   const queue = queues.get(project.id)
-  const decision = decideAutopilot({
-    taskRunning: runningTasks.has(task.id),
-    taskQueued: queue?.includes(task.id) ?? false,
-    projectRunning: running.has(project.id),
-    queueLength: queue?.length ?? 0,
-    limit: AUTOPILOT_QUEUE_LIMIT,
-  })
+  const guardrails = guardrailsFor({ backend: config.seat, projectId: project.id })
+  const leftover = Object.values(snapshot.entities.agentRuns.entities).some(
+    (run) => isStaleRunning(run) && run?.taskId === task.id,
+  )
+  const decision = decideAutopilotDrop(
+    {
+      taskRunning: runningTasks.has(task.id) || leftover,
+      taskQueued: queue?.includes(task.id) ?? false,
+      projectRunning: running.has(project.id) ? 1 : 0,
+      projectQueued: queue?.length ?? 0,
+    },
+    guardrails,
+  )
 
   if (decision === 'skip') return null
   if (decision === 'drop') {
     store.dispatch(
-      uiActions.showToast({ message: tr('autopilot.queueFull', { limit: AUTOPILOT_QUEUE_LIMIT }) }),
+      uiActions.showToast({ message: tr('autopilot.queueFull', { limit: guardrails.concurrency.queueLimit }) }),
     )
     return null
   }
@@ -234,14 +249,6 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     queues.set(project.id, [...(queue ?? []), task.id])
     syncAutopilotUi()
     store.dispatch(uiActions.showToast({ message: tr('autopilot.queued') }))
-    return null
-  }
-
-  // A leftover `running` AgentRun row (e.g. a crash the restart marker missed)
-  // still blocks this card from starting a second run.
-  if (Object.values(snapshot.entities.agentRuns.entities).some(
-    (run) => run && !run.deletedAt && run.taskId === task.id && run.status === 'running',
-  )) {
     return null
   }
 

@@ -69,11 +69,16 @@ export async function dispatchAgents(
   for (const agent of candidates) {
     const model = agent.modelId ? (models.get(agent.modelId) ?? null) : null
     const provider = model ? (providers.get(model.providerId) ?? null) : null
-    const blocker = runBlocker(agent, model, provider, library.billingPolicy ?? 'any')
-    if (blocker) {
-      skipped.push({ agentId: agent.id, errorCode: blocker })
+    const policy = library.billingPolicy ?? 'any'
+    const blocker = runBlocker(agent, model, provider, policy)
+    // The guardrail decides, not this loop: `start` is the only outcome that
+    // may open a socket (Stage 40).
+    const decision = agentDecision(blocker, false, policy)
+    if (decision.kind !== 'start') {
+      const reason = blocker ?? 'INTERNAL'
+      skipped.push({ agentId: agent.id, errorCode: reason })
       // recorded, but nothing was sent — that is the point of checking first
-      blocked.push(blockedRun(agent, model, context, blocker, options))
+      blocked.push(blockedRun(agent, model, context, reason, options))
       continue
     }
     inputs.push({ agent, model: model as NonNullable<typeof model>, provider: provider as NonNullable<typeof provider> })

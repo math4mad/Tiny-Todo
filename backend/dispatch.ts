@@ -21,7 +21,7 @@ import type {
   BillingPolicy,
   Library,
 } from '../src/shared/types'
-import { isTaskAllowedForBilling, isTaskAllowedForRole } from '../src/shared/types'
+import { agentBlocker, decideExecution, guardrailsFor } from '../src/shared/execution'
 
 const TIMEOUT_MS = 90_000
 const OUTPUT_MAX_CHARS = 8_000
@@ -155,20 +155,39 @@ function messagesFor(library: Library, agent: AgentProfile, context: DispatchCon
 
 export type AgentError = AgentErrorCode
 
-/** Same precedence as the configuration panel: report the first blocking reason. */
+/**
+ * Same precedence as the configuration panel: report the first blocking reason.
+ * The rules themselves live in the shared execution guardrails (Stage 40), so
+ * the MCP `list_agents` readiness check and the dispatcher cannot drift.
+ */
 export function runBlocker(
   agent: AgentProfile,
   model: AgentModel | null,
   provider: AgentProvider | null,
   policy: BillingPolicy = 'any',
 ): AgentError | null {
-  if (!isTaskAllowedForRole(agent.role, agent.taskType)) return 'ROLE_TASK_NOT_ALLOWED'
-  if (!model) return 'NO_MODEL_BOUND'
-  if (!model.enabled) return 'MODEL_DISABLED'
-  if (!provider) return 'PROVIDER_MISSING'
-  if (!isTaskAllowedForBilling(model.billing, agent.taskType, policy))
-    return 'PAID_MODEL_NOT_ALLOWED_FOR_TASK'
-  return null
+  return agentBlocker(agent, model, provider, policy)
+}
+
+/**
+ * The same decision the autopilot makes, for the agent backend: a blocked agent
+ * is not started at all (no socket is opened), it only gets a run row.
+ */
+export function agentDecision(
+  blocker: AgentError | null,
+  runningForTask: boolean,
+  policy: BillingPolicy,
+): ReturnType<typeof decideExecution> {
+  return decideExecution(
+    {
+      blocker,
+      taskRunning: runningForTask,
+      taskQueued: false,
+      projectRunning: 0,
+      projectQueued: 0,
+    },
+    guardrailsFor({ backend: 'agent', billingPolicy: policy }),
+  )
 }
 
 export interface DispatchAgentInput {
