@@ -14,7 +14,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
 import { selectProjectById } from '@/store/selectors'
 import type { RepoRef } from '@/hooks/useProjectDocs'
-import { useProjectCode } from '@/hooks/useProjectCode'
+import { STALE_BACKEND, useProjectCode } from '@/hooks/useProjectCode'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
 
@@ -103,7 +103,9 @@ export function CodeView({ projectId }: { projectId: string }) {
       <div className="flex min-h-0 flex-1">
         <div className="w-[248px] shrink-0 overflow-y-auto border-r border-line/60 px-1.5 py-2 [scrollbar-width:thin]">
           {tree && !tree.ok ? (
-            <p className="px-2 py-1 text-[11.5px] text-danger">{tree.error}</p>
+            <p className={cn('px-2 py-1 text-[11.5px]', tree.error === STALE_BACKEND ? 'text-warning' : 'text-danger')}>
+              {tree.error === STALE_BACKEND ? t('code.staleBackend') : tree.error}
+            </p>
           ) : null}
           {loadingTree ? (
             <p className="px-2 py-1 text-[11.5px] text-muted">{t('code.loading')}</p>
@@ -153,14 +155,20 @@ export function CodeView({ projectId }: { projectId: string }) {
         </div>
 
         <div className="min-w-0 flex-1 overflow-auto">
-          {!selected ? (
+          {!selected || (!file && !loadingFile) ? (
+            // Nothing selected, or a selection that produced no answer at all:
+            // never leave the pane silently empty.
             <p className="px-4 py-3 text-[12px] text-muted">{t('code.selectFile')}</p>
           ) : loadingFile || !file ? (
             <p className="px-4 py-3 text-[12px] text-muted">{t('code.loading')}</p>
           ) : !file.ok ? (
             <div className="flex items-start gap-2 px-4 py-3">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" />
-              <p className="text-[12px] text-danger">{file.error}</p>
+              <TriangleAlert
+                className={cn('mt-0.5 size-4 shrink-0', file.error === STALE_BACKEND ? 'text-warning' : 'text-danger')}
+              />
+              <p className={cn('text-[12px]', file.error === STALE_BACKEND ? 'text-warning' : 'text-danger')}>
+                {file.error === STALE_BACKEND ? t('code.staleBackend') : file.error}
+              </p>
             </div>
           ) : (
             <>
@@ -186,6 +194,8 @@ export function CodeView({ projectId }: { projectId: string }) {
 
               {file.binary ? (
                 <p className="px-4 py-3 text-[12px] text-muted">{t('code.binary')}</p>
+              ) : file.bytes === 0 ? (
+                <p className="px-4 py-3 text-[12px] text-muted">{t('code.emptyFile')}</p>
               ) : (
                 <div className="flex min-w-max">
                   <div
