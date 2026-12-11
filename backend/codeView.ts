@@ -12,6 +12,7 @@
 import {
   CODE_IGNORED_DIRS,
   CODE_MAX_BYTES,
+  CODE_MAX_DEPTH,
   CODE_MAX_ENTRIES,
   type CodeEntry,
   type CodeFile,
@@ -138,11 +139,23 @@ async function listDir(path: string): Promise<{ name: string; kind: 'dir' | 'fil
   return rows
 }
 
+/** The canonical path of a folder, for the loop guard; `''` when unreadable. */
+async function realPathOf(path: string): Promise<string> {
+  try {
+    return typeof tjs.realPath === 'function' ? await tjs.realPath(path) : path
+  } catch {
+    return ''
+  }
+}
+
 /**
- * Walk the folder breadth-first, up to `CODE_MAX_ENTRIES` rows.
+ * Walk the folder **depth first**, so a directory is immediately followed by
+ * its own entries — that is what the tree renders, and a child that appears
+ * three screens away from its parent reads as "not in the folder".
  *
- * Bounded breadth-first rather than a full recursive walk: the root's own files
- * are visible even in a repository with a million of them.
+ * Bounded three ways: `CODE_MAX_ENTRIES` rows, `CODE_MAX_DEPTH` levels, and a
+ * set of real paths already visited (a symlink pointing back into the tree
+ * would otherwise walk forever).
  */
 export async function listRepoFiles(repo: RepoRef, home: string): Promise<CodeTree> {
   const resolved = await resolveRoot(repo, home)
@@ -150,15 +163,25 @@ export async function listRepoFiles(repo: RepoRef, home: string): Promise<CodeTr
   const { root } = resolved
 
   const entries: CodeEntry[] = []
-  const queue: string[] = ['']
+  const visited = new Set<string>()
   let truncated = false
-  while (queue.length > 0) {
-    const dir = queue.shift() as string
-    const rows = await listDir(dir ? `${root}/${dir}` : root)
+
+  const walk = async (dir: string, depth: number): Promise<void> => {
+    if (truncated || depth > CODE_MAX_DEPTH) {
+      truncated = true
+      return
+    }
+    const full = dir ? `${root}/${dir}` : root
+    const real = await realPathOf(full)
+    if (real) {
+      if (visited.has(real)) return
+      visited.add(real)
+    }
+    const rows = await listDir(full)
     for (const row of rows) {
       if (entries.length >= CODE_MAX_ENTRIES) {
         truncated = true
-        break
+        return
       }
       const rel = dir ? `${dir}/${row.name}` : row.name
       const entry: CodeEntry = { rel, name: row.name, kind: row.kind }
@@ -170,13 +193,14 @@ export async function listRepoFiles(repo: RepoRef, home: string): Promise<CodeTr
         } catch {
           // unreadable file: still listed
         }
-      } else {
-        queue.push(rel)
       }
       entries.push(entry)
+      // a directory's own rows follow it immediately; files do not recurse
+      if (row.kind === 'dir') await walk(rel, depth + 1)
     }
-    if (truncated) break
   }
+
+  await walk('', 0)
   return { ok: true, root, entries, truncated }
 }
 

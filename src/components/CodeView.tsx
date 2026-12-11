@@ -31,6 +31,14 @@ function depthOf(rel: string): number {
 }
 
 /**
+ * Pixels per level. The chevron (12) + gap (4) + folder icon (14) + gap (6) put
+ * a folder's label 42px in, so a child's icon must start at least that far into
+ * the row or it reads as a sibling of its parent — that is exactly the "the md
+ * files are not inside the folder" report. 22 puts depth 1 at 6+22+16 = 44px.
+ */
+const INDENT = 22
+
+/**
  * Stage 42 — a read-only look at the project folder.
  *
  * The workflow this closes: an executor (seat or agent) changes files, the card
@@ -44,21 +52,23 @@ export function CodeView({ projectId }: { projectId: string }) {
   const project = useAppSelector((state) => selectProjectById(state, projectId))
   const repo: RepoRef | null = project?.repo?.kind === 'local' ? project.repo : null
   const { tree, file, selected, select, loadingTree, loadingFile, reload } = useProjectCode(repo)
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  // A folder starts closed: the tree opens on the project's own rows and a
+  // folder shows its files right under itself when you open it.
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
 
   const files = useMemo(() => (tree?.entries ?? []).filter((entry) => entry.kind === 'file'), [tree])
-  // A directory row is hidden when any ancestor is collapsed.
+  // A row is hidden unless every ancestor folder is open.
   const rows = useMemo(() => {
     const entries = tree?.entries ?? []
     return entries.filter((entry) => {
       const parts = entry.rel.split('/')
       for (let index = 1; index < parts.length; index += 1) {
         const ancestor = parts.slice(0, index).join('/')
-        if (collapsed[ancestor]) return false
+        if (!expanded[ancestor]) return false
       }
       return true
     })
-  }, [tree, collapsed])
+  }, [tree, expanded])
 
   const lineCount = file?.ok && !file.binary ? file.text.split('\n').length : 0
 
@@ -113,18 +123,18 @@ export function CodeView({ projectId }: { projectId: string }) {
           {rows.map((entry) => {
             const depth = depthOf(entry.rel)
             if (entry.kind === 'dir') {
-              const isCollapsed = Boolean(collapsed[entry.rel])
+              const isOpen = Boolean(expanded[entry.rel])
               return (
                 <button
                   key={entry.rel}
                   type="button"
-                  aria-expanded={!isCollapsed}
-                  onClick={() => setCollapsed((state) => ({ ...state, [entry.rel]: !isCollapsed }))}
+                  aria-expanded={isOpen}
+                  onClick={() => setExpanded((state) => ({ ...state, [entry.rel]: !isOpen }))}
                   className="flex h-[24px] w-full items-center gap-1 rounded-sm pr-1.5 text-left text-[12px] text-soft transition-colors hover:bg-hover hover:text-fg"
-                  style={{ paddingLeft: 6 + depth * 12 }}
+                  style={{ paddingLeft: 6 + depth * INDENT }}
                 >
                   <ChevronRight
-                    className={cn('size-3 shrink-0 transition-transform', !isCollapsed && 'rotate-90')}
+                    className={cn('size-3 shrink-0 transition-transform', isOpen && 'rotate-90')}
                   />
                   <FolderOpen className="size-3.5 shrink-0 text-muted/70" />
                   <span className="truncate">{entry.name}</span>
@@ -142,7 +152,7 @@ export function CodeView({ projectId }: { projectId: string }) {
                   'flex h-[24px] w-full items-center gap-1.5 rounded-sm pr-1.5 text-left text-[12px] transition-colors',
                   active ? 'bg-accent-soft font-medium text-accent' : 'text-soft hover:bg-hover hover:text-fg',
                 )}
-                style={{ paddingLeft: 6 + depth * 12 + 16 }}
+                style={{ paddingLeft: 6 + depth * INDENT + 16 }}
               >
                 <FileText className="size-3.5 shrink-0 opacity-60" />
                 <span className="truncate">{entry.name}</span>

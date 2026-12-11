@@ -104,7 +104,19 @@ describe('listRepoFiles', () => {
     expect(rels).toContain('README.md')
     expect(rels).not.toContain('node_modules')
     expect(rels).not.toContain('.git')
-    // the first rows are the root's directories, then its files
+    // depth first: a directory is immediately followed by its own entries, so
+    // the tree never shows a child three screens away from its parent
+    const relsInOrder = tree.entries.map((entry) => entry.rel)
+    const src = relsInOrder.indexOf('src')
+    // siblings keep the listing order (dirs first), and a directory's own rows
+    // start immediately after it — `src/deep/util.ts` right after `src/deep`
+    expect(relsInOrder.slice(src, src + 4)).toEqual([
+      'src',
+      'src/deep',
+      'src/deep/util.ts',
+      'src/app.ts',
+    ])
+    // the first rows are the root's directories
     expect(tree.entries[0].kind).toBe('dir')
     expect(tree.entries.find((entry) => entry.rel === 'README.md')).toMatchObject({
       kind: 'file',

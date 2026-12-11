@@ -65,3 +65,5 @@ export const CODE_IGNORED_DIRS = [
 
 export const CODE_MAX_ENTRIES = 4000
 export const CODE_MAX_BYTES = 400_000
+/** Deeper than this is a symlink loop or a vendored tree, not a project. */
+export const CODE_MAX_DEPTH = 12
