@@ -167,6 +167,11 @@ export interface UiState {
   autopilotBubble: { taskId: string; title: string; ok: boolean; at: number } | null
   /** Stage 46 — the dock's one-line "hand this to the agent" input (⌘J). */
   autopilotInputOpen: boolean
+  /**
+   * Stage 47 — the last one-shot answer the dock asked for (summary / plan).
+   * Runtime only: the answer is for reading, not for keeping.
+   */
+  quickCommand: { id: 'overdue' | 'tomorrow'; status: 'running' | 'ok' | 'error'; text: string; error: string } | null
 }
 
 /** Which executor starts when a card lands in Doing (`seat:pi` / `agent:<id>`). */
@@ -234,6 +239,7 @@ const initialState: UiState = {
   draggingTaskId: null,
   autopilotBubble: null,
   autopilotInputOpen: false,
+  quickCommand: null,
 }
 
 const uiSlice = createSlice({
@@ -393,6 +399,17 @@ const uiSlice = createSlice({
       const { taskId, error } = action.payload
       if (error) state.autopilotFailures[taskId] = error
       else delete state.autopilotFailures[taskId]
+    },
+    setQuickCommand(
+      state,
+      action: PayloadAction<{
+        id: 'overdue' | 'tomorrow'
+        status: 'running' | 'ok' | 'error'
+        text: string
+        error: string
+      } | null>,
+    ) {
+      state.quickCommand = action.payload
     },
     setAutopilotInputOpen(state, action: PayloadAction<boolean>) {
       state.autopilotInputOpen = action.payload

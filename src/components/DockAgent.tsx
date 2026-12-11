@@ -14,7 +14,7 @@
 // Specifics stay in the task chat: this is presence, not a transcript.
 import { useEffect, useRef, useState } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { AlertCircle, Bot, CheckCircle2, Loader2, Send, Square } from 'lucide-react'
+import { AlertCircle, Bot, CheckCircle2, ClipboardList, Copy, Loader2, Send, Sparkles, Square } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
@@ -23,6 +23,7 @@ import { parseExecutorId } from '@/shared/executor'
 import { dockDropPlan, formatElapsed, handOverProject } from '@/lib/autopilotUi'
 import { maybeStartAutopilot, stopAutopilot } from '@/lib/autopilot'
 import { makeTask } from '@/lib/tasks'
+import { runDockCommand, type DockCommandId } from '@/lib/dockCommands'
 import { MENU_ITEM, MENU_SURFACE } from '@/lib/styles'
 import { useT } from '@/i18n'
 import { seatInfo } from '@/lib/seats'
@@ -62,6 +63,7 @@ export function DockAgent() {
   /** A card is being dragged somewhere: the dock leans in to catch it. */
   const draggedId = useAppSelector((state) => state.ui.draggingTaskId)
   const bubble = useAppSelector((state) => state.ui.autopilotBubble)
+  const quick = useAppSelector((state) => state.ui.quickCommand)
   const [draft, setDraft] = useState('')
   const inputRef = useRef<HTMLInputElement | null>(null)
   /** Where a hand-over lands: the running card, then the open project, then the only one. */
@@ -123,6 +125,12 @@ export function DockAgent() {
     dispatch(uiActions.setAutopilotBubble(null))
     dispatch(uiActions.selectTask(bubble.taskId))
     dispatch(uiActions.setDetailOpen(true))
+  }
+
+  const copyAnswer = () => {
+    if (!quick?.text) return
+    void navigator.clipboard.writeText(quick.text)
+    dispatch(uiActions.showToast({ message: t('dockAgent.cmdCopied') }))
   }
 
   const openTask = () => {
@@ -278,7 +286,10 @@ export function DockAgent() {
         <div
           role="dialog"
           aria-label={t('dockAgent.label')}
-          className="absolute bottom-full left-1/2 z-50 mb-2 w-64 -translate-x-1/2 rounded-xl border border-line bg-panel/95 p-2.5 text-fg shadow-xl backdrop-blur-xl"
+          className={cn(
+            'absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 rounded-xl border border-line bg-panel/95 p-2.5 text-fg shadow-xl backdrop-blur-xl',
+            quick ? 'w-72' : 'w-64',
+          )}
         >
           <div className="flex items-center gap-1.5">
             {live ? (
@@ -349,6 +360,53 @@ export function DockAgent() {
             </>
           )}
 
+          {quick ? (
+            <div className="mt-2 border-t border-line/70 pt-2">
+              <div className="flex items-center gap-1 text-[10.5px] text-muted">
+                {quick.status === 'running' ? (
+                  <Loader2 className="size-2.5 shrink-0 animate-spin" />
+                ) : null}
+                <span className="truncate">{t(`dockAgent.cmd.${quick.id}`)}</span>
+                {quick.status === 'running' ? (
+                  <span className="truncate text-muted/70">{t('dockAgent.cmdRunning')}</span>
+                ) : null}
+                {quick.text ? (
+                  <button
+                    type="button"
+                    onClick={copyAnswer}
+                    title={t('dockAgent.cmdCopy')}
+                    aria-label={t('dockAgent.cmdCopy')}
+                    className="ml-auto grid size-4 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-fg"
+                  >
+                    <Copy className="size-2.5" />
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => void runDockCommand(quick.id)}
+                  title={t('dockAgent.cmdAgain')}
+                  aria-label={t('dockAgent.cmdAgain')}
+                  className={cn(
+                    'grid size-4 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-fg',
+                    !quick.text && 'ml-auto',
+                  )}
+                >
+                  <Sparkles className="size-2.5" />
+                </button>
+              </div>
+              {quick.error ? (
+                <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-[10.5px] leading-[15px] text-danger">
+                  {quick.error}
+                </div>
+              ) : null}
+              {quick.text ? (
+                <div className="mt-1 max-h-44 overflow-y-auto whitespace-pre-wrap text-[11px] leading-[16px]">
+                  {quick.text}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           {pinned || inputOpen ? (
             <div className="mt-2 flex items-center gap-1 border-t border-line/70 pt-2">
               <input
@@ -406,6 +464,24 @@ export function DockAgent() {
         >
           <Send className="size-3.5 text-muted" /> {t('dockAgent.inputTitle')}
         </ContextMenu.Item>
+        <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
+        {(['overdue', 'tomorrow'] as DockCommandId[]).map((id) => (
+          <ContextMenu.Item
+            key={id}
+            className={MENU_ITEM}
+            onSelect={() => {
+              setPinned(true)
+              void runDockCommand(id)
+            }}
+          >
+            {id === 'overdue' ? (
+              <ClipboardList className="size-3.5 text-muted" />
+            ) : (
+              <Sparkles className="size-3.5 text-muted" />
+            )}
+            {t(`dockAgent.cmd.${id}`)}
+          </ContextMenu.Item>
+        ))}
         <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
         <ContextMenu.Item className={MENU_ITEM} onSelect={openAgents}>
           <Bot className="size-3.5 text-muted" /> {t('dockAgent.openAgents')}

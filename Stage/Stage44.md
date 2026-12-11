@@ -79,3 +79,20 @@
 踩到的两个问题（另开卡）：
 - 一个 seat run 的进程结束但页面没收到 done/error 时，`AgentRun` 会一直 `running`，只有重启才被标 `interrupted`；期间该项目的自动开工被自己挡住。
 - 调试中 App 进程消失过一次（当时正在点「停止这次运行」，且有一个误建的 run 在 TinyTodo 仓库上跑），原因未确认；之后用 `tinyjs dev` 重新拉起。
+
+## Stage 47 — Dock 快捷指令（总结过期任务 / 规划明天）
+
+卡片：`tiny-todo://tasks/task_fd435d7e5ce9`。
+
+- **独立路径，不建卡**：`src/lib/dockCommands.ts` 从 `ui`/store 里的未完成卡片拼一段 prompt，
+  交给 `agents:dispatch`（Stage 11，已有 AgentRun 记账），答案显示在 Dock 面板里。
+- 纯函数：`dockCommandPrompt(id, { today, lang, tasks })`（中英两套措辞、40 张卡上限、空清单写 `(none)`）、
+  `dockCommandTasks(state)`、`firstReadyAgentId(state)`（第一个启用且模型可用的 agent）。
+- 状态：`ui.quickCommand = { id, status: running|ok|error, text, error }`，**单飞**：跑着的时候再点忽略。
+- 面板：可滚动答案区（`max-h-44`）+ `复制` + `再问一次`，错误红字显示；不写聊天、不建卡、不自动重试。
+- 右键菜单：`总结过期任务` / `规划明天`（夹在「交给它一件事」和「智能体与模型」之间）；点它会把面板钉住，答案直接可见。
+- 没有可用 agent 时 toast：`没有可用的 agent——先在智能体页绑定模型`。
+
+验证：`tsc -b` / `oxlint` 干净，`vitest run` **364 passed**（`tests/dockCommands.test.ts` 7 条：两种 prompt、空清单、中文、上限、agent 选择）。
+
+**没验证到的**：真窗口里点一次右键命令没做成——见下面的 App 稳定性问题。
