@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronDown, Pencil, RefreshCw, Terminal } from 'lucide-react'
+import { ChevronDown, Pencil, RefreshCw, Square, Terminal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { isDesktop } from '@/lib/bridge'
+import { useAppSelector } from '@/store/hooks'
 import { seatInfo, setSeats } from '@/lib/seats'
-import { autopilotFor, saveAutopilot, setAutopilotPrompt, type AutopilotConfig } from '@/lib/autopilot'
+import { autopilotFor, saveAutopilot, setAutopilotPrompt, stopAutopilot, type AutopilotConfig } from '@/lib/autopilot'
 import { policyFor, seatStatus, SEAT_POLICIES, type SeatId, type SeatPolicy, type SeatProbe, type SeatState } from '@/shared/seats'
 import {
   DropdownMenu,
@@ -66,6 +67,10 @@ export function SeatBar({
       live = false
     }
   }, [])
+
+  const runningTaskId = useAppSelector((state) =>
+    projectId ? state.ui.autopilotRunning[projectId] : undefined,
+  )
 
   if (!isDesktop || !state) return null
 
@@ -271,6 +276,18 @@ export function SeatBar({
             </Popover>
           ) : null}
         </div>
+      ) : null}
+      {withAutopilot && projectId && runningTaskId ? (
+        <button
+          type="button"
+          onClick={() => stopAutopilot(projectId)}
+          title={t('autopilot.stop')}
+          aria-label={t('autopilot.stop')}
+          className="flex items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2 py-[3px] text-[10.5px] font-medium text-warning transition-colors hover:bg-warning/20"
+        >
+          <Square className="size-2.5" />
+          {t('autopilot.running')}
+        </button>
       ) : null}
       <button
         type="button"

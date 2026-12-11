@@ -66,6 +66,9 @@ export const TaskRow = memo(function TaskRow({
   const project = useAppSelector((state) =>
     task.projectId ? (state.entities.projects.entities[task.projectId] ?? null) : null,
   )
+  const queued = useAppSelector((state) =>
+    task.projectId ? (state.ui.autopilotQueue[task.projectId] ?? []).includes(task.id) : false,
+  )
   const selected = selectedId === task.id
   const done = task.status !== 'open'
   const checklistDone = task.checklist.filter((item) => item.done).length
@@ -340,6 +343,11 @@ export const TaskRow = memo(function TaskRow({
               >
                 {task.title}
               </button>
+              {queued ? (
+                <span className="inline-flex shrink-0 items-center rounded-full bg-accent/15 px-1.5 text-[10px] font-medium text-accent">
+                  {t('autopilot.queuedBadge')}
+                </span>
+              ) : null}
               {task.pinned ? (
                 <Pin className="size-3 shrink-0 text-accent/80" aria-label={t('task.pinned')} />
               ) : null}

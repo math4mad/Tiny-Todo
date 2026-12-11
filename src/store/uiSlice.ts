@@ -132,6 +132,14 @@ export interface UiState {
    * a filter that silently does nothing is worse than no filter.
    */
   filter: TaskFilter
+  /**
+   * Stage 39 — autopilot scheduling (runtime only, never persisted). A card
+   * dropped into Doing while its project is already running is queued;
+   * `autopilotRunning` (project → running task) feeds the stop button and
+   * `autopilotQueue` (project → queued task ids, FIFO) feeds the queued badge.
+   */
+  autopilotRunning: Record<string, string>
+  autopilotQueue: Record<string, string[]>
 }
 
 /** Views that list tasks across projects, i.e. where the filter applies. */
@@ -172,6 +180,8 @@ const initialState: UiState = {
   createOpenDetail: true,
   selectTitleFor: null,
   filter: ALL_TASKS,
+  autopilotRunning: {},
+  autopilotQueue: {},
 }
 
 const uiSlice = createSlice({
@@ -311,6 +321,12 @@ const uiSlice = createSlice({
     },
     setDetailOpen(state, action: PayloadAction<boolean>) {
       state.detailOpen = action.payload
+    },
+    setAutopilotRunning(state, action: PayloadAction<Record<string, string>>) {
+      state.autopilotRunning = action.payload
+    },
+    setAutopilotQueue(state, action: PayloadAction<Record<string, string[]>>) {
+      state.autopilotQueue = action.payload
     },
   },
 })

@@ -20,7 +20,7 @@ import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectLanguage, selectProjectById, selectTaskById } from '@/store/selectors'
 import { makeAgentRun, makeChatMessage } from '@/lib/tasks'
-import { onSeatEvent, respondSeat, sendSeatMessage } from '@/lib/seatChat'
+import { onSeatEvent, respondSeat, sendSeatMessage, stopSeat } from '@/lib/seatChat'
 import { threadKeyFor, threadKeyWithSeat } from '@/shared/seatChat'
 import type { SeatId } from '@/shared/seats'
 import { taskUri } from '@/shared/uri'
@@ -32,10 +32,30 @@ export interface AutopilotConfig {
   prompt: string
 }
 
+/** How many cards may wait behind a project's running run before new drops are refused. */
+export const AUTOPILOT_QUEUE_LIMIT = 5
+
+/**
+ * The scheduling decision for a card that just landed in Doing. Pure so the
+ * queue rules can be unit-tested without a running store or CLI.
+ */
+export function decideAutopilot(flags: {
+  taskRunning: boolean
+  taskQueued: boolean
+  projectRunning: boolean
+  queueLength: number
+  limit: number
+}): 'start' | 'queue' | 'drop' | 'skip' {
+  if (flags.taskRunning || flags.taskQueued) return 'skip'
+  if (flags.projectRunning) return flags.queueLength >= flags.limit ? 'drop' : 'queue'
+  return 'start'
+}
+
 /** projectId → what to run when a card lands in Doing */
 let configs: Record<string, AutopilotConfig> = {}
-const running = new Set<string>() // project ids
-const runningTasks = new Set<string>()
+const running = new Map<string, { taskId: string; threadKey: string }>() // projectId → run in flight
+const runningTasks = new Set<string>() // task ids with a run in flight
+const queues = new Map<string, string[]>() // projectId → queued task ids (FIFO)
 
 export function loadAutopilot(saved: unknown): void {
   configs = {}
@@ -134,6 +154,40 @@ function tr(key: MessageKey, vars?: Vars): string {
   return translate(selectLanguage(state()), key, vars)
 }
 
+/** Mirror the runtime run/queue maps into the UI slice so cards and the header react. */
+function syncAutopilotUi(): void {
+  const runningMirror: Record<string, string> = {}
+  for (const [projectId, run] of running) runningMirror[projectId] = run.taskId
+  store.dispatch(uiActions.setAutopilotRunning(runningMirror))
+  const queueMirror: Record<string, string[]> = {}
+  for (const [projectId, ids] of queues) if (ids.length > 0) queueMirror[projectId] = [...ids]
+  store.dispatch(uiActions.setAutopilotQueue(queueMirror))
+}
+
+/** Start the next queued card for a project whose run just finished (or failed). */
+async function pump(projectId: string): Promise<void> {
+  while (!running.has(projectId)) {
+    const ids = queues.get(projectId)
+    if (!ids || ids.length === 0) return
+    const next = ids.shift()
+    if (!next) return
+    if (ids.length === 0) queues.delete(projectId)
+    syncAutopilotUi()
+    // `maybeStartAutopilot` returns null when the card is no longer startable
+    // (moved out of Doing, deleted, or the seat refused to start) — skip it.
+    const started = await maybeStartAutopilot(next)
+    if (started) return
+  }
+}
+
+/** Stop the running run of one project; the next queued card starts on its own. */
+export function stopAutopilot(projectId: string): boolean {
+  const run = running.get(projectId)
+  if (!run) return false
+  void stopSeat(run.threadKey)
+  return true
+}
+
 /**
  * Called right after a card's stage changes. Returns the run id when a run was
  * started, so the caller can toast something useful.
@@ -147,7 +201,32 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
   const config = autopilotFor(project?.id)
   if (!config) return null
   if (!project || project.repo?.kind !== 'local' || !project.repo.target) return null
-  if (running.has(project.id) || runningTasks.has(task.id)) return null
+
+  const queue = queues.get(project.id)
+  const decision = decideAutopilot({
+    taskRunning: runningTasks.has(task.id),
+    taskQueued: queue?.includes(task.id) ?? false,
+    projectRunning: running.has(project.id),
+    queueLength: queue?.length ?? 0,
+    limit: AUTOPILOT_QUEUE_LIMIT,
+  })
+
+  if (decision === 'skip') return null
+  if (decision === 'drop') {
+    store.dispatch(
+      uiActions.showToast({ message: tr('autopilot.queueFull', { limit: AUTOPILOT_QUEUE_LIMIT }) }),
+    )
+    return null
+  }
+  if (decision === 'queue') {
+    queues.set(project.id, [...(queue ?? []), task.id])
+    syncAutopilotUi()
+    store.dispatch(uiActions.showToast({ message: tr('autopilot.queued') }))
+    return null
+  }
+
+  // A leftover `running` AgentRun row (e.g. a crash the restart marker missed)
+  // still blocks this card from starting a second run.
   if (Object.values(snapshot.entities.agentRuns.entities).some(
     (run) => run && !run.deletedAt && run.taskId === task.id && run.status === 'running',
   )) {
@@ -183,8 +262,9 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     ),
   )
 
-  running.add(project.id)
+  running.set(project.id, { taskId: task.id, threadKey })
   runningTasks.add(task.id)
+  syncAutopilotUi()
   const startedAt = Date.now()
 
   const result = await sendSeatMessage({
@@ -198,6 +278,7 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
   if (!result.ok || !result.runId) {
     running.delete(project.id)
     runningTasks.delete(task.id)
+    syncAutopilotUi()
     store.dispatch(
       entitiesActions.runFinished({
         id: run.id,
@@ -222,6 +303,7 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
   const finish = (ok: boolean, error?: string) => {
     running.delete(project.id)
     runningTasks.delete(task.id)
+    syncAutopilotUi()
     store.dispatch(
       entitiesActions.runFinished({
         id: run.id,
@@ -236,11 +318,13 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     )
     if (!ok) {
       store.dispatch(uiActions.showToast({ message: tr('autopilot.failed', { error: error ?? '?' }) }))
+      void pump(project.id)
       return
     }
     // handed in, not done: the card moves to the Doing column's review half
     store.dispatch(entitiesActions.taskReviewRequested(task.id))
     store.dispatch(uiActions.showToast({ message: tr('autopilot.done', { seat: config.seat }) }))
+    void pump(project.id)
   }
 
   const unsubscribe = onSeatEvent((event) => {

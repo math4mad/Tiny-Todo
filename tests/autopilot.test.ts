@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { autopilotFor, defaultPrompt, loadAutopilot, setAutopilotPrompt } from '../src/lib/autopilot'
+import {
+  AUTOPILOT_QUEUE_LIMIT,
+  autopilotFor,
+  decideAutopilot,
+  defaultPrompt,
+  loadAutopilot,
+  setAutopilotPrompt,
+} from '../src/lib/autopilot'
 
 describe('defaultPrompt', () => {
   const prompt = defaultPrompt('tiny-todo://projects/tinytodo/tasks/task_1')
@@ -35,5 +42,41 @@ describe('setAutopilotPrompt', () => {
     loadAutopilot({})
     expect(await setAutopilotPrompt('proj_c', 'hello')).toBeNull()
     expect(autopilotFor('proj_c')).toBeNull()
+  })
+})
+
+describe('decideAutopilot', () => {
+  it('defaults to a queue limit of five', () => {
+    expect(AUTOPILOT_QUEUE_LIMIT).toBe(5)
+  })
+
+  it('starts when the project is idle', () => {
+    expect(
+      decideAutopilot({ taskRunning: false, taskQueued: false, projectRunning: false, queueLength: 0, limit: 5 }),
+    ).toBe('start')
+  })
+
+  it('queues when the project is running and the queue has room', () => {
+    expect(
+      decideAutopilot({ taskRunning: false, taskQueued: false, projectRunning: true, queueLength: 2, limit: 5 }),
+    ).toBe('queue')
+  })
+
+  it('drops when the queue is full', () => {
+    expect(
+      decideAutopilot({ taskRunning: false, taskQueued: false, projectRunning: true, queueLength: 5, limit: 5 }),
+    ).toBe('drop')
+  })
+
+  it('skips a task that is already running', () => {
+    expect(
+      decideAutopilot({ taskRunning: true, taskQueued: false, projectRunning: true, queueLength: 0, limit: 5 }),
+    ).toBe('skip')
+  })
+
+  it('skips a task that is already queued', () => {
+    expect(
+      decideAutopilot({ taskRunning: false, taskQueued: true, projectRunning: true, queueLength: 1, limit: 5 }),
+    ).toBe('skip')
   })
 })
