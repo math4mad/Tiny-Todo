@@ -13,6 +13,13 @@ import {
   type GitWorktree,
 } from '../src/shared/git'
 import type { RepoRef } from '../src/shared/types'
+import {
+  CODE_MAX_BYTES,
+  languageOfPath,
+  normalizeRepoPath,
+  type CodeDiff,
+  type CodeSide,
+} from '../src/shared/code'
 
 const FIELD = '\x1f'
 // %H parents author email time decorations subject
@@ -476,4 +483,114 @@ export async function gitWorktrees(
     worktrees: trees,
     readAt,
   }
+}
+
+/* ── Stage 42 — one file's two versions at a commit (the review diff) ─────── */
+
+/** Never pull a blob bigger than this into memory just to say "too big". */
+const BLOB_HARD_LIMIT = 2_000_000
+
+const decoder2 = new TextDecoder()
+
+interface Blob {
+  code: number
+  bytes: Uint8Array
+}
+
+/** `git show <spec>` as bytes (nothing here goes through a shell). */
+async function readBlob(dir: string, spec: string): Promise<Blob> {
+  const proc = tjs.spawn(['git', '-C', dir, 'show', spec], {
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  const [bytes, , status] = await Promise.all([
+    proc.stdout ? proc.stdout.bytes() : Promise.resolve(new Uint8Array()),
+    proc.stderr ? proc.stderr.text() : Promise.resolve(''),
+    proc.wait(),
+  ])
+  return { code: status.exit_status, bytes }
+}
+
+/** `git cat-file -s <spec>` → size, or null when the object does not exist. */
+async function blobSize(dir: string, spec: string): Promise<number | null> {
+  const run = await runGit(['-C', dir, 'cat-file', '-s', spec])
+  if (run.code !== 0) return null
+  const size = Number(run.out.trim())
+  return Number.isFinite(size) ? size : null
+}
+
+/** Decode one revision of a file; `null` when it does not exist there. */
+function toSide(bytes: Uint8Array, size: number): CodeSide {
+  const binary = bytes.subarray(0, 8192).includes(0)
+  const cut = bytes.byteLength > CODE_MAX_BYTES
+  return {
+    text: binary ? '' : decoder2.decode(cut ? bytes.subarray(0, CODE_MAX_BYTES) : bytes),
+    bytes: size,
+    binary,
+  }
+}
+
+/**
+ * The two versions of `rel` around `hash`, for the review dialog.
+ *
+ * `null` on the before side is a file the commit added (or a root commit, whose
+ * `hash^` does not resolve); `null` after a deleted file. Everything is bounded:
+ * a blob over the hard limit is not read at all, one over the display cap is
+ * cut, and a NUL in the head means binary — the same rules the code view uses.
+ */
+export async function gitFileDiff(
+  repo: RepoRef,
+  rel: string,
+  hash: string,
+  cacheDir: string,
+  home: string,
+): Promise<CodeDiff> {
+  const rev = String(hash ?? '').trim()
+  const clean = normalizeRepoPath(String(rel ?? ''))
+  const empty: CodeDiff = { ok: false, rel: String(rel ?? ''), hash: rev, before: null, after: null, truncated: false }
+  if (!/^[0-9a-fA-F]{4,40}$/.test(rev)) return { ...empty, error: 'Not a commit hash' }
+  if (clean === null) return { ...empty, error: 'Path is outside the project folder' }
+  if (!clean) return { ...empty, error: 'A file path is required' }
+  if (!repo.target.trim()) return { ...empty, error: 'No repository configured' }
+
+  try {
+    const where = await repoDir(repo, cacheDir, home)
+    if ('error' in where) return { ...empty, error: where.error }
+    const { dir } = where
+
+    const readSide = async (spec: string): Promise<{ side: CodeSide | null; truncated: boolean }> => {
+      const size = await blobSize(dir, spec)
+      if (size === null) return { side: null, truncated: false }
+      if (size > BLOB_HARD_LIMIT) {
+        return { side: { text: '', bytes: size, binary: false }, truncated: true }
+      }
+      const blob = await readBlob(dir, spec)
+      if (blob.code !== 0) return { side: null, truncated: false }
+      return { side: toSide(blob.bytes, size), truncated: size > CODE_MAX_BYTES }
+    }
+
+    const [after, before] = await Promise.all([
+      readSide(`${rev}:${clean}`),
+      readSide(`${rev}^:${clean}`),
+    ])
+    if (!after.side && !before.side) {
+      return { ...empty, error: `${clean} is not part of ${rev}` }
+    }
+    return {
+      ok: true,
+      rel: clean,
+      hash: rev,
+      before: before.side,
+      after: after.side,
+      truncated: before.truncated || after.truncated,
+    }
+  } catch (error) {
+    return { ...empty, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/** The language hint the diff viewer shows next to the file name. */
+export function languageOfFile(rel: string): string {
+  return languageOfPath(rel)
 }

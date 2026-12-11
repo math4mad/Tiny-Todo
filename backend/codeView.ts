@@ -14,6 +14,8 @@ import {
   CODE_MAX_BYTES,
   CODE_MAX_DEPTH,
   CODE_MAX_ENTRIES,
+  languageOfPath,
+  normalizeRepoPath,
   type CodeEntry,
   type CodeFile,
   type CodeTree,
@@ -28,57 +30,12 @@ function expandHome(target: string, home: string): string {
   return target
 }
 
-/** `a//b/./c` → `a/b/c`; `..` segments are rejected rather than resolved. */
-export function normalizeRel(rel: string): string | null {
-  const raw = rel.replace(/\\/g, '/').trim()
-  if (!raw) return ''
-  if (raw.startsWith('/') || /^[a-zA-Z]:/.test(raw)) return null
-  const parts: string[] = []
-  for (const part of raw.split('/')) {
-    if (!part || part === '.') continue
-    if (part === '..') return null
-    parts.push(part)
-  }
-  return parts.join('/')
-}
-
-/** Coarse language tag for highlighting; the viewer only needs a hint. */
-export function languageOf(rel: string): string {
-  const name = rel.toLowerCase()
-  const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : ''
-  const map: Record<string, string> = {
-    ts: 'ts',
-    tsx: 'tsx',
-    js: 'js',
-    jsx: 'jsx',
-    mjs: 'js',
-    cjs: 'js',
-    json: 'json',
-    md: 'md',
-    css: 'css',
-    html: 'html',
-    yml: 'yaml',
-    yaml: 'yaml',
-    toml: 'toml',
-    sh: 'bash',
-    bash: 'bash',
-    zsh: 'bash',
-    py: 'python',
-    rs: 'rust',
-    go: 'go',
-    sql: 'sql',
-    swift: 'swift',
-    c: 'c',
-    h: 'c',
-    cpp: 'cpp',
-    java: 'java',
-    rb: 'ruby',
-    lock: 'text',
-  }
-  if (map[ext]) return map[ext]
-  if (name.endsWith('dockerfile') || name === 'makefile') return 'text'
-  return ext && ext.length <= 4 ? ext : 'text'
-}
+/**
+ * Kept as re-exports: the rules live in `src/shared/code.ts` (the git diff uses
+ * the same ones), and these names are what the rest of the backend imports.
+ */
+export const normalizeRel = normalizeRepoPath
+export const languageOf = languageOfPath
 
 async function isDir(path: string): Promise<boolean> {
   try {

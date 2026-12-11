@@ -744,6 +744,16 @@ const en = {
   'code.refresh': 'Re-read the folder',
   'code.lines': '{{n}} lines',
 
+  'diff.title': 'Changes in this commit',
+  'diff.files': '{{n}} files',
+  'diff.loading': 'Reading the commit…',
+  'diff.noCommit': 'This card has no commit recorded yet — an executor writes one when it hands the card in.',
+  'diff.noRepo': 'Connect a local project folder in the Git tab to read its commits.',
+  'diff.needDesktop': 'Reading a commit needs the desktop app.',
+  'diff.pickFile': 'Pick a file on the left to see what changed.',
+  'diff.binary': 'Binary file — diff not shown.',
+  'diff.open': 'View changes',
+
   'overview.refresh': 'Re-read the folder',
   'overview.loading': 'Reading the folder…',
   'overview.noRepo': 'Connect the project folder in the Git tab to read its documents here.',
@@ -1657,6 +1667,16 @@ const zh: Record<MessageKey, string> = {
   'code.entries': '{{n}} 个文件',
   'code.refresh': '重新读取目录',
   'code.lines': '{{n}} 行',
+
+  'diff.title': '本次改动',
+  'diff.files': '{{n}} 个文件',
+  'diff.loading': '正在读取提交…',
+  'diff.noCommit': '这张卡还没有记录 commit —— 执行者交活时会写进去。',
+  'diff.noRepo': '先在 Git 页连接本地项目目录，才能读取它的提交。',
+  'diff.needDesktop': '读取提交内容需要桌面 app。',
+  'diff.pickFile': '在左侧选一个文件，看它改了什么。',
+  'diff.binary': '二进制文件，不显示 diff。',
+  'diff.open': '查看改动',
 
   'overview.refresh': '重新读取目录',
   'overview.loading': '正在读取目录…',

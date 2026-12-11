@@ -7,8 +7,8 @@
  * GitHub snapshot repository is gone.
  */
 import type { ProjectDocs } from '@/shared/docs'
-import type { GitGraph } from '@/shared/git'
-import type { CodeFile, CodeTree } from '@/shared/code'
+import type { GitCommitDetail, GitGraph } from '@/shared/git'
+import type { CodeDiff, CodeFile, CodeTree } from '@/shared/code'
 
 export interface ProjectRepoRef {
   kind: 'local' | 'remote'
@@ -47,6 +47,20 @@ export function fetchProjectFiles(repo: ProjectRepoRef): Promise<CodeTree> {
 /** Stage 42 — one file's text (the backend bounds it). */
 export function fetchProjectFile(repo: ProjectRepoRef, rel: string): Promise<CodeFile> {
   return fetchJson<CodeFile>('/api/project/file', repo, { rel })
+}
+
+/** Stage 42 — one commit's file list (the review dialog). */
+export function fetchProjectCommit(repo: ProjectRepoRef, hash: string): Promise<GitCommitDetail> {
+  return fetchJson<GitCommitDetail>('/api/project/git/commit', repo, { hash })
+}
+
+/** Stage 42 — one file's two versions around a commit. */
+export function fetchProjectFileDiff(
+  repo: ProjectRepoRef,
+  rel: string,
+  hash: string,
+): Promise<CodeDiff> {
+  return fetchJson<CodeDiff>('/api/project/file/diff', repo, { rel, hash })
 }
 
 /** `<img src>` target for one snapshot; the backend answers with the bytes. */

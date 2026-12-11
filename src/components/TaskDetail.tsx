@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Copy, Pin, PinOff, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
@@ -20,6 +20,7 @@ import { WorkSection } from './taskDetail/WorkSection'
 import { MemoSection } from './taskDetail/MemoSection'
 import { NotesField } from './taskDetail/NotesField'
 import { SeatArea } from './taskDetail/SeatArea'
+import { TaskDiffDialog } from './code/TaskDiffDialog'
 
 /**
  * The to-do detail pane (Things 3 style): one dialog holding the title, the
@@ -37,6 +38,8 @@ export function TaskDetail() {
   const projects = useAppSelector(selectProjects)
   const tags = useAppSelector(selectTags)
   const titleRef = useRef<HTMLTextAreaElement>(null)
+  /** Stage 42 — "what did the executor change": the commit's diff, in place. */
+  const [diffOpen, setDiffOpen] = useState(false)
 
   useEffect(() => {
     const element = titleRef.current
@@ -183,6 +186,9 @@ export function TaskDetail() {
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
+                    <Button size="sm" variant="ghost" onClick={() => setDiffOpen(true)}>
+                      {t('diff.open')}
+                    </Button>
                     <Button
                       size="sm"
                       onClick={() =>
@@ -265,7 +271,7 @@ export function TaskDetail() {
                 <NotesField task={task} onChange={(notes) => patch({ notes })} />
               </div>
 
-              <WorkSection task={task} patch={patch} />
+              <WorkSection task={task} patch={patch} onViewDiff={() => setDiffOpen(true)} />
 
               <div className="mt-5 border-t border-line pt-4">
                 <MemoSection task={task} />
@@ -286,6 +292,13 @@ export function TaskDetail() {
           </div>
         ) : null}
       </DialogContent>
+      <TaskDiffDialog
+        taskId={task?.id ?? ''}
+        commit={task?.commit ?? ''}
+        projectId={task?.projectId ?? null}
+        open={diffOpen && Boolean(task)}
+        onOpenChange={setDiffOpen}
+      />
     </Dialog>
   )
 }

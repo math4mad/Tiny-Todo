@@ -4,7 +4,7 @@ import { inspectFolder, scanProjectFolders, writeProjectFile } from '../projectS
 import { planScan } from '../../src/shared/projectScan'
 import type { ScanResult } from '../../src/shared/projectScan'
 import { PROJECT_FILE, projectFileFrom } from '../../src/shared/projectFile'
-import { gitCommitDetail, gitGraph, gitWorktrees, lastCommitTimes } from '../git'
+import { gitCommitDetail, gitFileDiff, gitGraph, gitWorktrees, lastCommitTimes } from '../git'
 import { projectDocs, projectImage } from '../docs'
 import { listRepoFiles, readRepoFile } from '../codeView'
 import { planProjectInit, runProjectInit } from '../projectInit'
@@ -52,6 +52,25 @@ export const projectsApi: Record<string, TinyApiHandler> = {
     const paths = await app.paths()
     const kind = repo?.kind === 'remote' ? 'remote' : 'local'
     return readRepoFile({ kind, target: String(repo?.target ?? '') }, String(rel ?? ''), paths.home)
+  },
+
+  /**
+   * Stage 42 — one file's two versions around a commit, for the review diff.
+   * The card records `task.commit`; this is what renders "what changed".
+   */
+  'project:fileDiff': async (
+    { repo, rel, hash }: { repo: RepoRef; rel: string; hash: string },
+    app: TinyApp,
+  ) => {
+    const paths = await app.paths()
+    const kind = repo?.kind === 'remote' ? 'remote' : 'local'
+    return gitFileDiff(
+      { kind, target: String(repo?.target ?? '') },
+      String(rel ?? ''),
+      String(hash ?? ''),
+      paths.cache,
+      paths.home,
+    )
   },
 
   /** Stage 28 — newest commit per project, for the suspend check. */

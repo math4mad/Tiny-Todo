@@ -14,7 +14,16 @@ import { Input } from '../ui/input'
  * commit is whatever hash the tree shows, the model may be one this machine has
  * never configured, and the machine may be another Mac. `本机` fills this one.
  */
-export function WorkSection({ task, patch }: { task: Task; patch: (changes: Partial<Task>) => void }) {
+export function WorkSection({
+  task,
+  patch,
+  onViewDiff,
+}: {
+  task: Task
+  patch: (changes: Partial<Task>) => void
+  /** Stage 42 — open the commit's diff for review */
+  onViewDiff?: () => void
+}) {
   const dispatch = useAppDispatch()
   const { t } = useT()
   const field =
@@ -35,6 +44,11 @@ export function WorkSection({ task, patch }: { task: Task; patch: (changes: Part
             spellCheck={false}
             className={cn(field, 'font-mono')}
           />
+          {task.commit.trim() && onViewDiff ? (
+            <Button variant="secondary" size="sm" onClick={onViewDiff}>
+              {t('diff.open')}
+            </Button>
+          ) : null}
         </div>
         <div className="flex items-center gap-1.5">
           <Cpu className="size-3.5 shrink-0 text-muted/70" />

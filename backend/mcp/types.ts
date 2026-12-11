@@ -2,8 +2,8 @@
 import type { Library } from '../../src/shared/types'
 import type { SkillCatalog } from '../../src/shared/skills'
 import type { ProjectDocs } from '../../src/shared/docs'
-import type { GitGraph } from '../../src/shared/git'
-import type { CodeFile, CodeTree } from '../../src/shared/code'
+import type { GitCommitDetail, GitGraph } from '../../src/shared/git'
+import type { CodeDiff, CodeFile, CodeTree } from '../../src/shared/code'
 import type { RepoRef, ChatRoomConfig, ChatRoomStatus } from '../../src/shared/types'
 import type { ProjectFile } from '../../src/shared/projectFile'
 import type { ScanResult } from '../../src/shared/projectScan'
@@ -83,6 +83,10 @@ export interface McpOptions {
     /** Stage 42 — the read-only code view, for the web build too. */
     files?: (repo: RepoRef) => Promise<CodeTree>
     file?: (repo: RepoRef, rel: string) => Promise<CodeFile>
+    /** Stage 42 — one file's two versions around a commit (the review diff). */
+    fileDiff?: (repo: RepoRef, rel: string, hash: string) => Promise<CodeDiff>
+    /** Stage 42 — one commit's file list, for the review dialog (web build). */
+    commit?: (repo: RepoRef, hash: string) => Promise<GitCommitDetail>
   }
   /** Stage 31: hand a prompt to a CLI seat and wait for its answer. */
   seatSend?: (input: {

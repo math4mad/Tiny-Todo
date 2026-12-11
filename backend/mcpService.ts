@@ -12,7 +12,7 @@ import { currentScanRoots } from './projectRoots'
 import { providerStatuses, testModel } from './agents'
 import { projectDocs, projectImage } from './docs'
 import { listRepoFiles, readRepoFile } from './codeView'
-import { gitGraph } from './git'
+import { gitCommitDetail, gitFileDiff, gitGraph } from './git'
 import { projectFileFrom } from '../src/shared/projectFile'
 import { scanProjectFolders, writeProjectFile } from './projectScan'
 import { respondPermission, seatPolicy, sendPi, sendOpencode } from './seatRuntime'
@@ -219,6 +219,14 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
           file: async (repo, rel) => {
             const paths = await app.paths()
             return readRepoFile(repo, rel, paths.home)
+          },
+          fileDiff: async (repo, rel, hash) => {
+            const paths = await app.paths()
+            return gitFileDiff(repo, rel, hash, paths.cache, paths.home)
+          },
+          commit: async (repo, hash) => {
+            const paths = await app.paths()
+            return gitCommitDetail(repo, hash, paths.cache, paths.home)
           },
         },
         // Stage 10: the agent panel and `provider_status` ask this, never for keys.

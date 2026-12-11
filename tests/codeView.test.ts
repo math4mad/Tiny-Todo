@@ -89,6 +89,9 @@ describe('languageOf', () => {
     expect(languageOf('Dockerfile')).toBe('text')
     expect(languageOf('notes.unknownext')).toBe('text')
     expect(languageOf('main.rs')).toBe('rust')
+    // the same mapping the diff viewer uses, now shared
+    expect(languageOf('config.yaml')).toBe('yaml')
+    expect(languageOf('src/App.tsx')).toBe('tsx')
   })
 })
 

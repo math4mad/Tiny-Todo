@@ -45,6 +45,61 @@ export interface CodeFile {
   language: string
 }
 
+/** One side of a file at a commit; `null` means the file did not exist there. */
+export interface CodeSide {
+  text: string
+  bytes: number
+  binary: boolean
+}
+
+/**
+ * A file as it was before and after one commit — what the review dialog renders
+ * as a MergeView. Both sides are bounded exactly like `CodeFile`.
+ */
+export interface CodeDiff {
+  ok: boolean
+  error?: string
+  rel: string
+  hash: string
+  /** before the commit; null for an added file (or a root commit) */
+  before: CodeSide | null
+  /** after the commit; null for a deleted file */
+  after: CodeSide | null
+  /** either side was cut at the cap */
+  truncated: boolean
+}
+
+/** `a//b/./c` → `a/b/c`; `..` segments and absolute paths are refused. */
+export function normalizeRepoPath(rel: string): string | null {
+  const raw = rel.replace(/\\/g, '/').trim()
+  if (!raw) return ''
+  if (raw.startsWith('/') || /^[a-zA-Z]:/.test(raw)) return null
+  const parts: string[] = []
+  for (const part of raw.split('/')) {
+    if (!part || part === '.') continue
+    if (part === '..') return null
+    parts.push(part)
+  }
+  return parts.join('/')
+}
+
+/** Coarse language tag for highlighting; the viewer only needs a hint. */
+export function languageOfPath(rel: string): string {
+  const name = rel.toLowerCase()
+  const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : ''
+  const map: Record<string, string> = {
+    ts: 'ts', tsx: 'tsx', js: 'js', jsx: 'jsx', mjs: 'js', cjs: 'js',
+    json: 'json', md: 'md', css: 'css', html: 'html',
+    yml: 'yaml', yaml: 'yaml', toml: 'toml',
+    sh: 'bash', bash: 'bash', zsh: 'bash',
+    py: 'python', rs: 'rust', go: 'go', sql: 'sql', swift: 'swift',
+    c: 'c', h: 'c', cpp: 'cpp', java: 'java', rb: 'ruby', lock: 'text',
+  }
+  if (map[ext]) return map[ext]
+  if (name.endsWith('dockerfile') || name === 'makefile') return 'text'
+  return ext && ext.length <= 4 ? ext : 'text'
+}
+
 /** What the directories list skips by default. */
 export const CODE_IGNORED_DIRS = [
   '.git',

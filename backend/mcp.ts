@@ -492,6 +492,26 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       return json(await options.project.file(repo, url.searchParams.get('rel') ?? ''))
     }
 
+    if (url.pathname === '/api/project/git/commit' && request.method === 'GET') {
+      if (!options.project?.commit) return json({ error: 'Project reading is not available' }, 503)
+      const repo = await allowedRepo()
+      if (!repo) return json({ error: 'Unknown project repo' }, 404)
+      return json(await options.project.commit(repo, url.searchParams.get('hash') ?? ''))
+    }
+
+    if (url.pathname === '/api/project/file/diff' && request.method === 'GET') {
+      if (!options.project?.fileDiff) return json({ error: 'Project reading is not available' }, 503)
+      const repo = await allowedRepo()
+      if (!repo) return json({ error: 'Unknown project repo' }, 404)
+      return json(
+        await options.project.fileDiff(
+          repo,
+          url.searchParams.get('rel') ?? '',
+          url.searchParams.get('hash') ?? '',
+        ),
+      )
+    }
+
     if (url.pathname === '/api/project/image' && request.method === 'GET') {
       if (!options.project) return json({ error: 'Project reading is not available' }, 503)
       const repo = await allowedRepo()

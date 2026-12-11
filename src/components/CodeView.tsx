@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import {
   ChevronRight,
   ClipboardCopy,
@@ -17,6 +17,9 @@ import type { RepoRef } from '@/hooks/useProjectDocs'
 import { STALE_BACKEND, useProjectCode } from '@/hooks/useProjectCode'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
+
+/** CodeMirror only loads when a file is open — the tree is cheap. */
+const CodePane = lazy(() => import('./code/CodePane'))
 
 /** `1.2 KB` / `3.4 MB` for a file size. */
 function sizeLabel(bytes: number): string {
@@ -207,17 +210,15 @@ export function CodeView({ projectId }: { projectId: string }) {
               ) : file.bytes === 0 ? (
                 <p className="px-4 py-3 text-[12px] text-muted">{t('code.emptyFile')}</p>
               ) : (
-                <div className="flex min-w-max">
-                  <div
-                    aria-hidden
-                    className="select-none whitespace-pre border-r border-line/40 bg-panel/30 px-2.5 py-2 text-right font-mono text-[11.5px] leading-[1.6] text-muted/40"
-                  >
-                    {Array.from({ length: lineCount }, (_, index) => index + 1).join('\n')}
-                  </div>
-                  <pre className="whitespace-pre px-3.5 py-2 font-mono text-[12px] leading-[1.6]">
-                    {file.text}
-                  </pre>
-                </div>
+                <Suspense
+                  fallback={<p className="px-4 py-3 text-[12px] text-muted">{t('code.loading')}</p>}
+                >
+                  <CodePane
+                    text={file.text}
+                    language={file.language}
+                    className="min-h-[240px] [&_.cm-editor]:h-full"
+                  />
+                </Suspense>
               )}
               {file.truncated ? (
                 <p className="px-4 py-2 text-[11px] text-muted/70">
