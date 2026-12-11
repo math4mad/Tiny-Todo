@@ -24,6 +24,8 @@ interface JsonRpcError {
 
 interface PendingPermission {
   requestId: string
+  /** raw JSON-RPC id the agent used (number `0`), not the stringified map key */
+  jsonRpcId: string | number | null
   /** allow option id, deny option id — chosen by `kind` */
   allow: string[]
   reject: string[]
@@ -54,6 +56,8 @@ interface AcpSession {
   lastUsedAt: number
   /** set while `initialize` has not answered yet */
   initialized: boolean
+  /** policy in force for this session (read / confirm / trust) */
+  policy: SeatPolicy
 }
 
 const ACP_TIMEOUT_MS = 300_000
@@ -70,6 +74,33 @@ export function configureAcp(input: {
   bin = input.bin ?? bin
   policyFor = input.policyFor
   log = input.log
+}
+
+let permissionEnsured = false
+
+/**
+ * Write `~/.config/opencode/opencode.json` with `edit`/`write`/`bash` set to
+ * `ask`, so opencode always requests permission before touching the filesystem
+ * and this app can answer per seat policy. Merges any user config instead of
+ * overwriting it. Done once per process; the app never resets a user's choice.
+ */
+async function ensureOpencodePermission(): Promise<void> {
+  if (permissionEnsured) return
+  const file = `${tjs.homeDir}/.config/opencode/opencode.json`
+  let existing: Record<string, unknown> = {}
+  try {
+    existing = JSON.parse(new TextDecoder().decode(await tjs.readFile(file))) as Record<string, unknown>
+  } catch {
+    // no config yet — start fresh
+  }
+  const prev =
+    existing.permission && typeof existing.permission === 'object'
+      ? (existing.permission as Record<string, unknown>)
+      : {}
+  existing.permission = { ...prev, edit: 'ask', write: 'ask', bash: 'ask' }
+  await tjs.writeFile(file, `${JSON.stringify(existing, null, 2)}\n`)
+  permissionEnsured = true
+  log('acp: ensured opencode permission=ask config')
 }
 
 function emitTo(session: AcpSession, event: SeatRunEvent): void {
@@ -196,12 +227,30 @@ function handleNotification(session: AcpSession, message: Record<string, unknown
         .filter((option) => kinds.includes(String(option.kind ?? '')))
         .map((option) => String(option.optionId ?? ''))
         .filter(Boolean)
-    const requestId = String(params.requestId ?? message.id ?? `perm_${Date.now().toString(36)}`)
-    session.permissions.set(requestId, {
-      requestId,
-      allow: pick(['allow_once', 'allow_always']),
-      reject: pick(['reject_once', 'reject_always']),
-    })
+    const jsonRpcId =
+      typeof message.id === 'string' || typeof message.id === 'number' ? (message.id as string | number) : null
+    const requestId = jsonRpcId !== null ? String(jsonRpcId) : `perm_${Date.now().toString(36)}`
+    const allow = pick(['allow_once', 'allow_always'])
+    const reject = pick(['reject_once', 'reject_always'])
+    session.permissions.set(requestId, { requestId, jsonRpcId, allow, reject })
+
+    const policy = session.policy ?? 'confirm'
+    if (policy === 'trust' || policy === 'read') {
+      // auto-answer: trust allows, read blocks anything that touches the folder
+      session.permissions.delete(requestId)
+      write(session, {
+        jsonrpc: '2.0',
+        id: jsonRpcId ?? requestId,
+        result: {
+          outcome: {
+            outcome: 'selected',
+            optionId: (policy === 'trust' ? allow[0] : reject[0]) ?? (policy === 'trust' ? 'allow_once' : 'reject_once'),
+          },
+        },
+      })
+      return
+    }
+    // confirm → hand to the UI (chat Allow / Deny, or the native dialog)
     emitTo(session, {
       runId: session.current?.runId ?? 'unknown',
       kind: 'permission',
@@ -230,12 +279,14 @@ function handleMessage(session: AcpSession, message: Record<string, unknown>): v
   // a response to a request we already timed out on: ignore
 }
 
-function ensureSession(threadKey: string, cwd: string, resumeSessionId: string | null): AcpSession {
+async function ensureSession(threadKey: string, cwd: string, resumeSessionId: string | null): Promise<AcpSession> {
   const existing = sessions.get(threadKey)
   if (existing?.proc) {
     existing.lastUsedAt = Date.now()
     return existing
   }
+
+  await ensureOpencodePermission()
 
   const proc = tjs.spawn([bin, 'acp'], {
     cwd,
@@ -257,6 +308,7 @@ function ensureSession(threadKey: string, cwd: string, resumeSessionId: string |
     permissions: new Map(),
     lastUsedAt: Date.now(),
     initialized: false,
+    policy: policyFor('opencode'),
   }
   sessions.set(threadKey, session)
 
@@ -322,8 +374,10 @@ export async function sendOpencodeAcp(input: {
   emit: (event: SeatRunEvent) => void
   resumeSessionId?: string | null
   model?: string
+  policy?: SeatPolicy
 }): Promise<void> {
-  const session = ensureSession(input.threadKey, input.cwd, input.resumeSessionId ?? null)
+  const session = await ensureSession(input.threadKey, input.cwd, input.resumeSessionId ?? null)
+  session.policy = input.policy ?? policyFor('opencode')
   if (session.current) {
     input.emit({ runId: input.runId, kind: 'error', message: '该坐席还在回答上一条，稍等' })
     return
@@ -396,7 +450,7 @@ export function respondAcpPermission(threadKey: string, requestId: string, allow
   const optionId = (allow ? pending.allow[0] : pending.reject[0]) ?? (allow ? 'allow_once' : 'reject_once')
   write(session, {
     jsonrpc: '2.0',
-    id: requestId,
+    id: pending.jsonRpcId ?? requestId,
     result: { outcome: { outcome: 'selected', optionId } },
   })
   return true
