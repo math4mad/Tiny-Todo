@@ -434,7 +434,7 @@ describe('autopilot: agent executor', () => {
 })
 
 describe('autopilot: what the card shows while it works', () => {
-  it('mirrors executor, start time and the last tool call into the ui slice', async () => {
+  it('mirrors who started and when, and never the streamed text', async () => {
     const { project, taskIds } = seedProject()
     const [taskId] = taskIds
 
@@ -443,19 +443,24 @@ describe('autopilot: what the card shows while it works', () => {
     expect(live).toMatchObject({ taskId, executor: 'pi' })
     expect(live?.startedAt).toBeGreaterThan(0)
 
-    // a tool call replaces the generic "starting" line
+    // specifics stay in the chat: tool calls and deltas do not touch the mirror
+    const before = state().ui.autopilotLive[project.id]
     emit({ runId: runId as string, kind: 'tool', name: 'bash', status: 'start', summary: 'node --test' })
-    expect(state().ui.autopilotLive[project.id]?.activity).toBe('bash · node --test')
-
-    // streamed text lands in the tail, so a card with no tool still says something
     emit({ runId: runId as string, kind: 'delta', text: 'writing src/math.mjs' })
-    expect(state().ui.autopilotLive[project.id]?.tail).toBe('writing src/math.mjs')
+    expect(state().ui.autopilotLive[project.id]).toBe(before)
 
     // finishing clears the strip: a review card must not keep a clock
     emit({ runId: runId as string, kind: 'done', text: 'done', sessionId: null, sessionPath: null, tools: [] })
     await tick()
     expect(state().ui.autopilotLive[project.id]).toBeUndefined()
     expect(state().ui.autopilotFailures[taskId]).toBeUndefined()
+  })
+
+  it('mirrors the binding into the store so the header and dock can read it', () => {
+    const { project } = seedProject()
+    expect(state().ui.autopilotConfigs[project.id]).toMatchObject({ executor: 'seat:pi' })
+    autopilot.loadAutopilot({})
+    expect(state().ui.autopilotConfigs).toEqual({})
   })
 
   it('keeps the failure on the card after a stopped run', async () => {

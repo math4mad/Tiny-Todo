@@ -30,12 +30,6 @@ export function activityLine(text: string, max = 90): string {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat
 }
 
-/** `bash` + `python -m pytest -q` → `bash · python -m pytest -q` (one line). */
-export function toolLine(name: string, summary: string, max = 90): string {
-  const detail = activityLine(summary || '', max - name.length - 3)
-  return detail ? `${name} · ${detail}` : name
-}
-
 /**
  * A queued card says which place in line it holds: `1` for the next one.
  * Unknown ids mean the mirror and the queue disagree — say nothing.

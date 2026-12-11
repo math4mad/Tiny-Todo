@@ -11,7 +11,7 @@ import type { Task } from '@/shared/types'
 import { taskUri } from '@/shared/uri'
 import { seatInfo } from '@/lib/seats'
 import { autopilotLabel, maybeStartAutopilot, stopAutopilot } from '@/lib/autopilot'
-import { activityLine, failureForCard, formatElapsed, queuePosition } from '@/lib/autopilotUi'
+import { failureForCard, formatElapsed, queuePosition } from '@/lib/autopilotUi'
 import { useT } from '@/i18n'
 import { call, isDesktop } from '@/lib/bridge'
 import { dayKey, daysFromToday, formatDay } from '@/shared/dates'
@@ -49,30 +49,24 @@ function AutopilotStrip({ live, onStop }: { live: AutopilotLive; onStop: () => v
     return () => clearInterval(timer)
   }, [live.startedAt])
 
-  const detail = live.activity || activityLine(live.tail) || t('autopilot.starting')
-
   return (
-    <div className="mt-1.5 rounded-md bg-accent/[0.07] px-2 py-1">
-      <div className="flex items-center gap-1.5">
-        <Loader2 className="size-3 shrink-0 animate-spin text-accent" />
-        <span className="font-mono text-[10.5px] font-medium text-accent">{live.executor}</span>
-        <span className="text-[10.5px] tabular-nums text-muted">{formatElapsed(now - live.startedAt)}</span>
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation()
-            onStop()
-          }}
-          title={t('autopilot.stopCard')}
-          aria-label={t('autopilot.stopCard')}
-          className="ml-auto grid size-4 place-items-center rounded text-muted transition-colors hover:bg-active hover:text-fg"
-        >
-          <Square className="size-2.5 fill-current" />
-        </button>
-      </div>
-      <div className="mt-[2px] truncate text-[10.5px] leading-[15px] text-muted" title={detail}>
-        {detail}
-      </div>
+    <div className="mt-1.5 flex items-center gap-1.5 rounded-md bg-accent/[0.07] px-2 py-1">
+      <Loader2 className="size-3 shrink-0 animate-spin text-accent" />
+      <span className="font-mono text-[10.5px] font-medium text-accent">{live.executor}</span>
+      <span className="text-[10.5px] tabular-nums text-muted">{formatElapsed(now - live.startedAt)}</span>
+      <span className="truncate text-[10.5px] text-muted">{t('autopilot.working')}</span>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation()
+          onStop()
+        }}
+        title={t('autopilot.stopCard')}
+        aria-label={t('autopilot.stopCard')}
+        className="ml-auto grid size-4 place-items-center rounded text-muted transition-colors hover:bg-active hover:text-fg"
+      >
+        <Square className="size-2.5 fill-current" />
+      </button>
     </div>
   )
 }

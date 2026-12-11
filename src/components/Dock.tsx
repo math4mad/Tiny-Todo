@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
 import { selectView } from '@/store/selectors'
 import { useT } from '@/i18n'
+import { DockAgent } from './DockAgent'
 
 interface DockItem {
   id: string
@@ -109,6 +110,8 @@ export function Dock() {
         aria-label={t('dock.label')}
         className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-white/[0.12] bg-[color-mix(in_oklab,var(--panel)_82%,transparent)] p-1.5 shadow-[0_10px_36px_hsl(var(--shadow-color)/0.18),0_1px_2px_hsl(var(--shadow-color)/0.08),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-2xl"
       >
+        <DockAgent />
+        <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-line/70" />
         {items.map((item) => (
           <button
             key={item.id}

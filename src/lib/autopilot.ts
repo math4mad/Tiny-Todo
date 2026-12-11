@@ -18,7 +18,6 @@
 import { store } from '@/store'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions, type AutopilotLive } from '@/store/uiSlice'
-import { activityLine, toolLine } from '@/lib/autopilotUi'
 import { selectLanguage, selectProjectById, selectTaskById } from '@/store/selectors'
 import { makeAgentRun, makeChatMessage } from '@/lib/tasks'
 import { onSeatEvent, respondSeat, sendSeatMessage, stopSeat } from '@/lib/seatChat'
@@ -213,31 +212,11 @@ let mirroredQueue = ''
  * is enough.
  */
 const liveByProject = new Map<string, AutopilotLive>()
-/** projectId → when the tail was last sampled (per project, so a new run starts fresh) */
-const tailSampledAt = new Map<string, number>()
 
 function publishLive(projectId: string, next: AutopilotLive | null): void {
   if (next) liveByProject.set(projectId, next)
-  else {
-    liveByProject.delete(projectId)
-    tailSampledAt.delete(projectId)
-  }
+  else liveByProject.delete(projectId)
   store.dispatch(uiActions.patchAutopilotLive({ projectId, live: next }))
-}
-
-function updateLive(projectId: string, patch: Partial<AutopilotLive>): void {
-  const current = liveByProject.get(projectId)
-  if (!current) return
-  publishLive(projectId, { ...current, ...patch })
-}
-
-/** Streamed deltas arrive per token: sample the tail instead of re-rendering per word. */
-function sampleTail(projectId: string, text: string): void {
-  const now = Date.now()
-  const last = tailSampledAt.get(projectId) ?? 0
-  if (now - last < 400) return
-  tailSampledAt.set(projectId, now)
-  updateLive(projectId, { tail: activityLine(text) })
 }
 
 function failLive(taskId: string, error: string | null): void {
@@ -328,8 +307,6 @@ async function startAgentExecutor(input: {
     taskId: task.id,
     executor: label,
     startedAt,
-    activity: tr('autopilot.starting'),
-    tail: '',
   })
 
   let row: AgentRun | null = null
@@ -475,8 +452,6 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     taskId: task.id,
     executor: label,
     startedAt,
-    activity: tr('autopilot.starting'),
-    tail: '',
   })
 
   const result = await sendSeatMessage({
@@ -546,22 +521,10 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     if (event.runId !== runId) return
     if (event.kind === 'delta') {
       text += event.text
-      sampleTail(project.id, text)
       return
     }
-    if (event.kind === 'tool') {
-      if (event.status === 'start') {
-        updateLive(project.id, { activity: toolLine(event.name, event.summary) })
-      }
-      return
-    }
-    if (event.kind === 'status') {
-      const line = activityLine(event.text)
-      if (line) updateLive(project.id, { activity: line })
-      return
-    }
+    if (event.kind === 'tool' || event.kind === 'status') return
     if (event.kind === 'permission') {
-      updateLive(project.id, { activity: tr('autopilot.waitingApproval') })
       // The run is not rendered in a chat bubble, so ask with the native panel:
       // the gate stays with the human, and the run never hangs on a click that
       // has nowhere to happen.

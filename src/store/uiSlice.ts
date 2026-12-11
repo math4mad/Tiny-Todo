@@ -163,17 +163,17 @@ export interface AutopilotBinding {
   prompt: string
 }
 
-/** What a running autopilot card reports while it works. */
+/**
+ * Stage 44 — what a running autopilot card reports. Deliberately *not* the
+ * model's text or the tool it called: a card is a "someone is on it" signal, the
+ * transcript belongs in the task chat. Who + how long is enough.
+ */
 export interface AutopilotLive {
   taskId: string
   /** display label of the executor (`pi`, an agent's name) */
   executor: string
-  /** epoch ms the run started; the card ticks its own elapsed time */
+  /** epoch ms the run started; the card and the dock tick their own clock */
   startedAt: number
-  /** last tool call or status line, already shortened for the card */
-  activity: string
-  /** tail of the streamed answer, for cards with no tool yet */
-  tail: string
 }
 
 /** Views that list tasks across projects, i.e. where the filter applies. */

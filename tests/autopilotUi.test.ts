@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  activityLine,
-  failureForCard,
-  formatElapsed,
-  queuePosition,
-  toolLine,
-} from '../src/lib/autopilotUi'
+import { activityLine, failureForCard, formatElapsed, queuePosition } from '../src/lib/autopilotUi'
 
 describe('autopilotUi: elapsed clock', () => {
   it('renders minutes:seconds, then hours', () => {
@@ -34,12 +28,6 @@ describe('autopilotUi: activity line', () => {
 
   it('returns an empty string when there is nothing to say', () => {
     expect(activityLine('   \n\n ')).toBe('')
-  })
-
-  it('joins a tool name and its summary', () => {
-    expect(toolLine('bash', 'node --test')).toBe('bash · node --test')
-    expect(toolLine('read', '')).toBe('read')
-    expect(toolLine('bash', 'y'.repeat(200)).length).toBeLessThanOrEqual(90)
   })
 })
 
