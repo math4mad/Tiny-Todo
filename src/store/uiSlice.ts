@@ -155,6 +155,18 @@ export interface UiState {
    * read the module map once and stayed stale until the page reloaded.
    */
   autopilotConfigs: Record<string, AutopilotBinding>
+  /**
+   * Stage 46 — the card currently being dragged. The dock reads it to light up
+   * and accept a drop, so "give this to the agent" is one gesture.
+   */
+  draggingTaskId: string | null
+  /**
+   * Stage 46 — what just finished, for the dock's speech bubble: the toast is
+   * gone in a few seconds and does not say which card it was about.
+   */
+  autopilotBubble: { taskId: string; title: string; ok: boolean; at: number } | null
+  /** Stage 46 — the dock's one-line "hand this to the agent" input (⌘J). */
+  autopilotInputOpen: boolean
 }
 
 /** Which executor starts when a card lands in Doing (`seat:pi` / `agent:<id>`). */
@@ -219,6 +231,9 @@ const initialState: UiState = {
   autopilotLive: {},
   autopilotFailures: {},
   autopilotConfigs: {},
+  draggingTaskId: null,
+  autopilotBubble: null,
+  autopilotInputOpen: false,
 }
 
 const uiSlice = createSlice({
@@ -378,6 +393,19 @@ const uiSlice = createSlice({
       const { taskId, error } = action.payload
       if (error) state.autopilotFailures[taskId] = error
       else delete state.autopilotFailures[taskId]
+    },
+    setAutopilotInputOpen(state, action: PayloadAction<boolean>) {
+      state.autopilotInputOpen = action.payload
+    },
+    setAutopilotBubble(
+      state,
+      action: PayloadAction<{ taskId: string; title: string; ok: boolean } | null>,
+    ) {
+      const payload = action.payload
+      state.autopilotBubble = payload ? { ...payload, at: Date.now() } : null
+    },
+    setDraggingTaskId(state, action: PayloadAction<string | null>) {
+      state.draggingTaskId = action.payload
     },
     setAutopilotConfigs(state, action: PayloadAction<Record<string, AutopilotBinding>>) {
       state.autopilotConfigs = action.payload

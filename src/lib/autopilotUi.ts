@@ -41,6 +41,39 @@ export function queuePosition(queue: string[] | undefined, taskId: string): numb
 }
 
 /**
+ * Stage 46 — can this card be handed to the dock? The binding decides: a project
+ * with no autopilot would drop the card into Doing and start nothing, which
+ * looks like the gesture failed.
+ */
+export function dockDropPlan(input: {
+  stage: string
+  hasBinding: boolean
+}): 'start' | 'already' | 'refuse' {
+  if (!input.hasBinding) return 'refuse'
+  return input.stage === 'doing' ? 'already' : 'start'
+}
+
+/**
+ * Stage 46 — which project a one-line hand-over lands in: the card being worked
+ * on, then the card just finished, then the project that is open, then the only
+ * bound one. Guessing wrong starts a real run in the wrong repo, so the order
+ * matters and an ambiguous case refuses instead of guessing.
+ */
+export function handOverProject(input: {
+  liveProjectId: string | null
+  bubbleProjectId: string | null
+  viewProjectId: string | null
+  bound: string[]
+}): string | null {
+  const usable = (id: string | null | undefined): id is string =>
+    Boolean(id) && input.bound.includes(id as string)
+  if (usable(input.liveProjectId)) return input.liveProjectId
+  if (usable(input.bubbleProjectId)) return input.bubbleProjectId
+  if (usable(input.viewProjectId)) return input.viewProjectId
+  return input.bound.length === 1 ? input.bound[0] : null
+}
+
+/**
  * The failure line only belongs to a card that is still in Doing and has not
  * been handed in: once it is accepted or moved, the error is history.
  */

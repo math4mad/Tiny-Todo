@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
+import { uiActions } from '@/store/uiSlice'
 import { selectKanbanColumns, selectProjectKanbanColumns, selectProjectMap } from '@/store/selectors'
 import type { KanbanStage, Task } from '@/shared/types'
 import { splitDoing } from '@/shared/review'
@@ -46,7 +47,9 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
   const columns = projectId ? projectColumns : allColumns
   const projectMap = useAppSelector(selectProjectMap)
   const createTask = useCreateTask()
-  const [dragging, setDragging] = useState<string | null>(null)
+  // Stage 46 — the dragged card lives in the store so the dock can react to it.
+  const dragging = useAppSelector((state) => state.ui.draggingTaskId)
+  const setDragging = (id: string | null) => dispatch(uiActions.setDraggingTaskId(id))
   const [over, setOver] = useState<KanbanStage | null>(null)
 
   const drop = (stage: KanbanStage, event: React.DragEvent) => {

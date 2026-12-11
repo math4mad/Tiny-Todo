@@ -421,6 +421,10 @@ export default function App() {
       } else if (key === 'k') {
         event.preventDefault()
         dispatch(uiActions.setPaletteOpen(true))
+      } else if (key === 'j') {
+        // Stage 46 — hand a sentence to the dock's agent (⌘Space is Spotlight's).
+        event.preventDefault()
+        dispatch(uiActions.setAutopilotInputOpen(true))
       } else if (key === ',') {
         event.preventDefault()
         dispatch(uiActions.setSettingsOpen(true))

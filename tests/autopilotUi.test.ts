@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { activityLine, failureForCard, formatElapsed, queuePosition } from '../src/lib/autopilotUi'
+import {
+  activityLine,
+  dockDropPlan,
+  failureForCard,
+  handOverProject,
+  formatElapsed,
+  queuePosition,
+} from '../src/lib/autopilotUi'
 
 describe('autopilotUi: elapsed clock', () => {
   it('renders minutes:seconds, then hours', () => {
@@ -47,5 +54,43 @@ describe('autopilotUi: failure line', () => {
     expect(failureForCard({ stage: 'doing', reviewAt: '2026-01-01', failure: 'boom' })).toBeNull()
     expect(failureForCard({ stage: 'done', reviewAt: null, failure: 'boom' })).toBeNull()
     expect(failureForCard({ stage: 'doing', reviewAt: null, failure: null })).toBeNull()
+  })
+})
+
+describe('autopilotUi: dropping a card on the dock', () => {
+  it('starts a project that has a binding, refuses one that has none', () => {
+    expect(dockDropPlan({ stage: 'todo', hasBinding: true })).toBe('start')
+    expect(dockDropPlan({ stage: 'doing', hasBinding: true })).toBe('already')
+    expect(dockDropPlan({ stage: 'todo', hasBinding: false })).toBe('refuse')
+  })
+})
+
+describe('autopilotUi: where a hand-over lands', () => {
+  const bound = ['proj_a', 'proj_b']
+
+  it('prefers the running card, then the finished one, then the open project', () => {
+    expect(
+      handOverProject({ liveProjectId: 'proj_b', bubbleProjectId: 'proj_a', viewProjectId: 'proj_a', bound }),
+    ).toBe('proj_b')
+    expect(
+      handOverProject({ liveProjectId: null, bubbleProjectId: 'proj_a', viewProjectId: 'proj_b', bound }),
+    ).toBe('proj_a')
+    expect(
+      handOverProject({ liveProjectId: null, bubbleProjectId: null, viewProjectId: 'proj_b', bound }),
+    ).toBe('proj_b')
+  })
+
+  it('refuses to guess when several projects are bound and nothing is open', () => {
+    expect(
+      handOverProject({ liveProjectId: null, bubbleProjectId: null, viewProjectId: null, bound }),
+    ).toBeNull()
+    // a project without a binding is never a candidate
+    expect(
+      handOverProject({ liveProjectId: 'proj_x', bubbleProjectId: null, viewProjectId: null, bound: ['proj_a'] }),
+    ).toBe('proj_a')
+    // exactly one bound project: no ambiguity
+    expect(
+      handOverProject({ liveProjectId: null, bubbleProjectId: null, viewProjectId: 'proj_z', bound: ['proj_a'] }),
+    ).toBe('proj_a')
   })
 })

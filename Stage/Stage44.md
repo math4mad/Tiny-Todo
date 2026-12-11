@@ -56,3 +56,26 @@
 - Dock 右键快捷指令库、`Cmd+Space` 直接投喂。
 - 坐席的模型展示（`agents.models` 为空时无模型可显示）。
 - 300 秒硬超时仍会把干完的活判 error（`task_fe51fd943e6a`）。
+
+## Stage 44 续 — Dock 从「显示」变成「入口」（commit 待记）
+
+按卡片 memo 的顺序把剩下的四件做了：
+
+1. **拖卡到 Dock 图标即开工**
+   - `ui.draggingTaskId`（Stage 46）由 `KanbanBoard` 的 dragstart/dragend 写入，Dock 读它：图标放大、accent 描边 + 发光，上方浮出 `松手交给它开工`。
+   - `onDragOver` + `onDrop`：落点即「交给它」——卡片进 Doing + `maybeStartAutopilot`，与看板 Doing 列同一条路径。
+   - 纯函数 `dockDropPlan({ stage, hasBinding })` → `start | already | refuse`；没绑定不开工，只 toast 提示（否则看起来像手势失败）。
+2. **完成气泡**（`ui.autopilotBubble`）
+   - run 结束（成功/失败）时写入 `{taskId,title,ok,at}`，Dock 上方冒「✅ 做完了 · 点击验收」/「⚠️ 中止了 · 点击看原因」，点击打开任务，12 秒后自己淡出；面板打开时让位。
+3. **右键快捷菜单 + 一句话交办（⌘J）**
+   - 右键 Dock 图标：打开任务 / 停止这次运行 / 交给它一件事 / 智能体与模型。
+   - `⌘J` 打开面板里的输入框，回车把这句话变成项目里的一张 doing 卡片并开工（`ui.autopilotInputOpen`）。
+   - 落在哪个项目：`handOverProject()` —— 正在跑的卡 → 刚完成的卡 → 当前打开的项目 → 只有唯一绑定项目；多项目并存且都不明确时**拒绝并提示**（这条是踩出来的：最初的实现退回「第一个绑定项目」，把测试卡建到了 TinyTodo 仓库里）。
+4. **坐席也显示模型**
+   - agent 执行者显示绑定的 `AgentModel.label`；坐席显示它的偏好模型（`seatInfo().models`），没设置时写 `pi 默认模型`。
+
+验证：`tsc -b` / `oxlint` 干净，`vitest run` **357 passed**（新增 `dockDropPlan`、`handOverProject`、气泡断言）。真窗口：拖卡到 Dock 开工、⌘J 交办（卡片进 sandbox 并开工）、右键菜单、`pi 默认模型` 均截图确认。
+
+踩到的两个问题（另开卡）：
+- 一个 seat run 的进程结束但页面没收到 done/error 时，`AgentRun` 会一直 `running`，只有重启才被标 `interrupted`；期间该项目的自动开工被自己挡住。
+- 调试中 App 进程消失过一次（当时正在点「停止这次运行」，且有一个误建的 run 在 TinyTodo 仓库上跑），原因未确认；之后用 `tinyjs dev` 重新拉起。

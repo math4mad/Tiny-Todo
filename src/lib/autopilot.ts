@@ -219,6 +219,11 @@ function publishLive(projectId: string, next: AutopilotLive | null): void {
   store.dispatch(uiActions.patchAutopilotLive({ projectId, live: next }))
 }
 
+/** Stage 46 — tell the dock which card just landed, so it can speak up. */
+function bubble(task: { id: string; title: string }, ok: boolean): void {
+  store.dispatch(uiActions.setAutopilotBubble({ taskId: task.id, title: task.title, ok }))
+}
+
 function failLive(taskId: string, error: string | null): void {
   store.dispatch(uiActions.setAutopilotFailure({ taskId, error }))
 }
@@ -282,7 +287,7 @@ function handIn(taskId: string): void {
  */
 async function startAgentExecutor(input: {
   project: { id: string; repo: { kind: string; target: string } | null }
-  task: { id: string }
+  task: { id: string; title: string }
   agentId: string
   prompt: string
   label: string
@@ -332,6 +337,7 @@ async function startAgentExecutor(input: {
 
   if (error || !row) {
     failLive(task.id, error || 'NO_RUN')
+    bubble(task, false)
     store.dispatch(uiActions.showToast({ message: tr('autopilot.failed', { error: error || '?' }) }))
     void pump(project.id)
     return null
@@ -353,6 +359,7 @@ async function startAgentExecutor(input: {
     )
   }
   handIn(task.id)
+  bubble(task, true)
   store.dispatch(uiActions.showToast({ message: tr('autopilot.done', { executor: label }) }))
   void pump(project.id)
   // The page never created this run row, so its id is all the caller gets.
@@ -468,6 +475,7 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     syncAutopilotUi()
     publishLive(project.id, null)
     failLive(task.id, result.error ?? 'seat did not start')
+    bubble(task, false)
     store.dispatch(
       entitiesActions.runFinished({
         id: run.id,
@@ -507,6 +515,7 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
         },
       }),
     )
+    bubble(task, ok)
     if (!ok) {
       store.dispatch(uiActions.showToast({ message: tr('autopilot.failed', { error: error ?? '?' }) }))
       void pump(project.id)

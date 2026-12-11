@@ -449,11 +449,13 @@ describe('autopilot: what the card shows while it works', () => {
     emit({ runId: runId as string, kind: 'delta', text: 'writing src/math.mjs' })
     expect(state().ui.autopilotLive[project.id]).toBe(before)
 
-    // finishing clears the strip: a review card must not keep a clock
+    // finishing clears the strip: a review card must not keep a clock, and the
+    // dock gets a bubble naming the card instead of a toast that vanishes
     emit({ runId: runId as string, kind: 'done', text: 'done', sessionId: null, sessionPath: null, tools: [] })
     await tick()
     expect(state().ui.autopilotLive[project.id]).toBeUndefined()
     expect(state().ui.autopilotFailures[taskId]).toBeUndefined()
+    expect(state().ui.autopilotBubble).toMatchObject({ taskId, ok: true })
   })
 
   it('mirrors the binding into the store so the header and dock can read it', () => {
@@ -473,6 +475,7 @@ describe('autopilot: what the card shows while it works', () => {
 
     expect(state().ui.autopilotLive[project.id]).toBeUndefined()
     expect(state().ui.autopilotFailures[taskId]).toBe('超时（300 秒没有结束）')
+    expect(state().ui.autopilotBubble).toMatchObject({ taskId, ok: false })
 
     // the next run on the same card clears the old error first
     const again = await autopilot.maybeStartAutopilot(taskId)
