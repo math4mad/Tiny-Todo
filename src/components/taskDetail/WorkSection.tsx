@@ -1,0 +1,89 @@
+import { Cpu, GitBranch, Monitor } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { SECTION_LABEL } from '@/lib/styles'
+import { useAppDispatch } from '@/store/hooks'
+import { uiActions } from '@/store/uiSlice'
+import { type Task } from '@/shared/types'
+import { currentMachine } from '@/lib/env'
+import { useT } from '@/i18n'
+import { Button } from '../ui/button'
+import { Input } from '../ui/input'
+
+/**
+ * Stage 12 — where the work landed. Three free-text fields, not pickers: the
+ * commit is whatever hash the tree shows, the model may be one this machine has
+ * never configured, and the machine may be another Mac. `本机` fills this one.
+ */
+export function WorkSection({ task, patch }: { task: Task; patch: (changes: Partial<Task>) => void }) {
+  const dispatch = useAppDispatch()
+  const { t } = useT()
+  const field =
+    'h-7 min-w-0 flex-1 rounded-md border border-transparent bg-hover/45 px-2 text-[12px] outline-none transition-colors placeholder:text-muted/50 focus:border-accent/30 focus:bg-panel'
+
+  return (
+    <div className="mt-5 border-t border-line pt-4">
+      <div className={cn('mb-1.5', SECTION_LABEL)}>
+        {t('detail.work')}
+      </div>
+      <div className="space-y-1">
+        <div className="flex items-center gap-1.5">
+          <GitBranch className="size-3.5 shrink-0 text-muted/70" />
+          <Input
+            value={task.commit}
+            onChange={(event) => patch({ commit: event.target.value.trim() })}
+            placeholder={t('detail.commitPlaceholder')}
+            spellCheck={false}
+            className={cn(field, 'font-mono')}
+          />
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Cpu className="size-3.5 shrink-0 text-muted/70" />
+          <Input
+            value={task.model}
+            onChange={(event) => patch({ model: event.target.value })}
+            placeholder={t('detail.modelPlaceholder')}
+            className={field}
+          />
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Monitor className="size-3.5 shrink-0 text-muted/70" />
+          <Input
+            value={task.machine}
+            onChange={(event) => patch({ machine: event.target.value })}
+            placeholder={t('detail.machinePlaceholder')}
+            className={field}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              void currentMachine().then((name) => {
+                if (!name) {
+                  dispatch(uiActions.showToast({ message: t('detail.machineUnknown') }))
+                  return
+                }
+                patch({ machine: name })
+              })
+            }}
+          >
+            {t('detail.thisMachine')}
+          </Button>
+        </div>
+      </div>
+      {task.projectId ? (
+        <button
+          type="button"
+          onClick={() => {
+            dispatch(uiActions.setView({ kind: 'project', id: task.projectId ?? undefined }))
+            dispatch(uiActions.setProjectTab({ projectId: task.projectId ?? '', tab: 'git' }))
+            dispatch(uiActions.setDetailOpen(false))
+          }}
+          className="mt-1.5 flex items-center gap-1 text-[11px] text-muted transition-colors hover:text-accent"
+        >
+          <GitBranch className="size-3" />
+          {t('detail.openGit')}
+        </button>
+      ) : null}
+    </div>
+  )
+}
