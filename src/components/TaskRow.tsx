@@ -337,7 +337,9 @@ export const TaskRow = memo(function TaskRow({
                 }}
                 className={cn(
                   'min-w-0 text-left text-[14px] leading-[22px] tracking-[-0.012em]',
-                  compact ? 'line-clamp-2' : 'truncate',
+                  // `display` is set explicitly: the clamp only works on a
+                  // -webkit-box, and something else in the app's CSS resets it.
+                  compact ? 'line-clamp-3 [display:-webkit-box]' : 'truncate',
                   done && 'line-through decoration-1',
                 )}
               >
@@ -380,36 +382,43 @@ export const TaskRow = memo(function TaskRow({
                 {tags.map((tag) => (tag ? <TagChip key={tag.id} tag={tag} /> : null))}
               </div>
             ) : null}
+
+            {/*
+              A board card is ~250px wide: the hover actions used to sit beside
+              the title and squeezed it into two short lines. They get their own
+              row instead, so the title uses the full width of the card.
+            */}
+            {compact ? (
+              <div className="mt-1 flex items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                {quickActions(false)}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className={cn(ICON_BTN, 'hover:bg-active')}
+                      aria-label={t('task.runTrae')}
+                      title={t('task.runTrae')}
+                      onClick={(event) => event.stopPropagation()}
+                      disabled={starting}
+                    >
+                      {starting ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <AtSign className="size-3.5" />
+                      )}
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={runTrae}>
+                      <AtSign className="size-3.5" /> {t('task.runTrae')}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            ) : null}
           </div>
 
-          {compact ? (
-            <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-              {quickActions(false)}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(ICON_BTN, 'hover:bg-active')}
-                    aria-label={t('task.runTrae')}
-                    title={t('task.runTrae')}
-                    onClick={(event) => event.stopPropagation()}
-                    disabled={starting}
-                  >
-                    {starting ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <AtSign className="size-3.5" />
-                    )}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={runTrae}>
-                    <AtSign className="size-3.5" /> {t('task.runTrae')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          ) : (
+          {compact ? null : (
             <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
               {quickActions(true)}
               <DropdownMenu>
