@@ -154,14 +154,26 @@ function tr(key: MessageKey, vars?: Vars): string {
   return translate(selectLanguage(state()), key, vars)
 }
 
+/** What was last mirrored into the UI slice, so an unchanged map is not re-dispatched. */
+let mirroredRunning = ''
+let mirroredQueue = ''
+
 /** Mirror the runtime run/queue maps into the UI slice so cards and the header react. */
 function syncAutopilotUi(): void {
   const runningMirror: Record<string, string> = {}
   for (const [projectId, run] of running) runningMirror[projectId] = run.taskId
-  store.dispatch(uiActions.setAutopilotRunning(runningMirror))
+  const runningJson = JSON.stringify(runningMirror)
+  if (runningJson !== mirroredRunning) {
+    mirroredRunning = runningJson
+    store.dispatch(uiActions.setAutopilotRunning(runningMirror))
+  }
   const queueMirror: Record<string, string[]> = {}
   for (const [projectId, ids] of queues) if (ids.length > 0) queueMirror[projectId] = [...ids]
-  store.dispatch(uiActions.setAutopilotQueue(queueMirror))
+  const queueJson = JSON.stringify(queueMirror)
+  if (queueJson !== mirroredQueue) {
+    mirroredQueue = queueJson
+    store.dispatch(uiActions.setAutopilotQueue(queueMirror))
+  }
 }
 
 /** Start the next queued card for a project whose run just finished (or failed). */
