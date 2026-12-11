@@ -228,7 +228,8 @@ export const selectKanbanColumns = createSelector(
 export const selectProjectKanbanColumns = createSelector(
   [selectWorkspaceIndex, selectSearchQuery, (_state: RootState, projectId: string) => projectId],
   (index, query, projectId): KanbanColumn[] =>
-    kanbanColumns(index.tasksByProject.get(projectId) ?? [], query),
+    // A project's board has no Inbox column: inbox means "no project".
+    kanbanColumns(index.tasksByProject.get(projectId) ?? [], query, { inbox: false }),
 )
 
 /**
@@ -267,7 +268,19 @@ export const selectProjectResearch = createSelector(
   (library, projectId): ResearchGroups => groupResearch(library, projectId),
 )
 
-function kanbanColumns(tasks: Task[], query: string): KanbanColumn[] {
+/**
+ * The four board columns.
+ *
+ * `inbox` is only a column on the cross-project board: an Inbox to-do has no
+ * project (that is what inbox *means*), so a project's board would render an
+ * empty column whose `+` silently created a to-do that disappears from it.
+ * `inbox: false` is what the project page asks for.
+ */
+export function kanbanColumns(
+  tasks: Task[],
+  query: string,
+  options: { inbox?: boolean } = {},
+): KanbanColumn[] {
   const clean = query.trim().toLowerCase()
   const visible = clean
     ? tasks.filter(
@@ -277,9 +290,16 @@ function kanbanColumns(tasks: Task[], query: string): KanbanColumn[] {
           task.checklist.some((item) => item.title.toLowerCase().includes(clean)),
       )
     : tasks
-  return (['inbox', 'todo', 'doing', 'done'] as KanbanStage[]).map((stage) => ({
+  const stages: KanbanStage[] =
+    options.inbox === false ? ['todo', 'doing', 'done'] : ['inbox', 'todo', 'doing', 'done']
+  // Nothing may disappear from a board it belongs to: a row that still says
+  // `inbox` but carries a project (older data, or an agent that set both) is
+  // shown as To do here, while the cross-project board keeps it in Inbox.
+  const stageOf = (task: Task): KanbanStage =>
+    options.inbox === false && task.stage === 'inbox' ? 'todo' : task.stage
+  return stages.map((stage) => ({
     stage,
-    tasks: sortByOrder(visible.filter((task) => task.stage === stage)),
+    tasks: sortByOrder(visible.filter((task) => stageOf(task) === stage)),
   }))
 }
 
