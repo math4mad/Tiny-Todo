@@ -298,6 +298,42 @@ describe('autopilot: queue', () => {
   })
 })
 
+describe('autopilot: stopping a run', () => {
+  it('stops the seat, closes the run, and lets the queue move on', async () => {
+    const { project, taskIds } = seedProject({ cards: ['first', 'second'] })
+    const [first, second] = taskIds
+    const runId = await autopilot.maybeStartAutopilot(first)
+    expect(await autopilot.maybeStartAutopilot(second)).toBeNull()
+    expect(state().ui.autopilotQueue[project.id]).toEqual([second])
+
+    expect(autopilot.stopAutopilot(project.id)).toBe(true)
+    // only the seat has a process to close — and it carries that task's thread
+    expect(callsOf('seat:stop')).toHaveLength(1)
+    expect(callsOf('seat:stop')[0].params).toMatchObject({ threadKey: expect.stringContaining(first) })
+    // stopping is a request: the run ends when the seat reports back
+    expect(runFor(first)?.status).toBe('running')
+
+    emit({ runId: runId as string, kind: 'error', message: '已停止' })
+    await tick()
+
+    expect(runFor(first)?.status).toBe('error')
+    expect(runFor(first)?.error).toBe('已停止')
+    // a stopped card is not handed in for review, and it is not retried
+    expect(state().entities.tasks.entities[first]?.reviewAt).toBeFalsy()
+    expect(state().ui.autopilotRunning[project.id]).toBe(second)
+    expect(callsOf('seat:send')).toHaveLength(2)
+    expect(runFor(second)?.status).toBe('running')
+  })
+
+  it('says nothing ran when the project has no run in flight', () => {
+    const { project } = seedProject()
+    expect(autopilot.stopAutopilot(project.id)).toBe(false)
+    expect(callsOf('seat:stop')).toHaveLength(0)
+    // an agent executor has no process to close, so it is still "running" there
+    expect(autopilot.stopAutopilot('proj_missing')).toBe(false)
+  })
+})
+
 describe('autopilot: recovery after a restart', () => {
   it('marks a leftover running row as interrupted and lets the card run again', async () => {
     const { taskIds } = seedProject()
@@ -394,5 +430,48 @@ describe('autopilot: agent executor', () => {
     const task = state().entities.tasks.entities[taskIds[0]]
     expect(task?.reviewAt).toBeFalsy()
     expect(state().ui.autopilotRunning[project.id]).toBeUndefined()
+  })
+})
+
+describe('autopilot: what the card shows while it works', () => {
+  it('mirrors executor, start time and the last tool call into the ui slice', async () => {
+    const { project, taskIds } = seedProject()
+    const [taskId] = taskIds
+
+    const runId = await autopilot.maybeStartAutopilot(taskId)
+    const live = state().ui.autopilotLive[project.id]
+    expect(live).toMatchObject({ taskId, executor: 'pi' })
+    expect(live?.startedAt).toBeGreaterThan(0)
+
+    // a tool call replaces the generic "starting" line
+    emit({ runId: runId as string, kind: 'tool', name: 'bash', status: 'start', summary: 'node --test' })
+    expect(state().ui.autopilotLive[project.id]?.activity).toBe('bash · node --test')
+
+    // streamed text lands in the tail, so a card with no tool still says something
+    emit({ runId: runId as string, kind: 'delta', text: 'writing src/math.mjs' })
+    expect(state().ui.autopilotLive[project.id]?.tail).toBe('writing src/math.mjs')
+
+    // finishing clears the strip: a review card must not keep a clock
+    emit({ runId: runId as string, kind: 'done', text: 'done', sessionId: null, sessionPath: null, tools: [] })
+    await tick()
+    expect(state().ui.autopilotLive[project.id]).toBeUndefined()
+    expect(state().ui.autopilotFailures[taskId]).toBeUndefined()
+  })
+
+  it('keeps the failure on the card after a stopped run', async () => {
+    const { project, taskIds } = seedProject()
+    const [taskId] = taskIds
+
+    const runId = await autopilot.maybeStartAutopilot(taskId)
+    emit({ runId: runId as string, kind: 'error', message: '超时（300 秒没有结束）' })
+    await tick()
+
+    expect(state().ui.autopilotLive[project.id]).toBeUndefined()
+    expect(state().ui.autopilotFailures[taskId]).toBe('超时（300 秒没有结束）')
+
+    // the next run on the same card clears the old error first
+    const again = await autopilot.maybeStartAutopilot(taskId)
+    expect(state().ui.autopilotFailures[taskId]).toBeUndefined()
+    expect(again).toBeTruthy()
   })
 })

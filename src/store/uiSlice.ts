@@ -142,6 +142,38 @@ export interface UiState {
    */
   autopilotRunning: Record<string, string>
   autopilotQueue: Record<string, string[]>
+  /**
+   * Stage 44 — what the running card is doing, mirrored per project so a board
+   * card can show `pi · 2:41 · edit src/math.mjs` instead of a bare spinner.
+   */
+  autopilotLive: Record<string, AutopilotLive>
+  /** Stage 44 — the last error per task, so a failed card keeps saying why. */
+  autopilotFailures: Record<string, string>
+  /**
+   * Stage 44 — the autopilot binding per project, copied from the lib's map so
+   * React re-renders when it changes. Before this the header and the card menu
+   * read the module map once and stayed stale until the page reloaded.
+   */
+  autopilotConfigs: Record<string, AutopilotBinding>
+}
+
+/** Which executor starts when a card lands in Doing (`seat:pi` / `agent:<id>`). */
+export interface AutopilotBinding {
+  executor: string
+  prompt: string
+}
+
+/** What a running autopilot card reports while it works. */
+export interface AutopilotLive {
+  taskId: string
+  /** display label of the executor (`pi`, an agent's name) */
+  executor: string
+  /** epoch ms the run started; the card ticks its own elapsed time */
+  startedAt: number
+  /** last tool call or status line, already shortened for the card */
+  activity: string
+  /** tail of the streamed answer, for cards with no tool yet */
+  tail: string
 }
 
 /** Views that list tasks across projects, i.e. where the filter applies. */
@@ -184,6 +216,9 @@ const initialState: UiState = {
   filter: ALL_TASKS,
   autopilotRunning: {},
   autopilotQueue: {},
+  autopilotLive: {},
+  autopilotFailures: {},
+  autopilotConfigs: {},
 }
 
 const uiSlice = createSlice({
@@ -329,6 +364,31 @@ const uiSlice = createSlice({
     },
     setAutopilotQueue(state, action: PayloadAction<Record<string, string[]>>) {
       state.autopilotQueue = action.payload
+    },
+    setAutopilotLive(state, action: PayloadAction<Record<string, AutopilotLive>>) {
+      state.autopilotLive = action.payload
+    },
+    /** One project's card moved on: patch in place so other cards keep ticking. */
+    patchAutopilotLive(state, action: PayloadAction<{ projectId: string; live: AutopilotLive | null }>) {
+      const { projectId, live } = action.payload
+      if (live) state.autopilotLive[projectId] = live
+      else delete state.autopilotLive[projectId]
+    },
+    setAutopilotFailure(state, action: PayloadAction<{ taskId: string; error: string | null }>) {
+      const { taskId, error } = action.payload
+      if (error) state.autopilotFailures[taskId] = error
+      else delete state.autopilotFailures[taskId]
+    },
+    setAutopilotConfigs(state, action: PayloadAction<Record<string, AutopilotBinding>>) {
+      state.autopilotConfigs = action.payload
+    },
+    patchAutopilotConfig(
+      state,
+      action: PayloadAction<{ projectId: string; config: AutopilotBinding | null }>,
+    ) {
+      const { projectId, config } = action.payload
+      if (config) state.autopilotConfigs[projectId] = config
+      else delete state.autopilotConfigs[projectId]
     },
   },
 })

@@ -17,7 +17,8 @@
 // human in charge, and the toast tells them where to click.
 import { store } from '@/store'
 import { entitiesActions } from '@/store/librarySlice'
-import { uiActions } from '@/store/uiSlice'
+import { uiActions, type AutopilotLive } from '@/store/uiSlice'
+import { activityLine, toolLine } from '@/lib/autopilotUi'
 import { selectLanguage, selectProjectById, selectTaskById } from '@/store/selectors'
 import { makeAgentRun, makeChatMessage } from '@/lib/tasks'
 import { onSeatEvent, respondSeat, sendSeatMessage, stopSeat } from '@/lib/seatChat'
@@ -85,7 +86,10 @@ const queues = new Map<string, string[]>() // projectId → queued task ids (FIF
 
 export function loadAutopilot(saved: unknown): void {
   configs = {}
-  if (!saved || typeof saved !== 'object') return
+  if (!saved || typeof saved !== 'object') {
+    store.dispatch(uiActions.setAutopilotConfigs({}))
+    return
+  }
   for (const [projectId, value] of Object.entries(saved as Record<string, unknown>)) {
     if (!projectId || !value || typeof value !== 'object') continue
     const source = value as Record<string, unknown>
@@ -98,6 +102,8 @@ export function loadAutopilot(saved: unknown): void {
       prompt: typeof source.prompt === 'string' ? source.prompt : '',
     }
   }
+  // Stage 44 — React reads the binding from the store, not from this closure.
+  store.dispatch(uiActions.setAutopilotConfigs({ ...configs }))
 }
 
 /** The backend an executor id maps to, for guardrails and the run row. */
@@ -133,6 +139,7 @@ export function autopilotConfigs(): Record<string, AutopilotConfig> {
 export async function saveAutopilot(projectId: string, config: AutopilotConfig | null): Promise<void> {
   if (config) configs[projectId] = config
   else delete configs[projectId]
+  store.dispatch(uiActions.patchAutopilotConfig({ projectId, config: config ? { ...config } : null }))
   try {
     const { call, isDesktop } = await import('./bridge')
     if (isDesktop) await call('autopilot:set', { configs })
@@ -198,6 +205,44 @@ function tr(key: MessageKey, vars?: Vars): string {
 /** What was last mirrored into the UI slice, so an unchanged map is not re-dispatched. */
 let mirroredRunning = ''
 let mirroredQueue = ''
+
+/**
+ * Stage 44 — the live line each project's card shows, kept outside React and
+ * mirrored into `ui.autopilotLive` so the board re-renders while the card is
+ * still in Doing. Only one run per project exists, so a map keyed by project
+ * is enough.
+ */
+const liveByProject = new Map<string, AutopilotLive>()
+/** projectId → when the tail was last sampled (per project, so a new run starts fresh) */
+const tailSampledAt = new Map<string, number>()
+
+function publishLive(projectId: string, next: AutopilotLive | null): void {
+  if (next) liveByProject.set(projectId, next)
+  else {
+    liveByProject.delete(projectId)
+    tailSampledAt.delete(projectId)
+  }
+  store.dispatch(uiActions.patchAutopilotLive({ projectId, live: next }))
+}
+
+function updateLive(projectId: string, patch: Partial<AutopilotLive>): void {
+  const current = liveByProject.get(projectId)
+  if (!current) return
+  publishLive(projectId, { ...current, ...patch })
+}
+
+/** Streamed deltas arrive per token: sample the tail instead of re-rendering per word. */
+function sampleTail(projectId: string, text: string): void {
+  const now = Date.now()
+  const last = tailSampledAt.get(projectId) ?? 0
+  if (now - last < 400) return
+  tailSampledAt.set(projectId, now)
+  updateLive(projectId, { tail: activityLine(text) })
+}
+
+function failLive(taskId: string, error: string | null): void {
+  store.dispatch(uiActions.setAutopilotFailure({ taskId, error }))
+}
 
 /** Mirror the runtime run/queue maps into the UI slice so cards and the header react. */
 function syncAutopilotUi(): void {
@@ -278,6 +323,14 @@ async function startAgentExecutor(input: {
   runningTasks.add(task.id)
   syncAutopilotUi()
   const startedAt = Date.now()
+  failLive(task.id, null)
+  publishLive(project.id, {
+    taskId: task.id,
+    executor: label,
+    startedAt,
+    activity: tr('autopilot.starting'),
+    tail: '',
+  })
 
   let row: AgentRun | null = null
   let error = ''
@@ -298,8 +351,10 @@ async function startAgentExecutor(input: {
   running.delete(project.id)
   runningTasks.delete(task.id)
   syncAutopilotUi()
+  publishLive(project.id, null)
 
   if (error || !row) {
+    failLive(task.id, error || 'NO_RUN')
     store.dispatch(uiActions.showToast({ message: tr('autopilot.failed', { error: error || '?' }) }))
     void pump(project.id)
     return null
@@ -415,6 +470,14 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
   runningTasks.add(task.id)
   syncAutopilotUi()
   const startedAt = Date.now()
+  failLive(task.id, null)
+  publishLive(project.id, {
+    taskId: task.id,
+    executor: label,
+    startedAt,
+    activity: tr('autopilot.starting'),
+    tail: '',
+  })
 
   const result = await sendSeatMessage({
     threadKey,
@@ -428,6 +491,8 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     running.delete(project.id)
     runningTasks.delete(task.id)
     syncAutopilotUi()
+    publishLive(project.id, null)
+    failLive(task.id, result.error ?? 'seat did not start')
     store.dispatch(
       entitiesActions.runFinished({
         id: run.id,
@@ -453,6 +518,8 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     running.delete(project.id)
     runningTasks.delete(task.id)
     syncAutopilotUi()
+    publishLive(project.id, null)
+    failLive(task.id, ok ? null : (error ?? '?'))
     store.dispatch(
       entitiesActions.runFinished({
         id: run.id,
@@ -479,9 +546,22 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     if (event.runId !== runId) return
     if (event.kind === 'delta') {
       text += event.text
+      sampleTail(project.id, text)
+      return
+    }
+    if (event.kind === 'tool') {
+      if (event.status === 'start') {
+        updateLive(project.id, { activity: toolLine(event.name, event.summary) })
+      }
+      return
+    }
+    if (event.kind === 'status') {
+      const line = activityLine(event.text)
+      if (line) updateLive(project.id, { activity: line })
       return
     }
     if (event.kind === 'permission') {
+      updateLive(project.id, { activity: tr('autopilot.waitingApproval') })
       // The run is not rendered in a chat bubble, so ask with the native panel:
       // the gate stays with the human, and the run never hangs on a click that
       // has nowhere to happen.

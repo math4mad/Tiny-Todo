@@ -173,6 +173,20 @@ export const selectRunRows = createSelector(
     })),
 )
 
+/**
+ * Stage 44 — the newest run per task, so a board card can say why it stopped
+ * without walking every run on each render.
+ */
+export const selectLatestRunByTask = createSelector([selectAgentRuns], (runs) => {
+  const latest = new Map<string, AgentRun>()
+  for (const run of runs) {
+    if (!run.taskId) continue
+    const current = latest.get(run.taskId)
+    if (!current || (run.startedAt ?? '') > (current.startedAt ?? '')) latest.set(run.taskId, run)
+  }
+  return latest
+})
+
 export const selectRunningCount = createSelector([selectAgentRuns], (runs) =>
   runs.filter((run) => run.status === 'running').length,
 )

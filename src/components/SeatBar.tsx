@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { isDesktop } from '@/lib/bridge'
 import { useAppSelector } from '@/store/hooks'
 import { seatInfo, setSeats } from '@/lib/seats'
-import { autopilotFor, saveAutopilot, setAutopilotPrompt, stopAutopilot, type AutopilotConfig } from '@/lib/autopilot'
+import { saveAutopilot, setAutopilotPrompt, stopAutopilot } from '@/lib/autopilot'
 import { executorCatalog } from '@/shared/executor'
 import { selectAgentModels, selectAgentProviders, selectAgents } from '@/store/selectors'
 import { policyFor, seatStatus, SEAT_POLICIES, type SeatId, type SeatPolicy, type SeatProbe, type SeatState } from '@/shared/seats'
@@ -46,8 +46,10 @@ export function SeatBar({
 }) {
   const { t } = useT()
   const [state, setState] = useState<SeatState | null>(null)
-  const [autopilot, setAutopilot] = useState<AutopilotConfig | null>(
-    () => autopilotFor(projectId) ?? null,
+  // Stage 44 — the binding lives in the store, so the header reacts to a save
+  // (and to the initial `autopilot:get`) instead of freezing at mount.
+  const autopilot = useAppSelector((state) =>
+    projectId ? (state.ui.autopilotConfigs[projectId] ?? null) : null,
   )
   const [busy, setBusy] = useState<SeatId | 'refresh' | null>(null)
   const [promptOpen, setPromptOpen] = useState(false)
@@ -137,15 +139,13 @@ export function SeatBar({
   const setAutopilotExecutor = async (executor: string | null) => {
     if (!projectId) return
     const next = executor ? { executor, prompt: autopilot?.prompt ?? '' } : null
-    setAutopilot(next)
     await saveAutopilot(projectId, next)
   }
 
   /** Stage 39 — the project-level prompt; empty keeps the default template. */
   const savePrompt = async () => {
     if (!projectId) return
-    const next = await setAutopilotPrompt(projectId, draft)
-    if (next) setAutopilot(next)
+    await setAutopilotPrompt(projectId, draft)
     setPromptOpen(false)
   }
 

@@ -1,16 +1,17 @@
-import { memo, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { AlignLeft, AtSign, CalendarDays, Check, Copy, Link2, Loader2, MessageSquare, MoreHorizontal, Pin, PinOff, Repeat2, RotateCcw, Sparkles, Trash2, CheckCircle2, Circle } from 'lucide-react'
+import { AlertCircle, AlignLeft, AtSign, CalendarDays, Check, Copy, Link2, Loader2, MessageSquare, MoreHorizontal, Pin, PinOff, Repeat2, RotateCcw, Sparkles, Square, Trash2, CheckCircle2, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ICON_BTN, MENU_ITEM, MENU_ITEM_DANGER, MENU_SURFACE } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
-import { uiActions } from '@/store/uiSlice'
-import { selectTagMap } from '@/store/selectors'
+import { uiActions, type AutopilotLive } from '@/store/uiSlice'
+import { selectLatestRunByTask, selectTagMap } from '@/store/selectors'
 import type { Task } from '@/shared/types'
 import { taskUri } from '@/shared/uri'
 import { seatInfo } from '@/lib/seats'
-import { autopilotFor, autopilotLabel, maybeStartAutopilot } from '@/lib/autopilot'
+import { autopilotLabel, maybeStartAutopilot, stopAutopilot } from '@/lib/autopilot'
+import { activityLine, failureForCard, formatElapsed, queuePosition } from '@/lib/autopilotUi'
 import { useT } from '@/i18n'
 import { call, isDesktop } from '@/lib/bridge'
 import { dayKey, daysFromToday, formatDay } from '@/shared/dates'
@@ -31,6 +32,48 @@ function DeadlineChip({ date, lang }: { date: string; lang: 'en' | 'zh' }) {
       <CalendarDays className="size-3" />
       {formatDay(date, lang)}
     </span>
+  )
+}
+
+/**
+ * Stage 44 — what the autopilot is doing on this card, right now: who, for how
+ * long, and the last tool call or status line it reported. The clock ticks
+ * locally — the run itself does not dispatch once a second.
+ */
+function AutopilotStrip({ live, onStop }: { live: AutopilotLive; onStop: () => void }) {
+  const { t } = useT()
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [live.startedAt])
+
+  const detail = live.activity || activityLine(live.tail) || t('autopilot.starting')
+
+  return (
+    <div className="mt-1.5 rounded-md bg-accent/[0.07] px-2 py-1">
+      <div className="flex items-center gap-1.5">
+        <Loader2 className="size-3 shrink-0 animate-spin text-accent" />
+        <span className="font-mono text-[10.5px] font-medium text-accent">{live.executor}</span>
+        <span className="text-[10.5px] tabular-nums text-muted">{formatElapsed(now - live.startedAt)}</span>
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation()
+            onStop()
+          }}
+          title={t('autopilot.stopCard')}
+          aria-label={t('autopilot.stopCard')}
+          className="ml-auto grid size-4 place-items-center rounded text-muted transition-colors hover:bg-active hover:text-fg"
+        >
+          <Square className="size-2.5 fill-current" />
+        </button>
+      </div>
+      <div className="mt-[2px] truncate text-[10.5px] leading-[15px] text-muted" title={detail}>
+        {detail}
+      </div>
+    </div>
   )
 }
 
@@ -69,6 +112,19 @@ export const TaskRow = memo(function TaskRow({
   const queued = useAppSelector((state) =>
     task.projectId ? (state.ui.autopilotQueue[task.projectId] ?? []).includes(task.id) : false,
   )
+  const queueIndex = useAppSelector((state) =>
+    task.projectId ? queuePosition(state.ui.autopilotQueue[task.projectId], task.id) : null,
+  )
+  /** Stage 44 — the live line the running card shows (executor · time · activity). */
+  const live = useAppSelector((state) =>
+    task.projectId ? (state.ui.autopilotLive[task.projectId] ?? null) : null,
+  )
+  const running = live?.taskId === task.id ? live : null
+  const failure = useAppSelector((state) => state.ui.autopilotFailures[task.id] ?? null)
+  const latestRun = useAppSelector((state) => selectLatestRunByTask(state).get(task.id) ?? null)
+  const stopped = failureForCard({ stage: task.stage, reviewAt: task.reviewAt, failure })
+  // A card that stopped keeps the run's own reason; the toast is long gone.
+  const stoppedReason = stopped ?? failureForCard({ stage: task.stage, reviewAt: task.reviewAt, failure: latestRun?.error ?? null })
   const selected = selectedId === task.id
   const done = task.status !== 'open'
   const checklistDone = task.checklist.filter((item) => item.done).length
@@ -208,8 +264,11 @@ export const TaskRow = memo(function TaskRow({
     </>
   )
 
-  // Stage 39 — the same start as dragging into Doing, from the card's menu
-  const autopilot = autopilotFor(task.projectId)
+  // Stage 39 / 44 — the same start as dragging into Doing, from the card's menu.
+  // Read from the store so binding the project makes the item appear right away.
+  const autopilot = useAppSelector((state) =>
+    task.projectId ? (state.ui.autopilotConfigs[task.projectId] ?? null) : null,
+  )
 
   const startAutopilot = () => {
     dispatch(entitiesActions.taskStageChanged({ id: task.id, stage: 'doing' }))
@@ -346,8 +405,11 @@ export const TaskRow = memo(function TaskRow({
                 {task.title}
               </button>
               {queued ? (
-                <span className="inline-flex shrink-0 items-center rounded-full bg-accent/15 px-1.5 text-[10px] font-medium text-accent">
-                  {t('autopilot.queuedBadge')}
+                <span
+                  className="inline-flex shrink-0 items-center rounded-full bg-accent/15 px-1.5 text-[10px] font-medium text-accent"
+                  title={t('autopilot.queued')}
+                >
+                  {queueIndex ? t('autopilot.queuedAt', { n: queueIndex }) : t('autopilot.queuedBadge')}
                 </span>
               ) : null}
               {task.pinned ? (
@@ -380,6 +442,25 @@ export const TaskRow = memo(function TaskRow({
                   </span>
                 ) : null}
                 {tags.map((tag) => (tag ? <TagChip key={tag.id} tag={tag} /> : null))}
+              </div>
+            ) : null}
+
+            {running ? (
+              <AutopilotStrip
+                live={running}
+                onStop={() => {
+                  if (task.projectId) stopAutopilot(task.projectId)
+                }}
+              />
+            ) : null}
+
+            {!running && stoppedReason ? (
+              <div
+                className="mt-1 flex items-start gap-1 text-[10.5px] leading-[15px] text-danger"
+                title={stoppedReason}
+              >
+                <AlertCircle className="mt-[1px] size-3 shrink-0" />
+                <span className="line-clamp-2">{t('autopilot.stoppedBadge')} · {stoppedReason}</span>
               </div>
             ) : null}
 
