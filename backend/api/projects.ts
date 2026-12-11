@@ -6,6 +6,7 @@ import type { ScanResult } from '../../src/shared/projectScan'
 import { PROJECT_FILE, projectFileFrom } from '../../src/shared/projectFile'
 import { gitCommitDetail, gitGraph, gitWorktrees, lastCommitTimes } from '../git'
 import { projectDocs, projectImage } from '../docs'
+import { listRepoFiles, readRepoFile } from '../codeView'
 import { planProjectInit, runProjectInit } from '../projectInit'
 import { currentLibrary, mutateLibrary } from '../storage'
 import { currentScanRoots, saveScanRoots } from '../projectRoots'
@@ -37,6 +38,20 @@ export const projectsApi: Record<string, TinyApiHandler> = {
     const paths = await app.paths()
     const kind = repo?.kind === 'remote' ? 'remote' : 'local'
     return projectDocs({ kind, target: String(repo?.target ?? '') }, paths.home)
+  },
+
+  /** Stage 42 — the project folder as a read-only file tree. */
+  'project:files': async ({ repo }: { repo: RepoRef }, app: TinyApp) => {
+    const paths = await app.paths()
+    const kind = repo?.kind === 'remote' ? 'remote' : 'local'
+    return listRepoFiles({ kind, target: String(repo?.target ?? '') }, paths.home)
+  },
+
+  /** Stage 42 — one file of the project folder, as text, bounded. */
+  'project:file': async ({ repo, rel }: { repo: RepoRef; rel: string }, app: TinyApp) => {
+    const paths = await app.paths()
+    const kind = repo?.kind === 'remote' ? 'remote' : 'local'
+    return readRepoFile({ kind, target: String(repo?.target ?? '') }, String(rel ?? ''), paths.home)
   },
 
   /** Stage 28 — newest commit per project, for the suspend check. */

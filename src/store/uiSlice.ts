@@ -63,6 +63,7 @@ export type ProjectTab =
   | 'skills'
   | 'mcp'
   | 'snapshots'
+  | 'code'
 export const PROJECT_TABS: ProjectTab[] = [
   'home',
   'list',
@@ -73,6 +74,7 @@ export const PROJECT_TABS: ProjectTab[] = [
   'skills',
   'mcp',
   'snapshots',
+  'code',
 ]
 
 /** Agent Academy sections: configuration first, then what agents may call. */

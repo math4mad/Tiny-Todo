@@ -1,0 +1,213 @@
+import { useMemo, useState } from 'react'
+import {
+  ChevronRight,
+  ClipboardCopy,
+  FileCode2,
+  FileText,
+  FolderOpen,
+  Loader2,
+  RefreshCw,
+  TriangleAlert,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { uiActions } from '@/store/uiSlice'
+import { selectProjectById } from '@/store/selectors'
+import type { RepoRef } from '@/hooks/useProjectDocs'
+import { useProjectCode } from '@/hooks/useProjectCode'
+import { useT } from '@/i18n'
+import { Button } from './ui/button'
+
+/** `1.2 KB` / `3.4 MB` for a file size. */
+function sizeLabel(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/** How deep a root-relative path sits, for the tree's indentation. */
+function depthOf(rel: string): number {
+  return rel.split('/').length - 1
+}
+
+/**
+ * Stage 42 — a read-only look at the project folder.
+ *
+ * The workflow this closes: an executor (seat or agent) changes files, the card
+ * comes back for review, and the review happens here instead of a terminal.
+ * Editing stays out of scope on purpose — the file tree and one file at a time,
+ * both bounded by the backend.
+ */
+export function CodeView({ projectId }: { projectId: string }) {
+  const dispatch = useAppDispatch()
+  const { t } = useT()
+  const project = useAppSelector((state) => selectProjectById(state, projectId))
+  const repo: RepoRef | null = project?.repo?.kind === 'local' ? project.repo : null
+  const { tree, file, selected, select, loadingTree, loadingFile, reload } = useProjectCode(repo)
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+
+  const files = useMemo(() => (tree?.entries ?? []).filter((entry) => entry.kind === 'file'), [tree])
+  // A directory row is hidden when any ancestor is collapsed.
+  const rows = useMemo(() => {
+    const entries = tree?.entries ?? []
+    return entries.filter((entry) => {
+      const parts = entry.rel.split('/')
+      for (let index = 1; index < parts.length; index += 1) {
+        const ancestor = parts.slice(0, index).join('/')
+        if (collapsed[ancestor]) return false
+      }
+      return true
+    })
+  }, [tree, collapsed])
+
+  const lineCount = file?.ok && !file.binary ? file.text.split('\n').length : 0
+
+  const copyPath = () => {
+    if (!file?.rel) return
+    void navigator.clipboard.writeText(file.rel)
+    dispatch(uiActions.showToast({ message: t('code.pathCopied', { path: file.rel }) }))
+  }
+
+  if (!repo) {
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-[760px] px-7 pb-24 pt-4">
+          <div className="flex items-start gap-2.5 rounded-xl border border-line/80 bg-panel/50 px-3.5 py-3">
+            <FolderOpen className="mt-0.5 size-4 shrink-0 text-muted/70" />
+            <p className="text-[12px] leading-relaxed text-muted">{t('code.noRepo')}</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-2 border-b border-line/60 px-4 py-2">
+        <FileCode2 className="size-4 shrink-0 text-muted/70" />
+        <span className="truncate font-mono text-[11.5px] text-muted">{repo.target}</span>
+        <span className="ml-auto shrink-0 text-[11px] text-muted/70">
+          {t('code.entries', { n: files.length })}
+        </span>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="shrink-0 text-muted"
+          onClick={() => reload()}
+          title={t('code.refresh')}
+        >
+          {loadingTree ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+        </Button>
+      </div>
+
+      <div className="flex min-h-0 flex-1">
+        <div className="w-[248px] shrink-0 overflow-y-auto border-r border-line/60 px-1.5 py-2 [scrollbar-width:thin]">
+          {tree && !tree.ok ? (
+            <p className="px-2 py-1 text-[11.5px] text-danger">{tree.error}</p>
+          ) : null}
+          {loadingTree ? (
+            <p className="px-2 py-1 text-[11.5px] text-muted">{t('code.loading')}</p>
+          ) : null}
+          {rows.map((entry) => {
+            const depth = depthOf(entry.rel)
+            if (entry.kind === 'dir') {
+              const isCollapsed = Boolean(collapsed[entry.rel])
+              return (
+                <button
+                  key={entry.rel}
+                  type="button"
+                  aria-expanded={!isCollapsed}
+                  onClick={() => setCollapsed((state) => ({ ...state, [entry.rel]: !isCollapsed }))}
+                  className="flex h-[24px] w-full items-center gap-1 rounded-sm pr-1.5 text-left text-[12px] text-soft transition-colors hover:bg-hover hover:text-fg"
+                  style={{ paddingLeft: 6 + depth * 12 }}
+                >
+                  <ChevronRight
+                    className={cn('size-3 shrink-0 transition-transform', !isCollapsed && 'rotate-90')}
+                  />
+                  <FolderOpen className="size-3.5 shrink-0 text-muted/70" />
+                  <span className="truncate">{entry.name}</span>
+                </button>
+              )
+            }
+            const active = entry.rel === selected
+            return (
+              <button
+                key={entry.rel}
+                type="button"
+                onClick={() => select(entry.rel)}
+                title={entry.rel}
+                className={cn(
+                  'flex h-[24px] w-full items-center gap-1.5 rounded-sm pr-1.5 text-left text-[12px] transition-colors',
+                  active ? 'bg-accent-soft font-medium text-accent' : 'text-soft hover:bg-hover hover:text-fg',
+                )}
+                style={{ paddingLeft: 6 + depth * 12 + 16 }}
+              >
+                <FileText className="size-3.5 shrink-0 opacity-60" />
+                <span className="truncate">{entry.name}</span>
+              </button>
+            )
+          })}
+          {tree?.truncated ? (
+            <p className="px-2 py-1 text-[10.5px] text-muted/70">…</p>
+          ) : null}
+        </div>
+
+        <div className="min-w-0 flex-1 overflow-auto">
+          {!selected ? (
+            <p className="px-4 py-3 text-[12px] text-muted">{t('code.selectFile')}</p>
+          ) : loadingFile || !file ? (
+            <p className="px-4 py-3 text-[12px] text-muted">{t('code.loading')}</p>
+          ) : !file.ok ? (
+            <div className="flex items-start gap-2 px-4 py-3">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" />
+              <p className="text-[12px] text-danger">{file.error}</p>
+            </div>
+          ) : (
+            <>
+              <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-line/60 bg-bg/90 px-4 py-1.5 backdrop-blur">
+                <span className="truncate font-mono text-[11.5px]">{file.rel}</span>
+                <span className="shrink-0 rounded bg-hover px-1.5 text-[10px] uppercase text-muted">
+                  {file.language}
+                </span>
+                <span className="ml-auto shrink-0 text-[11px] text-muted/70">
+                  {sizeLabel(file.bytes)}
+                  {lineCount ? ` · ${t('code.lines', { n: lineCount })}` : ''}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="shrink-0 text-muted"
+                  onClick={copyPath}
+                  title={t('code.copyPath')}
+                >
+                  <ClipboardCopy className="size-3.5" />
+                </Button>
+              </div>
+
+              {file.binary ? (
+                <p className="px-4 py-3 text-[12px] text-muted">{t('code.binary')}</p>
+              ) : (
+                <div className="flex min-w-max">
+                  <div
+                    aria-hidden
+                    className="select-none whitespace-pre border-r border-line/40 bg-panel/30 px-2.5 py-2 text-right font-mono text-[11.5px] leading-[1.6] text-muted/40"
+                  >
+                    {Array.from({ length: lineCount }, (_, index) => index + 1).join('\n')}
+                  </div>
+                  <pre className="whitespace-pre px-3.5 py-2 font-mono text-[12px] leading-[1.6]">
+                    {file.text}
+                  </pre>
+                </div>
+              )}
+              {file.truncated ? (
+                <p className="px-4 py-2 text-[11px] text-muted/70">
+                  {t('code.truncated', { n: Math.round(file.bytes / 1024) })}
+                </p>
+              ) : null}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

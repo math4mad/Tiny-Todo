@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { Columns3, FlaskConical, GitBranch, House, Image, List, MessagesSquare, Plug, ScrollText, Sparkles, type LucideIcon } from 'lucide-react'
+import { Columns3, FileCode2, FlaskConical, GitBranch, House, Image, List, MessagesSquare, Plug, ScrollText, Sparkles, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions, type ProjectTab } from '@/store/uiSlice'
@@ -13,6 +13,7 @@ import {
   ProjectSnapshotsPanel,
   ProjectStagesPanel,
 } from './ProjectDocPanels'
+import { CodeView } from './CodeView'
 import { ProjectOverview } from './ProjectOverview'
 import { ResearchPanel } from './ResearchPanel'
 import { TaskListBody } from './TaskList'
@@ -42,6 +43,9 @@ const TABS: { id: ProjectTab; icon: LucideIcon; label: MessageKey }[] = [
   { id: 'stages', icon: ScrollText, label: 'project.tab.stages' },
   { id: 'skills', icon: Sparkles, label: 'project.tab.skills' },
   { id: 'mcp', icon: Plug, label: 'project.tab.mcp' },
+  // Stage 42 — the read-only code view: review what an executor changed without
+  // leaving the app (the card's workflow ends here instead of in a terminal).
+  { id: 'code', icon: FileCode2, label: 'project.tab.code' },
   { id: 'snapshots', icon: Image, label: 'project.tab.snapshots' },
 ]
 
@@ -111,6 +115,8 @@ export function ProjectView({ projectId }: { projectId: string }) {
             <GitTree projectId={projectId} variant="page" />
           </div>
         </div>
+      ) : tab === 'code' ? (
+        <CodeView projectId={projectId} />
       ) : tab === 'stages' ? (
         <ProjectStagesPanel projectId={projectId} />
       ) : tab === 'skills' ? (

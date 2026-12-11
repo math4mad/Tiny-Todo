@@ -11,6 +11,7 @@ import { readSkillCatalog } from './skillRoute'
 import { currentScanRoots } from './projectRoots'
 import { providerStatuses, testModel } from './agents'
 import { projectDocs, projectImage } from './docs'
+import { listRepoFiles, readRepoFile } from './codeView'
 import { gitGraph } from './git'
 import { projectFileFrom } from '../src/shared/projectFile'
 import { scanProjectFolders, writeProjectFile } from './projectScan'
@@ -209,6 +210,15 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
           image: async (repo, rel) => {
             const paths = await app.paths()
             return projectImage(repo, rel, paths.home)
+          },
+          // Stage 42 — read-only code view over the same registered repo.
+          files: async (repo) => {
+            const paths = await app.paths()
+            return listRepoFiles(repo, paths.home)
+          },
+          file: async (repo, rel) => {
+            const paths = await app.paths()
+            return readRepoFile(repo, rel, paths.home)
           },
         },
         // Stage 10: the agent panel and `provider_status` ask this, never for keys.

@@ -477,6 +477,21 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       )
     }
 
+    // Stage 42 — the read-only code view (web build reads it through /api).
+    if (url.pathname === '/api/project/files' && request.method === 'GET') {
+      if (!options.project?.files) return json({ error: 'Project reading is not available' }, 503)
+      const repo = await allowedRepo()
+      if (!repo) return json({ error: 'Unknown project repo' }, 404)
+      return json(await options.project.files(repo))
+    }
+
+    if (url.pathname === '/api/project/file' && request.method === 'GET') {
+      if (!options.project?.file) return json({ error: 'Project reading is not available' }, 503)
+      const repo = await allowedRepo()
+      if (!repo) return json({ error: 'Unknown project repo' }, 404)
+      return json(await options.project.file(repo, url.searchParams.get('rel') ?? ''))
+    }
+
     if (url.pathname === '/api/project/image' && request.method === 'GET') {
       if (!options.project) return json({ error: 'Project reading is not available' }, 503)
       const repo = await allowedRepo()

@@ -4,6 +4,7 @@
 import { createId } from '../src/shared/types'
 import { loadEnv, keyFor } from './agents'
 import {
+  agentDecision,
   blockedRun,
   runAgent,
   runBlocker,

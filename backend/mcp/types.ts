@@ -3,6 +3,7 @@ import type { Library } from '../../src/shared/types'
 import type { SkillCatalog } from '../../src/shared/skills'
 import type { ProjectDocs } from '../../src/shared/docs'
 import type { GitGraph } from '../../src/shared/git'
+import type { CodeFile, CodeTree } from '../../src/shared/code'
 import type { RepoRef, ChatRoomConfig, ChatRoomStatus } from '../../src/shared/types'
 import type { ProjectFile } from '../../src/shared/projectFile'
 import type { ScanResult } from '../../src/shared/projectScan'
@@ -79,6 +80,9 @@ export interface McpOptions {
     docs: (repo: RepoRef) => Promise<ProjectDocs>
     graph: (repo: RepoRef) => Promise<GitGraph>
     image: (repo: RepoRef, rel: string) => Promise<{ ok: boolean; dataUrl?: string; error?: string }>
+    /** Stage 42 — the read-only code view, for the web build too. */
+    files?: (repo: RepoRef) => Promise<CodeTree>
+    file?: (repo: RepoRef, rel: string) => Promise<CodeFile>
   }
   /** Stage 31: hand a prompt to a CLI seat and wait for its answer. */
   seatSend?: (input: {

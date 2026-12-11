@@ -8,6 +8,7 @@
  */
 import type { ProjectDocs } from '@/shared/docs'
 import type { GitGraph } from '@/shared/git'
+import type { CodeFile, CodeTree } from '@/shared/code'
 
 export interface ProjectRepoRef {
   kind: 'local' | 'remote'
@@ -19,8 +20,12 @@ function url(path: string, repo: ProjectRepoRef, extra: Record<string, string> =
   return `${path}?${params.toString()}`
 }
 
-async function fetchJson<T>(path: string, repo: ProjectRepoRef): Promise<T> {
-  const response = await fetch(url(path, repo), { cache: 'no-store' })
+async function fetchJson<T>(
+  path: string,
+  repo: ProjectRepoRef,
+  extra: Record<string, string> = {},
+): Promise<T> {
+  const response = await fetch(url(path, repo, extra), { cache: 'no-store' })
   const payload = (await response.json().catch(() => ({}))) as T & { error?: string }
   if (!response.ok) throw new Error(payload.error ?? `HTTP ${response.status}`)
   return payload
@@ -32,6 +37,16 @@ export function fetchProjectDocs(repo: ProjectRepoRef): Promise<ProjectDocs> {
 
 export function fetchProjectGraph(repo: ProjectRepoRef): Promise<GitGraph> {
   return fetchJson<GitGraph>('/api/project/git', repo)
+}
+
+/** Stage 42 — the folder as a read-only tree. */
+export function fetchProjectFiles(repo: ProjectRepoRef): Promise<CodeTree> {
+  return fetchJson<CodeTree>('/api/project/files', repo)
+}
+
+/** Stage 42 — one file's text (the backend bounds it). */
+export function fetchProjectFile(repo: ProjectRepoRef, rel: string): Promise<CodeFile> {
+  return fetchJson<CodeFile>('/api/project/file', repo, { rel })
 }
 
 /** `<img src>` target for one snapshot; the backend answers with the bytes. */
