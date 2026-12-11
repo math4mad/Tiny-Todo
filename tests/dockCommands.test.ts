@@ -25,9 +25,14 @@ describe('dockCommands: prompt', () => {
     expect(prompt).toContain('overdue')
   })
 
-  it('asks for an order tomorrow, not a summary', () => {
-    const prompt = dockCommandPrompt('tomorrow', { today: '2026-12-11', lang: 'en', tasks })
-    expect(prompt).toContain("tomorrow's work")
+  it('asks for an order tomorrow, and names the date so the model cannot drift', () => {
+    const prompt = dockCommandPrompt('tomorrow', {
+      today: '2026-12-11',
+      tomorrow: '2026-12-12',
+      lang: 'en',
+      tasks,
+    })
+    expect(prompt).toContain("tomorrow (2026-12-12)'s work")
     expect(prompt).not.toContain('most urgent first')
   })
 

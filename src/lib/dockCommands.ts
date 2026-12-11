@@ -12,6 +12,7 @@ import { store } from '@/store'
 import { uiActions } from '@/store/uiSlice'
 import { selectLanguage } from '@/store/selectors'
 import { call, isDesktop } from '@/lib/bridge'
+import { dayKey } from '@/shared/dates'
 import { translate, type MessageKey, type Vars } from '@/i18n/translations'
 import type { RootState } from '@/store'
 import type { AgentRun } from '@/shared/types'
@@ -43,7 +44,7 @@ function taskLine(task: DockCommandTask): string {
  */
 export function dockCommandPrompt(
   id: DockCommandId,
-  input: { today: string; lang: 'en' | 'zh'; tasks: DockCommandTask[] },
+  input: { today: string; tomorrow?: string; lang: 'en' | 'zh'; tasks: DockCommandTask[] },
 ): string {
   const tasks = input.tasks.slice(0, DOCK_COMMAND_TASK_LIMIT)
   const list = tasks.length > 0 ? tasks.map(taskLine).join('\n') : '- (none)'
@@ -53,14 +54,16 @@ export function dockCommandPrompt(
     if (id === 'overdue') {
       return `${head}请用 3-5 条要点总结其中已经过期、或今天必须处理的项，按紧急程度排序。只依据上面的清单，不要编造不存在的任务；没有过期项就直接说没有。`
     }
-    return `${head}请给出明天要做的事的执行顺序，最多 6 条，每条一句话并说明为什么排在前面。只依据上面的清单，不要编造不存在的任务；清单为空就直接说没有。`
+    const day = input.tomorrow ? `（${input.tomorrow}）` : ''
+    return `${head}请给出明天${day}要做的事的执行顺序，最多 6 条，每条一句话并说明为什么排在前面。只依据上面的清单，不要编造不存在的任务；清单为空就直接说没有。`
   }
 
   const head = `Local date ${input.today}. Open cards (each line: title | project | scheduled | deadline):\n${list}\n\n`
   if (id === 'overdue') {
     return `${head}Summarise in 3-5 bullets what is already overdue or must be handled today, most urgent first. Use only the list above; do not invent tasks. If nothing is overdue, say so.`
   }
-  return `${head}Give the order to do tomorrow's work in, at most 6 items, one sentence each saying why it comes first. Use only the list above; do not invent tasks. If the list is empty, say so.`
+  const day = input.tomorrow ? ` (${input.tomorrow})` : ''
+  return `${head}Give the order to do tomorrow${day}'s work in, at most 6 items, one sentence each saying why it comes first. Use only the list above; do not invent tasks. If the list is empty, say so.`
 }
 
 /** The card list a command runs against: every open card, with its project. */
@@ -118,7 +121,9 @@ export async function runDockCommand(id: DockCommandId): Promise<void> {
 
   const snapshot = state()
   const prompt = dockCommandPrompt(id, {
-    today: new Date().toISOString().slice(0, 10),
+    // local day, not UTC: a 07:30 CST run still belongs to today's board
+    today: dayKey(),
+    tomorrow: dayKey(new Date(Date.now() + 86_400_000)),
     lang: selectLanguage(snapshot),
     tasks: dockCommandTasks(snapshot),
   })

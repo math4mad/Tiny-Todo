@@ -95,4 +95,8 @@
 
 验证：`tsc -b` / `oxlint` 干净，`vitest run` **364 passed**（`tests/dockCommands.test.ts` 7 条：两种 prompt、空清单、中文、上限、agent 选择）。
 
-**没验证到的**：真窗口里点一次右键命令没做成——见下面的 App 稳定性问题。
+**真窗口验证（2026-12-12 上午）**：
+- 右键 → `Summarise what is overdue`：面板显示「asking…」→ ~1s 出答案（Owly / `AgentRun status=ok`），列出 `Tiny-Todo Init` 已过期 2 天、`Migrate to Obsidian` 临近、今天那张 Dock 卡；
+- 右键 → `Plan tomorrow`：给出带理由的有序建议；
+- 两次前后任务总数 178 / open 50 **不变**——确实没建卡；答案可滚动、有复制/再问一次。
+- 修掉两个日期 bug：`today` 原来用 UTC（07:30 CST 会算成昨天）→ 改用 `dayKey()`；"明天"的日期现在写进 prompt（模型原先按 today 推断，说成“明天 2026-12-12”）。
