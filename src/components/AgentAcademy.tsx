@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   Bot,
@@ -78,22 +78,27 @@ export function AgentAcademy() {
   const [keys, setKeys] = useState<KeyStatus[]>([])
   const [loadingKeys, setLoadingKeys] = useState(false)
 
-  const refreshKeys = useCallback(async () => {
+  // Which providers actually have a key is probed once per provider list; the
+  // probe lives inside the effect so it never writes state during the render
+  // pass that scheduled it.
+  useEffect(() => {
     if (!isDesktop || providers.length === 0) return
-    setLoadingKeys(true)
-    try {
-      const next = await call<KeyStatus[]>('agents:env', { providers })
-      setKeys(next)
-    } catch {
-      setKeys([])
-    } finally {
-      setLoadingKeys(false)
+    let live = true
+    void (async () => {
+      setLoadingKeys(true)
+      try {
+        const next = await call<KeyStatus[]>('agents:env', { providers })
+        if (live) setKeys(next)
+      } catch {
+        if (live) setKeys([])
+      } finally {
+        if (live) setLoadingKeys(false)
+      }
+    })()
+    return () => {
+      live = false
     }
   }, [providers])
-
-  useEffect(() => {
-    void refreshKeys()
-  }, [refreshKeys])
 
   const keyMap = useMemo(() => new Map(keys.map((status) => [status.id, status])), [keys])
 

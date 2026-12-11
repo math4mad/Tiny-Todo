@@ -40,6 +40,23 @@ function repoKey(repo: RepoRef | null): string {
  * area, a tag or a task. The history itself comes from the backend
  * (`git:graph`); this file only lays the commits out in lanes and draws them.
  */
+/** Read one repo's graph; a failure is data (shown by the tree), not a throw. */
+async function readGraph(ref: RepoRef): Promise<GitGraph> {
+  try {
+    return isDesktop
+      ? await call<GitGraph>('git:graph', { repo: ref })
+      : await fetchProjectGraph(ref)
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+      kind: ref.kind,
+      target: ref.target,
+      commits: [],
+    }
+  }
+}
+
 export function GitTree({
   projectId,
   variant = 'panel',
@@ -76,8 +93,8 @@ export function GitTree({
   const [loaded, setLoaded] = useState<{ key: string; graph: GitGraph } | null>(null)
   // Stage 37 — the repository's working trees, and the one being shown
   const [trees, setTrees] = useState<GitWorktrees | null>(null)
-  const [treeOverride, setTreeOverride] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [override, setOverride] = useState<{ target: string; value: string } | null>(null)
+  const treeOverride = override && override.target === target ? override.value : null
   const request = useRef(0)
   /**
    * Stage 14 — the commit whose detail pane is open lives in the UI slice: the
@@ -87,64 +104,17 @@ export function GitTree({
   const picked = useAppSelector((state) => state.ui.selectedCommit)
   const commitHash = picked && picked.projectId === projectId ? picked.hash : null
 
-  const load = useCallback(
-    async (ref: RepoRef) => {
-      const ticket = ++request.current
-      const key = repoKey(ref)
-      if (!isDesktop) {
-        setLoading(true)
-        try {
-          const graph = await fetchProjectGraph(ref)
-          if (ticket === request.current) setLoaded({ key, graph })
-        } catch (error) {
-          if (ticket === request.current) {
-            setLoaded({
-              key,
-              graph: {
-                ok: false,
-                error: error instanceof Error ? error.message : String(error),
-                kind: ref.kind,
-                target: ref.target,
-                commits: [],
-              },
-            })
-          }
-        } finally {
-          if (ticket === request.current) setLoading(false)
-        }
-        return
-      }
-      setLoading(true)
-      try {
-        const graph = await call<GitGraph>('git:graph', { repo: ref })
-        if (ticket === request.current) setLoaded({ key, graph })
-      } catch (error) {
-        if (ticket === request.current) {
-          setLoaded({
-            key,
-            graph: {
-              ok: false,
-              error: error instanceof Error ? error.message : String(error),
-              kind: ref.kind,
-              target: ref.target,
-              commits: [],
-            },
-          })
-        }
-      } finally {
-        if (ticket === request.current) setLoading(false)
-      }
-    },
-    [t],
-  )
+  const load = useCallback(async (ref: RepoRef) => {
+    const ticket = ++request.current
+    const key = repoKey(ref)
+    const graph = await readGraph(ref)
+    if (ticket === request.current) setLoaded({ key, graph })
+  }, [])
 
   // Stage 37 — read the working trees once per repo, so a linked worktree can be
   // picked without cloning or switching anything.
   useEffect(() => {
-    if (!open || kind !== 'local' || !target) {
-      setTrees(null)
-      return
-    }
+    if (!open || kind !== 'local' || !target) return
     let live = true
     void call<GitWorktrees>('git:worktrees', { repo: { kind, target } })
       .then((next) => {
@@ -158,6 +128,10 @@ export function GitTree({
     }
   }, [open, kind, target])
 
+  // The trees read belongs to the folder shown: a repo change invalidates it
+  // without a state write from the effect.
+  const shownTrees = open && kind === 'local' && target ? trees : null
+
   // a picked worktree wins until the repo changes
   const shown: RepoRef | null = useMemo(() => {
     if (!repo) return null
@@ -165,17 +139,22 @@ export function GitTree({
     return repo
   }, [repo, treeOverride])
 
-  useEffect(() => {
-    setTreeOverride(null)
-  }, [target])
-
   // Read once when the section is opened, and again whenever the repo changes.
+  // The fetch is an async step inside the effect — `load` is only for the
+  // reload button, so no setState is scheduled from the render pass.
   useEffect(() => {
     if (!open || !shown) return
-    void load(shown)
-  }, [open, shown, load])
+    const ticket = ++request.current
+    const key = repoKey(shown)
+    void (async () => {
+      const graph = await readGraph(shown)
+      if (ticket === request.current) setLoaded({ key, graph })
+    })()
+  }, [open, shown])
 
   const graph = loaded && shown && loaded.key === repoKey(shown) ? loaded.graph : null
+  // Nothing cached for this repo *is* the loading state.
+  const loading = Boolean(shown) && !graph
   const layout = useMemo(() => layoutGitGraph(graph?.commits ?? []), [graph?.commits])
   // Derived, not stored: a reloaded or swapped history must not keep a hash that
   // is no longer in it.
@@ -209,9 +188,9 @@ export function GitTree({
                 {graph.branch}
               </span>
             ) : null}
-            {trees && trees.worktrees.length > 1 ? (
+            {shownTrees && shownTrees.worktrees.length > 1 ? (
               <span className="ml-1 flex shrink-0 flex-wrap items-center gap-1">
-                {trees.worktrees.map((tree) => {
+                {shownTrees.worktrees.map((tree) => {
                   const label = tree.bare
                     ? 'bare'
                     : (tree.branch ?? (tree.head ? tree.head.slice(0, 7) : 'detached'))
@@ -220,7 +199,7 @@ export function GitTree({
                     <button
                       key={tree.path}
                       type="button"
-                      onClick={() => setTreeOverride(tree.isMain ? null : tree.path)}
+                      onClick={() => setOverride(tree.isMain ? null : { target, value: tree.path })}
                       title={`${tree.path}${tree.locked ? ` · ${tree.locked}` : ''}${
                         tree.prunable ? ' · prunable' : ''
                       }`}

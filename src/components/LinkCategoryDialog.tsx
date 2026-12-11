@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
@@ -25,10 +25,13 @@ export function LinkCategoryDialog({
   const categories = useAppSelector(selectLinkCategories)
   const [title, setTitle] = useState('')
 
-  useEffect(() => {
-    if (!open) return
-    setTitle(editing?.title ?? '')
-  }, [open, editing])
+  // Seed on open (keyed adjustment, not an effect).
+  const [seededFor, setSeededFor] = useState<string | null>(null)
+  const seedKey = open ? `linkcat:${editing?.id ?? 'new'}` : null
+  if (seedKey !== seededFor) {
+    setSeededFor(seedKey)
+    if (seedKey) setTitle(editing?.title ?? '')
+  }
 
   const save = () => {
     const name = title.trim()

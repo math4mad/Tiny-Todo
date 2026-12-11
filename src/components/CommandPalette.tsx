@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Archive,
   ArrowRight,
@@ -44,16 +44,19 @@ export function CommandPalette() {
   const [index, setIndex] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
 
-  const close = () => {
+  const close = useCallback(() => {
     dispatch(uiActions.setPaletteOpen(false))
     setQuery('')
     setIndex(0)
-  }
+  }, [dispatch])
 
-  const go = (view: View) => {
-    dispatch(uiActions.setView(view))
-    close()
-  }
+  const go = useCallback(
+    (view: View) => {
+      dispatch(uiActions.setView(view))
+      close()
+    },
+    [dispatch, close],
+  )
 
   const items = useMemo<Item[]>(() => {
     const needle = query.trim().toLowerCase()
@@ -155,15 +158,7 @@ export function CommandPalette() {
       : []
 
     return [...createItems, ...lists, ...projectItems, ...taskItems, ...skillItems, ...tagItems]
-  }, [query, projects, tags, tasks, t, lang])
-
-  useEffect(() => {
-    setIndex(0)
-  }, [query])
-
-  useEffect(() => {
-    if (!open) setQuery('')
-  }, [open])
+  }, [query, projects, tags, tasks, t, lang, go, close, createTask, dispatch])
 
   useEffect(() => {
     const el = listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`)
@@ -186,7 +181,11 @@ export function CommandPalette() {
           <input
             autoFocus
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              // A new query means a new list; the old cursor is meaningless.
+              setIndex(0)
+            }}
             onKeyDown={(event) => {
               if (event.key === 'ArrowDown') {
                 event.preventDefault()

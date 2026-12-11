@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { store } from '@/store'
@@ -49,29 +49,39 @@ export function LibraryItemDialog({
   const [areaId, setAreaId] = useState<string>('none')
   const [suspendAfterDays, setSuspendAfterDays] = useState<number | null>(null)
 
-  // Seed the form when the dialog opens (or switches to another item). The
-  // entity is read from the store here rather than taken from props/render
-  // scope: a store update mid-edit — a sync merge, or the `updatedAt` touched
-  // by any edit — must not re-seed the fields the user is still filling in.
-  useEffect(() => {
-    if (!open) return
-    const state = store.getState()
-    const pick = () => PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)]
-    if (kind === 'project') {
-      const project = selectProjectById(state, editingId)
-      setTitle(project?.title ?? '')
-      setKey(project?.key ?? '')
-      setColor(project?.color ?? pick())
-      setAreaId(project?.areaId ?? defaultAreaId ?? 'none')
-      setSuspendAfterDays(normalizeSuspendDays(project?.suspendAfterDays))
-    } else {
-      const item = kind === 'area' ? selectAreaById(state, editingId) : selectTagById(state, editingId)
-      setTitle(item?.title ?? '')
-      setKey('')
-      setColor(item?.color ?? pick())
-      setAreaId('none')
+  // A random default colour per mount, so a new project does not always look
+  // the same (and so the render below stays pure).
+  const [randomColor] = useState(
+    () => PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)],
+  )
+
+  // Seed the form when the dialog opens (or switches to another item). Done as
+  // a render-time adjustment keyed by the open session, not in an effect: the
+  // entity is read from the store here rather than from render scope, so a
+  // store update mid-edit — a sync merge, or the `updatedAt` touched by any
+  // edit — must not re-seed the fields the user is still filling in.
+  const [seededFor, setSeededFor] = useState<string | null>(null)
+  const seedKey = open ? `${kind}:${editingId ?? 'new'}` : null
+  if (seedKey !== seededFor) {
+    setSeededFor(seedKey)
+    if (seedKey) {
+      const state = store.getState()
+      if (kind === 'project') {
+        const project = selectProjectById(state, editingId)
+        setTitle(project?.title ?? '')
+        setKey(project?.key ?? '')
+        setColor(project?.color ?? randomColor)
+        setAreaId(project?.areaId ?? defaultAreaId ?? 'none')
+        setSuspendAfterDays(normalizeSuspendDays(project?.suspendAfterDays))
+      } else {
+        const item = kind === 'area' ? selectAreaById(state, editingId) : selectTagById(state, editingId)
+        setTitle(item?.title ?? '')
+        setKey('')
+        setColor(item?.color ?? randomColor)
+        setAreaId('none')
+      }
     }
-  }, [open, editingId, kind, defaultAreaId])
+  }
 
   const save = () => {
     const name = title.trim()

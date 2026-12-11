@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -40,15 +40,22 @@ export function LinkDialog({
   const [accessMode, setAccessMode] = useState<LinkAccessMode>('mcp-proxy')
   const [valid, setValid] = useState(true)
 
-  useEffect(() => {
-    if (!open) return
-    setUrl(editing?.url ?? '')
-    setTitle(editing?.title ?? '')
-    setNotes(editing?.notes ?? '')
-    setCategoryId(editing?.categoryId ?? defaultCategoryId ?? 'none')
-    setAccessMode(editing?.accessMode ?? 'mcp-proxy')
-    setValid(true)
-  }, [open, editing, defaultCategoryId])
+  // Seed on open (and when the dialog is pointed at another link). Keyed form
+  // of the effect pattern: a store update mid-edit must not wipe the fields,
+  // and no setState runs at the end of a render pass.
+  const [seededFor, setSeededFor] = useState<string | null>(null)
+  const seedKey = open ? `link:${editing?.id ?? 'new'}` : null
+  if (seedKey !== seededFor) {
+    setSeededFor(seedKey)
+    if (seedKey) {
+      setUrl(editing?.url ?? '')
+      setTitle(editing?.title ?? '')
+      setNotes(editing?.notes ?? '')
+      setCategoryId(editing?.categoryId ?? defaultCategoryId ?? 'none')
+      setAccessMode(editing?.accessMode ?? 'mcp-proxy')
+      setValid(true)
+    }
+  }
 
   const save = () => {
     const normalized = normalizeUrl(url)

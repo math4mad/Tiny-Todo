@@ -27,6 +27,8 @@ import { PageShell, Panel } from './ProjectDocPanels'
 export function ResearchPanel({ projectId }: { projectId: string }) {
   const { t, lang } = useT()
   const groups = useAppSelector((state) => selectProjectResearch(state, projectId))
+  // "as of" the moment the panel opened; a render must not read the clock.
+  const [renderedAt] = useState(() => new Date().toISOString())
 
   return (
     <PageShell width="max-w-[820px]">
@@ -69,7 +71,7 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
 
       {groups.open.length > 0 || groups.done.length > 0 ? (
         <p className="px-0.5 pt-1 text-[10.5px] text-muted/70">
-          {t('research.tagHint')} · {formatDateTime(new Date().toISOString(), lang)}
+          {t('research.tagHint')} · {formatDateTime(renderedAt, lang)}
         </p>
       ) : null}
     </PageShell>

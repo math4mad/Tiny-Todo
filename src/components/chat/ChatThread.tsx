@@ -88,8 +88,11 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
     if (!prelude) return
     const key = scope.kind === 'task' ? `task:${scope.taskId}` : `project:${scope.projectId}`
     if (prelude.key !== key) return
-    setDraft(prelude.text)
-    dispatch(uiActions.chatPreludeTaken())
+    // Consumed after the render that delivered it, not during that pass.
+    void (async () => {
+      setDraft(prelude.text)
+      dispatch(uiActions.chatPreludeTaken())
+    })()
   }, [prelude, scope, dispatch])
 
   // Which seats this project has attached (the chip decides that).

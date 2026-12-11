@@ -209,8 +209,11 @@ export function ProjectDocsPage({
  */
 function SuspendedNotice({ projectId, since }: { projectId: string; since: string | null }) {
   const { t } = useT()
+  // Frozen per mount: the notice re-renders on hover/scroll, and the day count
+  // must not drift under the reader.
+  const [now] = useState(() => Date.now())
   const suspendedFor = since
-    ? Math.max(0, Math.floor((Date.now() - Date.parse(since)) / 86_400_000))
+    ? Math.max(0, Math.floor((now - Date.parse(since)) / 86_400_000))
     : 0
   return (
     <Panel>
@@ -350,22 +353,25 @@ function useSnapshotImage(repo: RepoRef, rel: string) {
   const [state, setState] = useState<{ src: string | null; failed: boolean }>({ src: null, failed: false })
 
   useEffect(() => {
-    if (!isDesktop) {
-      // 网页端：图片经 /api 直读本机（Tailscale 直连 dev server）。
-      setState({ src: projectImageUrl(repo, rel), failed: false })
-      return
-    }
     let live = true
-    setState({ src: null, failed: false })
-    void call<{ ok: boolean; dataUrl?: string }>('project:image', { repo, rel })
-      .then((result) => {
+    // The fetch (and the "no image yet" reset) runs as an async step, not
+    // during the render pass that scheduled it.
+    void (async () => {
+      if (!isDesktop) {
+        // 网页端：图片经 /api 直读本机（Tailscale 直连 dev server）。
+        setState({ src: projectImageUrl(repo, rel), failed: false })
+        return
+      }
+      setState({ src: null, failed: false })
+      try {
+        const result = await call<{ ok: boolean; dataUrl?: string }>('project:image', { repo, rel })
         if (!live) return
         if (result.ok && result.dataUrl) setState({ src: result.dataUrl, failed: false })
         else setState({ src: null, failed: true })
-      })
-      .catch(() => {
+      } catch {
         if (live) setState({ src: null, failed: true })
-      })
+      }
+    })()
     return () => {
       live = false
     }

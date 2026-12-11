@@ -18,7 +18,7 @@ import { CommandPalette } from '@/components/CommandPalette'
 import { SettingsDialog } from '@/components/SettingsDialog'
 import { Toast } from '@/components/Toast'
 import { LibraryItemDialog } from '@/components/LibraryItemDialog'
-import { focusQuickAdd } from '@/components/QuickAdd'
+import { focusQuickAdd } from '@/lib/quickAdd'
 import {
   selectAgentsSeededAt,
   selectLibraryLoaded,
@@ -129,7 +129,7 @@ export default function App() {
     if (!tagsSeeded) {
       dispatch(entitiesActions.tagsSeeded(makeStarterTags(translate, tags.map((tag) => tag.title))))
     }
-  }, [tagsSeeded, libraryLoaded, dispatch, translate])
+  }, [tagsSeeded, libraryLoaded, dispatch, translate, tags])
 
   useEffect(() => {
     if (!libraryLoaded || !tagsSeeded) return

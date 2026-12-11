@@ -66,7 +66,6 @@ export function mapChatRoomBoard(raw: unknown): MappedRoomBoard {
     throw new Error('Not a ChatRoom board: missing topics array')
   }
 
-  const now = new Date().toISOString()
   const room: RoomBoard = {
     id: CHATROOM_ROOM_ID,
     title: CHATROOM_ROOM_TITLE,

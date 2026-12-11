@@ -90,11 +90,16 @@ function DatePicker({
   const { t, lang } = useT()
   const [open, setOpen] = useState(false)
   const isSomeday = value === 'someday'
+  // The offsets are resolved when the menu opens, not while rendering: a pick
+  // from an hour-old render must not offer yesterday as "Tomorrow".
   const quick = [
-    { label: t('date.today'), value: dayKey() },
-    { label: t('date.tomorrow'), value: dayKey(new Date(Date.now() + 86_400_000)) },
-    { label: t('date.inWeek'), value: dayKey(new Date(Date.now() + 7 * 86_400_000)) },
+    { label: t('date.today'), offset: 0 },
+    { label: t('date.tomorrow'), offset: 86_400_000 },
+    { label: t('date.inWeek'), offset: 7 * 86_400_000 },
   ]
+  // Frozen at mount for the labels; the click resolves the real day.
+  const [anchor] = useState(() => Date.now())
+  const quickLabel = (offset: number) => dayKey(new Date(anchor + offset))
 
   const choose = (next: string | null) => {
     onChange(next)
@@ -115,11 +120,11 @@ function DatePicker({
           <button
             key={option.label}
             type="button"
-            onClick={() => choose(option.value)}
+            onClick={() => choose(dayKey(new Date(Date.now() + option.offset)))}
             className={cn(POPOVER_ITEM, 'justify-between')}
           >
             {option.label}
-            <span className="text-[11px] text-muted">{formatDay(option.value, lang)}</span>
+            <span className="text-[11px] text-muted">{formatDay(quickLabel(option.offset), lang)}</span>
           </button>
         ))}
         {allowSomeday ? (

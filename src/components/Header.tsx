@@ -17,7 +17,7 @@ import { useT } from '@/i18n'
 import { currentSkillCatalog } from '@/lib/skillCatalog'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
-import { focusQuickAdd } from './QuickAdd'
+import { focusQuickAdd } from '@/lib/quickAdd'
 import { SeatBar } from './SeatBar'
 import {
   DropdownMenu,

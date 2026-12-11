@@ -59,26 +59,28 @@ export function CommitDetail() {
   const repo = project?.repo ?? null
   const key = picked && repo ? `${picked.hash}:${repo.kind}:${repo.target}` : ''
   const [loaded, setLoaded] = useState<{ key: string; detail: GitCommitDetail } | null>(null)
-  const [loading, setLoading] = useState(false)
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (!picked || !repo) return
     const requestKey = `${picked.hash}:${repo.kind}:${repo.target}`
-    if (!isDesktop) {
-      setLoaded({
-        key: requestKey,
-        detail: { ok: false, error: t('git.needDesktop'), files: [], additions: 0, deletions: 0 },
-      })
-      return
-    }
     let live = true
-    setLoading(true)
-    void call<GitCommitDetail>('git:commit', { repo, hash: picked.hash })
-      .then((detail) => {
+    // The fetch is an async step inside the effect: no state is written during
+    // the render pass that scheduled it.
+    void (async () => {
+      if (!isDesktop) {
+        if (live) {
+          setLoaded({
+            key: requestKey,
+            detail: { ok: false, error: t('git.needDesktop'), files: [], additions: 0, deletions: 0 },
+          })
+        }
+        return
+      }
+      try {
+        const detail = await call<GitCommitDetail>('git:commit', { repo, hash: picked.hash })
         if (live) setLoaded({ key: requestKey, detail })
-      })
-      .catch((error: unknown) => {
+      } catch (error) {
         if (!live) return
         setLoaded({
           key: requestKey,
@@ -90,10 +92,8 @@ export function CommitDetail() {
             deletions: 0,
           },
         })
-      })
-      .finally(() => {
-        if (live) setLoading(false)
-      })
+      }
+    })()
     return () => {
       live = false
     }
@@ -106,6 +106,8 @@ export function CommitDetail() {
   }, [copied])
 
   const detail = loaded && loaded.key === key ? loaded.detail : null
+  // Nothing cached for this commit *is* the loading state.
+  const loading = Boolean(key) && !detail
   const commit = detail?.commit ?? null
   const short = picked ? picked.hash.slice(0, 7) : ''
   const linkable = commit && openTask && openTask.commit !== commit.hash.slice(0, 7) ? openTask : null

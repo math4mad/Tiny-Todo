@@ -5,7 +5,7 @@
  * the right. Humans can publish topics, reply, resolve/reopen and summon the
  * enabled agents; agents answer through the backend and land as posts.
  */
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   CheckCircle2,
   Circle,
@@ -249,22 +249,27 @@ export function RoomsView() {
     }
   }, [])
 
-  // Stage 25 — the live ChatRoom roster; only meaningful while the service answers.
-  const loadLiveAgents = useCallback(async () => {
-    try {
-      setLiveAgents(await chatRoomAgents())
-    } catch {
-      setLiveAgents([])
-    }
-  }, [])
-
+  // Stage 25 — the live ChatRoom roster; only meaningful while the service
+  // answers. The probe and the state write both live in the effect, so nothing
+  // is scheduled from the render pass.
   useEffect(() => {
     if (service?.state !== 'running') {
-      setLiveAgents([])
+      void (async () => setLiveAgents([]))()
       return
     }
-    void loadLiveAgents()
-  }, [service?.state, loadLiveAgents])
+    let live = true
+    void (async () => {
+      try {
+        const next = await chatRoomAgents()
+        if (live) setLiveAgents(next)
+      } catch {
+        if (live) setLiveAgents([])
+      }
+    })()
+    return () => {
+      live = false
+    }
+  }, [service?.state])
 
   function toastError(error: unknown) {
     dispatch(

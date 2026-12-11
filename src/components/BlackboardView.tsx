@@ -123,12 +123,28 @@ export function BlackboardView() {
     }
   }
 
+  // 只在挂载时建立轮询；refresh 读取的都是最新快照。轮询体放在 effect 里，
+  // 免得在调度它的那次渲染里写 state。
   useEffect(() => {
-    void refresh()
-    const timer = window.setInterval(() => void refresh(), 3000)
-    return () => window.clearInterval(timer)
-    // 只在挂载时建立轮询；refresh 读取的都是最新快照
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!isDesktop) return
+    let live = true
+    const poll = async () => {
+      try {
+        const res = await call<StateResponse>('blackboard:state', { cursor: 0 })
+        if (!live || !res) return
+        setSnapshot(res.snapshot)
+        setResources(res.resources)
+        setError('')
+      } catch (err) {
+        if (live) setError(err instanceof Error ? err.message : String(err))
+      }
+    }
+    void poll()
+    const timer = window.setInterval(() => void poll(), 3000)
+    return () => {
+      live = false
+      window.clearInterval(timer)
+    }
   }, [])
 
   async function run(tool: string, args: Record<string, unknown>) {

@@ -53,19 +53,23 @@ export function ProjectInitDialog({
   const [result, setResult] = useState<InitResult | null>(null)
   const [busy, setBusy] = useState(false)
 
-  // reset when the dialog opens
-  useEffect(() => {
-    if (!open) return
-    setPath('')
-    setTitle('')
-    setKey('')
-    setReadme('')
-    setStack('')
-    setGit(true)
-    setPlan(null)
-    setResult(null)
-    setBusy(false)
-  }, [open])
+  // Reset when the dialog opens: a render-time adjustment keyed by the open
+  // transition, so no setState is scheduled from an effect.
+  const [openedFor, setOpenedFor] = useState(false)
+  if (open !== openedFor) {
+    setOpenedFor(open)
+    if (open) {
+      setPath('')
+      setTitle('')
+      setKey('')
+      setReadme('')
+      setStack('')
+      setGit(true)
+      setPlan(null)
+      setResult(null)
+      setBusy(false)
+    }
+  }
 
   const input: InitInput = useMemo(
     () => ({ path, title, key, readme, stack, git }),
@@ -74,10 +78,7 @@ export function ProjectInitDialog({
 
   // live plan: files + conflicts, debounced so typing does not spawn probes
   useEffect(() => {
-    if (!open || !isDesktop || !path.trim()) {
-      setPlan(null)
-      return
-    }
+    if (!open || !isDesktop || !input.path.trim()) return
     let live = true
     const timer = setTimeout(() => {
       void call<InitPlan>('project:initPlan', input)
@@ -93,6 +94,10 @@ export function ProjectInitDialog({
       clearTimeout(timer)
     }
   }, [open, input])
+
+  // A plan is only shown for the folder currently typed in; clearing the path
+  // hides it without a state write from the effect above.
+  const shownPlan = open && input.path.trim() ? plan : null
 
   const pick = async () => {
     if (!isDesktop) return
@@ -186,7 +191,7 @@ export function ProjectInitDialog({
             <Input
               value={key}
               onChange={(event) => setKey(event.target.value)}
-              placeholder={plan?.key ?? t('init.keyPlaceholder')}
+              placeholder={shownPlan?.key ?? t('init.keyPlaceholder')}
               className="h-8 font-mono text-[11.5px]"
             />
           </label>
@@ -220,14 +225,14 @@ export function ProjectInitDialog({
           </label>
 
           {/* preview: what gets written, and what stands in the way */}
-          {plan ? (
+          {shownPlan ? (
             <div className="space-y-2 rounded-xl border border-line bg-hover/40 p-3">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
                   {t('init.preview')}
                 </span>
-                <span className="font-mono text-[10.5px] text-muted/80">{plan.path}</span>
-                {plan.isGitRepo ? (
+                <span className="font-mono text-[10.5px] text-muted/80">{shownPlan.path}</span>
+                {shownPlan.isGitRepo ? (
                   <span className="rounded-full border border-line px-1.5 text-[10px] text-muted">
                     git
                   </span>
@@ -235,13 +240,13 @@ export function ProjectInitDialog({
               </div>
               <pre className="overflow-x-auto whitespace-pre font-mono text-[11px] leading-[1.6] text-soft">
                 {[
-                  `${plan.title}/`,
-                  ...plan.files.map((file) => `├── ${file.rel}`),
+                  `${shownPlan.title}/`,
+                  ...shownPlan.files.map((file) => `├── ${file.rel}`),
                 ].join('\n')}
               </pre>
-              {plan.conflicts.length > 0 ? (
+              {shownPlan.conflicts.length > 0 ? (
                 <ul className="space-y-1">
-                  {plan.conflicts.map((conflict) => (
+                  {shownPlan.conflicts.map((conflict) => (
                     <li
                       key={`${conflict.kind}-${conflict.message}`}
                       className={cn(
@@ -334,7 +339,7 @@ export function ProjectInitDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button onClick={() => void run()} disabled={busy || !path.trim() || !plan?.canInit}>
+          <Button onClick={() => void run()} disabled={busy || !path.trim() || !shownPlan?.canInit}>
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
             {t('init.run')}
           </Button>

@@ -18,7 +18,6 @@ import type {
   AgentProvider,
   AgentModel,
   AgentRun,
-  AgentTaskType,
   BillingPolicy,
   Library,
 } from '../src/shared/types'

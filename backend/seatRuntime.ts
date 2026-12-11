@@ -7,7 +7,7 @@
 // Both stream into the same `SeatRunEvent` vocabulary, so the page does not care
 // which seat answered.
 import type { SeatRunEvent, SeatThread } from '../src/shared/seatChat'
-import { opencodeArgs, piArgs, type SeatId, type SeatPolicy } from '../src/shared/seats'
+import { piArgs, type SeatId, type SeatPolicy } from '../src/shared/seats'
 import {
   configureAcp,
   reapAcp,
@@ -17,7 +17,6 @@ import {
 } from './opencodeAcp'
 
 const PI_TIMEOUT_MS = 300_000
-const OPENCODE_TIMEOUT_MS = 300_000
 
 interface PiSession {
   backend: 'pi'
@@ -350,96 +349,6 @@ export function sendOpencode(input: {
         message: error instanceof Error ? error.message : String(error),
       })
     })
-}
-
-/** Kept for the one-shot `opencode run` path (unused once ACP is on). */
-function sendOpencodeRun(input: {
-  threadKey: string
-  cwd: string
-  text: string
-  runId: string
-  emit: (event: SeatRunEvent) => void
-}): void {
-  const resume = threads[input.threadKey]
-  const args = [
-    binOf('opencode'),
-    ...opencodeArgs({
-      sessionId: resume?.sessionId ?? null,
-      model: modelFor('opencode'),
-      policy: policyFor('opencode'),
-      text: input.text,
-    }),
-  ]
-
-  let text = ''
-  let sessionId = resume?.sessionId ?? null
-  const tools: { name: string; status: 'start' | 'end' | 'error'; summary: string }[] = []
-  const proc = tjs.spawn(args, { cwd: input.cwd, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' })
-  const timer = setTimeout(() => {
-    try {
-      proc.kill()
-    } catch {
-      // already gone
-    }
-  }, OPENCODE_TIMEOUT_MS)
-  let finished = false
-
-  const done = (error?: string) => {
-    if (finished) return
-    finished = true
-    clearTimeout(timer)
-    if (error) {
-      input.emit({ runId: input.runId, kind: 'error', message: error })
-      return
-    }
-    recordThread(input.threadKey, {
-      backend: 'opencode',
-      cwd: input.cwd,
-      sessionId,
-      sessionPath: null,
-      lastAt: new Date().toISOString(),
-    })
-    input.emit({
-      runId: input.runId,
-      kind: 'done',
-      text,
-      sessionId,
-      sessionPath: null,
-      tools,
-    })
-  }
-
-  readLines(proc.stdout, (line) => {
-    let record: Record<string, unknown>
-    try {
-      record = JSON.parse(line) as Record<string, unknown>
-    } catch {
-      return
-    }
-    if (typeof record.sessionID === 'string') sessionId = record.sessionID
-    const part = (record.part ?? {}) as Record<string, unknown>
-    const partType = String(part.type ?? record.type ?? '')
-    if (partType === 'text' && typeof part.text === 'string') {
-      const chunk = part.text
-      if (chunk) {
-        text += chunk
-        input.emit({ runId: input.runId, kind: 'delta', text: chunk })
-      }
-      return
-    }
-    if (partType === 'tool' || partType === 'tool-invocation') {
-      const name = String(part.tool ?? part.name ?? 'tool')
-      const status = part.state === 'error' ? 'error' : part.state === 'result' ? 'end' : 'start'
-      const summary = String(part.id ?? '').slice(-8)
-      tools.push({ name, status, summary })
-      input.emit({ runId: input.runId, kind: 'tool', name, status, summary })
-    }
-  })
-  readLines(proc.stderr, (line) => log(`opencode: ${line.slice(0, 200)}`))
-  void proc.wait().then((status) => {
-    if (status.exit_status === 0) done()
-    else done(`opencode 退出码 ${status.exit_status}`)
-  })
 }
 
 /** Answer an extension `confirm` request (Allow / Deny in the chat). */

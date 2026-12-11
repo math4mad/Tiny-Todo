@@ -7,10 +7,6 @@ import { selectView } from '@/store/selectors'
 import { useCreateTask } from '@/hooks/useCreateTask'
 import { Kbd } from './bits'
 
-export function focusQuickAdd() {
-  window.dispatchEvent(new CustomEvent('todo:focus-add'))
-}
-
 export function QuickAdd() {
   const createTask = useCreateTask()
   const { t } = useT()

@@ -8,7 +8,6 @@ import {
   TAG_PRESETS,
 } from '../src/lib/tagPresets'
 import { translate } from '../src/i18n/translations'
-import type { Lang } from '../src/i18n/translations'
 import type { Task } from '../src/shared/types'
 
 const task = (overrides: Partial<Task> = {}): Task => ({
