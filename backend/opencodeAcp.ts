@@ -14,6 +14,7 @@
 //   session/set_config_option { sessionId, configId:'model', value }
 //   ⇠ session/update       { sessionId, update:{ sessionUpdate: … } }
 //   ⇠ session/request_permission { sessionId, toolCall, options:[{optionId,kind,name}] }
+import { JsonLineWriter, readLines } from './lineProtocol'
 import type { SeatRunEvent } from '../src/shared/seatChat'
 import type { SeatPolicy } from '../src/shared/seats'
 
@@ -35,8 +36,8 @@ interface AcpSession {
   threadKey: string
   cwd: string
   proc: ReturnType<typeof tjs.spawn> | null
-  writer: WritableStreamDefaultWriter<Uint8Array> | null
-  writing: Promise<void>
+  /** one serialised JSON-line writer for this child's stdin */
+  out: JsonLineWriter
   /** request id → resolver, for commands waiting on a response */
   waiting: Map<string, (message: Record<string, unknown>) => void>
   nextId: number
@@ -107,48 +108,8 @@ function emitTo(session: AcpSession, event: SeatRunEvent): void {
   session.current?.emit(event)
 }
 
-function readLines(stream: ReadableStream<Uint8Array> | null, onLine: (line: string) => void): void {
-  if (!stream) return
-  const reader = stream.getReader()
-  const decoder = new TextDecoder()
-  let pending = ''
-  void (async () => {
-    try {
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) break
-        pending += decoder.decode(value, { stream: true })
-        const parts = pending.split('\n')
-        pending = parts.pop() ?? ''
-        for (const line of parts) {
-          const clean = line.endsWith('\r') ? line.slice(0, -1) : line
-          if (clean.trim()) onLine(clean)
-        }
-      }
-      if (pending.trim()) onLine(pending.trim())
-    } catch {
-      // the process went away; the waiter below reports it
-    }
-  })()
-}
-
 function write(session: AcpSession, payload: unknown): void {
-  const stream = session.proc?.stdin
-  if (!stream) return
-  const bytes = new TextEncoder().encode(`${JSON.stringify(payload)}\n`)
-  session.writing = session.writing
-    .then(async () => {
-      if (!session.writer) session.writer = stream.getWriter()
-      await session.writer.write(bytes)
-    })
-    .catch(() => {
-      try {
-        session.writer?.releaseLock()
-      } catch {
-        // already released
-      }
-      session.writer = null
-    })
+  void session.out.write(payload)
 }
 
 /** Send a request and wait for its response (or a timeout). */
@@ -298,8 +259,7 @@ async function ensureSession(threadKey: string, cwd: string, resumeSessionId: st
     threadKey,
     cwd,
     proc,
-    writer: null,
-    writing: Promise.resolve(),
+    out: new JsonLineWriter(proc.stdin),
     waiting: new Map(),
     nextId: 0,
     ready: null,

@@ -10,7 +10,7 @@ import { selectTagMap } from '@/store/selectors'
 import type { Task } from '@/shared/types'
 import { taskUri } from '@/shared/uri'
 import { seatInfo } from '@/lib/seats'
-import { autopilotFor, maybeStartAutopilot } from '@/lib/autopilot'
+import { autopilotFor, autopilotLabel, maybeStartAutopilot } from '@/lib/autopilot'
 import { useT } from '@/i18n'
 import { call, isDesktop } from '@/lib/bridge'
 import { dayKey, daysFromToday, formatDay } from '@/shared/dates'
@@ -220,7 +220,7 @@ export const TaskRow = memo(function TaskRow({
     <>
       {autopilot && !task.reviewAt && task.stage !== 'doing' ? (
         <ContextMenu.Item className={MENU_ITEM} onSelect={startAutopilot}>
-          <Sparkles className="size-3.5 text-muted" /> {t('task.startAutopilot', { seat: autopilot.seat })}
+          <Sparkles className="size-3.5 text-muted" /> {t('task.startAutopilot', { executor: autopilotLabel(task.projectId) ?? autopilot.executor })}
         </ContextMenu.Item>
       ) : null}
       <ContextMenu.Item

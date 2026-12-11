@@ -8,6 +8,7 @@
 // which seat answered.
 import type { SeatRunEvent, SeatThread } from '../src/shared/seatChat'
 import { piArgs, type SeatId, type SeatPolicy } from '../src/shared/seats'
+import { JsonLineWriter, readLines } from './lineProtocol'
 import {
   configureAcp,
   reapAcp,
@@ -23,9 +24,8 @@ interface PiSession {
   threadKey: string
   cwd: string
   proc: ReturnType<typeof tjs.spawn> | null
-  /** one writer, serialised: two `getWriter()` calls fight over the lock */
-  writer: WritableStreamDefaultWriter<Uint8Array> | null
-  writing: Promise<void>
+  /** one serialised JSON-line writer for this child's stdin */
+  out: JsonLineWriter
   buffer: string
   sessionId: string | null
   sessionPath: string | null
@@ -85,61 +85,8 @@ export function savedThreads(): Record<string, SeatThread> {
   return { ...threads }
 }
 
-function lineSplit(chunk: string): string[] {
-  return chunk.split('\n')
-}
-
-function decoder(): TextDecoder {
-  return new TextDecoder()
-}
-
-/** Read a process stream line by line without readline's U+2028 splitting. */
-function readLines(
-  stream: ReadableStream<Uint8Array> | null,
-  onLine: (line: string) => void,
-): void {
-  if (!stream) return
-  const reader = stream.getReader()
-  const dec = decoder()
-  let pending = ''
-  void (async () => {
-    try {
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) break
-        pending += dec.decode(value, { stream: true })
-        const parts = lineSplit(pending)
-        pending = parts.pop() ?? ''
-        for (const line of parts) {
-          const clean = line.endsWith('\r') ? line.slice(0, -1) : line
-          if (clean.trim()) onLine(clean)
-        }
-      }
-      if (pending.trim()) onLine(pending.trim())
-    } catch {
-      // the process went away; the waiter below reports it
-    }
-  })()
-}
-
 function writeLine(session: PiSession, payload: unknown): void {
-  const stream = session.proc?.stdin
-  if (!stream) return
-  const bytes = new TextEncoder().encode(`${JSON.stringify(payload)}\n`)
-  session.writing = session.writing
-    .then(async () => {
-      if (!session.writer) session.writer = stream.getWriter()
-      await session.writer.write(bytes)
-    })
-    .catch(() => {
-      // the pipe closed: drop the writer so the next run re-acquires one
-      try {
-        session.writer?.releaseLock()
-      } catch {
-        // already released
-      }
-      session.writer = null
-    })
+  void session.out.write(payload)
 }
 
 function emitDone(session: PiSession, current: NonNullable<PiSession['current']>): void {
@@ -272,8 +219,7 @@ function ensurePiSession(
     threadKey,
     cwd,
     proc,
-    writer: null,
-    writing: Promise.resolve(),
+    out: new JsonLineWriter(proc.stdin),
     buffer: '',
     sessionId: resume?.sessionId ?? null,
     sessionPath,

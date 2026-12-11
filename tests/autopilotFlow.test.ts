@@ -22,6 +22,8 @@ const listeners = new Map<string, Set<(payload: unknown) => void>>()
 const confirms: { title: string; detail?: string }[] = []
 let runSeq = 0
 let seatSendOk = true
+let agentSeq = 0
+let dispatchOk = true
 
 function emit(event: SeatRunEvent): void {
   for (const handler of listeners.get('seat:event') ?? []) handler(event)
@@ -37,6 +39,36 @@ const fakeTiny = {
           return { ok: true, runId: `seat_run_${runSeq}` }
         }
         if (method === 'seat:respond') return { ok: true }
+        if (method === 'agents:dispatch') {
+          agentSeq += 1
+          if (!dispatchOk) return { runs: [], skipped: [{ agentId: 'agent_test', errorCode: 'NO_MODEL_BOUND' }] }
+          return {
+            runs: [
+              {
+                id: `run_agent_${agentSeq}`,
+                agentId: 'agent_test',
+                agentName: 'Owly',
+                modelId: 'prov_test/model',
+                billing: 'free',
+                role: 'worker',
+                taskType: 'coding',
+                taskId: null,
+                projectId: null,
+                prompt: '',
+                status: 'ok',
+                errorCode: null,
+                error: '',
+                output: 'agent did the work',
+                durationMs: 12,
+                startedAt: new Date().toISOString(),
+                finishedAt: new Date().toISOString(),
+                deletedAt: null,
+                updatedAt: new Date().toISOString(),
+              },
+            ],
+            skipped: [],
+          }
+        }
         return undefined
       },
       on(event: string, handler: (payload: unknown) => void) {
@@ -82,6 +114,7 @@ const autopilot = await import('../src/lib/autopilot')
 const { store } = await import('../src/store')
 const { entitiesActions } = await import('../src/store/librarySlice')
 const { makeAgentRun, makeProject, makeTask } = await import('../src/lib/tasks')
+const { makeAgentModel, makeAgentProfile, makeAgentProvider } = await import('./fixtures/agents')
 
 const state = () => store.getState()
 const callsOf = (method: string) => calls.filter((call) => call.method === method)
@@ -119,6 +152,8 @@ beforeEach(() => {
   confirms.length = 0
   seatSendOk = true
   runSeq = 0
+  agentSeq = 0
+  dispatchOk = true
   for (const set of listeners.values()) set.clear()
 })
 
@@ -307,5 +342,57 @@ describe('autopilot: permission gate', () => {
     expect(answer[0].params).toMatchObject({ requestId: 'req-7', allow: true })
     // the run is still in flight: a gate is not an end
     expect(runFor(taskIds[0])?.status).toBe('running')
+  })
+})
+
+describe('autopilot: agent executor', () => {
+  /** Put one usable agent in the store so the binding resolves. */
+  function seedAgent(id = 'agent_test') {
+    store.dispatch(entitiesActions.providerCreated(makeAgentProvider()))
+    store.dispatch(entitiesActions.modelCreated(makeAgentModel()))
+    store.dispatch(
+      entitiesActions.agentCreated(makeAgentProfile({ id, name: 'Owly', modelId: 'prov_test/model' })),
+    )
+    return id
+  }
+
+  it('runs the agent through dispatch and hands the card in', async () => {
+    const agentId = seedAgent()
+    const { project, taskIds } = seedProject()
+    autopilot.loadAutopilot({ [project.id]: { executor: `agent:${agentId}`, prompt: '' } })
+
+    const runId = await autopilot.maybeStartAutopilot(taskIds[0])
+    expect(runId).toBe('run_agent_1')
+
+    // the backend owns the run row for an agent: the page does not write one
+    expect(callsOf('seat:send')).toHaveLength(0)
+    expect(callsOf('agents:dispatch')).toHaveLength(1)
+    expect(callsOf('agents:dispatch')[0].params).toMatchObject({
+      agentIds: [agentId],
+      taskId: taskIds[0],
+      projectId: project.id,
+    })
+
+    // the prompt is in the chat, the answer too, and the card waits for review
+    const task = state().entities.tasks.entities[taskIds[0]]
+    expect(task?.reviewAt).toBeTruthy()
+    const messages = Object.values(state().entities.chatMessages.entities).filter(
+      (message) => message && message.taskId === taskIds[0],
+    )
+    expect(messages).toHaveLength(2)
+    expect(messages[1]).toMatchObject({ sender: 'agent', agentName: 'Owly', content: 'agent did the work' })
+    expect(state().ui.autopilotRunning[project.id]).toBeUndefined()
+  })
+
+  it('reports a skipped agent instead of pretending it ran', async () => {
+    const agentId = seedAgent()
+    const { project, taskIds } = seedProject()
+    autopilot.loadAutopilot({ [project.id]: { executor: `agent:${agentId}`, prompt: '' } })
+    dispatchOk = false
+
+    expect(await autopilot.maybeStartAutopilot(taskIds[0])).toBeNull()
+    const task = state().entities.tasks.entities[taskIds[0]]
+    expect(task?.reviewAt).toBeFalsy()
+    expect(state().ui.autopilotRunning[project.id]).toBeUndefined()
   })
 })

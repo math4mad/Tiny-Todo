@@ -28,20 +28,38 @@ describe('setAutopilotPrompt', () => {
   it('keeps the seat and stores the trimmed prompt', async () => {
     loadAutopilot({ proj_a: { seat: 'pi', prompt: '' } })
     const next = await setAutopilotPrompt('proj_a', '  只改文档  ')
-    expect(next).toEqual({ seat: 'pi', prompt: '只改文档' })
+    expect(next).toEqual({ executor: 'seat:pi', prompt: '只改文档' })
     expect(autopilotFor('proj_a')?.prompt).toBe('只改文档')
   })
 
   it('keeps an empty prompt — that means the default template', async () => {
     loadAutopilot({ proj_b: { seat: 'opencode', prompt: 'custom' } })
     await setAutopilotPrompt('proj_b', '   ')
-    expect(autopilotFor('proj_b')).toEqual({ seat: 'opencode', prompt: '' })
+    expect(autopilotFor('proj_b')).toEqual({ executor: 'seat:opencode', prompt: '' })
   })
 
   it('does nothing for a project without a binding', async () => {
     loadAutopilot({})
     expect(await setAutopilotPrompt('proj_c', 'hello')).toBeNull()
     expect(autopilotFor('proj_c')).toBeNull()
+  })
+})
+
+describe('loadAutopilot', () => {
+  it('migrates a Stage 39 seat binding to an executor id', () => {
+    loadAutopilot({ proj_legacy: { seat: 'opencode', prompt: 'keep me' } })
+    expect(autopilotFor('proj_legacy')).toEqual({ executor: 'seat:opencode', prompt: 'keep me' })
+  })
+
+  it('keeps an agent executor and drops a binding it cannot read', () => {
+    loadAutopilot({
+      proj_agent: { executor: 'agent:agent_x', prompt: '' },
+      proj_bad: { executor: 'nonsense', prompt: '' },
+      proj_none: { prompt: 'no executor' },
+    })
+    expect(autopilotFor('proj_agent')?.executor).toBe('agent:agent_x')
+    expect(autopilotFor('proj_bad')).toBeNull()
+    expect(autopilotFor('proj_none')).toBeNull()
   })
 })
 

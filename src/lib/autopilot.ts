@@ -21,7 +21,11 @@ import { uiActions } from '@/store/uiSlice'
 import { selectLanguage, selectProjectById, selectTaskById } from '@/store/selectors'
 import { makeAgentRun, makeChatMessage } from '@/lib/tasks'
 import { onSeatEvent, respondSeat, sendSeatMessage, stopSeat } from '@/lib/seatChat'
+import { call } from '@/lib/bridge'
 import { threadKeyFor, threadKeyWithSeat } from '@/shared/seatChat'
+import { executorId, parseExecutorId } from '@/shared/executor'
+import type { ExecutionBackendId } from '@/shared/execution'
+import type { AgentRun } from '@/shared/types'
 import type { SeatId } from '@/shared/seats'
 import { taskUri } from '@/shared/uri'
 import { translate, type MessageKey, type Vars } from '@/i18n/translations'
@@ -34,8 +38,14 @@ import {
 } from '@/shared/execution'
 import type { RootState } from '@/store'
 
+/**
+ * Stage 41 — the binding is an *executor*, not a seat: `seat:pi` or
+ * `agent:agent_x`. A seat brings its own tools and session; an agent is one
+ * gateway call. Everything downstream (guardrails, decision, queue) is shared.
+ */
 export interface AutopilotConfig {
-  seat: SeatId
+  /** `seat:pi` / `seat:opencode` / `agent:<AgentProfile.id>` */
+  executor: string
   prompt: string
 }
 
@@ -79,13 +89,22 @@ export function loadAutopilot(saved: unknown): void {
   for (const [projectId, value] of Object.entries(saved as Record<string, unknown>)) {
     if (!projectId || !value || typeof value !== 'object') continue
     const source = value as Record<string, unknown>
-    const seat = source.seat === 'opencode' ? 'opencode' : source.seat === 'pi' ? 'pi' : null
-    if (!seat) continue
+    // Stage 41 renamed `seat` to `executor`; an old blob still loads.
+    const legacy = source.seat === 'pi' || source.seat === 'opencode' ? `seat:${source.seat}` : null
+    const executor = typeof source.executor === 'string' ? source.executor : legacy
+    if (!parseExecutorId(executor)) continue
     configs[projectId] = {
-      seat,
+      executor: executor as string,
       prompt: typeof source.prompt === 'string' ? source.prompt : '',
     }
   }
+}
+
+/** The backend an executor id maps to, for guardrails and the run row. */
+function backendOf(executor: string): ExecutionBackendId | null {
+  const ref = parseExecutorId(executor)
+  if (!ref) return null
+  return ref.kind === 'seat' ? (ref.target as ExecutionBackendId) : 'agent'
 }
 
 /**
@@ -125,6 +144,19 @@ export async function saveAutopilot(projectId: string, config: AutopilotConfig |
 export function autopilotFor(projectId: string | null | undefined): AutopilotConfig | null {
   if (!projectId) return null
   return configs[projectId] ?? null
+}
+
+/**
+ * The display label of a project's binding: `pi` for a seat, the agent's name
+ * for an agent. Falls back to the raw target when the agent is gone.
+ */
+export function autopilotLabel(projectId: string | null | undefined): string | null {
+  const config = autopilotFor(projectId)
+  const ref = parseExecutorId(config?.executor)
+  if (!ref) return null
+  if (ref.kind === 'seat') return ref.target
+  const snapshot = state()
+  return snapshot.entities.agents.entities[ref.target]?.name ?? ref.target
 }
 
 /**
@@ -205,8 +237,95 @@ async function pump(projectId: string): Promise<void> {
 export function stopAutopilot(projectId: string): boolean {
   const run = running.get(projectId)
   if (!run) return false
-  void stopSeat(run.threadKey)
+  // Only a seat has a process to close; an agent call runs to completion.
+  if (run.threadKey) void stopSeat(run.threadKey)
   return true
+}
+
+/** Handed in, not done: the card moves to the Doing column's review half. */
+function handIn(taskId: string): void {
+  store.dispatch(entitiesActions.taskReviewRequested(taskId))
+}
+
+/**
+ * Stage 41 — run an *agent* executor on a card.
+ *
+ * Unlike a seat, the agent backend writes its own `AgentRun` rows (Stage 11), so
+ * this path only mirrors the running state for the UI, posts the prompt, and
+ * turns the returned run into the same chat answer + review hand-off the seat
+ * path produces. A model call cannot be cancelled mid-flight, so `running` is
+ * cleared when the promise settles and nowhere earlier.
+ */
+async function startAgentExecutor(input: {
+  project: { id: string; repo: { kind: string; target: string } | null }
+  task: { id: string }
+  agentId: string
+  prompt: string
+  label: string
+}): Promise<string | null> {
+  const { project, task, agentId, prompt, label } = input
+  store.dispatch(
+    entitiesActions.chatMessageCreated(
+      makeChatMessage({
+        taskId: task.id,
+        projectId: project.id,
+        content: prompt,
+        meta: { executor: executorId({ kind: 'agent', target: agentId }) },
+      }),
+    ),
+  )
+  running.set(project.id, { taskId: task.id, threadKey: '' })
+  runningTasks.add(task.id)
+  syncAutopilotUi()
+  const startedAt = Date.now()
+
+  let row: AgentRun | null = null
+  let error = ''
+  try {
+    const result = await call<{ runs: AgentRun[]; skipped: { agentId: string; errorCode: string }[] }>(
+      'agents:dispatch',
+      { agentIds: [agentId], prompt, taskId: task.id, projectId: project.id },
+    )
+    row = result?.runs?.[0] ?? null
+    const skip = result?.skipped?.find((item) => item.agentId === agentId)
+    if (skip) error = skip.errorCode
+    else if (!row) error = 'NO_RUN'
+    else if (row.status !== 'ok') error = row.error || row.errorCode || 'MODEL_CALL_FAILED'
+  } catch (caught) {
+    error = caught instanceof Error ? caught.message : String(caught)
+  }
+
+  running.delete(project.id)
+  runningTasks.delete(task.id)
+  syncAutopilotUi()
+
+  if (error || !row) {
+    store.dispatch(uiActions.showToast({ message: tr('autopilot.failed', { error: error || '?' }) }))
+    void pump(project.id)
+    return null
+  }
+
+  const answer = row.output.trim()
+  if (answer) {
+    store.dispatch(
+      entitiesActions.chatMessageCreated(
+        makeChatMessage({
+          taskId: task.id,
+          projectId: project.id,
+          sender: 'agent',
+          agentName: label,
+          content: answer,
+          meta: { executor: executorId({ kind: 'agent', target: agentId }), runId: row.id },
+        }),
+      ),
+    )
+  }
+  handIn(task.id)
+  store.dispatch(uiActions.showToast({ message: tr('autopilot.done', { executor: label }) }))
+  void pump(project.id)
+  // The page never created this run row, so its id is all the caller gets.
+  void startedAt
+  return row.id
 }
 
 /**
@@ -224,7 +343,9 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
   if (!project || project.repo?.kind !== 'local' || !project.repo.target) return null
 
   const queue = queues.get(project.id)
-  const guardrails = guardrailsFor({ backend: config.seat, projectId: project.id })
+  const backend = backendOf(config.executor)
+  if (!backend) return null
+  const guardrails = guardrailsFor({ backend, projectId: project.id })
   const leftover = Object.values(snapshot.entities.agentRuns.entities).some(
     (run) => isStaleRunning(run) && run?.taskId === task.id,
   )
@@ -254,14 +375,23 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
 
   const uri = taskUri(project, task.id)
   const prompt = config.prompt.trim() || defaultPrompt(uri)
+  const ref = parseExecutorId(config.executor)
+  if (!ref) return null
+  const agent = ref.kind === 'agent' ? snapshot.entities.agents.entities[ref.target] : undefined
+  const label = ref.kind === 'seat' ? ref.target : (agent?.name ?? ref.target)
+
+  if (ref.kind === 'agent') {
+    return startAgentExecutor({ project, task, agentId: ref.target, prompt, label })
+  }
+
   const threadKey = threadKeyWithSeat(
     threadKeyFor({ taskId: task.id, projectId: project.id }),
-    config.seat,
+    ref.target as SeatId,
   )
 
   const run = makeAgentRun({
-    agentName: config.seat,
-    modelId: config.seat,
+    agentName: label,
+    modelId: label,
     role: 'worker',
     taskType: 'coding',
     taskId: task.id,
@@ -276,7 +406,7 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
         taskId: task.id,
         projectId: project.id,
         content: prompt,
-        meta: { seat: config.seat },
+        meta: { executor: config.executor },
       }),
     ),
   )
@@ -288,7 +418,7 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
 
   const result = await sendSeatMessage({
     threadKey,
-    backend: config.seat,
+    backend: ref.target as SeatId,
     cwd: project.repo.target,
     text: prompt,
     projectId: project.id,
@@ -340,9 +470,8 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
       void pump(project.id)
       return
     }
-    // handed in, not done: the card moves to the Doing column's review half
-    store.dispatch(entitiesActions.taskReviewRequested(task.id))
-    store.dispatch(uiActions.showToast({ message: tr('autopilot.done', { seat: config.seat }) }))
+    handIn(task.id)
+    store.dispatch(uiActions.showToast({ message: tr('autopilot.done', { executor: label }) }))
     void pump(project.id)
   }
 
@@ -356,7 +485,7 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
       // The run is not rendered in a chat bubble, so ask with the native panel:
       // the gate stays with the human, and the run never hangs on a click that
       // has nowhere to happen.
-      store.dispatch(uiActions.showToast({ message: tr('autopilot.permission', { seat: config.seat }) }))
+      store.dispatch(uiActions.showToast({ message: tr('autopilot.permission', { executor: label }) }))
       void tiny.dialog
         .confirm(event.title, { detail: event.message })
         .then((allow) => respondSeat(threadKey, event.requestId, allow))
@@ -378,9 +507,9 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
               taskId: task.id,
               projectId: project.id,
               sender: 'agent',
-              agentName: config.seat,
+              agentName: label,
               content: answer,
-              meta: { seat: config.seat, sessionId: event.sessionId ?? undefined },
+              meta: { executor: config.executor, sessionId: event.sessionId ?? undefined },
             }),
           ),
         )

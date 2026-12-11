@@ -63,10 +63,10 @@ Academy 的 `AgentProfile`（role + taskType + model）。两者的**问题相�
 
 ## 5. 还没收敛（下一步）
 
-1. **传输层**仍是三份 stdio/HTTP 解析器（pi 记录协议、ACP JSON-RPC、一次性
-   CLI）。可以再抽一个「行协议读循环」的小工具，但协议本身不该被抹平。
-2. **绑定模型**仍是两套：`projectId → seat` 与 `AgentProfile`。统一形态应该是
-   「执行者」：`{ kind, target, capabilities, guardrails }`，坐席是
-   `kind: 'seat'`、Agent 是 `kind: 'agent'`，autopilot 只存 `executorId`。
+1. ~~**传输层**三份 stdio 解析器~~ → Stage 41：抽出 `backend/lineProtocol.ts`
+   （`readLines` / `readChunks` / `JsonLineWriter`），协议本身仍分开。
+2. ~~**绑定模型**两套~~ → Stage 41：`src/shared/executor.ts` 的「执行者」，
+   autopilot 存 `executor`（`seat:pi` / `agent:agent_x`）。
 3. `trae` / `chatroom` 还没有走 `AgentRun` 行（现在是聊天消息 + 话题帖），接入后
-   才能在 Runs 列表里看到全部执行历史。
+   才能在 Runs 列表里看到全部执行历史。已开任务
+   `tiny-todo://projects/tinytodo/tasks/task_a705e623f1a8`（暂不执行）。

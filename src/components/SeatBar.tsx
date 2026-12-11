@@ -5,6 +5,8 @@ import { isDesktop } from '@/lib/bridge'
 import { useAppSelector } from '@/store/hooks'
 import { seatInfo, setSeats } from '@/lib/seats'
 import { autopilotFor, saveAutopilot, setAutopilotPrompt, stopAutopilot, type AutopilotConfig } from '@/lib/autopilot'
+import { executorCatalog } from '@/shared/executor'
+import { selectAgentModels, selectAgentProviders, selectAgents } from '@/store/selectors'
 import { policyFor, seatStatus, SEAT_POLICIES, type SeatId, type SeatPolicy, type SeatProbe, type SeatState } from '@/shared/seats'
 import {
   DropdownMenu,
@@ -71,10 +73,29 @@ export function SeatBar({
   const runningTaskId = useAppSelector((state) =>
     projectId ? state.ui.autopilotRunning[projectId] : undefined,
   )
+  const agents = useAppSelector(selectAgents)
+  const models = useAppSelector(selectAgentModels)
+  const providers = useAppSelector(selectAgentProviders)
+  const billingPolicy = useAppSelector((state) => state.entities.billingPolicy ?? 'any')
+
+  const attached = (projectId ? state?.attached[projectId] ?? [] : []) as SeatId[]
+
+  // Stage 41 — a project hands work to an *executor*: an attached seat or any
+  // enabled agent. Same list the autopilot resolves its binding against.
+  // Cheap enough to build on render (a handful of seats and agents) and it
+  // keeps the list in sync with every probe/agent edit without memo plumbing.
+  const executors = executorCatalog({
+    seats: attached.map((id) => {
+      const probe = state?.seats.find((item) => item.id === id)
+      return { id, label: probe?.label ?? id, installed: probe?.installed ?? false, attached: true }
+    }),
+    agents,
+    models,
+    providers,
+    billingPolicy,
+  })
 
   if (!isDesktop || !state) return null
-
-  const attached = (projectId ? state.attached[projectId] ?? [] : []) as SeatId[]
 
   const toggle = async (seat: SeatProbe) => {
     if (!projectId) return
@@ -112,10 +133,10 @@ export function SeatBar({
     }
   }
 
-  /** Stage 39 — bind a seat to this project so a drop into Doing starts it. */
-  const setAutopilotSeat = async (seat: SeatId | null) => {
+  /** Stage 39/41 — bind an executor so a drop into Doing starts it. */
+  const setAutopilotExecutor = async (executor: string | null) => {
     if (!projectId) return
-    const next = seat ? { seat, prompt: autopilot?.prompt ?? '' } : null
+    const next = executor ? { executor, prompt: autopilot?.prompt ?? '' } : null
     setAutopilot(next)
     await saveAutopilot(projectId, next)
   }
@@ -206,28 +227,37 @@ export function SeatBar({
             )
           })
         : null}
-      {withAutopilot && projectId && attached.length > 0 ? (
+      {withAutopilot && projectId && executors.length > 0 ? (
         <div className="flex items-center gap-1 rounded-full border border-line px-1.5 py-[2px]">
           <span className="text-[10px] uppercase tracking-wide text-muted/70">
             {t('autopilot.title')}
           </span>
-          {attached.map((id) => (
-            <button
-              key={`auto-${id}`}
-              type="button"
-              onClick={() => void setAutopilotSeat(autopilot?.seat === id ? null : id)}
-              aria-pressed={autopilot?.seat === id}
-              title={t('autopilot.hint')}
-              className={cn(
-                'rounded-full px-1.5 text-[10.5px] font-mono transition-colors',
-                autopilot?.seat === id
-                  ? 'bg-accent text-accent-fg'
-                  : 'text-muted hover:bg-hover hover:text-fg',
-              )}
-            >
-              {autopilot?.seat === id ? '⚡' : '○'} {id}
-            </button>
-          ))}
+          {executors.map((executor) => {
+            const on = autopilot?.executor === executor.id
+            return (
+              <button
+                key={`auto-${executor.id}`}
+                type="button"
+                disabled={Boolean(executor.blocker) && !on}
+                onClick={() => void setAutopilotExecutor(on ? null : executor.id)}
+                aria-pressed={on}
+                title={
+                  executor.blocker
+                    ? t('autopilot.blocked', { executor: executor.label, reason: executor.blocker })
+                    : t('autopilot.hint')
+                }
+                className={cn(
+                  'rounded-full px-1.5 text-[10.5px] font-mono transition-colors',
+                  on
+                    ? 'bg-accent text-accent-fg'
+                    : 'text-muted hover:bg-hover hover:text-fg',
+                  executor.blocker && !on && 'opacity-45',
+                )}
+              >
+                {on ? '⚡' : '○'} {executor.label}
+              </button>
+            )
+          })}
           {autopilot ? (
             <Popover
               open={promptOpen}

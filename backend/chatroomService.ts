@@ -15,30 +15,10 @@ import type { ChatRoomService } from './chatRoomBridge'
 import { CHATROOM_BOARD_RELATIVE_PATH, importRoomBoard } from './roomImport'
 import { currentLibrary, mutateLibrary } from './storage'
 import { decode, exists } from './fsutil'
+import { readChunks } from './lineProtocol'
 
 
 let chatRoom: ChatRoomSupervisor | null = null
-
-/** Copy a child's output into the supervisor's bounded log tail. */
-function pipeTail(
-  stream: { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null,
-  sink: (chunk: string) => void,
-): void {
-  if (!stream) return
-  const reader = stream.getReader()
-  const decoder = new TextDecoder()
-  void (async () => {
-    try {
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        if (value) sink(decoder.decode(value))
-      }
-    } catch {
-      // the child closed its pipe
-    }
-  })()
-}
 
 /**
  * Stage 23 — probe the A2A service and, when it is down, start the ChatRoom app
@@ -76,8 +56,8 @@ export async function ensureChatRoom(app: TinyApp): Promise<void> {
         stdout: 'pipe',
         stderr: 'pipe',
       })
-      pipeTail(proc.stdout, (chunk) => supervisor.appendLog(chunk))
-      pipeTail(proc.stderr, (chunk) => supervisor.appendLog(chunk))
+      readChunks(proc.stdout, (chunk) => supervisor.appendLog(chunk))
+      readChunks(proc.stderr, (chunk) => supervisor.appendLog(chunk))
       return proc
     },
     persist: async (next) => {

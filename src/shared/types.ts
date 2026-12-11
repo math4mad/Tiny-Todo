@@ -344,6 +344,8 @@ export interface ChatMessageMeta {
   errorCode?: string
   /** Stage 31 — the CLI seat that answered (`pi` / `opencode`) */
   seat?: string
+  /** Stage 41 — the executor that answered: `seat:pi` / `agent:agent_x` */
+  executor?: string
   /** that seat's own session id, so a reader can resume the real thread */
   sessionId?: string
 }
