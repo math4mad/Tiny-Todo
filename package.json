@@ -12,7 +12,8 @@
     "todo:init": "node scripts/todo-init.mjs",
     "skills:sync": "node scripts/sync-skills.mjs",
     "skills:refresh": "node scripts/sync-skills.mjs && npm run build",
-    "smoke:blackboard": "node scripts/blackboard-smoke.mjs"
+    "smoke:blackboard": "node scripts/blackboard-smoke.mjs",
+    "smoke:backend": "node scripts/backend-smoke.mjs"
   },
   "dependencies": {
     "@radix-ui/react-context-menu": "^2.4.1",

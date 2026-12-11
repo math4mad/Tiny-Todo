@@ -1,0 +1,132 @@
+/**
+ * Startup orchestration and the native hooks tinyjs calls.
+ *
+ * `init()` is the one place that decides the order things come up: language and
+ * chrome, storage, tailnet sync, skill catalog, scan roots, seats, MCP, then the
+ * ChatRoom service. Everything it touches lives in its own module.
+ */
+import { describeSeats, probeSeats } from './seats'
+import { currentLibrary, mutateLibrary, openDatabase, resolveStorage } from './storage'
+import { initPeerSync } from './peerSync'
+import { resolveSkillRoute } from './skillRoute'
+import { resolveScanRoots } from './projectRoots'
+import { resolveSeatRuntime, resolveSeats } from './seatPrefs'
+import { ensureChatRoom, shutdownChatRoom } from './chatroomService'
+import { initMcpSettings, mcpEnabledNow, startMcp } from './mcpService'
+import { activate, detectLanguage, initLanguage, setupMenu, updateTray } from './tray'
+
+export async function init(app: TinyApp): Promise<void> {
+  try {
+    const saved = await app.store.get('language')
+    if (saved === 'en' || saved === 'zh') initLanguage(saved)
+    else {
+      const locale = await app.system.locale()
+      initLanguage(detectLanguage(locale?.language))
+    }
+  } catch {
+    // keep the default (English)
+  }
+
+  await resolveStorage(app)
+  await openDatabase()
+
+  // Stage 27 — device-to-device sync over the tailnet. Reads/writes go through
+  // the same mutateLibrary the MCP server uses, so a merged library lands on
+  // the page exactly like an agent edit.
+  await initPeerSync(app, {
+    read: currentLibrary,
+    write: (library) => mutateLibrary(app, () => library),
+    onLog: (message) => console.log(`todo sync: ${message}`),
+  })
+  await resolveSkillRoute(app)
+  await resolveScanRoots(app)
+  await resolveSeats(app)
+  await resolveSeatRuntime(app)
+  // Stage 31 — say once per launch what the seat chips will show, so a missing
+  // CLI or a missing login is visible in the log and not only in the UI.
+  void app
+    .paths()
+    .then((paths) => probeSeats(paths.home))
+    .then((seats) => console.log(`todo seats: ${describeSeats(seats)}`))
+    .catch(() => undefined)
+
+  // MCP: localhost JSON-RPC for agents. The token is generated once and kept
+  // in the app store; the endpoint is only reachable from this machine.
+  await initMcpSettings(app)
+  if (mcpEnabledNow()) void startMcp(app)
+
+  // Stage 23 — ChatRoom 作为本地 A2A 服务：启动探活，必要时拉起，退出回收。
+  void ensureChatRoom(app)
+
+  app.setHideOnClose(true)
+  setupMenu(app)
+  updateTray(app)
+}
+
+export function onMenu(id: string, app: TinyApp): void {
+  if (id === 'close-window') {
+    app.window('main').hide()
+    return
+  }
+  if (id === 'website') {
+    void app.shell.open('https://tinyjs.app')
+    return
+  }
+  if (id === 'find') {
+    activate(app)
+    app.push('menu:action', { id: 'focus-search' })
+    return
+  }
+  activate(app)
+  app.push('menu:action', { id })
+}
+
+export function onTray(id: string | null, app: TinyApp): void {
+  if (id === null || id === 'show' || id === 'count-today' || id === 'count-inbox') {
+    activate(app)
+    return
+  }
+  if (id === 'quit') {
+    app.quit()
+    return
+  }
+  if (id === 'sync') {
+    app.push('menu:action', { id: 'sync' })
+    return
+  }
+  if (id === 'settings') {
+    activate(app)
+    app.push('menu:action', { id: 'settings' })
+    return
+  }
+  activate(app)
+  app.push('menu:action', { id })
+}
+
+export function onSystem(kind: 'theme' | 'sleep' | 'wake', _value: string, app: TinyApp): void {
+  if (kind === 'wake') updateTray(app)
+}
+
+/**
+ * Stage 23 — the ChatRoom child dies with the window that started it.
+ * `onBeforeQuit` is awaited by tinyjs, but keep the kill synchronous so a
+ * plain `onQuit` path has the same effect.
+ */
+export function onBeforeQuit(_info: unknown, _app: TinyApp): boolean {
+  shutdownChatRoom()
+  return true
+}
+
+export function onQuit(_app: TinyApp): void {
+  shutdownChatRoom()
+}
+
+export function onLocale(locale: { language?: string } | null, app: TinyApp): void {
+  app.push('locale', { language: detectLanguage(locale?.language) })
+}
+
+/** `tiny-todo://projects/<key>/tasks/<id>` — bring the window up on that item. */
+export function onOpenUrl(url: string, app: TinyApp): void {
+  activate(app)
+  app.push('open:uri', { url })
+}
