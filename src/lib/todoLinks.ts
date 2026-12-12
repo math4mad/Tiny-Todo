@@ -8,7 +8,7 @@
  */
 import type { AppDispatch } from '@/store'
 import { uiActions } from '@/store/uiSlice'
-import { parseTodoUri, type TodoLink } from '@/shared/uri'
+import { linkifyTodoUris, parseTodoUri, type TodoLink } from '@/shared/uri'
 import type { Memo, Project, Task } from '@/shared/types'
 
 export interface TodoLinkContext {
@@ -83,4 +83,29 @@ export function routeTodoLink(link: TodoLink, ctx: TodoLinkContext): void {
   }
 
   if (project) showProject(project.id)
+}
+
+/** Fenced blocks and inline code: todo URIs inside them stay literal. */
+const CODE_SPAN = /(```[\s\S]*?```|`[^`\n]*`)/
+
+/**
+ * Agent replies are markdown, but react-markdown does not linkify a bare
+ * `tiny-todo://…`. Wrap those in `[uri](uri)` so the renderer makes an anchor
+ * the chat can intercept; code spans and existing links are left untouched.
+ */
+export function markdownWithTodoLinks(content: string): string {
+  return content
+    .split(CODE_SPAN)
+    .map((chunk, index) =>
+      index % 2 === 1
+        ? chunk
+        : linkifyTodoUris(chunk)
+            .map((segment) =>
+              segment.href && !segment.markdown
+                ? `[${segment.text}](${segment.href})`
+                : segment.text,
+            )
+            .join(''),
+    )
+    .join('')
 }

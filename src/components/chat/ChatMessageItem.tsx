@@ -2,9 +2,13 @@ import { createContext, useContext, type ReactNode } from 'react'
 import Markdown, { type Components } from 'react-markdown'
 import { Copy, RotateCcw, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useAppDispatch } from '@/store/hooks'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { selectMemos, selectProjects, selectTasks } from '@/store/selectors'
 import { uiActions } from '@/store/uiSlice'
 import { formatDateTime } from '@/shared/dates'
+import { linkifyTodoUris } from '@/shared/uri'
+import { markdownWithTodoLinks, navigateTodoLink } from '@/lib/todoLinks'
+import { openExternal } from '@/lib/bridge'
 import type { ChatMessage } from '@/shared/types'
 import { useT } from '@/i18n'
 import { Button } from '../ui/button'
@@ -93,6 +97,9 @@ export function ChatMessageItem({
   onDismiss,
 }: ChatMessageItemProps) {
   const dispatch = useAppDispatch()
+  const projects = useAppSelector(selectProjects)
+  const memos = useAppSelector(selectMemos)
+  const tasks = useAppSelector(selectTasks)
   const { t, lang } = useT()
   const mine = message.sender === 'user'
   const failed = Boolean(message.meta?.errorCode)
@@ -104,6 +111,17 @@ export function ChatMessageItem({
     void navigator.clipboard?.writeText(message.content).then(() => {
       dispatch(uiActions.showToast({ message: t('chat.messageCopied') }))
     })
+  }
+
+  /** Todo links navigate inside the app; every other href leaves it. */
+  const onLinkClick = (event: React.MouseEvent<HTMLElement>) => {
+    const anchor = (event.target as HTMLElement).closest('a')
+    if (!anchor) return
+    event.preventDefault()
+    const href = anchor.getAttribute('href')
+    if (!href) return
+    if (navigateTodoLink(href, { dispatch, projects, memos, tasks })) return
+    openExternal(href)
   }
 
   const meta = (
@@ -140,8 +158,23 @@ export function ChatMessageItem({
         {mine ? (
           <>
             {!grouped || isNew ? meta : null}
-            <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-accent px-2.5 py-1.5 text-[12.5px] leading-[1.55] text-accent-fg">
-              {message.content}
+            <div
+              onClick={onLinkClick}
+              className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-accent px-2.5 py-1.5 text-[12.5px] leading-[1.55] text-accent-fg"
+            >
+              {linkifyTodoUris(message.content).map((segment, index) =>
+                segment.href ? (
+                  <a
+                    key={index}
+                    href={segment.href}
+                    className="underline underline-offset-2"
+                  >
+                    {segment.text}
+                  </a>
+                ) : (
+                  <span key={index}>{segment.text}</span>
+                ),
+              )}
             </div>
             <div className="relative h-0 w-full opacity-0 transition-opacity group-hover:opacity-100">
               <button
@@ -183,8 +216,13 @@ export function ChatMessageItem({
                 {failed ? (
                   <div className="whitespace-pre-wrap break-words">{message.content}</div>
                 ) : (
-                  <div className="min-w-0 break-words [&_a]:text-accent [&_a]:underline [&_li]:my-0.5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_pre]:my-0 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-4">
-                    <Markdown components={markdownComponents}>{message.content}</Markdown>
+                  <div
+                    onClick={onLinkClick}
+                    className="min-w-0 break-words [&_a]:text-accent [&_a]:underline [&_li]:my-0.5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_pre]:my-0 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-4"
+                  >
+                    <Markdown components={markdownComponents}>
+                      {markdownWithTodoLinks(message.content)}
+                    </Markdown>
                   </div>
                 )}
               </div>

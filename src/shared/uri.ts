@@ -93,3 +93,48 @@ export function parseTodoUri(input: string): TodoLink | null {
   }
   return { project: null, taskId: null, memoId: null, skillId: null }
 }
+
+/** One run of chat text: plain text, or a todo link that should be clickable. */
+export interface TodoUriSegment {
+  /** Exact source characters — concatenating every `text` rebuilds the input. */
+  text: string
+  /** Set when the segment is a todo link the UI may click. */
+  href?: string
+  /** The source already was markdown `[label](uri)`; markdown renderers leave it as is. */
+  markdown?: boolean
+}
+
+/**
+ * Find `tiny-todo://…` links in plain text, either bare or as markdown
+ * `[label](tiny-todo://…)`. Chat bubbles render the result segment by
+ * segment, so the original characters (and therefore copy/paste) are kept.
+ *
+ * The bare form stops at whitespace, quotes, brackets and CJK punctuation;
+ * a trailing ASCII full stop/comma/colon/semicolon belongs to the sentence.
+ */
+const TODO_LINK_RE =
+  /\[[^\]\n]+\]\(tiny-todo:\/\/[^)\s]+\)|tiny-todo:\/\/[^\s<>"'()[\]{}，。；：！？、]+/g
+
+export function linkifyTodoUris(text: string): TodoUriSegment[] {
+  const segments: TodoUriSegment[] = []
+  let cursor = 0
+  for (const match of text.matchAll(TODO_LINK_RE)) {
+    const raw = match[0]
+    const start = match.index ?? 0
+    const isMarkdown = !raw.startsWith(`${TODO_SCHEME}://`)
+    // A markdown link keeps its brackets; a bare URI drops trailing sentence punctuation.
+    const segmentText = isMarkdown ? raw : raw.replace(/[.,;:!?]+$/, '')
+    const href = isMarkdown
+      ? segmentText.slice(segmentText.indexOf('](') + 2, -1)
+      : segmentText
+    if (start > cursor) segments.push({ text: text.slice(cursor, start) })
+    segments.push(
+      isMarkdown
+        ? { text: segmentText, href, markdown: true }
+        : { text: segmentText, href },
+    )
+    cursor = start + segmentText.length
+  }
+  if (cursor < text.length) segments.push({ text: text.slice(cursor) })
+  return segments
+}
