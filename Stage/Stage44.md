@@ -128,3 +128,38 @@
 - `ProjectView.TABS` 把「看板」提到第一位（其次是概览、列表），`PROJECT_TABS`（`store/uiSlice.ts`）同步顺序。
 - 默认页签从 `home` 改成 `board`：还没为该项目记过页签时，打开项目直接是看板；用户手动切过的项目仍记住上次那一页（`ui.projectTabs` 逻辑不变，`openProjectChat` 依旧落到 `chat`）。
 - 校验：`tsc -b`、`oxlint`、`vitest run`（390 passed）、`npm run build` 全部通过。
+
+## Stage 50 — memo 正文按需加载（摘要 + `memo:get`）
+
+卡片：`tiny-todo://projects/tinytodo/tasks/task_ef4af7a22bfc`（调研见 memo `memo_0f763b6a7b80`）。
+问题不是「正文没进数据库」——它一直在 `todo.db` 里；问题是**整库全量读写**：`load`/`save`/`sync:remote`
+每次都把 74 条 memo（payload 207 KB，单条最大 8.7 KB）连同任务一起搬来搬去。
+
+- **模型**：`Memo` 增 `bodyLoaded` / `excerpt`（`LIBRARY_VERSION` 12 → 13）。
+  库里/DB 里始终是整条；跨 tiny API 到页面的只有**摘要**（标题 + `excerpt` + `bodyLoaded: false`）。
+  `normalizeMemo` 认 `bodyLoaded`（缺省为 true，兼容老库与导出）；摘要行即使混进 body 也会被丢掉，不会带着半截正文满世界跑。
+- **摘要**：`memoExcerpt(body, 160)`（`src/shared/library.ts`，纯函数，页面与后端算出同一个串）：
+  去围栏代码、图片、链接目标、标题/列表/引用标记与强调符，折行后截断加 `…`。
+  `MemoSection`、`ResearchPanel`、复制链接的文字都用它，不再为了 88 字预览去解析整篇 markdown。
+- **按需取正文**：新 tiny API `memo:get({ id })`；页面 `src/lib/memoBodies.ts` 的
+  `ensureMemoBody(id)` 拉一次并写回 entity（`memoBodyLoaded` reducer，**不动 `updatedAt`**——读不算改）。
+  打开 `MemoEditor` 时自动取；取到之前编辑区显示「正在加载备忘录…」，工具栏按钮在此期间不生效。
+- **保存不再回涨**：`save` 回包用 `withMemoSummaries(merged, incoming)`——页面已经有正文的那几条原样返回，
+  其余的裁成摘要。于是页面送 `A` 就读回 `A`，`flush()` 的 `serialize()` 比较不会每存一次都判定“远端变了”。
+- **正文不会被摘要写没**（三个入口都堵住）：
+  1. `mergeLibraries` 的 memo 走 `mergeMemos`：时间戳更新的摘要行赢元数据，但**输家的 body 被收养**，
+     不会用 `''` 覆盖磁盘上的正文；
+  2. `writeToStore` 前 `withStoredMemoBodies`：仍是 `bodyLoaded: false` 的行，从 SQLite 现存 payload 里
+     把正文补回来（导出被裁、或页面第一次就只带摘要时，这是唯一的正文来源）；
+  3. DB 侧不需要特判——写进去的永远是补全后的整条。
+- **`todo.json` 仍保留正文**：它是 `openDatabase` 数据库损坏时的重建源，裁掉就等于把“DB 挂了就丢正文”
+  写进设计。导出体积不变（615 KB），换来的是恢复路径完好；页面内存、IPC、MCP 侧才是这次省的。
+- **其他正文读者**：卡片「创建副本」先 `ensureMemoBody` 再复制（否则复制出空 memo）；
+  Research 的「生成跟进任务」先取正文再起草。研究面板的引用仍只读 `excerpt`。
+- 测试：新增 `tests/memoBodies.test.ts` 11 条（摘要剥离/截断、摘要行不被 normalize 造出正文、
+  `withMemoSummaries` 只裁调用方没有的那几条、合并时“更新的摘要不覆盖更旧的正文”）。
+  `scripts/backend-smoke.mjs` 补 7 条真后端断言：`save` 回显正文与 `excerpt`、`load` 只给摘要、
+  `memo:get` 取回正文、**只带摘要的 save 不把磁盘正文清空**、未知 id 返回 null。
+
+校验：`tsc -b`、`oxlint`（1 个既有 warning：`MemoEditor` 同步远端改动的 effect 里 setState）、
+`vitest run` **401 passed**、`npm run build`、`npm run smoke:backend` 全绿。

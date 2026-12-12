@@ -6,7 +6,7 @@
  * and devices talk directly over the tailnet (see peerSync.ts). The one-time
  * importLegacyStorage() still copies an old iCloud library across on first run.
  */
-import { mergeLibraries, normalizeLibrary } from '../src/shared/library'
+import { memoExcerpt, mergeLibraries, normalizeLibrary, withMemoSummaries } from '../src/shared/library'
 import type { Library } from '../src/shared/types'
 import { openDb, type TodoDb } from './db'
 import { decode, exists } from './fsutil'
@@ -169,10 +169,33 @@ export async function currentLibrary(): Promise<Library> {
   return base ?? disk.library ?? normalizeLibrary(null)
 }
 
+/**
+ * Stage 50 — fill in the memo bodies a summary payload left out.
+ *
+ * The page (and the MCP side) only send what they have; a memo that was never
+ * opened arrives as `bodyLoaded: false`. The database is the one place the
+ * markdown lives, so read it back before the row is rewritten — writing the
+ * summary as-is would store an empty body and lose the memo for good.
+ */
+function withStoredMemoBodies(library: Library): Library {
+  if (!db || !library.memos.some((memo) => !memo.bodyLoaded)) return library
+  let changed = false
+  const memos = library.memos.map((memo) => {
+    if (memo.bodyLoaded) return memo
+    const stored = db?.readEntity('memos', memo.id)
+    const body = stored && typeof stored.body === 'string' ? stored.body : ''
+    if (!body) return memo
+    changed = true
+    return { ...memo, body, bodyLoaded: true, excerpt: memo.excerpt || memoExcerpt(body) }
+  })
+  return changed ? { ...library, memos } : library
+}
+
 /** Persist to SQLite (one transaction) and then to the export others pull. */
 export async function writeToStore(library: Library): Promise<void> {
+  const complete = withStoredMemoBodies(library)
   try {
-    db?.writeLibrary(library)
+    db?.writeLibrary(complete)
   } catch (error) {
     // The `.db` is only a cache of the export: a database iCloud has locked
     // must not stop the JSON — the portable copy — from landing.
@@ -184,14 +207,19 @@ export async function writeToStore(library: Library): Promise<void> {
     }
     db = null
   }
-  await writeExport(library)
-  lastKnown = library
+  await writeExport(complete)
+  lastKnown = complete
 }
 
 /** Write, then tell the page (used when the *agent* changed something). */
 export async function persist(app: TinyApp, library: Library): Promise<void> {
   await writeToStore(library)
-  app.push('sync:remote', { library, path: syncFile, mode: syncMode, db: db?.path ?? null })
+  app.push('sync:remote', {
+    library: withMemoSummaries(library),
+    path: syncFile,
+    mode: syncMode,
+    db: db?.path ?? null,
+  })
 }
 
 /**

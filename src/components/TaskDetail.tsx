@@ -10,6 +10,7 @@ import type { Task } from '@/shared/types'
 import { formatDateTime } from '@/shared/dates'
 import { taskUri } from '@/shared/uri'
 import { makeMemo, makeTask } from '@/lib/tasks'
+import { ensureMemoBody } from '@/lib/memoBodies'
 import { useT } from '@/i18n'
 import { TodoCheckbox, TagChip } from './bits'
 import { Button } from './ui/button'
@@ -81,7 +82,7 @@ export function TaskDetail() {
     dispatch(entitiesActions.taskUpdated({ id: task.id, patch: changes }))
   }
 
-  const duplicate = () => {
+  const duplicate = async () => {
     if (!task) return
     const copy = makeTask({
       title: `${task.title} ${t('detail.copySuffix')}`,
@@ -96,10 +97,10 @@ export function TaskDetail() {
     })
     dispatch(entitiesActions.taskCreated(copy))
     for (const memo of memos) {
+      // Stage 50 — the card only holds memo summaries; a copy needs the text.
+      const body = await ensureMemoBody(memo.id)
       dispatch(
-        entitiesActions.memoCreated(
-          makeMemo({ taskId: copy.id, title: memo.title, body: memo.body }),
-        ),
+        entitiesActions.memoCreated(makeMemo({ taskId: copy.id, title: memo.title, body })),
       )
     }
     dispatch(uiActions.selectTask(copy.id))
@@ -169,7 +170,7 @@ export function TaskDetail() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <Button variant="ghost" size="icon-sm" className="text-muted" onClick={duplicate} title={t('detail.duplicate')}>
+                <Button variant="ghost" size="icon-sm" className="text-muted" onClick={() => void duplicate()} title={t('detail.duplicate')}>
                   <CopyPlus className="size-3.5" />
                 </Button>
                 <Button variant="ghost" size="icon-sm" className="text-muted" onClick={remove} title={t('detail.delete')}>

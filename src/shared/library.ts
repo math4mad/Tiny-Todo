@@ -186,17 +186,72 @@ export function normalizeTask(raw: AnyRecord): Task {
 }
 
 export function normalizeMemo(raw: AnyRecord, index = 0): Memo {
+  const body = str(raw.body)
+  const bodyLoaded = typeof raw.bodyLoaded === 'boolean' ? raw.bodyLoaded : true
   return {
     id: str(raw.id),
     taskId: nullableStr(raw.taskId),
     title: str(raw.title, 'Untitled memo'),
-    body: str(raw.body),
+    // A summary row never carries a body: keeping a stray one would make the
+    // page and the backend disagree on every save (see memoBodies.ts).
+    body: bodyLoaded ? body : '',
+    bodyLoaded,
+    excerpt: str(raw.excerpt) || memoExcerpt(body),
     pinned: boolean(raw.pinned),
     order: num(raw.order, index),
     createdAt: isoOrNow(raw.createdAt),
     updatedAt: isoOrNow(raw.updatedAt),
     deletedAt: nullableStr(raw.deletedAt),
   }
+}
+
+/**
+ * Stage 49 — first lines of a memo body, markdown stripped.
+ *
+ * A memo's markdown is only read when the memo is opened; the task card, the
+ * research panel and the save payload show this preview instead. It has to be
+ * a pure function here (shared, no `src/lib` imports) so the page and the
+ * backend compute the same string for the same body.
+ */
+export function memoExcerpt(body: string, limit = 160): string {
+  const text = body
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '')
+    .replace(/^\s*(-{3,}|\*{3,})\s*$/gm, ' ')
+    .replace(/[*_~]{1,3}([^*_~]+)[*_~]{1,3}/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return text.length > limit ? `${text.slice(0, limit).trimEnd()}…` : text
+}
+
+/** A memo in summary form: preview kept, markdown dropped. */
+export function memoSummary(memo: Memo): Memo {
+  if (!memo.bodyLoaded) return memo
+  return { ...memo, body: '', bodyLoaded: false, excerpt: memoExcerpt(memo.body) }
+}
+
+/**
+ * The library as the page sees it: memo summaries only.
+ *
+ * `keep` is the library the caller already had. Bodies it holds are left
+ * untouched, so a save response never makes the page drop (and immediately
+ * re-fetch) a memo it is editing, and the page's serialized state still equals
+ * what came back — otherwise every save would schedule the next one.
+ */
+export function withMemoSummaries(library: Library, keep?: Library): Library {
+  const kept = keep
+    ? new Set(keep.memos.filter((memo) => memo.bodyLoaded).map((memo) => memo.id))
+    : null
+  let changed = false
+  const memos = library.memos.map((memo) => {
+    if (kept?.has(memo.id) || !memo.bodyLoaded) return memo
+    changed = true
+    return memoSummary(memo)
+  })
+  return changed ? { ...library, memos } : library
 }
 
 function normalizeChatAction(raw: unknown): ChatAction | null {
@@ -736,6 +791,40 @@ function mergeList<T extends { id: string; updatedAt: string }>(base: T[], incom
 }
 
 /**
+ * Memo merge, with the one rule the generic list merge cannot express: a
+ * summary must never beat the body it left behind.
+ *
+ * The page saves summaries, so its row is often *newer* than the disk's full
+ * one (a re-pin, a retitle). Taking the newer row wholesale would blank the
+ * markdown in the database — the very thing Stage 49 exists to keep there.
+ * Adopt the loser's body, keep the winner's metadata.
+ */
+function mergeMemos(base: Memo[], incoming: Memo[]): Memo[] {
+  const byId = new Map<string, Memo>()
+  for (const memo of base) byId.set(memo.id, memo)
+  for (const memo of incoming) {
+    const existing = byId.get(memo.id)
+    if (!existing) {
+      byId.set(memo.id, memo)
+      continue
+    }
+    const winner = newer(existing, memo)
+    const other = winner === existing ? memo : existing
+    if (winner.bodyLoaded || !other.bodyLoaded) {
+      byId.set(memo.id, winner)
+      continue
+    }
+    byId.set(memo.id, {
+      ...winner,
+      body: other.body,
+      bodyLoaded: true,
+      excerpt: winner.excerpt || other.excerpt,
+    })
+  }
+  return [...byId.values()]
+}
+
+/**
  * Item-level last-write-wins merge. Used in the page when iCloud hands us a
  * file written elsewhere, and in the backend before every save so a write
  * can never silently drop tasks another device added.
@@ -750,7 +839,7 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
   return normalizeLibrary({
     version: LIBRARY_VERSION,
     tasks: mergeList(a.tasks, b.tasks),
-    memos: mergeList(a.memos, b.memos),
+    memos: mergeMemos(a.memos, b.memos),
     chatMessages: mergeList(a.chatMessages, b.chatMessages),
     projects: mergeList(a.projects, b.projects),
     areas: mergeList(a.areas, b.areas),

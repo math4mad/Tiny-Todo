@@ -97,7 +97,7 @@ const hooks = ['api', 'init', 'onMenu', 'onTray', 'onBeforeQuit', 'onQuit', 'onS
 check('main.ts exports the tinyjs hooks', hooks.every((key) => key in backend))
 
 // Keep in sync with the api key diff when handlers are added or removed.
-check('api exposes every handler it used to', Object.keys(backend.api).length === 63, Object.keys(backend.api).length)
+check('api exposes every handler it used to', Object.keys(backend.api).length === 64, Object.keys(backend.api).length)
 
 await backend.init(app)
 check('init() completed', true)
@@ -145,6 +145,45 @@ const saved = await backend.api.save(
 )
 check('save() round-trips a to-do', saved.library.tasks.length === 1, saved.library.tasks[0]?.title)
 check('pull() sees the saved to-do', (await backend.api.pull({}, app)).library.tasks.length === 1)
+
+// Stage 50 — memo bodies live on disk; the page only ever sees summaries.
+const memoBody = '# 结论\n先做只读'
+const withMemo = {
+  ...saved.library,
+  memos: [
+    {
+      id: 'memo_smoke',
+      taskId: 'task_smoke',
+      title: '调研 memo 存哪',
+      body: memoBody,
+      bodyLoaded: true,
+      excerpt: '',
+      pinned: false,
+      order: 1,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    },
+  ],
+}
+const memoEcho = (await backend.api.save({ library: withMemo }, app)).library.memos[0]
+check('save() echoes the body it was given', memoEcho.bodyLoaded === true && memoEcho.body === memoBody)
+check('save() derives the excerpt', memoEcho.excerpt === '结论 先做只读', memoEcho.excerpt)
+
+const reloaded = await backend.api.load({}, app)
+const summary = reloaded.library.memos[0]
+check('load() answers with a summary', summary.bodyLoaded === false && summary.body === '', {
+  excerpt: summary.excerpt,
+})
+check('memo:get returns the body', (await backend.api['memo:get']({ id: 'memo_smoke' }, app))?.memo?.body === memoBody)
+
+// The dangerous save: the page only has the summary. It must not blank the disk.
+const resummarized = await backend.api.save({ library: { ...reloaded.library } }, app)
+check('a summary save stays a summary in the response', resummarized.library.memos[0].body === '')
+const onDisk = JSON.parse(readFileSync(loaded.path, 'utf8'))
+check('a summary save keeps the body on disk', onDisk.memos[0].body === memoBody)
+check('memo:get still finds the body', (await backend.api['memo:get']({ id: 'memo_smoke' }, app))?.memo?.body === memoBody)
+check('memo:get ignores an unknown memo', (await backend.api['memo:get']({ id: 'memo_nope' }, app)) === null)
 
 await backend.api.summary({ today: 3, overdue: 1, inbox: 2 }, app)
 check('summary() updates the tray', true)

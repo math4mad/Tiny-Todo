@@ -36,8 +36,10 @@ import {
 } from '@/store/selectors'
 import type { Memo } from '@/shared/types'
 import { formatDateTime } from '@/shared/dates'
+import { memoExcerpt } from '@/shared/library'
 import { memoUri } from '@/shared/uri'
 import { navigateTodoLink } from '@/lib/todoLinks'
+import { ensureMemoBody } from '@/lib/memoBodies'
 import { markdown } from '@/lib/markdown'
 import { openExternal } from '@/lib/bridge'
 import { useT } from '@/i18n'
@@ -98,7 +100,12 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   const tasks = useAppSelector(selectTasks)
 
   const [title, setTitle] = useState(memo.title)
-  const [body, setBody] = useState(memo.body)
+  const [body, setBody] = useState(memo.bodyLoaded ? memo.body : '')
+  // Stage 50 — the library carries a summary; the markdown is fetched on open.
+  // `fetchedAt` is the `updatedAt` we fetched, so a *later* remote edit (which
+  // arrives as a fresh summary) is fetched again instead of leaving stale text.
+  const [fetchedAt, setFetchedAt] = useState(memo.bodyLoaded ? memo.updatedAt : '')
+  const loaded = memo.bodyLoaded || fetchedAt === memo.updatedAt
   const [mode, setMode] = useState<Mode>(readMode)
   const [saving, setSaving] = useState(false)
   const dirty = useRef(false)
@@ -114,15 +121,36 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   useEffect(() => {
     if (dirty.current) return
     setTitle(memo.title)
-    setBody(memo.body)
-  }, [memo.updatedAt, memo.title, memo.body])
+    // A summary row has no markdown to adopt: keep the draft, and the body the
+    // `memo:get` below is about to bring in.
+    if (memo.bodyLoaded) setBody(memo.body)
+  }, [memo.updatedAt, memo.title, memo.body, memo.bodyLoaded])
+
+  useEffect(() => {
+    if (memo.bodyLoaded || fetchedAt === memo.updatedAt) return
+    const stamp = memo.updatedAt
+    let cancelled = false
+    void ensureMemoBody(memo.id).then(() => {
+      if (!cancelled) setFetchedAt(stamp)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [fetchedAt, memo.id, memo.bodyLoaded, memo.updatedAt])
 
   // Debounced autosave. Markdown is large, so 400ms keeps the sync queue calm.
   useEffect(() => {
     if (!dirty.current) return
     setSaving(true)
     const timer = setTimeout(() => {
-      dispatch(entitiesActions.memoUpdated({ id: memo.id, patch: { title, body } }))
+      dispatch(
+        entitiesActions.memoUpdated({
+          id: memo.id,
+          // Stage 50 — the editor has the real markdown, so say so: the page
+          // sends full bodies to the backend only for the memos it opened.
+          patch: { title, body, bodyLoaded: true, excerpt: memoExcerpt(body) },
+        }),
+      )
       dirty.current = false
       setSaving(false)
     }, 400)
@@ -134,7 +162,16 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
     () => () => {
       if (!dirty.current) return
       dirty.current = false
-      dispatch(entitiesActions.memoUpdated({ id: memo.id, patch: latest.current }))
+      dispatch(
+        entitiesActions.memoUpdated({
+          id: memo.id,
+          patch: {
+            ...latest.current,
+            bodyLoaded: true,
+            excerpt: memoExcerpt(latest.current.body),
+          },
+        }),
+      )
     },
     [dispatch, memo.id],
   )
@@ -144,6 +181,9 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   }, [mode])
 
   const edit = (mutate: (value: string) => string, select?: [number, number]) => {
+    // Nothing to edit before the markdown arrives — a toolbar click would
+    // otherwise stamp this memo as “body loaded” with an empty body.
+    if (!loaded) return
     dirty.current = true
     setBody(mutate(body))
     if (select && textareaRef.current) {
@@ -391,53 +431,59 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-hidden">
-        <div className={cn('grid h-full min-h-0', shown === 'split' ? 'grid-cols-2' : 'grid-cols-1')}>
-          {shown !== 'preview' ? (
-            <div className="flex min-h-0 min-w-0 flex-col border-r border-line">
-              <input
-                value={title}
-                onChange={(event) => {
-                  dirty.current = true
-                  setTitle(event.target.value)
-                }}
-                placeholder={t('memo.titlePlaceholder')}
-                className="shrink-0 border-b border-line/60 bg-transparent px-6 pb-2 pt-5 text-[19px] font-semibold tracking-[-0.01em] outline-none placeholder:text-muted/50"
-              />
-              <textarea
-                ref={textareaRef}
-                value={body}
-                onChange={(event) => {
-                  dirty.current = true
-                  setBody(event.target.value)
-                }}
-                onKeyDown={onKeyDown}
-                placeholder={t('memo.placeholder')}
-                spellCheck
-                className="min-h-0 flex-1 resize-none bg-transparent px-6 py-4 text-[13.5px] leading-[1.85] text-fg outline-none placeholder:text-muted/50"
-              />
-            </div>
-          ) : null}
+        {loaded ? (
+          <div className={cn('grid h-full min-h-0', shown === 'split' ? 'grid-cols-2' : 'grid-cols-1')}>
+            {shown !== 'preview' ? (
+              <div className="flex min-h-0 min-w-0 flex-col border-r border-line">
+                <input
+                  value={title}
+                  onChange={(event) => {
+                    dirty.current = true
+                    setTitle(event.target.value)
+                  }}
+                  placeholder={t('memo.titlePlaceholder')}
+                  className="shrink-0 border-b border-line/60 bg-transparent px-6 pb-2 pt-5 text-[19px] font-semibold tracking-[-0.01em] outline-none placeholder:text-muted/50"
+                />
+                <textarea
+                  ref={textareaRef}
+                  value={body}
+                  onChange={(event) => {
+                    dirty.current = true
+                    setBody(event.target.value)
+                  }}
+                  onKeyDown={onKeyDown}
+                  placeholder={t('memo.placeholder')}
+                  spellCheck
+                  className="min-h-0 flex-1 resize-none bg-transparent px-6 py-4 text-[13.5px] leading-[1.85] text-fg outline-none placeholder:text-muted/50"
+                />
+              </div>
+            ) : null}
 
-          {shown !== 'write' ? (
-            <div className="min-h-0 min-w-0 overflow-y-auto px-7 py-5" onClick={(event) => {
-              const anchor = (event.target as HTMLElement).closest('a')
-              if (!anchor) return
-              event.preventDefault()
-              const href = anchor.getAttribute('href')
-              if (!href) return
-              // Stage 48 — a todo link opens inside the app; only real URLs leave it.
-              if (navigateTodoLink(href, { dispatch, projects, memos, tasks })) return
-              openExternal(href)
-            }}>
-              {title.trim() ? <h1 className="memo-prose-title">{title}</h1> : null}
-              {body.trim() ? (
-                <div className="memo-prose" dangerouslySetInnerHTML={{ __html: preview }} />
-              ) : (
-                <div className="text-[13px] text-muted/70">{t('memo.noContent')}</div>
-              )}
-            </div>
-          ) : null}
-        </div>
+            {shown !== 'write' ? (
+              <div className="min-h-0 min-w-0 overflow-y-auto px-7 py-5" onClick={(event) => {
+                const anchor = (event.target as HTMLElement).closest('a')
+                if (!anchor) return
+                event.preventDefault()
+                const href = anchor.getAttribute('href')
+                if (!href) return
+                // Stage 48 — a todo link opens inside the app; only real URLs leave it.
+                if (navigateTodoLink(href, { dispatch, projects, memos, tasks })) return
+                openExternal(href)
+              }}>
+                {title.trim() ? <h1 className="memo-prose-title">{title}</h1> : null}
+                {body.trim() ? (
+                  <div className="memo-prose" dangerouslySetInnerHTML={{ __html: preview }} />
+                ) : (
+                  <div className="text-[13px] text-muted/70">{t('memo.noContent')}</div>
+                )}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="flex h-full items-center justify-center text-[12px] text-muted">
+            {t('memo.loading')}
+          </div>
+        )}
       </div>
 
       <div className="flex shrink-0 items-center gap-3 border-t border-line bg-panel/40 px-4 py-1.5 text-[10.5px] text-muted">

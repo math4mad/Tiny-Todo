@@ -7,7 +7,7 @@ import { uiActions } from '@/store/uiSlice'
 import { selectProjectById, selectProjectResearch } from '@/store/selectors'
 import { makeTask } from '@/lib/tasks'
 import { followUpDraft, followUpForMemo, type ResearchItem } from '@/shared/research'
-import { markdown } from '@/lib/markdown'
+import { ensureMemoBody } from '@/lib/memoBodies'
 import { formatDateTime } from '@/shared/dates'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
@@ -91,7 +91,7 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
   const done = item.task.status !== 'open'
 
   /** One memo → one follow-up: an existing one is opened, never duplicated. */
-  const createFollowUp = (memoId: string | null) => {
+  const createFollowUp = async (memoId: string | null) => {
     const memo = item.memos.find((candidate) => candidate.id === memoId) ?? item.memos[0]
     if (!memo) return
     const existing = followUpForMemo(item, memo.id)
@@ -101,7 +101,9 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
       dispatch(uiActions.showToast({ message: t('research.followUpExists') }))
       return
     }
-    const draft = followUpDraft(item.task, memo, project ?? null)
+    // Stage 50 — the draft quotes the finding, and the panel only holds the
+    // excerpt: fetch the memo body before drafting.
+    const draft = followUpDraft(item.task, { ...memo, body: await ensureMemoBody(memo.id) }, project ?? null)
     const task = makeTask({
       title: draft.title,
       notes: draft.notes,
@@ -202,7 +204,7 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
                     {memo.pinned ? <Pin className="size-2.5 shrink-0 text-accent" /> : null}
                   </div>
                   <div className="mt-0.5 line-clamp-2 text-[11px] leading-[1.45] text-muted">
-                    {markdown.plain(memo.body, 110) || t('memo.noContent')}
+                    {memo.excerpt || t('memo.noContent')}
                   </div>
                 </button>
                 {(() => {
@@ -224,7 +226,7 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
                       variant="ghost"
                       size="sm"
                       className="shrink-0 text-[11px] text-accent hover:bg-accent-soft"
-                      onClick={() => createFollowUp(memo.id)}
+                      onClick={() => void createFollowUp(memo.id)}
                       title={t('research.followUpHint')}
                     >
                       <Plus className="size-3" /> {t('research.followUp')}
@@ -261,7 +263,7 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => createFollowUp(null)}
+                onClick={() => void createFollowUp(null)}
                 disabled={item.memos.length === 0 || item.memos.every((memo) => Boolean(followUpForMemo(item, memo.id)))}
               >
                 <Plus className="size-3" /> {t('research.followUp')}

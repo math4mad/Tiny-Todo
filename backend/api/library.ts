@@ -1,5 +1,5 @@
 /** tiny API handlers: the library itself — load, pull, save, locale, tray counts. */
-import { mergeLibraries, normalizeLibrary } from '../../src/shared/library'
+import { mergeLibraries, normalizeLibrary, withMemoSummaries } from '../../src/shared/library'
 import type { Library } from '../../src/shared/types'
 import {
   currentLibrary,
@@ -18,7 +18,14 @@ export const libraryApi: Record<string, TinyApiHandler> = {
     const disk = await readExport()
     const library = await currentLibrary()
     setLastKnown(library)
-    return { library, path, db, mode, found: Boolean(disk.library || library) }
+    // Stage 50 — the page gets memo summaries; bodies come from `memo:get`.
+    return {
+      library: withMemoSummaries(library),
+      path,
+      db,
+      mode,
+      found: Boolean(disk.library || library),
+    }
   },
 
   pull: async () => {
@@ -27,7 +34,13 @@ export const libraryApi: Record<string, TinyApiHandler> = {
     const library = await currentLibrary()
     if (disk.library) database()?.writeLibrary(library)
     setLastKnown(library)
-    return { library, path, db, mode, found: Boolean(disk.library || library) }
+    return {
+      library: withMemoSummaries(library),
+      path,
+      db,
+      mode,
+      found: Boolean(disk.library || library),
+    }
   },
 
   save: async ({ library }: { library: Library }) =>
@@ -45,13 +58,24 @@ export const libraryApi: Record<string, TinyApiHandler> = {
       const merged = disk.library ? mergeLibraries(disk.library, incoming) : incoming
       await writeToStore(merged)
       return {
-        library: merged,
+        // Echo the bodies the page already had (and none it did not): a page
+        // that sent `A` must read back `A`, or every save would look like a
+        // remote change and merge itself back in.
+        library: withMemoSummaries(merged, incoming),
         path,
         db,
         mode,
         savedAt: new Date().toISOString(),
       }
     }),
+
+  /** Stage 50 — one memo's markdown, the thing a summary row leaves out. */
+  'memo:get': async ({ id }: { id: string }) => {
+    const library = await currentLibrary()
+    const memo = library.memos.find((item) => item.id === id)
+    if (!memo || memo.deletedAt) return null
+    return { memo: { ...memo, bodyLoaded: true } }
+  },
 
   /** Stage 13 — what the database holds, for the settings panel and for tests. */
   'db:info': async () => {

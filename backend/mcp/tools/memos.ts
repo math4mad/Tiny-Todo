@@ -1,5 +1,6 @@
 /** MCP tool domain: memos. */
 import { createId, type Memo } from '../../../src/shared/types'
+import { memoExcerpt } from '../../../src/shared/library'
 import { text, presentMemo, findProject, findTaskRef, findMemo } from '../present'
 import { RpcToolError, type Json, type ToolCallContext } from '../types'
 
@@ -120,11 +121,14 @@ export async function handleMemos(ctx: ToolCallContext): Promise<Json | null> {
       const next = await store.write((lib) => {
         const task = findTaskRef(lib, taskRef)
         if (!task) throw new RpcToolError(`No to-do matching “${taskRef}”`)
+        const body = typeof args.body === 'string' ? args.body : ''
         const memo: Memo = {
           id,
           taskId: task.id,
           title: typeof args.title === 'string' ? args.title : '',
-          body: typeof args.body === 'string' ? args.body : '',
+          body,
+          bodyLoaded: true,
+          excerpt: memoExcerpt(body),
           pinned: args.pinned === true,
           order: Date.now(),
           createdAt: stamp,
@@ -145,7 +149,11 @@ export async function handleMemos(ctx: ToolCallContext): Promise<Json | null> {
         if (!memo) throw new RpcToolError(`No memo with id ${id}`)
         const patch: Partial<Memo> = { updatedAt: stamp }
         if (typeof args.title === 'string') patch.title = args.title
-        if (typeof args.body === 'string') patch.body = args.body
+        if (typeof args.body === 'string') {
+          patch.body = args.body
+          patch.bodyLoaded = true
+          patch.excerpt = memoExcerpt(args.body)
+        }
         if (typeof args.pinned === 'boolean') patch.pinned = args.pinned
         if ('task' in args) {
           if (args.task === null || args.task === '') patch.taskId = null

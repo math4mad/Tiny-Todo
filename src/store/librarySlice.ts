@@ -395,6 +395,22 @@ const librarySlice = createSlice({
       })
       touch(state)
     },
+    /**
+     * Stage 50 — markdown arrived from `memo:get`.
+     *
+     * Not an edit: `updatedAt` stays put so reading a memo never wins a merge
+     * against the device that actually changed it.
+     */
+    memoBodyLoaded(state, action: PayloadAction<{ id: string; body: string; excerpt: string }>) {
+      memosAdapter.updateOne(state.memos, {
+        id: action.payload.id,
+        changes: {
+          body: action.payload.body,
+          bodyLoaded: true,
+          excerpt: action.payload.excerpt,
+        },
+      })
+    },
     memoDeleted(state, action: PayloadAction<string>) {
       const stamp = nowIso()
       memosAdapter.updateOne(state.memos, {

@@ -9,7 +9,6 @@ import { type Memo, type Task } from '@/shared/types'
 import { formatDateTime } from '@/shared/dates'
 import { memoUri } from '@/shared/uri'
 import { makeMemo } from '@/lib/tasks'
-import { markdown } from '@/lib/markdown'
 import { useT } from '@/i18n'
 import {
   DropdownMenu,
@@ -37,7 +36,8 @@ export function MemoSection({ task }: { task: Task }) {
    */
   const copyLink = async (memo: Memo, asMarkdown: boolean) => {
     const uri = memoUri(memo.id)
-    const label = (memo.title.trim() || memo.body.trim().split('\n')[0] || memo.id).replace(
+    // Stage 50 — the row only carries the excerpt, which is enough for a label.
+    const label = (memo.title.trim() || memo.excerpt.trim().slice(0, 80) || memo.id).replace(
       /\]/g,
       '\\]',
     )
@@ -84,7 +84,7 @@ export function MemoSection({ task }: { task: Task }) {
       ) : (
         <div className="space-y-1">
           {memos.map((memo) => {
-            const excerpt = markdown.plain(memo.body, 88)
+            const excerpt = memo.excerpt
             return (
               <div
                 key={memo.id}

@@ -6,7 +6,7 @@
  * entity, by `updatedAt`).
  */
 
-export const LIBRARY_VERSION = 12
+export const LIBRARY_VERSION = 13
 
 export type Id = string
 
@@ -304,8 +304,20 @@ export interface Memo {
   id: Id
   taskId: Id | null
   title: string
-  /** markdown source */
+  /** markdown source; empty while `bodyLoaded` is false (a summary row) */
   body: string
+  /**
+   * Stage 49 — whether `body` is the real markdown.
+   *
+   * The database keeps every memo whole, but what crosses the tiny API to the
+   * page is a *summary*: title, excerpt, and `bodyLoaded: false`. Opening the
+   * memo fetches the body (`memo:get`); saving sends it back only when the page
+   * has it, which is why a summary row is never treated as “the body is now
+   * empty” (see `mergeMemos` / `backend/storage.ts`).
+   */
+  bodyLoaded: boolean
+  /** first lines of the body as plain text, so a summary can still be previewed */
+  excerpt: string
   pinned: boolean
   order: number
   createdAt: string

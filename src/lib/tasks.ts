@@ -11,6 +11,7 @@ import {
   type When,
 } from '@/shared/types'
 import { dayKey } from '@/shared/dates'
+import { memoExcerpt } from '@/shared/library'
 import { slugify } from '@/shared/uri'
 import { nowIso } from './utils'
 
@@ -54,10 +55,12 @@ export function makeTask(
 
 export function makeMemo(fields: Partial<Memo> & { taskId: Memo['taskId'] }): Memo {
   const stamp = nowIso()
-  return {
+  const memo: Memo = {
     id: createId('memo'),
     title: '',
     body: '',
+    bodyLoaded: true,
+    excerpt: '',
     pinned: false,
     order: Date.now(),
     createdAt: stamp,
@@ -65,6 +68,8 @@ export function makeMemo(fields: Partial<Memo> & { taskId: Memo['taskId'] }): Me
     deletedAt: null,
     ...fields,
   }
+  // Stage 50 — the preview the list shows while the body lives in SQLite.
+  return { ...memo, excerpt: memo.excerpt || memoExcerpt(memo.body) }
 }
 
 export function makeChatMessage(
