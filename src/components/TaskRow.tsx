@@ -185,6 +185,14 @@ export const TaskRow = memo(function TaskRow({
     dispatch(uiActions.showToast({ message: t('task.linkCopied') }))
   }
 
+  /** Stage 48 — the card as a pasteable link: `[title](tiny-todo://…)`. */
+  const copyMarkdownLink = () => {
+    const label = task.title.replace(/\]/g, '\\]')
+    const text = `[${label}](${taskUri(project, task.id)})`
+    void navigator.clipboard.writeText(text)
+    dispatch(uiActions.showToast({ message: t('task.linkCopied') }))
+  }
+
   /**
    * Stage 32 — jump to the project chat with this URI already in the box.
    *
@@ -341,6 +349,9 @@ export const TaskRow = memo(function TaskRow({
         {t('task.clearSchedule')}
       </ContextMenu.Item>
       <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
+      <ContextMenu.Item className={MENU_ITEM} onSelect={copyMarkdownLink}>
+        <Link2 className="size-3.5" /> {t('task.copyLinkMarkdown')}
+      </ContextMenu.Item>
       <ContextMenu.Item
         className={MENU_ITEM}
         onSelect={() => {
@@ -348,7 +359,7 @@ export const TaskRow = memo(function TaskRow({
           dispatch(uiActions.showToast({ message: t('task.linkCopied') }))
         }}
       >
-        <Link2 className="size-3.5" /> {t('task.copyLink')}
+        <Copy className="size-3.5" /> {t('task.copyLink')}
       </ContextMenu.Item>
       <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
       <ContextMenu.Item

@@ -100,3 +100,19 @@
 - 右键 → `Plan tomorrow`：给出带理由的有序建议；
 - 两次前后任务总数 178 / open 50 **不变**——确实没建卡；答案可滚动、有复制/再问一次。
 - 修掉两个日期 bug：`today` 原来用 UTC（07:30 CST 会算成昨天）→ 改用 `dayKey()`；"明天"的日期现在写进 prompt（模型原先按 today 推断，说成“明天 2026-12-12”）。
+
+## Stage 48 — 链接形态的复制 + app 内跳转
+
+卡片：`tiny-todo://tasks/task_947799af6817`「拷贝Task或者 memo内容为链接形式，app内跳转」。
+
+- **`src/lib/todoLinks.ts`**：把原来只活在 `App.tsx` 的 `open:uri` 路由搬出来，
+  `navigateTodoLink(href, ctx)` / `routeTodoLink(link, ctx)`；OS 交进来的链接和 app 内点击走同一条路。
+  - 顺手修正：先校验目标再切视图（原来「项目存在但任务不存在」会先跳项目再报错）；项目视图只切一次。
+- **app 内点击**：`MemoEditor` 预览的锚点处理改成「todo 链接 → 内部导航，其他 → `openExternal`」。
+- **复制为链接**：
+  - 任务右键新增「复制为链接（标题+链接）」→ `[标题](tiny-todo://projects/…/tasks/…)`；原来的裸 URI 还留着给 agent 用。
+  - memo 头部新增同款按钮（标题或正文首行作为链接文字）。
+- 测试：`tests/todoLinks.test.ts` 7 条（任务/备忘录/带任务的备忘录/skill/按 key 或 id 找项目/失效链接只 toast/忽略非 todo 链接）。
+
+真窗口验证（2026-12-12）：
+- 在“Tiny-Todo Init”卡片下建了 memo，正文四条链接；预览里点「Autopilot Sandbox 那张 math 卡」→ 应用切到 Autopilot Sandbox 项目并打开 `src/math.mjs — 实现 sum(nums)` 的任务详情，memo 关闭。

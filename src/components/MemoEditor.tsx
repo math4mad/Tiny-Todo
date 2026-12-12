@@ -26,10 +26,18 @@ import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
-import { selectMemoById, selectProjectById, selectTaskById } from '@/store/selectors'
+import {
+  selectMemoById,
+  selectMemos,
+  selectProjectById,
+  selectProjects,
+  selectTaskById,
+  selectTasks,
+} from '@/store/selectors'
 import type { Memo } from '@/shared/types'
 import { formatDateTime } from '@/shared/dates'
 import { memoUri } from '@/shared/uri'
+import { navigateTodoLink } from '@/lib/todoLinks'
 import { markdown } from '@/lib/markdown'
 import { openExternal } from '@/lib/bridge'
 import { useT } from '@/i18n'
@@ -84,6 +92,10 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   const { t, tn, lang } = useT()
   const task = useAppSelector((state) => selectTaskById(state, memo.taskId))
   const project = useAppSelector((state) => selectProjectById(state, task?.projectId ?? null))
+  // Stage 48 — a todo link inside the preview navigates here, not in a browser.
+  const projects = useAppSelector(selectProjects)
+  const memos = useAppSelector(selectMemos)
+  const tasks = useAppSelector(selectTasks)
 
   const [title, setTitle] = useState(memo.title)
   const [body, setBody] = useState(memo.body)
@@ -233,6 +245,22 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
     }
   }
 
+  /**
+   * Stage 48 — the memo, as a link someone can paste into a chat or a doc: the
+   * visible text is the title, the target is the memo. Clicking it here jumps
+   * in-app (see the preview handler above).
+   */
+  const copyMarkdownLink = async () => {
+    const label = (title.trim() || body.trim().split('\n')[0] || memo.id).replace(/\]/g, '\\]')
+    const text = `[${label}](${memoUri(memo.id)})`
+    try {
+      await navigator.clipboard.writeText(text)
+      dispatch(uiActions.showToast({ message: t('memo.linkCopied', { uri: text }) }))
+    } catch {
+      dispatch(uiActions.showToast({ message: text }))
+    }
+  }
+
   const togglePin = () => {
     dispatch(entitiesActions.memoUpdated({ id: memo.id, patch: { pinned: !memo.pinned } }))
   }
@@ -284,6 +312,9 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
             title={memo.pinned ? t('memo.unpin') : t('memo.pin')}
           >
             {memo.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+          </Button>
+          <Button variant="ghost" size="icon-sm" className="text-muted" onClick={copyMarkdownLink} title={t('memo.copyLinkMarkdown')}>
+            <Link2 className="size-3.5" />
           </Button>
           <Button variant="ghost" size="icon-sm" className="text-muted" onClick={copyLink} title={t('memo.copyLink')}>
             <Copy className="size-3.5" />
@@ -393,7 +424,10 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
               if (!anchor) return
               event.preventDefault()
               const href = anchor.getAttribute('href')
-              if (href) openExternal(href)
+              if (!href) return
+              // Stage 48 — a todo link opens inside the app; only real URLs leave it.
+              if (navigateTodoLink(href, { dispatch, projects, memos, tasks })) return
+              openExternal(href)
             }}>
               {title.trim() ? <h1 className="memo-prose-title">{title}</h1> : null}
               {body.trim() ? (

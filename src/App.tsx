@@ -33,7 +33,7 @@ import { starterAgentConfig } from '@/lib/agents'
 import { makeStarterTags, presetTagAdoptions, presetTagRelabels } from '@/lib/tagPresets'
 import { loadAutopilot, markInterruptedRuns } from '@/lib/autopilot'
 import { useT } from '@/i18n'
-import { parseTodoUri } from '@/shared/uri'
+import { navigateTodoLink } from '@/lib/todoLinks'
 import { startSync, syncNow } from '@/lib/sync'
 import { scanAndAdopt } from '@/lib/projectScan'
 import { evaluateSuspend } from '@/lib/projectSuspend'
@@ -310,42 +310,8 @@ export default function App() {
   useEffect(() => {
     return on('open:uri', (payload) => {
       const url = (payload as { url?: string })?.url
-      const link = url ? parseTodoUri(url) : null
-      if (!url || !link) return
-      if (link.skillId) {
-        dispatch(uiActions.setView({ kind: 'skills' }))
-        dispatch(uiActions.selectSkill(link.skillId))
-        return
-      }
-      const project = link.project
-        ? (projects.find((item) => item.key === link.project || item.id === link.project) ?? null)
-        : null
-      if (link.project && !project) {
-        dispatch(uiActions.showToast({ message: `Unknown project “${link.project}”` }))
-        return
-      }
-      if (project) dispatch(uiActions.setView({ kind: 'project', id: project.id }))
-      if (link.memoId) {
-        const memo = memos.find((item) => item.id === link.memoId && !item.deletedAt)
-        if (!memo) {
-          dispatch(uiActions.showToast({ message: `Unknown memo “${link.memoId}”` }))
-          return
-        }
-        if (memo.taskId) {
-          const memoTask = tasks.find((item) => item.id === memo.taskId && !item.deletedAt)
-          if (memoTask?.projectId) {
-            dispatch(uiActions.setView({ kind: 'project', id: memoTask.projectId }))
-          }
-          dispatch(uiActions.selectTask(memo.taskId))
-          dispatch(uiActions.setDetailOpen(true))
-        }
-        dispatch(uiActions.openMemo(memo.id))
-        return
-      }
-      if (link.taskId) {
-        dispatch(uiActions.selectTask(link.taskId))
-        dispatch(uiActions.setDetailOpen(true))
-      }
+      if (!url) return
+      navigateTodoLink(url, { dispatch, projects, memos, tasks })
     })
   }, [dispatch, projects, memos, tasks])
 
