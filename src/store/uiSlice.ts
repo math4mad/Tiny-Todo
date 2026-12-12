@@ -65,9 +65,9 @@ export type ProjectTab =
   | 'snapshots'
   | 'code'
 export const PROJECT_TABS: ProjectTab[] = [
+  'board',
   'home',
   'list',
-  'board',
   'research',
   'git',
   'stages',

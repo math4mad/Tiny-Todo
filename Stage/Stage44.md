@@ -118,3 +118,9 @@
 
 真窗口验证（2026-12-12）：
 - 在“Tiny-Todo Init”卡片下建了 memo，正文四条链接；预览里点「Autopilot Sandbox 那张 math 卡」→ 应用切到 Autopilot Sandbox 项目并打开 `src/math.mjs — 实现 sum(nums)` 的任务详情，memo 关闭。
+
+## Stage 49 — 项目页默认落在看板
+
+- `ProjectView.TABS` 把「看板」提到第一位（其次是概览、列表），`PROJECT_TABS`（`store/uiSlice.ts`）同步顺序。
+- 默认页签从 `home` 改成 `board`：还没为该项目记过页签时，打开项目直接是看板；用户手动切过的项目仍记住上次那一页（`ui.projectTabs` 逻辑不变，`openProjectChat` 依旧落到 `chat`）。
+- 校验：`tsc -b`、`oxlint`、`vitest run`（390 passed）、`npm run build` 全部通过。

@@ -31,9 +31,11 @@ import { ChatThread } from './chat/ChatThread'
  * (`ui.projectTabs`), so leaving and coming back shows the same page.
  */
 const TABS: { id: ProjectTab; icon: LucideIcon; label: MessageKey }[] = [
+  // Stage 49 — the board leads: a project is mostly read as “what is in flight”,
+  // so opening one lands there (Overview is now the second tab).
+  { id: 'board', icon: Columns3, label: 'project.tab.board' },
   { id: 'home', icon: House, label: 'project.tab.home' },
   { id: 'list', icon: List, label: 'project.tab.list' },
-  { id: 'board', icon: Columns3, label: 'project.tab.board' },
   // Stage 30 — research gets its own page: it ends in a finding, not a column.
   { id: 'research', icon: FlaskConical, label: 'research.tab' },
   { id: 'chat', icon: MessagesSquare, label: 'project.tab.chat' },
@@ -53,7 +55,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
   const dispatch = useAppDispatch()
   const { t } = useT()
   const view = useAppSelector(selectView)
-  const tab = useAppSelector((state) => state.ui.projectTabs[projectId] ?? 'home')
+  const tab = useAppSelector((state) => state.ui.projectTabs[projectId] ?? 'board')
 
   const select = (next: ProjectTab) => {
     if (next === tab) return
