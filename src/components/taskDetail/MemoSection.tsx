@@ -1,15 +1,22 @@
-import { NotebookPen, Pin, Plus } from 'lucide-react'
+import { Copy, Link2, NotebookPen, Pin, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { SECTION_LABEL } from '@/lib/styles'
+import { ICON_BTN, SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectMemosForTask } from '@/store/selectors'
-import { type Task } from '@/shared/types'
+import { type Memo, type Task } from '@/shared/types'
 import { formatDateTime } from '@/shared/dates'
+import { memoUri } from '@/shared/uri'
 import { makeMemo } from '@/lib/tasks'
 import { markdown } from '@/lib/markdown'
 import { useT } from '@/i18n'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu'
 
 export function MemoSection({ task }: { task: Task }) {
   const dispatch = useAppDispatch()
@@ -20,6 +27,27 @@ export function MemoSection({ task }: { task: Task }) {
     const memo = makeMemo({ taskId: task.id })
     dispatch(entitiesActions.memoCreated(memo))
     dispatch(uiActions.openMemo(memo.id))
+  }
+
+  /**
+   * Stage 48 — the memo as a pasteable link, same two shapes as a to-do card:
+   * markdown `[title](tiny-todo://memos/…)` for chat and docs, bare URI for
+   * agents. Available without opening the memo, since a card is often read
+   * just to hand the memo to someone else.
+   */
+  const copyLink = async (memo: Memo, asMarkdown: boolean) => {
+    const uri = memoUri(memo.id)
+    const label = (memo.title.trim() || memo.body.trim().split('\n')[0] || memo.id).replace(
+      /\]/g,
+      '\\]',
+    )
+    const text = asMarkdown ? `[${label}](${uri})` : uri
+    try {
+      await navigator.clipboard.writeText(text)
+      dispatch(uiActions.showToast({ message: t('memo.linkCopied', { uri: text }) }))
+    } catch {
+      dispatch(uiActions.showToast({ message: text }))
+    }
   }
 
   return (
@@ -58,28 +86,56 @@ export function MemoSection({ task }: { task: Task }) {
           {memos.map((memo) => {
             const excerpt = markdown.plain(memo.body, 88)
             return (
-              <button
+              <div
                 key={memo.id}
-                type="button"
-                onClick={() => dispatch(uiActions.openMemo(memo.id))}
-                className="group flex w-full items-start gap-2 rounded-lg border border-transparent px-2.5 py-2 text-left transition-colors hover:border-line hover:bg-hover"
+                className="group relative flex items-start rounded-lg border border-transparent transition-colors hover:border-line hover:bg-hover"
               >
-                <NotebookPen className="mt-[2px] size-3.5 shrink-0 text-muted/70 group-hover:text-accent" />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="truncate text-[12.5px] font-medium text-fg">
-                      {memo.title.trim() || t('memo.untitled')}
+                <button
+                  type="button"
+                  onClick={() => dispatch(uiActions.openMemo(memo.id))}
+                  className="flex w-full min-w-0 items-start gap-2 px-2.5 py-2 text-left"
+                >
+                  <NotebookPen className="mt-[2px] size-3.5 shrink-0 text-muted/70 group-hover:text-accent" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-[12.5px] font-medium text-fg">
+                        {memo.title.trim() || t('memo.untitled')}
+                      </span>
+                      {memo.pinned ? <Pin className="size-2.5 shrink-0 text-accent" /> : null}
                     </span>
-                    {memo.pinned ? <Pin className="size-2.5 shrink-0 text-accent" /> : null}
+                    <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-[1.45] text-muted">
+                      {excerpt || t('memo.noContent')}
+                    </span>
+                    <span className="mt-0.5 block text-[10px] text-muted/70">
+                      {formatDateTime(memo.updatedAt, lang)}
+                    </span>
                   </span>
-                  <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-[1.45] text-muted">
-                    {excerpt || t('memo.noContent')}
-                  </span>
-                  <span className="mt-0.5 block text-[10px] text-muted/70">
-                    {formatDateTime(memo.updatedAt, lang)}
-                  </span>
-                </span>
-              </button>
+                </button>
+                {/* Overlaid on the row's tail so the title keeps its full
+                    width when the row isn't hovered. */}
+                <div className="absolute right-1 top-1.5 flex items-center rounded-md bg-hover opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className={ICON_BTN}
+                        title={t('memo.copyLink')}
+                        aria-label={t('memo.copyLink')}
+                      >
+                        <Link2 className="size-3.5" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => void copyLink(memo, true)}>
+                        <Link2 className="size-3.5" /> {t('memo.copyLinkMarkdown')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => void copyLink(memo, false)}>
+                        <Copy className="size-3.5" /> {t('memo.copyLink')}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
             )
           })}
         </div>

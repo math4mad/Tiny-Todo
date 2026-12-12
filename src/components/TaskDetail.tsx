@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Copy, Pin, PinOff, Trash2, X } from 'lucide-react'
+import { Copy, CopyPlus, Link2, Pin, PinOff, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -8,11 +8,18 @@ import { uiActions } from '@/store/uiSlice'
 import { selectMemosForTask, selectProjects, selectTags, selectTaskById } from '@/store/selectors'
 import type { Task } from '@/shared/types'
 import { formatDateTime } from '@/shared/dates'
+import { taskUri } from '@/shared/uri'
 import { makeMemo, makeTask } from '@/lib/tasks'
 import { useT } from '@/i18n'
 import { TodoCheckbox, TagChip } from './bits'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { DatePicker, PriorityPicker, RepeatPicker, TagPicker } from './taskDetail/pickers'
 import { Checklist } from './taskDetail/Checklist'
@@ -105,6 +112,20 @@ export function TaskDetail() {
     dispatch(uiActions.selectTask(null))
   }
 
+  /**
+   * Stage 48 — the card as a pasteable link. Lists and the board put this in
+   * their right-click menu; the open card needs it as well, because that is
+   * where a to-do is actually read.
+   */
+  const copyLink = (asMarkdown: boolean) => {
+    if (!task) return
+    const project = projects.find((item) => item.id === task.projectId) ?? null
+    const uri = taskUri(project, task.id)
+    const text = asMarkdown ? `[${task.title.replace(/\]/g, '\\]')}](${uri})` : uri
+    void navigator.clipboard.writeText(text)
+    dispatch(uiActions.showToast({ message: t('task.linkCopied') }))
+  }
+
   return (
     <Dialog
       open={detailOpen && Boolean(task)}
@@ -121,8 +142,29 @@ export function TaskDetail() {
             <div className="flex h-[62px] shrink-0 items-center gap-2 border-b border-line px-5">
               <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">{t('detail.todo')}</span>
               <div className="ml-auto flex items-center gap-1">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-muted"
+                      title={t('task.copyLink')}
+                      aria-label={t('task.copyLink')}
+                    >
+                      <Link2 className="size-3.5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => copyLink(true)}>
+                      <Link2 className="size-3.5" /> {t('task.copyLinkMarkdown')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => copyLink(false)}>
+                      <Copy className="size-3.5" /> {t('task.copyLink')}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <Button variant="ghost" size="icon-sm" className="text-muted" onClick={duplicate} title={t('detail.duplicate')}>
-                  <Copy className="size-3.5" />
+                  <CopyPlus className="size-3.5" />
                 </Button>
                 <Button variant="ghost" size="icon-sm" className="text-muted" onClick={remove} title={t('detail.delete')}>
                   <Trash2 className="size-3.5" />
