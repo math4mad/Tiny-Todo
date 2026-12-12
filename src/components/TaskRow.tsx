@@ -182,7 +182,7 @@ export const TaskRow = memo(function TaskRow({
   const copyUri = () => {
     const uri = taskUri(project, task.id)
     void navigator.clipboard.writeText(uri)
-    dispatch(uiActions.showToast({ message: t('task.linkCopied') }))
+    dispatch(uiActions.showToast({ message: t('task.linkCopied', { uri }) }))
   }
 
   /** Stage 48 — the card as a pasteable link: `[title](tiny-todo://…)`. */
@@ -190,7 +190,7 @@ export const TaskRow = memo(function TaskRow({
     const label = task.title.replace(/\]/g, '\\]')
     const text = `[${label}](${taskUri(project, task.id)})`
     void navigator.clipboard.writeText(text)
-    dispatch(uiActions.showToast({ message: t('task.linkCopied') }))
+    dispatch(uiActions.showToast({ message: t('task.linkCopied', { uri: text }) }))
   }
 
   /**
@@ -355,8 +355,9 @@ export const TaskRow = memo(function TaskRow({
       <ContextMenu.Item
         className={MENU_ITEM}
         onSelect={() => {
-          void navigator.clipboard.writeText(taskUri(project, task.id))
-          dispatch(uiActions.showToast({ message: t('task.linkCopied') }))
+          const uri = taskUri(project, task.id)
+          void navigator.clipboard.writeText(uri)
+          dispatch(uiActions.showToast({ message: t('task.linkCopied', { uri }) }))
         }}
       >
         <Copy className="size-3.5" /> {t('task.copyLink')}

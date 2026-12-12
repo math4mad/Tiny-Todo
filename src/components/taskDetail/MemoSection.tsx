@@ -112,8 +112,9 @@ export function MemoSection({ task }: { task: Task }) {
                   </span>
                 </button>
                 {/* Overlaid on the row's tail so the title keeps its full
-                    width when the row isn't hovered. */}
-                <div className="absolute right-1 top-1.5 flex items-center rounded-md bg-hover opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                    width when the row isn't hovered. Stays visible while its
+                    menu is open — the pointer has left the row by then. */}
+                <div className="absolute right-1 top-1.5 flex items-center rounded-md bg-hover opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [&:has([data-state=open])]:opacity-100">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button

@@ -114,10 +114,14 @@
   - **卡片详情头部**（补充）：右上角加了链图标下拉，和右键菜单同样的两项——卡片打开时才是真正阅读一张待办的地方，此前只能回列表/看板右键。原「创建副本」图标从 `Copy` 换成 `CopyPlus`，不再和复制链接混淆。
   - **卡片内的 memo 行**（补充）：hover 时行尾浮出链图标下拉，可直接复制 `[memo 标题](tiny-todo://memos/…)` 或裸 URI，不必先打开 memo（编辑器头部原有同款按钮保留）。
   - memo 头部新增同款按钮（标题或正文首行作为链接文字）。
+  - **提示里带上内容**：`task.linkCopied` 改成 `已复制 {{uri}}` / `Copied {{uri}}`，任务三处（右键裸 URI、右键标题+链接、卡片头部）都传实际文本；复制失败时不再谎报成功，直接把文本放进 toast 供手动选取。
 - 测试：`tests/todoLinks.test.ts` 7 条（任务/备忘录/带任务的备忘录/skill/按 key 或 id 找项目/失效链接只 toast/忽略非 todo 链接）。
 
 真窗口验证（2026-12-12）：
 - 在“Tiny-Todo Init”卡片下建了 memo，正文四条链接；预览里点「Autopilot Sandbox 那张 math 卡」→ 应用切到 Autopilot Sandbox 项目并打开 `src/math.mjs — 实现 sum(nums)` 的任务详情，memo 关闭。
+- 卡片内复制（headless Chrome 走 CDP 驱动真实库，`task_5e96cc5a9d18`，无项目、3 条 memo）：
+  - 头部菜单两项 `复制为链接（标题+链接）` / `复制链接` 都在；前者剪贴板得到 `[TinyJS-Sync-Architecture](tiny-todo://tasks/task_5e96cc5a9d18)`，后者得到 `tiny-todo://tasks/task_5e96cc5a9d18`，toast 都是 `已复制 <同一段文本>`。
+  - memo 行 3 个链按钮；点第一条得到 `[Talk with DSH4.1 flash 1017](tiny-todo://memos/memo_dd3d16bdfee6)`，toast 同样带内容。
 
 ## Stage 49 — 项目页默认落在看板
 

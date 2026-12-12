@@ -117,13 +117,19 @@ export function TaskDetail() {
    * their right-click menu; the open card needs it as well, because that is
    * where a to-do is actually read.
    */
-  const copyLink = (asMarkdown: boolean) => {
+  const copyLink = async (asMarkdown: boolean) => {
     if (!task) return
     const project = projects.find((item) => item.id === task.projectId) ?? null
     const uri = taskUri(project, task.id)
     const text = asMarkdown ? `[${task.title.replace(/\]/g, '\\]')}](${uri})` : uri
-    void navigator.clipboard.writeText(text)
-    dispatch(uiActions.showToast({ message: t('task.linkCopied') }))
+    try {
+      await navigator.clipboard.writeText(text)
+      dispatch(uiActions.showToast({ message: t('task.linkCopied', { uri: text }) }))
+    } catch {
+      // No clipboard (or the window refused it): show the text so it can still
+      // be selected by hand instead of claiming a copy that did not happen.
+      dispatch(uiActions.showToast({ message: text }))
+    }
   }
 
   return (
@@ -155,10 +161,10 @@ export function TaskDetail() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => copyLink(true)}>
+                    <DropdownMenuItem onSelect={() => void copyLink(true)}>
                       <Link2 className="size-3.5" /> {t('task.copyLinkMarkdown')}
                     </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => copyLink(false)}>
+                    <DropdownMenuItem onSelect={() => void copyLink(false)}>
                       <Copy className="size-3.5" /> {t('task.copyLink')}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
