@@ -86,3 +86,37 @@ export function failureForCard(input: {
   const text = activityLine(input.failure ?? '', 120)
   return text || null
 }
+
+/**
+ * Stage 49 — the dock's agent panel has three reasons to be open (hover, a pin,
+ * the ⌘J input) and one to stay shut. A click on the icon used to flip only the
+ * pin, so with the pointer still on the icon (or the input open) the panel
+ * looked like it could never be closed. `closed` is that third state: the
+ * click shut it, and hover must wait for the pointer to leave before it counts
+ * again.
+ */
+export interface DockPanelState {
+  hovered: boolean
+  pinned: boolean
+  inputOpen: boolean
+  closed: boolean
+}
+
+export function dockPanelOpen(state: DockPanelState): boolean {
+  // ⌘J / the context menu always wins: an explicit ask is not a hover to suppress.
+  if (state.inputOpen) return true
+  if (state.closed) return false
+  return state.hovered || state.pinned
+}
+
+/**
+ * One click on the icon: pin an open panel that only hover was holding up, and
+ * shut a pinned / ⌘J one — even while the pointer is still on the icon, which
+ * is why the old `pinned = !pinned` looked like it could never be closed.
+ */
+export function dockPanelClick(state: DockPanelState): DockPanelState {
+  if (state.pinned || state.inputOpen) {
+    return { ...state, pinned: false, inputOpen: false, closed: true }
+  }
+  return { ...state, closed: false, pinned: true }
+}

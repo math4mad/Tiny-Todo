@@ -20,7 +20,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
 import { entitiesActions } from '@/store/librarySlice'
 import { parseExecutorId } from '@/shared/executor'
-import { dockDropPlan, formatElapsed, handOverProject } from '@/lib/autopilotUi'
+import { dockDropPlan, dockPanelClick, dockPanelOpen, formatElapsed, handOverProject } from '@/lib/autopilotUi'
 import { maybeStartAutopilot, stopAutopilot } from '@/lib/autopilot'
 import { makeTask } from '@/lib/tasks'
 import { runDockCommand, type DockCommandId } from '@/lib/dockCommands'
@@ -58,8 +58,10 @@ export function DockAgent() {
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
   const [dropHover, setDropHover] = useState(false)
+  /** Clicked shut; hover must not reopen it until the pointer leaves. */
+  const [closed, setClosed] = useState(false)
   const inputOpen = useAppSelector((state) => state.ui.autopilotInputOpen)
-  const open = hovered || pinned || inputOpen
+  const open = dockPanelOpen({ hovered, pinned, inputOpen, closed })
   /** A card is being dragged somewhere: the dock leans in to catch it. */
   const draggedId = useAppSelector((state) => state.ui.draggingTaskId)
   const bubble = useAppSelector((state) => state.ui.autopilotBubble)
@@ -184,7 +186,25 @@ export function DockAgent() {
 
   const hover = {
     onMouseEnter: () => setHovered(true),
-    onMouseLeave: () => setHovered(false),
+    onMouseLeave: () => {
+      setHovered(false)
+      setClosed(false)
+    },
+  }
+
+  /** One click opens and pins; another closes, even with the pointer still on the icon. */
+  const toggle = () => {
+    const next = dockPanelClick({ hovered, pinned, inputOpen, closed })
+    setPinned(next.pinned)
+    setClosed(next.closed)
+    if (!next.inputOpen) dispatch(uiActions.setAutopilotInputOpen(false))
+    if (next.closed) (document.activeElement as HTMLElement | null)?.blur?.()
+  }
+
+  /** Opened from the context menu or a shortcut: always reveal, never stay shut. */
+  const reveal = () => {
+    setClosed(false)
+    setPinned(true)
   }
 
   /**
@@ -230,7 +250,7 @@ export function DockAgent() {
         type="button"
         aria-label={t('dockAgent.label')}
         aria-expanded={open}
-        onClick={() => setPinned((current) => !current)}
+        onClick={toggle}
         className={cn(
           'relative flex size-[34px] items-center justify-center rounded-lg transition-[background-color,color,box-shadow] duration-150',
           live ? 'text-accent' : 'text-soft hover:bg-hover hover:text-fg',
@@ -422,6 +442,7 @@ export function DockAgent() {
                     event.preventDefault()
                     dispatch(uiActions.setAutopilotInputOpen(false))
                     setPinned(false)
+                    setClosed(true)
                   }
                 }}
                 placeholder={t('dockAgent.inputPlaceholder')}
@@ -458,7 +479,7 @@ export function DockAgent() {
         <ContextMenu.Item
           className={MENU_ITEM}
           onSelect={() => {
-            setPinned(true)
+            reveal()
             dispatch(uiActions.setAutopilotInputOpen(true))
           }}
         >
@@ -470,7 +491,7 @@ export function DockAgent() {
             key={id}
             className={MENU_ITEM}
             onSelect={() => {
-              setPinned(true)
+              reveal()
               void runDockCommand(id)
             }}
           >

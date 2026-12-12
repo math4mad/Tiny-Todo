@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   activityLine,
   dockDropPlan,
+  dockPanelClick,
+  dockPanelOpen,
   failureForCard,
   handOverProject,
   formatElapsed,
@@ -92,5 +94,51 @@ describe('autopilotUi: where a hand-over lands', () => {
     expect(
       handOverProject({ liveProjectId: null, bubbleProjectId: null, viewProjectId: 'proj_z', bound: ['proj_a'] }),
     ).toBe('proj_a')
+  })
+})
+
+describe('autopilotUi: dock agent panel', () => {
+  const shut = { hovered: false, pinned: false, inputOpen: false, closed: false }
+
+  it('is open for any of hover, pin or input', () => {
+    expect(dockPanelOpen(shut)).toBe(false)
+    expect(dockPanelOpen({ ...shut, hovered: true })).toBe(true)
+    expect(dockPanelOpen({ ...shut, pinned: true })).toBe(true)
+    expect(dockPanelOpen({ ...shut, inputOpen: true })).toBe(true)
+  })
+
+  it('a click on a hover-opened panel pins it', () => {
+    const pinned = dockPanelClick({ ...shut, hovered: true })
+    expect(pinned.pinned).toBe(true)
+    expect(pinned.closed).toBe(false)
+    expect(dockPanelOpen(pinned)).toBe(true)
+  })
+
+  it('a click on the pinned panel closes it even with the pointer still on the icon', () => {
+    const pinned = { ...shut, hovered: true, pinned: true }
+    const closed = dockPanelClick(pinned)
+    expect(closed.pinned).toBe(false)
+    expect(closed.closed).toBe(true)
+    // the pointer is still hovering, but the panel stays shut: the old
+    // `pinned = !pinned` re-opened it from hover and looked like a no-op
+    expect(dockPanelOpen(closed)).toBe(false)
+  })
+
+  it('closing drops the ⌘J input flag so it cannot hold the panel open', () => {
+    const closed = dockPanelClick({ ...shut, inputOpen: true, pinned: true })
+    expect(closed.inputOpen).toBe(false)
+    expect(closed.closed).toBe(true)
+    expect(dockPanelOpen(closed)).toBe(false)
+  })
+
+  it('reopens on the next click, and hover counts again once the pointer leaves', () => {
+    const closed = dockPanelClick({ ...shut, hovered: true, pinned: true })
+    const reopened = dockPanelClick(closed)
+    expect(reopened.closed).toBe(false)
+    expect(reopened.pinned).toBe(true)
+    expect(dockPanelOpen(reopened)).toBe(true)
+
+    // mouseleave clears `closed`, so hovering opens it again
+    expect(dockPanelOpen({ ...closed, hovered: true, closed: false })).toBe(true)
   })
 })
