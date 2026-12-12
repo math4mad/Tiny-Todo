@@ -31,7 +31,7 @@ import {
 import { entitiesActions } from '@/store/librarySlice'
 import { starterAgentConfig } from '@/lib/agents'
 import { makeStarterTags, presetTagAdoptions, presetTagRelabels } from '@/lib/tagPresets'
-import { loadAutopilot, markInterruptedRuns } from '@/lib/autopilot'
+import { loadAutopilot, markInterruptedRuns, markStaleRuns } from '@/lib/autopilot'
 import { useT } from '@/i18n'
 import { navigateTodoLink } from '@/lib/todoLinks'
 import { startSync, syncNow } from '@/lib/sync'
@@ -112,13 +112,18 @@ export default function App() {
   // Stage 39 — which projects run a seat when a card lands in Doing.
   useEffect(() => {
     if (!isDesktop || !libraryLoaded) return
+    let sweep = 0
     void call<Record<string, unknown>>('autopilot:get')
       .then((saved) => {
         loadAutopilot(saved)
         // a run whose listener died with the previous page cannot finish
         markInterruptedRuns()
+        // ...and one whose terminal event is lost while this page is alive is
+        // swept once it is past the backend's own timeout.
+        sweep = window.setInterval(() => markStaleRuns(), 60_000)
       })
       .catch(() => loadAutopilot(null))
+    return () => window.clearInterval(sweep)
   }, [libraryLoaded])
 
   // Stage 29: the starter tag set (🔬 Research, 🐛 Bug fix, …) is laid down

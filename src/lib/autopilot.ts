@@ -31,6 +31,7 @@ import { taskUri } from '@/shared/uri'
 import { translate, type MessageKey, type Vars } from '@/i18n/translations'
 import {
   DEFAULT_QUEUE_LIMIT,
+  SEAT_RUN_STALE_MS,
   decideAutopilotDrop,
   guardrailsFor,
   interruptedPatch,
@@ -124,6 +125,30 @@ export function markInterruptedRuns(): number {
     if (!isStaleRunning(run)) continue
     store.dispatch(
       entitiesActions.runFinished({ id: run.id, patch: interruptedPatch(new Date().toISOString()) }),
+    )
+    count += 1
+  }
+  return count
+}
+
+/**
+ * A run whose terminal event never reached the page (IPC hiccup, listener
+ * registered too late, process gone) stays `running` and blocks the project's
+ * autopilot. After the backend's own timeout plus a grace period it cannot
+ * still be alive, so the page sweeps it to `interrupted` — no reload needed.
+ */
+export function markStaleRuns(now = Date.now()): number {
+  const snapshot = state()
+  let count = 0
+  for (const run of Object.values(snapshot.entities.agentRuns.entities)) {
+    if (!run || run.deletedAt || run.status !== 'running') continue
+    const started = Date.parse(run.startedAt)
+    if (!Number.isFinite(started) || now - started < SEAT_RUN_STALE_MS) continue
+    store.dispatch(
+      entitiesActions.runFinished({
+        id: run.id,
+        patch: interruptedPatch(new Date(now).toISOString()),
+      }),
     )
     count += 1
   }

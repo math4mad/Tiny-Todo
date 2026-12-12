@@ -230,6 +230,17 @@ export function interruptedPatch(now: string): Pick<AgentRun, 'status' | 'error'
   return { status: 'error', error: 'interrupted (app restarted)', finishedAt: now }
 }
 
+/**
+ * A seat run may think for a long time; the backend stops *waiting* after this
+ * long (15 minutes, `TODO_SEAT_TIMEOUT_MS` overrides it), and the page treats
+ * a `running` row this old + the grace below as unrecoverable. Both sides read
+ * the same numbers so a real run is never swept out from under the CLI.
+ */
+export const SEAT_RUN_TIMEOUT_MS = 15 * 60_000
+
+/** The page waits a little past the backend timeout before it gives up. */
+export const SEAT_RUN_STALE_MS = SEAT_RUN_TIMEOUT_MS + 2 * 60_000
+
 export function isStaleRunning(run: Pick<AgentRun, 'status' | 'deletedAt'> | null | undefined): boolean {
   return Boolean(run && !run.deletedAt && run.status === 'running')
 }

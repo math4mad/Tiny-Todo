@@ -5,8 +5,13 @@ import {
   decideAutopilot,
   defaultPrompt,
   loadAutopilot,
+  markStaleRuns,
   setAutopilotPrompt,
 } from '../src/lib/autopilot'
+import { makeAgentRun } from '../src/lib/tasks'
+import { store } from '../src/store'
+import { entitiesActions } from '../src/store/librarySlice'
+import { SEAT_RUN_STALE_MS } from '../src/shared/execution'
 
 describe('defaultPrompt', () => {
   const prompt = defaultPrompt('tiny-todo://projects/tinytodo/tasks/task_1')
@@ -42,6 +47,33 @@ describe('setAutopilotPrompt', () => {
     loadAutopilot({})
     expect(await setAutopilotPrompt('proj_c', 'hello')).toBeNull()
     expect(autopilotFor('proj_c')).toBeNull()
+  })
+})
+
+describe('markStaleRuns', () => {
+  it('sweeps a running row past the backend timeout, and only that one', () => {
+    const now = Date.now()
+    const stale = makeAgentRun({
+      prompt: 'p',
+      status: 'running',
+      startedAt: new Date(now - SEAT_RUN_STALE_MS - 1_000).toISOString(),
+    })
+    const fresh = makeAgentRun({
+      prompt: 'p',
+      status: 'running',
+      startedAt: new Date(now - 60_000).toISOString(),
+    })
+    const done = makeAgentRun({ prompt: 'p', status: 'ok', startedAt: new Date(now - SEAT_RUN_STALE_MS * 3).toISOString() })
+    store.dispatch(entitiesActions.runStarted(stale))
+    store.dispatch(entitiesActions.runStarted(fresh))
+    store.dispatch(entitiesActions.runStarted(done))
+
+    expect(markStaleRuns(now)).toBe(1)
+    const runs = store.getState().entities.agentRuns.entities
+    expect(runs[stale.id]?.status).toBe('error')
+    expect(runs[stale.id]?.error).toContain('interrupted')
+    expect(runs[fresh.id]?.status).toBe('running')
+    expect(runs[done.id]?.status).toBe('ok')
   })
 })
 

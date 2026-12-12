@@ -7,6 +7,7 @@
 // Both stream into the same `SeatRunEvent` vocabulary, so the page does not care
 // which seat answered.
 import type { SeatRunEvent, SeatThread } from '../src/shared/seatChat'
+import { SEAT_RUN_TIMEOUT_MS } from '../src/shared/execution'
 import { piArgs, type SeatId, type SeatPolicy } from '../src/shared/seats'
 import { JsonLineWriter, readLines } from './lineProtocol'
 import {
@@ -17,7 +18,12 @@ import {
   stopAcp,
 } from './opencodeAcp'
 
-const PI_TIMEOUT_MS = 300_000
+/** `TODO_SEAT_TIMEOUT_MS` shortens the wait for tests; production uses 15 min. */
+function seatTimeoutMs(): number {
+  const env = (globalThis as { tjs?: { env?: Record<string, string | undefined> } }).tjs?.env
+  const raw = Number(env?.TODO_SEAT_TIMEOUT_MS)
+  return Number.isFinite(raw) && raw > 0 ? raw : SEAT_RUN_TIMEOUT_MS
+}
 
 interface PiSession {
   backend: 'pi'
@@ -266,8 +272,24 @@ export function sendPi(input: {
   }
   const timer = setTimeout(() => {
     if (session.current?.runId !== input.runId) return
-    finishPi(session, '超时（300 秒没有结束）')
-  }, PI_TIMEOUT_MS)
+    const current = session.current
+    session.current = null
+    // A slow CLI that already produced work is not a failed run: keep its text
+    // and let the card be handed in. A run with nothing to show is really
+    // stuck, so that one still fails.
+    const text = current.text.trim()
+    current.emit(
+      text
+        ? { runId: current.runId, kind: 'done', text, tools: current.tools }
+        : {
+            runId: current.runId,
+            kind: 'error',
+            message: `超时（${Math.round(seatTimeoutMs() / 60_000)} 分钟没有输出）`,
+          },
+    )
+    // Free the child process so the next prompt starts from a clean session.
+    session.proc?.kill()
+  }, seatTimeoutMs())
   session.current = { runId: input.runId, text: '', tools: [], emit: input.emit, timer }
   writeLine(session, { id: input.runId, type: 'prompt', message: input.text })
 }

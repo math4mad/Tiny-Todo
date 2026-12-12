@@ -399,3 +399,45 @@ describe('opencode seat — ACP over stdio', () => {
     expect(events.at(-1)).toMatchObject({ kind: 'done' })
   })
 })
+
+describe('pi seat — hard timeout', () => {
+  /** The timeout is configurable so the test does not wait 15 minutes. */
+  function shortTimeout(): void {
+    const stubbed = (globalThis as { tjs?: { env?: Record<string, string> } }).tjs
+    if (stubbed) stubbed.env = { TODO_SEAT_TIMEOUT_MS: '20' }
+  }
+
+  it('keeps the work already produced instead of judging the run failed', async () => {
+    shortTimeout()
+    const { events, emit } = collect()
+    sendPi({ threadKey: 'slow-1', cwd: '/repo', text: 'slow task', runId: 'run-slow', emit })
+    await flush()
+
+    procs[0].proc.push({
+      type: 'message_update',
+      assistantMessageEvent: { type: 'text_delta', delta: 'half an answer' },
+    })
+    await flush()
+    await new Promise((resolve) => setTimeout(resolve, 60))
+
+    expect(events.filter((event) => event.kind === 'error')).toHaveLength(0)
+    expect(events.filter((event) => event.kind === 'done')).toMatchObject([
+      { runId: 'run-slow', text: 'half an answer' },
+    ])
+    // the stuck child is freed, so the next prompt starts clean
+    expect(procs[0].proc.killed).toBe(true)
+  })
+
+  it('still fails a run that never produced any text', async () => {
+    shortTimeout()
+    const { events, emit } = collect()
+    sendPi({ threadKey: 'slow-2', cwd: '/repo', text: 'stuck', runId: 'run-stuck', emit })
+    await flush()
+    await new Promise((resolve) => setTimeout(resolve, 60))
+
+    const errors = events.filter((event) => event.kind === 'error')
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatchObject({ runId: 'run-stuck' })
+    expect(String((errors[0] as { message?: string }).message)).toContain('没有输出')
+  })
+})
