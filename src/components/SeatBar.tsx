@@ -149,6 +149,14 @@ export function SeatBar({
     setPromptOpen(false)
   }
 
+  /** Clear the custom prompt so the next run uses `defaultPrompt()` again. */
+  const resetPrompt = async () => {
+    if (!projectId) return
+    setDraft('')
+    await setAutopilotPrompt(projectId, '')
+    setPromptOpen(false)
+  }
+
   const refresh = async () => {
     setBusy('refresh')
     try {
@@ -295,6 +303,14 @@ export function SeatBar({
                   placeholder={t('autopilot.promptPlaceholder')}
                 />
                 <div className="flex justify-end gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="mr-auto"
+                    onClick={() => void resetPrompt()}
+                  >
+                    {t('autopilot.promptDefault')}
+                  </Button>
                   <Button size="sm" variant="ghost" onClick={() => setPromptOpen(false)}>
                     {t('common.cancel')}
                   </Button>
