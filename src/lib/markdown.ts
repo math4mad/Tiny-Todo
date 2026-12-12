@@ -61,6 +61,14 @@ export function createMarkdown(): MarkdownRenderer {
     breaks: true,
     typographer: true,
   })
+  // `tiny-todo://…` is our own scheme: linkify does not know it, so bare links
+  // pasted into notes or memos would stay plain text in the preview.
+  md.linkify.add('tiny-todo:', {
+    validate: (text: string, pos: number) => {
+      const match = /^\/\/[^\s]+/.exec(text.slice(pos))
+      return match ? match[0].length : 0
+    },
+  })
   md.use(taskListPlugin)
 
   // Links leave the app, never navigate the webview.

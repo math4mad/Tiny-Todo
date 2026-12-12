@@ -268,7 +268,9 @@ export function TaskDetail() {
               ) : null}
 
               <div className="mt-4">
-                <NotesField task={task} onChange={(notes) => patch({ notes })} />
+                {/* Keyed by task: switching to-dos remounts the field, so its
+                    draft and pending autosave never leak into the next card. */}
+                <NotesField key={task.id} task={task} onChange={(notes) => patch({ notes })} />
               </div>
 
               <WorkSection task={task} patch={patch} onViewDiff={() => setDiffOpen(true)} />
