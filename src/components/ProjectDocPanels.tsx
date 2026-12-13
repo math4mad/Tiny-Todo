@@ -6,21 +6,15 @@ import {
   Loader2,
   Moon,
   RefreshCw,
-  Sparkles,
   TriangleAlert,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { uiActions } from '@/store/uiSlice'
-import { selectMcpServers, selectSkillLinksForProject } from '@/store/selectors'
 import type { ProjectDoc, ProjectDocs, ProjectSnapshot } from '@/shared/docs'
-import { skillById, type SkillCatalog } from '@/shared/skills'
 import { repoLabel } from '@/shared/git'
 import { call, isDesktop } from '@/lib/bridge'
 import { setProjectSuspended } from '@/lib/projectSuspend'
 import { markdown } from '@/lib/markdown'
 import { projectImageUrl } from '@/lib/projectApi'
-import { currentSkillCatalog, loadSkillCatalog } from '@/lib/skillCatalog'
 import { useT, type MessageKey } from '@/i18n'
 import { useProjectDocs, type RepoRef } from '@/hooks/useProjectDocs'
 import { Button } from './ui/button'
@@ -252,99 +246,6 @@ export function ProjectStagesPanel({ projectId }: { projectId: string }) {
         </Panel>
       )}
     </ProjectDocsPage>
-  )
-}
-
-/** The skills linked to this project — clicking one opens it in the browser. */
-export function ProjectSkillsPanel({ projectId }: { projectId: string }) {
-  const dispatch = useAppDispatch()
-  const skillLinks = useAppSelector((state) => selectSkillLinksForProject(state, projectId))
-  const [catalog, setCatalog] = useState<SkillCatalog>(() => currentSkillCatalog())
-
-  useEffect(() => {
-    let disposed = false
-    void loadSkillCatalog().then((next) => {
-      if (!disposed) setCatalog(next)
-    })
-    return () => {
-      disposed = true
-    }
-  }, [])
-
-  const skills = useMemo(
-    () =>
-      skillLinks
-        .map((link) => ({ link, skill: skillById(catalog, link.skillId) }))
-        .filter((item) => Boolean(item.skill)),
-    [skillLinks, catalog],
-  )
-
-  return (
-    <PageShell>
-      <Panel>
-        {skills.length ? (
-          <ul className="space-y-0.5">
-            {skills.map(({ link, skill }) => (
-              <li key={link.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    dispatch(uiActions.selectSkill(skill!.id))
-                    dispatch(uiActions.setView({ kind: 'skills' }))
-                  }}
-                  className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-hover"
-                >
-                  <Sparkles className="size-3 shrink-0 text-accent/70" />
-                  <span className="min-w-0 flex-1 truncate text-[12px] text-fg/90">{skill!.name}</span>
-                  {skill!.categoryLabel ? (
-                    <span className="shrink-0 text-[10.5px] text-muted/60">{skill!.categoryLabel}</span>
-                  ) : null}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Missing note="overview.noSkills" />
-        )}
-      </Panel>
-    </PageShell>
-  )
-}
-
-/** The MCP servers agents may call from this project. */
-export function ProjectMcpPanel() {
-  const mcpServers = useAppSelector(selectMcpServers)
-  return (
-    <PageShell>
-      <Panel>
-        {mcpServers.length ? (
-          <ul className="space-y-1">
-            {mcpServers.map((server) => (
-              <li key={server.id} className="flex items-baseline gap-2">
-                <span
-                  className={cn(
-                    'size-1.5 shrink-0 translate-y-[-1px] rounded-full',
-                    server.enabled ? 'bg-success' : 'bg-muted/40',
-                  )}
-                />
-                <span className="shrink-0 text-[12px] text-fg/90">{server.name}</span>
-                <span className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-[15px] text-muted/70">
-                  {server.transport}
-                </span>
-                <span
-                  className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted/60"
-                  title={server.endpoint}
-                >
-                  {server.endpoint}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Missing note="overview.noMcp" />
-        )}
-      </Panel>
-    </PageShell>
   )
 }
 

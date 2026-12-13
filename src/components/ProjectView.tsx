@@ -7,12 +7,8 @@ import { selectView } from '@/store/selectors'
 import { useT, type MessageKey } from '@/i18n'
 import { GitTree } from './GitTree'
 import { KanbanBoard } from './KanbanBoard'
-import {
-  ProjectMcpPanel,
-  ProjectSkillsPanel,
-  ProjectSnapshotsPanel,
-  ProjectStagesPanel,
-} from './ProjectDocPanels'
+import { ProjectMcpPanel, ProjectSkillsPanel } from './ProjectCapabilityPanels'
+import { ProjectSnapshotsPanel, ProjectStagesPanel } from './ProjectDocPanels'
 import { CodeView } from './CodeView'
 import { ProjectOverview } from './ProjectOverview'
 import { ResearchPanel } from './ResearchPanel'

@@ -29,7 +29,6 @@ const LEGACY = new Map([
   ['src/components/GitTree.tsx', 514],
   ['src/components/DockAgent.tsx', 514],
   ['src/components/MemoEditor.tsx', 507],
-  ['src/components/ProjectDocPanels.tsx', 486],
   ['src/components/LinkBoard.tsx', 471],
   ['src/components/BlackboardView.tsx', 413],
 ])
