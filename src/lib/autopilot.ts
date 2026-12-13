@@ -22,6 +22,7 @@ import { selectLanguage, selectProjectById, selectTaskById } from '@/store/selec
 import { makeAgentRun, makeChatMessage } from '@/lib/tasks'
 import { onSeatEvent, respondSeat, sendSeatMessage, stopSeat } from '@/lib/seatChat'
 import { call } from '@/lib/bridge'
+import { notifyAgentEvent } from '@/lib/notifications'
 import { threadKeyFor, threadKeyWithSeat } from '@/shared/seatChat'
 import { executorId, parseExecutorId } from '@/shared/executor'
 import type { ExecutionBackendId } from '@/shared/execution'
@@ -311,7 +312,7 @@ function handIn(taskId: string): void {
  * cleared when the promise settles and nowhere earlier.
  */
 async function startAgentExecutor(input: {
-  project: { id: string; repo: { kind: string; target: string } | null }
+  project: { id: string; title: string; repo: { kind: string; target: string } | null }
   task: { id: string; title: string }
   agentId: string
   prompt: string
@@ -364,6 +365,13 @@ async function startAgentExecutor(input: {
     failLive(task.id, error || 'NO_RUN')
     bubble(task, false)
     store.dispatch(uiActions.showToast({ message: tr('autopilot.failed', { error: error || '?' }) }))
+    void notifyAgentEvent({
+      kind: 'failed',
+      taskId: task.id,
+      taskTitle: task.title,
+      projectTitle: project.title,
+      detail: error || 'NO_RUN',
+    })
     void pump(project.id)
     return null
   }
@@ -386,6 +394,12 @@ async function startAgentExecutor(input: {
   handIn(task.id)
   bubble(task, true)
   store.dispatch(uiActions.showToast({ message: tr('autopilot.done', { executor: label }) }))
+  void notifyAgentEvent({
+    kind: 'done',
+    taskId: task.id,
+    taskTitle: task.title,
+    projectTitle: project.title,
+  })
   void pump(project.id)
   // The page never created this run row, so its id is all the caller gets.
   void startedAt
@@ -517,6 +531,13 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
         message: tr('autopilot.failed', { error: result.error ?? '?' }),
       }),
     )
+    void notifyAgentEvent({
+      kind: 'failed',
+      taskId: task.id,
+      taskTitle: task.title,
+      projectTitle: project.title,
+      detail: result.error ?? 'seat did not start',
+    })
     return null
   }
 
@@ -543,11 +564,24 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     bubble(task, ok)
     if (!ok) {
       store.dispatch(uiActions.showToast({ message: tr('autopilot.failed', { error: error ?? '?' }) }))
+      void notifyAgentEvent({
+        kind: 'failed',
+        taskId: task.id,
+        taskTitle: task.title,
+        projectTitle: project.title,
+        detail: error ?? '?',
+      })
       void pump(project.id)
       return
     }
     handIn(task.id)
     store.dispatch(uiActions.showToast({ message: tr('autopilot.done', { executor: label }) }))
+    void notifyAgentEvent({
+      kind: 'done',
+      taskId: task.id,
+      taskTitle: task.title,
+      projectTitle: project.title,
+    })
     void pump(project.id)
   }
 
@@ -563,6 +597,13 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
       // the gate stays with the human, and the run never hangs on a click that
       // has nowhere to happen.
       store.dispatch(uiActions.showToast({ message: tr('autopilot.permission', { executor: label }) }))
+      void notifyAgentEvent({
+        kind: 'confirm',
+        taskId: task.id,
+        taskTitle: task.title,
+        projectTitle: project.title,
+        detail: event.title,
+      })
       void tiny.dialog
         .confirm(event.title, { detail: event.message })
         .then((allow) => respondSeat(threadKey, event.requestId, allow))

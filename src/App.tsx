@@ -199,6 +199,30 @@ export default function App() {
     else localStorage.setItem('todo.chatModelOverrides', JSON.stringify(chatModelOverrides))
   }, [chatModelOverrides, overridesReady])
 
+  // P1-6 — 通知偏好同样是机器级设置（锁屏属于这台机器），不进共享 Library。
+  const notificationPrefs = useAppSelector((state) => state.ui.notifications)
+  const [notifyReady, setNotifyReady] = useState(false)
+  useEffect(() => {
+    const apply = (value: unknown) => {
+      dispatch(uiActions.hydrateNotifications(value))
+      setNotifyReady(true)
+    }
+    if (isDesktop) {
+      void tiny.store.get('notify.prefs').then(apply, () => apply(null))
+    } else {
+      try {
+        apply(JSON.parse(localStorage.getItem('todo.notifications') ?? 'null'))
+      } catch {
+        apply(null)
+      }
+    }
+  }, [dispatch])
+  useEffect(() => {
+    if (!notifyReady) return
+    if (isDesktop) void tiny.store.set('notify.prefs', notificationPrefs)
+    else localStorage.setItem('todo.notifications', JSON.stringify(notificationPrefs))
+  }, [notificationPrefs, notifyReady])
+
   // Restore the saved appearance preference once.
   useEffect(() => {
     const apply = (value: unknown) => {

@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bell,
   Bot,
   FolderKanban,
   HardDrive,
@@ -26,6 +27,7 @@ export type SettingsSectionId =
   | 'appearance'
   | 'language'
   | 'general'
+  | 'notifications'
   | 'storage'
   | 'audit'
   | 'runtime'
@@ -64,6 +66,13 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     hintKey: 'settings.hintGeneral',
     scope: 'device',
     icon: ListChecks,
+  },
+  {
+    id: 'notifications',
+    labelKey: 'settings.navNotifications',
+    hintKey: 'settings.hintNotifications',
+    scope: 'device',
+    icon: Bell,
   },
   {
     id: 'storage',

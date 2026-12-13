@@ -7,6 +7,7 @@ import { Dialog, DialogContent } from './ui/dialog'
 import { SETTINGS_SECTIONS, type SettingsSectionId } from './settings/registry'
 import { AppearanceSettings, LanguageSettings } from './settings/AppearanceSettings'
 import { GeneralSettings } from './settings/GeneralSettings'
+import { NotificationSettings } from './settings/NotificationSettings'
 import { StorageSettings } from './settings/StorageSettings'
 import { AuditSettings } from './settings/AuditSettings'
 import { RuntimeSettings } from './settings/RuntimeSettings'
@@ -23,6 +24,8 @@ function SectionPanel({ id }: { id: SettingsSectionId }) {
       return <LanguageSettings />
     case 'general':
       return <GeneralSettings />
+    case 'notifications':
+      return <NotificationSettings />
     case 'storage':
       return <StorageSettings />
     case 'audit':

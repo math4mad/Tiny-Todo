@@ -1,6 +1,12 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { detectLang, type Lang } from '@/i18n/translations'
 import { ALL_TASKS, type FilterScope, type TaskFilter } from '@/shared/filters'
+import {
+  DEFAULT_NOTIFICATION_PREFS,
+  normalizeNotificationPrefs,
+  type NotificationKind,
+  type NotificationPrefs,
+} from '@/shared/notifications'
 import { normalizeChatModelOverride } from '@/shared/chatModel'
 import type { ChatModelOverride } from '@/shared/types'
 
@@ -144,6 +150,11 @@ export interface UiState {
    */
   filter: TaskFilter
   /**
+   * P1-6 — 桌面通知偏好：三类通知各自开关、免打扰时段、隐藏详情。
+   * 机器级偏好（锁屏属于这台机器），所以不进共享 Library。
+   */
+  notifications: NotificationPrefs
+  /**
    * Stage 39 — autopilot scheduling (runtime only, never persisted). A card
    * dropped into Doing while its project is already running is queued;
    * `autopilotRunning` (project → running task) feeds the stop button and
@@ -241,6 +252,7 @@ const initialState: UiState = {
   createOpenDetail: true,
   selectTitleFor: null,
   filter: ALL_TASKS,
+  notifications: DEFAULT_NOTIFICATION_PREFS,
   autopilotRunning: {},
   autopilotQueue: {},
   autopilotLive: {},
@@ -389,6 +401,26 @@ const uiSlice = createSlice({
       state.selectedTaskId = null
       state.selectedCommit = null
       state.detailOpen = false
+    },
+    /** P1-6 — 三类通知的独立开关；关掉的类别不再弹桌面通知。 */
+    setNotificationKind(state, action: PayloadAction<{ kind: NotificationKind; on: boolean }>) {
+      state.notifications = {
+        ...state.notifications,
+        kinds: { ...state.notifications.kinds, [action.payload.kind]: action.payload.on },
+      }
+    },
+    setQuietHours(state, action: PayloadAction<Partial<NotificationPrefs['quiet']>>) {
+      state.notifications = {
+        ...state.notifications,
+        quiet: { ...state.notifications.quiet, ...action.payload },
+      }
+    },
+    setHideNotificationDetails(state, action: PayloadAction<boolean>) {
+      state.notifications = { ...state.notifications, hideDetails: action.payload }
+    },
+    /** 从机器级存储恢复；脏值在这里被清洗掉。 */
+    hydrateNotifications(state, action: PayloadAction<unknown>) {
+      state.notifications = normalizeNotificationPrefs(action.payload)
     },
     setPalette(state, action: PayloadAction<PaletteId>) {
       state.palette = action.payload
