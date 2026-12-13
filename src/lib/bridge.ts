@@ -5,6 +5,7 @@
  * development: storage falls back to localStorage and native calls no-op.
  */
 import type {
+  ChatEffort,
   ChatMessage,
   ChatRoomAgentInfo,
   ChatRoomConfig,
@@ -114,6 +115,9 @@ export async function sendChat(params: {
   projectId?: string
   text: string
   agentIds?: string[]
+  /** P1-3 — 本轮覆盖；两个字段为 null 时走默认。 */
+  modelId?: string | null
+  effort?: ChatEffort | null
 }): Promise<ChatSendResult> {
   if (isDesktop) return (await tiny.api.call('chat:send', params)) as ChatSendResult
 
@@ -130,6 +134,24 @@ export async function sendChat(params: {
     throw new Error(data.error ?? `HTTP ${response.status}`)
   }
   return data
+}
+
+/** P1-3 — 停掉这个线程正在跑的那一轮；没有在跑时返回 false。 */
+export async function stopChat(params: {
+  taskId?: string | null
+  projectId?: string | null
+}): Promise<boolean> {
+  if (isDesktop) {
+    const result = (await tiny.api.call('chat:stop', params)) as { stopped?: boolean } | undefined
+    return Boolean(result?.stopped)
+  }
+  const response = await fetch('/api/chat/stop', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(params),
+  })
+  const data = (await response.json().catch(() => ({}))) as { stopped?: boolean }
+  return Boolean(data.stopped)
 }
 
 export interface RoomImportResult {

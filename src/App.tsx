@@ -170,6 +170,35 @@ export default function App() {
     else localStorage.setItem('todo.createOpenDetail', String(createOpenDetail))
   }, [createOpenDetail, createReady])
 
+  // P1-3 — 每个对话的模型 / effort 覆盖是机器级偏好：不写进共享 Library，
+  // 所以这台机器之外的设备保持自己的选择。
+  const chatModelOverrides = useAppSelector((state) => state.ui.chatModelOverrides)
+  const [overridesReady, setOverridesReady] = useState(false)
+  useEffect(() => {
+    const apply = (value: unknown) => {
+      dispatch(
+        uiActions.hydrateChatModelOverrides(
+          value && typeof value === 'object' ? (value as Record<string, unknown>) : {},
+        ),
+      )
+      setOverridesReady(true)
+    }
+    if (isDesktop) {
+      void tiny.store.get('chat.modelOverrides').then(apply, () => apply(null))
+    } else {
+      try {
+        apply(JSON.parse(localStorage.getItem('todo.chatModelOverrides') ?? 'null'))
+      } catch {
+        apply(null)
+      }
+    }
+  }, [dispatch])
+  useEffect(() => {
+    if (!overridesReady) return
+    if (isDesktop) void tiny.store.set('chat.modelOverrides', chatModelOverrides)
+    else localStorage.setItem('todo.chatModelOverrides', JSON.stringify(chatModelOverrides))
+  }, [chatModelOverrides, overridesReady])
+
   // Restore the saved appearance preference once.
   useEffect(() => {
     const apply = (value: unknown) => {

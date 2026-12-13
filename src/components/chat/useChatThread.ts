@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
 import {
+  selectAgentModels,
   selectAgents,
   selectChatMessagesForProject,
   selectChatMessagesForTask,
@@ -9,6 +10,8 @@ import {
   selectTaskById,
 } from '@/store/selectors'
 import { projectUri, taskUri } from '@/shared/uri'
+import { chatThreadKey, normalizeChatModelOverride } from '@/shared/chatModel'
+import type { ChatModelOverride } from '@/shared/types'
 import { isDesktop } from '@/lib/bridge'
 import { refreshFromServer } from '@/lib/sync'
 import { useT } from '@/i18n'
@@ -35,9 +38,18 @@ export function useChatThread(scope: ChatScope) {
   const scopeKey = scope.kind === 'task' ? scope.taskId : scope.projectId
   const scopeTaskId = scope.kind === 'task' ? scope.taskId : null
   const enabledAgents = useMemo(() => agents.filter((agent) => agent.enabled), [agents])
+  const models = useAppSelector(selectAgentModels)
   const [draft, setDraft] = useState('')
   const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([])
   const prelude = useAppSelector((state) => state.ui.chatPrelude)
+
+  // P1-3 — 覆盖按线程存：换任务就换一份，恢复默认就是删掉这个键。
+  const overrideKey = chatThreadKey({ taskId: scopeTaskId, projectId: scope.projectId })
+  const storedOverride = useAppSelector((state) => state.ui.chatModelOverrides[overrideKey])
+  const override = useMemo(() => normalizeChatModelOverride(storedOverride), [storedOverride])
+  const setOverride = (next: ChatModelOverride) => {
+    dispatch(uiActions.setChatModelOverride({ key: overrideKey, override: next }))
+  }
 
   // Stage 32 — a to-do card hands its URI here: put it in the box once.
   useEffect(() => {
@@ -91,6 +103,7 @@ export function useChatThread(scope: ChatScope) {
     selectedAgentIds,
     setDraft,
     askSeat: seat.askSeat,
+    override,
   })
   const actions = useChatMessageActions(scope)
 
@@ -142,5 +155,10 @@ export function useChatThread(scope: ChatScope) {
     jumpToBottom: scroll.jumpToBottom,
     streaming: seat.streaming,
     setStreaming: seat.setStreaming,
+    /** P1-3 — 本线程的模型 / effort 覆盖与停止当前轮次。 */
+    models: models.filter((model) => model.enabled),
+    override,
+    setOverride,
+    stop: reply.stop,
   }
 }

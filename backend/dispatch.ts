@@ -19,6 +19,7 @@ import type {
   AgentModel,
   AgentRun,
   BillingPolicy,
+  ChatEffort,
   Library,
 } from '../src/shared/types'
 import { agentBlocker, decideExecution, guardrailsFor } from '../src/shared/execution'
@@ -47,6 +48,7 @@ export async function chatCompletion(
   key: string | null,
   messages: Message[],
   timeoutMs = TIMEOUT_MS,
+  options: { effort?: ChatEffort; signal?: AbortSignal } = {},
 ): Promise<CompletionResult> {
   const started = Date.now()
   const headers: Record<string, string> = {
@@ -59,12 +61,27 @@ export async function chatCompletion(
     headers['X-Title'] = 'Todo'
   }
 
+  // 超时与用户取消合成一个信号：调用方只面对一个 abort，但能分辨原因。
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const relay = () => controller.abort()
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort()
+    else options.signal.addEventListener('abort', relay, { once: true })
+  }
+
   try {
     const response = await fetch(`${provider.baseURL.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ model: model.providerModelId, messages, stream: false }),
-      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({
+        model: model.providerModelId,
+        messages,
+        stream: false,
+        // 只有显式覆盖时才带；默认请求体保持原样。
+        ...(options.effort ? { reasoning_effort: options.effort } : {}),
+      }),
+      signal: controller.signal,
     })
     const body = await response.text()
     const ms = Date.now() - started
@@ -88,15 +105,20 @@ export async function chatCompletion(
   } catch (error) {
     const ms = Date.now() - started
     const message = error instanceof Error ? error.message : String(error)
-    const timedOut = /timeout|abort/i.test(message)
+    // 用户取消优先于超时：两者都表现为 abort，但原因不同。
+    const canceled = Boolean(options.signal?.aborted)
+    const timedOut = !canceled && /timeout|abort/i.test(message)
     return {
       ok: false,
       status: 0,
       ms,
       text: '',
-      error: message,
-      errorCode: timedOut ? 'TIMEOUT' : 'MODEL_CALL_FAILED',
+      error: canceled ? 'Canceled by user' : message,
+      errorCode: canceled ? 'CANCELED' : timedOut ? 'TIMEOUT' : 'MODEL_CALL_FAILED',
     }
+  } finally {
+    clearTimeout(timer)
+    options.signal?.removeEventListener('abort', relay)
   }
 }
 
@@ -200,6 +222,10 @@ export interface DispatchOptions {
   keyFor: (provider: AgentProvider) => string | null
   now: () => string
   idFor: () => string
+  /** P1-3 — 对话级 effort 覆盖；未设置时请求体不带 `reasoning_effort`。 */
+  effort?: ChatEffort
+  /** P1-3 — 用户「停止当前轮次」时触发。 */
+  signal?: AbortSignal
 }
 
 /** Build the `running` row for one agent, without touching the network. */
@@ -296,10 +322,17 @@ export async function runAgent(
     }
   }
 
-  const result = await chatCompletion(provider, model, key, messagesFor(library, agent, context))
+  const result = await chatCompletion(
+    provider,
+    model,
+    key,
+    messagesFor(library, agent, context),
+    undefined,
+    { effort: options.effort, signal: options.signal },
+  )
   return {
     ...run,
-    status: result.ok ? 'ok' : 'error',
+    status: result.ok ? 'ok' : result.errorCode === 'CANCELED' ? 'canceled' : 'error',
     errorCode: result.ok ? null : (result.errorCode ?? 'MODEL_CALL_FAILED'),
     error: result.ok ? '' : result.error,
     output: result.text,

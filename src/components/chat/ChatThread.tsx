@@ -99,6 +99,10 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
         selectedAgentIds={thread.selectedAgentIds}
         onToggleAgent={thread.toggleAgent}
         onSelectAuto={() => thread.setSelectedAgentIds([])}
+        models={thread.models}
+        override={thread.override}
+        onOverrideChange={thread.setOverride}
+        onStop={() => void thread.stop()}
       />
     </div>
   )

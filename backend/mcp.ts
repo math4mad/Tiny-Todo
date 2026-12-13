@@ -20,6 +20,8 @@ import { createId, type Library, type RepoRef } from '../src/shared/types'
 import { buildHealth } from '../src/shared/health'
 import { addRoomAgent, createRoom, removeRoomAgent, setRoomPreset, summonRoom } from './rooms'
 import { isRoomPresetArtifactId, isRoomPresetFlow, isRoomPresetId } from '../src/lib/roomPresets'
+import { chatThreadKey, isChatEffort } from '../src/shared/chatModel'
+import { stopChatRun } from './chatRuns'
 import {
   createRoomTopicSynced,
   listChatRoomAgents,
@@ -596,6 +598,8 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             ? record.project
             : ''
       const text = typeof record.text === 'string' ? record.text : ''
+      const modelId = typeof record.modelId === 'string' && record.modelId ? record.modelId : null
+      const effort = isChatEffort(record.effort) ? record.effort : null
       const agentIds = [
         ...(Array.isArray(record.agentIds)
           ? record.agentIds.filter((id): id is string => typeof id === 'string')
@@ -610,6 +614,8 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           projectId,
           text,
           agentIds,
+          modelId,
+          effort,
         })
         options.onActivity?.({ tool: 'chat_send', at: nowIso() })
         broadcastChat({
@@ -623,6 +629,17 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       } catch (error) {
         return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
       }
+    }
+
+    // P1-3 — 停止这个线程正在跑的那一轮。线程键与 `chat:send` 一致。
+    if (url.pathname === '/api/chat/stop' && request.method === 'POST') {
+      const body = await readJson()
+      const record = (body ?? {}) as { taskId?: unknown; projectId?: unknown }
+      const taskId = typeof record.taskId === 'string' ? record.taskId : null
+      const projectId = typeof record.projectId === 'string' ? record.projectId : null
+      const stopped = stopChatRun(chatThreadKey({ taskId, projectId }))
+      if (stopped) options.onActivity?.({ tool: 'chat_stop', at: nowIso() })
+      return json({ ok: true, stopped })
     }
 
     // Stage 20: 从本机导入 ChatRoom-4-Agent 的黑板镜像。网页端跨设备时

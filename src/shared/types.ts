@@ -354,6 +354,21 @@ export interface ChatAction {
   payload: Record<string, unknown>
 }
 
+/** P1-3 — how hard a provider should reason before answering. */
+export type ChatEffort = 'low' | 'medium' | 'high'
+
+/**
+ * P1-3 — a per-conversation override of the model and the effort.
+ *
+ * `null` on either field means "follow the bot / provider default", so clearing
+ * the override is the same operation as restoring the default: nothing is ever
+ * written back to the agent, and other rooms keep their own settings.
+ */
+export interface ChatModelOverride {
+  modelId: string | null
+  effort: ChatEffort | null
+}
+
 /** Wire-level facts about the run that produced an agent message. */
 export interface ChatMessageMeta {
   runId?: string

@@ -1,11 +1,13 @@
 /** tiny API handlers: agent chat, and handing a card to TRAECLI. */
 import { createId } from '../../src/shared/types'
+import type { ChatEffort, ChatMessage } from '../../src/shared/types'
+import { chatThreadKey } from '../../src/shared/chatModel'
 import { taskUri } from '../../src/shared/uri'
 import { sendChatToAgents } from '../mcp'
 import { dispatchAgents } from '../agentDispatch'
+import { stopChatRun } from '../chatRuns'
 import { currentLibrary, mutateLibrary } from '../storage'
 import { buildTraePrompt, resolveTraeCli, runTraeCli } from '../trae'
-import type { ChatMessage } from '../../src/shared/types'
 
 /** To-dos currently running through `traecli`, so a card cannot start twice. */
 const traeRuns = new Set<string>()
@@ -17,7 +19,16 @@ export const chatApi: Record<string, TinyApiHandler> = {
       projectId,
       text,
       agentIds,
-    }: { taskId?: string; projectId?: string; text?: string; agentIds?: string[] },
+      modelId,
+      effort,
+    }: {
+      taskId?: string
+      projectId?: string
+      text?: string
+      agentIds?: string[]
+      modelId?: string | null
+      effort?: ChatEffort | null
+    },
     app: TinyApp,
   ) =>
     sendChatToAgents({
@@ -27,7 +38,15 @@ export const chatApi: Record<string, TinyApiHandler> = {
       projectId,
       text: String(text ?? ''),
       agentIds,
+      modelId: modelId ?? null,
+      effort: effort ?? null,
     }),
+
+  /** P1-3 — 停止这个线程正在跑的那一轮；没有在跑的轮次时返回 stopped: false。 */
+  'chat:stop': async ({ taskId, projectId }: { taskId?: string; projectId?: string }) => ({
+    ok: true,
+    stopped: stopChatRun(chatThreadKey({ taskId: taskId ?? null, projectId: projectId ?? null })),
+  }),
 
   /**
    * Stage 26 — hand a board card to TRAECLI ("@Trae").

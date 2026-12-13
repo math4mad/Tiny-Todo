@@ -7,9 +7,9 @@ import {
   selectChatMessagesForTask,
   selectTaskById,
 } from '@/store/selectors'
-import type { AgentProfile, ChatMessage } from '@/shared/types'
+import type { AgentProfile, ChatMessage, ChatModelOverride } from '@/shared/types'
 import { makeChatMessage } from '@/lib/tasks'
-import { sendChat } from '@/lib/bridge'
+import { sendChat, stopChat } from '@/lib/bridge'
 import { parseSeatMention, seatMentions } from '@/shared/seatChat'
 import { refreshFromServer } from '@/lib/sync'
 import { useT } from '@/i18n'
@@ -22,9 +22,11 @@ export function useChatReply(
     selectedAgentIds: string[]
     setDraft: (value: string) => void
     askSeat: (seat: 'pi' | 'opencode', prompt: string) => Promise<void>
+    /** P1-3 — 本线程的模型 / effort 覆盖；空值表示跟随默认。 */
+    override: ChatModelOverride
   },
 ) {
-  const { enabledAgents, selectedAgentIds, setDraft, askSeat } = options
+  const { enabledAgents, selectedAgentIds, setDraft, askSeat, override } = options
   const dispatch = useAppDispatch()
   const { t } = useT()
   const task = useAppSelector((state) =>
@@ -68,19 +70,32 @@ export function useChatReply(
         projectId: scope.projectId ?? undefined,
         text,
         agentIds,
+        modelId: override.modelId,
+        effort: override.effort,
       })
       await refreshFromServer()
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      // 去重命中不是故障：那一轮还在跑，提示一句就好。
       dispatch(
         uiActions.showToast({
-          message: t('chat.sendFailed', {
-            error: error instanceof Error ? error.message : String(error),
-          }),
+          message: message.includes('ALREADY_RUNNING')
+            ? t('chat.alreadyRunning')
+            : t('chat.sendFailed', { error: message }),
         }),
       )
     } finally {
       setThinking(false)
     }
+  }
+
+  /** P1-3 — 停止当前轮次；没有在跑的轮次时什么也不做。 */
+  const stop = async () => {
+    const stopped = await stopChat({
+      taskId: task?.id ?? null,
+      projectId: scope.projectId ?? null,
+    }).catch(() => false)
+    if (stopped) dispatch(uiActions.showToast({ message: t('chat.stopped') }))
   }
 
   const send = (content: string) => {
@@ -137,5 +152,5 @@ export function useChatReply(
     void ask(previous.content, ids)
   }
 
-  return { thinking, send, retry }
+  return { thinking, send, retry, stop }
 }

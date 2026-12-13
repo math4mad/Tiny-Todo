@@ -2,6 +2,7 @@
  * Stage 11 — dispatch: run one or more agents on a prompt (parallel).
  */
 import { createId } from '../src/shared/types'
+import type { ChatEffort } from '../src/shared/types'
 import { loadEnv, keyFor } from './agents'
 import {
   agentDecision,
@@ -31,6 +32,12 @@ export async function dispatchAgents(
     prompt?: string
     taskId?: string | null
     projectId?: string | null
+    /** P1-3 — 对话级模型覆盖：整轮都用它；未给或已删除时回落到 Agent 自己的模型。 */
+    modelId?: string | null
+    /** P1-3 — 对话级 effort 覆盖，写进请求体的 `reasoning_effort`。 */
+    effort?: ChatEffort
+    /** P1-3 — 用户停止当前轮次时触发。 */
+    signal?: AbortSignal
   },
 ) {
   const prompt = String(params.prompt ?? '').trim()
@@ -62,13 +69,18 @@ export async function dispatchAgents(
     keyFor: (provider: { apiKeyEnv: string }) => keyFor(provider as never, values).key,
     now: () => new Date().toISOString(),
     idFor: () => createId('run'),
+    effort: params.effort,
+    signal: params.signal,
   }
+
+  // 覆盖是「这一轮」的：只替换本次的模型，不写回 agent.modelId。
+  const override = params.modelId ? (models.get(params.modelId) ?? null) : null
 
   const inputs: DispatchAgentInput[] = []
   const skipped: { agentId: string; errorCode: string }[] = []
   const blocked = []
   for (const agent of candidates) {
-    const model = agent.modelId ? (models.get(agent.modelId) ?? null) : null
+    const model = override ?? (agent.modelId ? (models.get(agent.modelId) ?? null) : null)
     const provider = model ? (providers.get(model.providerId) ?? null) : null
     const policy = library.billingPolicy ?? 'any'
     const blocker = runBlocker(agent, model, provider, policy)

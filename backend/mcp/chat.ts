@@ -2,11 +2,14 @@
 import {
   createId,
   type ChatAction,
+  type ChatEffort,
   type ChatMessage,
   type Library,
   type Project,
   type Task,
 } from '../../src/shared/types'
+import { chatThreadKey } from '../../src/shared/chatModel'
+import { beginChatRun, finishChatRun } from '../chatRuns'
 import { findProject, findTaskRef, nowIso } from './present'
 import type { McpOptions, McpStore } from './types'
 
@@ -114,6 +117,10 @@ export interface ChatSendParams {
   projectId?: string
   text: string
   agentIds?: string[]
+  /** P1-3 — 本轮用哪个模型；`null`/未给 = 跟随每个 Agent 自己的绑定。 */
+  modelId?: string | null
+  /** P1-3 — 本轮推理强度；`null`/未给 = 不带。 */
+  effort?: ChatEffort | null
 }
 
 export interface ChatSendResult {
@@ -135,6 +142,8 @@ export async function sendChatToAgents(input: {
   projectId?: string
   text: string
   agentIds?: string[]
+  modelId?: string | null
+  effort?: ChatEffort | null
 }): Promise<ChatSendResult> {
   const library = await input.store.read()
   const task = input.taskId ? findTaskRef(library, input.taskId) : undefined
@@ -148,49 +157,69 @@ export async function sendChatToAgents(input: {
   const text = input.text.trim()
   if (!text) throw new Error('text is required')
 
-  const agentIds = (input.agentIds ?? []).filter((id) => typeof id === 'string' && id.length > 0)
-  const prompt = buildChatPrompt(library, { task, project }, text)
-  const result = await input.dispatch({
-    agentIds: agentIds.length ? agentIds : undefined,
-    prompt,
-    taskId: task?.id ?? null,
-    projectId: project?.id ?? null,
+  // P1-3 — 同一线程只跑一轮：第二次请求直接失败，等待中的那一轮不受影响。
+  const runKey = chatThreadKey({
+    taskId: task?.id ?? input.taskId ?? null,
+    projectId: project?.id ?? input.projectId ?? null,
   })
+  const handle = beginChatRun(runKey)
+  if (!handle) throw new Error('ALREADY_RUNNING')
 
-  const stamp = nowIso()
-  const replies: ChatMessage[] = ((result.runs ?? []) as DispatchRunLike[]).map((run) => {
-    const ok = run.status === 'ok'
-    const parsed = ok ? splitChatAction(run.output ?? '') : { text: '', action: null }
-    const content = ok ? parsed.text || '（Agent 没有返回文字）' : run.error || run.errorCode || 'Agent 执行失败'
-    return {
-      id: createId('chat'),
+  try {
+    const agentIds = (input.agentIds ?? []).filter((id) => typeof id === 'string' && id.length > 0)
+    const prompt = buildChatPrompt(library, { task, project }, text)
+    const result = await input.dispatch({
+      agentIds: agentIds.length ? agentIds : undefined,
+      prompt,
       taskId: task?.id ?? null,
       projectId: project?.id ?? null,
-      sender: 'agent',
-      content,
-      agentId: run.agentId ?? null,
-      agentName: run.agentName ?? '',
-      action: parsed.action,
-      meta: {
-        runId: run.id,
-        modelId: run.modelId,
-        errorCode: ok ? undefined : run.errorCode ?? 'INTERNAL',
-      },
-      createdAt: run.finishedAt ?? stamp,
-      updatedAt: run.finishedAt ?? stamp,
-      deletedAt: null,
-    }
-  })
+      modelId: input.modelId ?? null,
+      effort: input.effort ?? undefined,
+      signal: handle.controller.signal,
+    })
 
-  if (!replies.length) {
-    return { replies: [], skipped: result.skipped ?? [] }
-  }
-  const next = await input.store.write((current) => ({
-    ...current,
-    chatMessages: [...current.chatMessages, ...replies],
-  }))
-  return {
-    replies: replies.map((reply) => next.chatMessages.find((item) => item.id === reply.id) ?? reply),
-    skipped: result.skipped ?? [],
+    const stamp = nowIso()
+    const replies: ChatMessage[] = ((result.runs ?? []) as DispatchRunLike[]).map((run) => {
+      const ok = run.status === 'ok'
+      const canceled = run.status === 'canceled'
+      const parsed = ok ? splitChatAction(run.output ?? '') : { text: '', action: null }
+      const content = ok
+        ? parsed.text || '（Agent 没有返回文字）'
+        : canceled
+          ? '（已停止）'
+          : run.error || run.errorCode || 'Agent 执行失败'
+      return {
+        id: createId('chat'),
+        taskId: task?.id ?? null,
+        projectId: project?.id ?? null,
+        sender: 'agent',
+        content,
+        agentId: run.agentId ?? null,
+        agentName: run.agentName ?? '',
+        action: parsed.action,
+        meta: {
+          runId: run.id,
+          modelId: run.modelId,
+          errorCode: ok ? undefined : run.errorCode ?? 'INTERNAL',
+        },
+        createdAt: run.finishedAt ?? stamp,
+        updatedAt: run.finishedAt ?? stamp,
+        deletedAt: null,
+      }
+    })
+
+    if (!replies.length) {
+      return { replies: [], skipped: result.skipped ?? [] }
+    }
+    const next = await input.store.write((current) => ({
+      ...current,
+      chatMessages: [...current.chatMessages, ...replies],
+    }))
+    return {
+      replies: replies.map((reply) => next.chatMessages.find((item) => item.id === reply.id) ?? reply),
+      skipped: result.skipped ?? [],
+    }
+  } finally {
+    finishChatRun(handle)
   }
 }

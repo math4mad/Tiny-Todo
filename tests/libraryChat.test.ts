@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mergeLibraries, normalizeChatMessage, normalizeLibrary } from '../src/shared/library'
 import { sendChatToAgents, splitChatAction } from '../backend/mcp'
+import { beginChatRun, finishChatRun } from '../backend/chatRuns'
 
 const now = Date.now()
 const iso = (offsetMs = 0) => new Date(now + offsetMs).toISOString()
@@ -173,5 +174,117 @@ describe('chat messages', () => {
     })
     // 只写回 Agent 回复，用户消息由前端先落库。
     expect(library.chatMessages).toHaveLength(2)
+  })
+
+  // P1-3 — 对话级覆盖只作用于这一轮，并且是显式传给 dispatch 的。
+  it('forwards the per-conversation model and effort override to dispatch', async () => {
+    let library = normalizeLibrary({
+      tasks: [{ id: 'task_1', title: 'Ship it', status: 'open', stage: 'todo' }],
+    })
+    const store = {
+      read: async () => library,
+      write: async (mutate: (value: typeof library) => typeof library) => {
+        library = normalizeLibrary(mutate(library))
+        return library
+      },
+    }
+    let seenModel: string | null | undefined
+    let seenEffort: string | undefined
+    let seenSignal: AbortSignal | undefined
+
+    await sendChatToAgents({
+      store,
+      dispatch: async (params) => {
+        seenModel = params.modelId
+        seenEffort = params.effort
+        seenSignal = params.signal
+        return {
+          runs: [
+            {
+              id: 'run_3',
+              agentId: 'owly',
+              agentName: 'Owly',
+              modelId: 'openai/gpt-5',
+              status: 'ok',
+              output: '好的。',
+              finishedAt: iso(),
+            },
+          ],
+          skipped: [],
+        }
+      },
+      taskId: 'task_1',
+      text: '用这个大模型回答',
+      modelId: 'openai/gpt-5',
+      effort: 'high',
+    })
+
+    expect(seenModel).toBe('openai/gpt-5')
+    expect(seenEffort).toBe('high')
+    expect(seenSignal).toBeInstanceOf(AbortSignal)
+  })
+
+  // P1-3 — 同一线程正在跑时不重复启动第二条。
+  it('rejects a second request while the same conversation is running', async () => {
+    const library = normalizeLibrary({
+      tasks: [{ id: 'task_1', title: 'Ship it', status: 'open', stage: 'todo' }],
+    })
+    const store = {
+      read: async () => library,
+      write: async (mutate: (value: typeof library) => typeof library) => mutate(library),
+    }
+    const handle = beginChatRun('task:task_1')
+    expect(handle).not.toBeNull()
+
+    await expect(
+      sendChatToAgents({
+        store,
+        dispatch: async () => ({ runs: [], skipped: [] }),
+        taskId: 'task_1',
+        text: '再来一条',
+      }),
+    ).rejects.toThrow(/ALREADY_RUNNING/)
+
+    if (handle) finishChatRun(handle)
+  })
+
+  // P1-3 — 被停止的那一轮落成一条「已停止」，不会伪装成成功。
+  it('stores a canceled run as a stopped reply', async () => {
+    let library = normalizeLibrary({
+      tasks: [{ id: 'task_1', title: 'Ship it', status: 'open', stage: 'todo' }],
+    })
+    const store = {
+      read: async () => library,
+      write: async (mutate: (value: typeof library) => typeof library) => {
+        library = normalizeLibrary(mutate(library))
+        return library
+      },
+    }
+
+    const result = await sendChatToAgents({
+      store,
+      dispatch: async () => ({
+        runs: [
+          {
+            id: 'run_4',
+            agentId: 'owly',
+            agentName: 'Owly',
+            status: 'canceled',
+            errorCode: 'CANCELED',
+            error: 'Canceled by user',
+            output: '',
+            finishedAt: iso(),
+          },
+        ],
+        skipped: [],
+      }),
+      taskId: 'task_1',
+      text: '停下',
+    })
+
+    expect(result.replies[0]).toMatchObject({
+      content: '（已停止）',
+      meta: { runId: 'run_4', errorCode: 'CANCELED' },
+    })
   })
 })

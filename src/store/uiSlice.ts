@@ -1,6 +1,8 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { detectLang, type Lang } from '@/i18n/translations'
 import { ALL_TASKS, type FilterScope, type TaskFilter } from '@/shared/filters'
+import { normalizeChatModelOverride } from '@/shared/chatModel'
+import type { ChatModelOverride } from '@/shared/types'
 
 export type ViewKind =
   | 'inbox'
@@ -123,6 +125,11 @@ export interface UiState {
    */
   chatPrelude: { key: string; text: string } | null
   /**
+   * P1-3 — 每个聊天线程自己的模型 / effort 覆盖（键见 `chatThreadKey`）。
+   * 键不存在 = 跟随默认；删除键就是「恢复默认」。
+   */
+  chatModelOverrides: Record<string, ChatModelOverride>
+  /**
    * Stage 32 — creating a to-do either drops it in place or opens its detail
    * pane straight away, so the title/notes/checklist can be filled in. Persisted
    * in the app store (`task.createOpenDetail`), default on.
@@ -230,6 +237,7 @@ const initialState: UiState = {
   projectPanels: {},
   projectTabs: {},
   chatPrelude: null,
+  chatModelOverrides: {},
   createOpenDetail: true,
   selectTitleFor: null,
   filter: ALL_TASKS,
@@ -345,6 +353,26 @@ const uiSlice = createSlice({
 
     chatPreludeTaken(state) {
       state.chatPrelude = null
+    },
+
+    /** 写或清除一个线程的覆盖；`override` 生效后全为 null 即删除键。 */
+    setChatModelOverride(
+      state,
+      action: PayloadAction<{ key: string; override: ChatModelOverride }>,
+    ) {
+      const { key, override } = action.payload
+      if (override.modelId || override.effort) state.chatModelOverrides[key] = override
+      else delete state.chatModelOverrides[key]
+    },
+
+    /** 从机器级存储恢复；脏值在这里被清洗掉，不会带进选择器。 */
+    hydrateChatModelOverrides(state, action: PayloadAction<Record<string, unknown>>) {
+      const next: Record<string, ChatModelOverride> = {}
+      for (const [key, value] of Object.entries(action.payload ?? {})) {
+        const override = normalizeChatModelOverride(value)
+        if (override.modelId || override.effort) next[key] = override
+      }
+      state.chatModelOverrides = next
     },
 
     setProjectTab(state, action: PayloadAction<{ projectId: string; tab: ProjectTab }>) {
