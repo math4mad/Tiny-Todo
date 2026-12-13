@@ -1,0 +1,141 @@
+import { useState } from 'react'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { entitiesActions } from '@/store/librarySlice'
+import { uiActions } from '@/store/uiSlice'
+import {
+  selectChatMessagesForProject,
+  selectChatMessagesForTask,
+  selectTaskById,
+} from '@/store/selectors'
+import type { AgentProfile, ChatMessage } from '@/shared/types'
+import { makeChatMessage } from '@/lib/tasks'
+import { sendChat } from '@/lib/bridge'
+import { parseSeatMention, seatMentions } from '@/shared/seatChat'
+import { refreshFromServer } from '@/lib/sync'
+import { useT } from '@/i18n'
+import type { ChatScope } from './ChatThread'
+
+export function useChatReply(
+  scope: ChatScope,
+  options: {
+    enabledAgents: AgentProfile[]
+    selectedAgentIds: string[]
+    setDraft: (value: string) => void
+    askSeat: (seat: 'pi' | 'opencode', prompt: string) => Promise<void>
+  },
+) {
+  const { enabledAgents, selectedAgentIds, setDraft, askSeat } = options
+  const dispatch = useAppDispatch()
+  const { t } = useT()
+  const task = useAppSelector((state) =>
+    scope.kind === 'task' ? selectTaskById(state, scope.taskId) : null,
+  )
+  const messages = useAppSelector((state) =>
+    scope.kind === 'task'
+      ? selectChatMessagesForTask(state, scope.taskId)
+      : selectChatMessagesForProject(state, scope.projectId),
+  )
+  const [thinking, setThinking] = useState(false)
+
+  const pickAgentIds = (text: string): string[] => {
+    const mentions = [...text.matchAll(/@([^\s@]+)/g)].map((match) => match[1].toLowerCase())
+    if (mentions.length === 0) return []
+    const ids = new Set<string>()
+    for (const name of mentions) {
+      if (name === 'all' || name === 'agents') {
+        for (const agent of enabledAgents) ids.add(agent.id)
+        continue
+      }
+      if (name === 'agent') {
+        if (enabledAgents[0]) ids.add(enabledAgents[0].id)
+        continue
+      }
+      const hit = enabledAgents.find(
+        (agent) => agent.name.toLowerCase() === name || agent.id.toLowerCase() === name,
+      )
+      if (hit) ids.add(hit.id)
+    }
+    // An @ we could not resolve still means "ask someone": use the default.
+    if (ids.size === 0 && enabledAgents[0]) ids.add(enabledAgents[0].id)
+    return [...ids]
+  }
+
+  const ask = async (text: string, agentIds: string[]) => {
+    setThinking(true)
+    try {
+      await sendChat({
+        taskId: task?.id,
+        projectId: scope.projectId ?? undefined,
+        text,
+        agentIds,
+      })
+      await refreshFromServer()
+    } catch (error) {
+      dispatch(
+        uiActions.showToast({
+          message: t('chat.sendFailed', {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        }),
+      )
+    } finally {
+      setThinking(false)
+    }
+  }
+
+  const send = (content: string) => {
+    const text = content.trim()
+    if (!text) return
+    dispatch(
+      entitiesActions.chatMessageCreated(
+        makeChatMessage({
+          taskId: task?.id ?? null,
+          projectId: scope.projectId,
+          content: text,
+        }),
+      ),
+    )
+    setDraft('')
+
+    // Stage 31 (S2) — a leading @pi / @opencode hands the message to a CLI seat.
+    const seat = parseSeatMention(text)
+    if (seat) {
+      void askSeat(seat.seat, seat.prompt)
+      return
+    }
+    const mentioned = seatMentions(text)
+    if (mentioned.length > 0) {
+      dispatch(
+        uiActions.showToast({
+          message: t('chat.seatPlacement', { names: mentioned.map((id) => `@${id}`).join(' / ') }),
+        }),
+      )
+      return
+    }
+
+    if (/@[^\s@]+/.test(text)) {
+      if (enabledAgents.length === 0) {
+        dispatch(uiActions.showToast({ message: t('chat.noAgent') }))
+        return
+      }
+      const ids = pickAgentIds(text)
+      if (ids.length === 0) return
+      void ask(text, ids)
+      return
+    }
+    // Agent chips only decide who answers when the draft has no @mention.
+    const ids = selectedAgentIds.filter((id) => enabledAgents.some((agent) => agent.id === id))
+    if (ids.length > 0) void ask(text, ids)
+  }
+
+  const retry = (message: ChatMessage) => {
+    const index = messages.findIndex((item) => item.id === message.id)
+    const previous = [...messages.slice(0, index)].reverse().find((item) => item.sender === 'user')
+    if (!previous) return
+    const ids = message.agentId ? [message.agentId] : enabledAgents.map((agent) => agent.id)
+    if (ids.length === 0) return
+    void ask(previous.content, ids)
+  }
+
+  return { thinking, send, retry }
+}
