@@ -460,7 +460,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         }
         const record = body as { library?: Library }
         const incoming = record.library ?? (body as Library)
-        const next = await options.store.write(() => incoming)
+        const next = await options.store.write(() => incoming, 'ui')
         return json({ library: next })
       }
       return json({ error: 'Method not allowed' }, 405)

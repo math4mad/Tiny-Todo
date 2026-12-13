@@ -6,6 +6,7 @@ import {
   ListChecks,
   Palette,
   RefreshCw,
+  ScrollText,
   Settings2,
   type LucideIcon,
 } from 'lucide-react'
@@ -25,6 +26,7 @@ export type SettingsSectionId =
   | 'language'
   | 'general'
   | 'storage'
+  | 'audit'
   | 'sync'
   | 'agent'
   | 'projects'
@@ -67,6 +69,13 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     hintKey: 'settings.hintStorage',
     scope: 'mixed',
     icon: HardDrive,
+  },
+  {
+    id: 'audit',
+    labelKey: 'settings.navAudit',
+    hintKey: 'settings.hintAudit',
+    scope: 'host',
+    icon: ScrollText,
   },
   {
     id: 'sync',

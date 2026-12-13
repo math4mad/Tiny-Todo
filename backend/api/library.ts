@@ -8,6 +8,7 @@ import {
   database,
   enqueue,
   readExport,
+  recordAuditDiff,
   restoreFromSnapshot,
   setBackupRetention,
   setLastKnown,
@@ -51,6 +52,7 @@ export const libraryApi: Record<string, TinyApiHandler> = {
     enqueue(async () => {
       const { path, db, mode } = storageInfo()
       const disk = await readExport()
+      const before = await currentLibrary(disk)
       if (disk.corrupt && path) {
         try {
           await tjs.rename(path, `${path}.corrupt-${Date.now()}`)
@@ -61,6 +63,9 @@ export const libraryApi: Record<string, TinyApiHandler> = {
       const incoming = normalizeLibrary(library)
       const merged = disk.library ? mergeLibraries(disk.library, incoming) : incoming
       await writeToStore(merged)
+      // P0-3 — the page only sends the library; deletions are inferred here so
+      // every UI delete lands in the audit table without per-action plumbing.
+      recordAuditDiff(before, merged, 'ui')
       return {
         // Echo the bodies the page already had (and none it did not): a page
         // that sent `A` must read back `A`, or every save would look like a
@@ -98,6 +103,9 @@ export const libraryApi: Record<string, TinyApiHandler> = {
 
   'backup:restore': async ({ name }: { name: string }, app: TinyApp) =>
     restoreFromSnapshot(app, name),
+
+  /** P0-3 — 最近 50 条破坏性操作，设置页只读展示。 */
+  'audit:list': async () => database()?.recentAudit(50) ?? [],
 
   setLocale: async ({ language: tag }: { language: string }, app: TinyApp) => {
     setLanguage(tag === 'zh' ? 'zh' : 'en', app)

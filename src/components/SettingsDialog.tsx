@@ -8,6 +8,7 @@ import { SETTINGS_SECTIONS, type SettingsSectionId } from './settings/registry'
 import { AppearanceSettings, LanguageSettings } from './settings/AppearanceSettings'
 import { GeneralSettings } from './settings/GeneralSettings'
 import { StorageSettings } from './settings/StorageSettings'
+import { AuditSettings } from './settings/AuditSettings'
 import { SyncSettings } from './settings/SyncSettings'
 import { AgentSettings } from './settings/AgentSettings'
 import { ProjectSettings } from './settings/ProjectSettings'
@@ -23,6 +24,8 @@ function SectionPanel({ id }: { id: SettingsSectionId }) {
       return <GeneralSettings />
     case 'storage':
       return <StorageSettings />
+    case 'audit':
+      return <AuditSettings />
     case 'sync':
       return <SyncSettings />
     case 'agent':

@@ -8,6 +8,7 @@ import type { RepoRef, ChatRoomConfig, ChatRoomStatus } from '../../src/shared/t
 import type { ProjectFile } from '../../src/shared/projectFile'
 import type { ScanResult } from '../../src/shared/projectScan'
 import type { ChatRoomService } from '../chatRoomBridge'
+import type { AuditSource } from '../audit'
 
 export type Json = Record<string, unknown>
 
@@ -18,7 +19,7 @@ export interface McpStore {
   /** Freshest library: merge of what the page last saved and what is on disk. */
   read(): Promise<Library>
   /** Apply a pure mutation and persist it; resolves with the merged library. */
-  write(mutate: (library: Library) => Library): Promise<Library>
+  write(mutate: (library: Library) => Library, source?: AuditSource): Promise<Library>
 }
 
 export interface McpOptions {

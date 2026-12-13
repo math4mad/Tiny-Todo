@@ -8,6 +8,7 @@
  */
 import { memoExcerpt, mergeLibraries, normalizeLibrary, withMemoSummaries } from '../src/shared/library'
 import type { Library } from '../src/shared/types'
+import { diffDeletions, type AuditSource } from './audit'
 import {
   DEFAULT_RETENTION_DAYS,
   dayKey,
@@ -18,7 +19,7 @@ import {
   snapshotDatabase,
   type SnapshotInfo,
 } from './backup'
-import { openDb, type TodoDb } from './db'
+import { openDb, type AuditInput, type TodoDb } from './db'
 import { decode, exists } from './fsutil'
 import { updateTray, type SyncMode } from './tray'
 
@@ -90,7 +91,7 @@ async function importLegacyStorage(home: string): Promise<void> {
   }
 }
 
-interface DiskRead {
+export interface DiskRead {
   library: Library | null
   raw: string
   corrupt: boolean
@@ -182,8 +183,8 @@ export async function openDatabase(): Promise<void> {
  * Freshest library: page state beats the database, but the export may hold
  * another device's edits, so it is merged on top of every read.
  */
-export async function currentLibrary(): Promise<Library> {
-  const disk = await readExport()
+export async function currentLibrary(prefetched?: DiskRead): Promise<Library> {
+  const disk = prefetched ?? (await readExport())
   const stored = db ? db.readLibrary() : null
   const base = lastKnown ?? stored
   if (base && disk.library) return mergeLibraries(base, disk.library)
@@ -257,6 +258,7 @@ export async function persist(
 export async function mutateLibrary(
   app: TinyApp,
   mutate: (library: Library) => Library,
+  options: { source?: AuditSource } = {},
 ): Promise<Library> {
   return enqueue(async () => {
     const before = await currentLibrary()
@@ -266,6 +268,7 @@ export async function mutateLibrary(
     const disk = await readExport()
     const merged = disk.library ? mergeLibraries(disk.library, incoming) : incoming
     await persist(app, merged)
+    recordAuditDiff(before, merged, options.source ?? 'system')
     updateTray(app)
     return merged
   })
@@ -298,6 +301,26 @@ export function database(): TodoDb | null {
 /** Set when the page's debounced save is the freshest copy. */
 export function setLastKnown(library: Library): void {
   lastKnown = library
+}
+
+/* ── P0-3 — 破坏性操作审计 ──────────────────────────────────────────────── */
+
+/**
+ * 写一条审计。审计只是运维留痕，绝不能因为它失败而回滚真正的写入；
+ * 数据库不可用时静默跳过。
+ */
+export function recordAudit(entry: AuditInput): void {
+  if (!db) return
+  try {
+    db.recordAudit(entry)
+  } catch (error) {
+    console.error('todo: audit write failed', error)
+  }
+}
+
+/** 比较一次写入前后，把新出现的删除落成审计行。 */
+export function recordAuditDiff(before: Library, after: Library, source: AuditSource): void {
+  for (const event of diffDeletions(before, after, source)) recordAudit(event)
 }
 
 /* ── P0-2 — 每日快照、保留天数与一键恢复 ───────────────────────────────── */
@@ -353,7 +376,7 @@ export async function createSnapshot(app: TinyApp): Promise<BackupSummary> {
       await snapshotDatabase(dir, file, { force: true })
       await pruneSnapshots(dir, await retentionDays(app))
     })
-    db?.recordAudit({ action: 'db.snapshot', source: 'settings', target: `todo-${dayKey()}.db` })
+    recordAudit({ action: 'db.snapshot', source: 'ui', target: `todo-${dayKey()}.db`, result: 'ok' })
   }
   return backupInfo(app)
 }
@@ -382,48 +405,58 @@ export async function restoreFromSnapshot(app: TinyApp, name: string): Promise<R
   const dir = syncDir
   const file = dbFile
   if (!dir || !file) {
+    recordAudit({ action: 'db.restore', source: 'ui', target: name, detail: 'storage not ready', result: 'failed' })
     return { ok: false, error: 'Storage is not ready yet', summary: await backupInfo(app) }
   }
   const snapshots = await listSnapshots(dir)
   if (!snapshots.some((snapshot) => snapshot.name === name)) {
+    recordAudit({ action: 'db.restore', source: 'ui', target: name, detail: 'snapshot not found', result: 'failed' })
     return { ok: false, error: 'Snapshot not found', summary: await backupInfo(app) }
   }
 
-  return enqueue(async () => {
-    // 1. 恢复前先给当前库留底（这一步失败就不继续，否则没有退路）
-    const safety = await snapshotDatabase(dir, file, { label: 'before-restore' })
+  try {
+    return await enqueue(async () => {
+      // 1. 恢复前先给当前库留底（这一步失败就不继续，否则没有退路）
+      const safety = await snapshotDatabase(dir, file, { label: 'before-restore' })
 
-    // 2. 关掉句柄，文件级换回
-    try {
-      db?.close()
-    } catch {
-      // 句柄已经坏了，关不关都不影响下面的文件替换
-    }
-    db = null
-    try {
-      await restoreSnapshotFile(dir, name, file)
-    } catch (error) {
+      // 2. 关掉句柄，文件级换回
+      try {
+        db?.close()
+      } catch {
+        // 句柄已经坏了，关不关都不影响下面的文件替换
+      }
+      db = null
+      try {
+        await restoreSnapshotFile(dir, name, file)
+      } catch (error) {
+        db = openDb(file)
+        recordAudit({ action: 'db.restore', source: 'ui', target: name, detail: messageOf(error), result: 'failed' })
+        return { ok: false, error: messageOf(error), summary: await backupInfo(app) }
+      }
+
+      // 3. 重新打开并回写导出；打不开就用刚才的保险副本还原
       db = openDb(file)
-      return { ok: false, error: messageOf(error), summary: await backupInfo(app) }
-    }
+      if (!db) {
+        if (safety) await restoreSnapshotFile(dir, safety.name, file).catch(() => undefined)
+        db = openDb(file)
+        recordAudit({ action: 'db.restore', source: 'ui', target: name, detail: 'snapshot unusable', result: 'failed' })
+        return { ok: false, error: 'Snapshot unusable', summary: await backupInfo(app) }
+      }
 
-    // 3. 重新打开并回写导出；打不开就用刚才的保险副本还原
-    db = openDb(file)
-    if (!db) {
-      if (safety) await restoreSnapshotFile(dir, safety.name, file).catch(() => undefined)
-      db = openDb(file)
-      return { ok: false, error: 'Snapshot unusable', summary: await backupInfo(app) }
-    }
-
-    const library = db.readLibrary()
-    await persist(app, library, { reset: true })
-    db.recordAudit({
-      action: 'db.restore',
-      source: 'settings',
-      target: name,
-      detail: safety ? `safety=${safety.name}` : null,
+      const library = db.readLibrary()
+      await persist(app, library, { reset: true })
+      recordAudit({
+        action: 'db.restore',
+        source: 'ui',
+        target: name,
+        detail: safety ? `safety=${safety.name}` : null,
+        result: 'ok',
+      })
+      return { ok: true, summary: await backupInfo(app) }
     })
-    return { ok: true, summary: await backupInfo(app) }
-  })
+  } catch (error) {
+    recordAudit({ action: 'db.restore', source: 'ui', target: name, detail: messageOf(error), result: 'failed' })
+    return { ok: false, error: messageOf(error), summary: await backupInfo(app) }
+  }
 }
 

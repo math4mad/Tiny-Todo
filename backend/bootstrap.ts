@@ -37,7 +37,7 @@ export async function init(app: TinyApp): Promise<void> {
   // the page exactly like an agent edit.
   await initPeerSync(app, {
     read: currentLibrary,
-    write: (library) => mutateLibrary(app, () => library),
+    write: (library) => mutateLibrary(app, () => library, { source: 'peer' }),
     onLog: (message) => console.log(`todo sync: ${message}`),
   })
   await resolveSkillRoute(app)

@@ -6,7 +6,7 @@ import { createMcpServer, type McpServerHandle } from './mcp'
 import { ensureBlackboard } from './blackboardService'
 import { chatRoomService, chatroomLifecycle, importRoomBoardFromDisk } from './chatroomService'
 import { dispatchAgents } from './agentDispatch'
-import { currentLibrary, mutateLibrary } from './storage'
+import { currentLibrary, mutateLibrary, recordAudit } from './storage'
 import { readSkillCatalog } from './skillRoute'
 import { currentScanRoots } from './projectRoots'
 import { providerStatuses, testModel } from './agents'
@@ -173,7 +173,8 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         version: (await app.info()).version,
         store: {
           read: currentLibrary,
-          write: (mutate) => mutateLibrary(app, mutate),
+          // P0-3 — tool calls are MCP, unless the HTTP library API says otherwise.
+          write: (mutate, source = 'mcp') => mutateLibrary(app, mutate, { source }),
         },
         onActivity: ({ tool, at }) => {
           mcpCalls += 1
@@ -352,5 +353,13 @@ export async function rotateMcpTokens(app: TinyApp) {
   await stopMcp(app)
   if (wasRunning) await startMcp(app)
   await writeMcpDescriptor(app)
+  // P0-3 — a rotated token invalidates every agent config that held the old one.
+  recordAudit({
+    action: 'mcp.token.rotate',
+    source: 'ui',
+    target: 'mcp+api',
+    detail: wasRunning ? 'server restarted' : 'server stopped',
+    result: 'ok',
+  })
   return mcpStatus()
 }

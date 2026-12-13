@@ -24,7 +24,7 @@ import { normalizeLibrary } from '../src/shared/library'
 import type { Library } from '../src/shared/types'
 
 /** Bumped when the SQL below changes shape; a mismatch re-imports the export. */
-export const DB_SCHEMA_VERSION = 2
+export const DB_SCHEMA_VERSION = 3
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (
@@ -219,7 +219,8 @@ CREATE TABLE IF NOT EXISTS audit (
   action TEXT NOT NULL,
   source TEXT,
   target TEXT,
-  detail TEXT
+  detail TEXT,
+  result TEXT
 );
 CREATE INDEX IF NOT EXISTS audit_at ON audit(at);
 `
@@ -358,6 +359,7 @@ export interface AuditEntry {
   source: string | null
   target: string | null
   detail: string | null
+  result: string | null
 }
 
 /** 写审计只需要动作名，其余字段按需补。 */
@@ -366,6 +368,7 @@ export interface AuditInput {
   source?: string | null
   target?: string | null
   detail?: string | null
+  result?: string | null
   at?: string
 }
 
@@ -437,6 +440,12 @@ export function openDb(path: string): TodoDb | null {
       db.exec('ALTER TABLE tasks ADD COLUMN proposal_id TEXT')
     }
     db.exec('CREATE INDEX IF NOT EXISTS tasks_proposal ON tasks(proposal_id)')
+
+    // P0-3 — additive migration: the first audit table had no `result` column.
+    const auditColumns = db.prepare('PRAGMA table_info(audit)').all() as { name: string }[]
+    if (!auditColumns.some((column) => column.name === 'result')) {
+      db.exec('ALTER TABLE audit ADD COLUMN result TEXT')
+    }
 
     const stored = db.prepare("SELECT value FROM meta WHERE key = 'schema'").all() as { value: string }[]
     if (stored.length) {
@@ -586,19 +595,20 @@ export function openDb(path: string): TodoDb | null {
     recordAudit(entry) {
       statementFor(
         'audit:insert',
-        () => 'INSERT INTO audit (at, action, source, target, detail) VALUES (?, ?, ?, ?, ?)',
+        () => 'INSERT INTO audit (at, action, source, target, detail, result) VALUES (?, ?, ?, ?, ?, ?)',
       ).run(
         entry.at ?? new Date().toISOString(),
         entry.action,
         entry.source ?? null,
         entry.target ?? null,
         entry.detail ?? null,
+        entry.result ?? 'ok',
       )
     },
     recentAudit(limit = 50) {
       const count = Math.min(200, Math.max(1, Math.round(Number(limit) || 50)))
       const rows = db
-        .prepare('SELECT at, action, source, target, detail FROM audit ORDER BY id DESC LIMIT ?')
+        .prepare('SELECT at, action, source, target, detail, result FROM audit ORDER BY id DESC LIMIT ?')
         .all(count) as AuditEntry[]
       return rows
     },
