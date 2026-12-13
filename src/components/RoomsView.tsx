@@ -19,6 +19,7 @@ import { useAddAgentDialog } from './rooms/useAddAgentDialog'
 import { useChatRoomService } from './rooms/useChatRoomService'
 import { useRooms } from './rooms/useRooms'
 import { Button } from './ui/button'
+import { EmptyState } from './ui/EmptyState'
 
 export function RoomsView() {
   const {
@@ -139,21 +140,20 @@ export function RoomsView() {
       ) : null}
 
       {rooms.length === 0 ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-          <MessagesSquare className="size-8 text-muted/50" />
-          <p className="text-[13px] font-medium">{t('rooms.empty')}</p>
-          <p className="max-w-sm text-[12px] leading-relaxed text-muted">{t('rooms.emptyHint')}</p>
-          <Button
-            className="mt-1"
-            size="sm"
-            disabled={!isDesktop || importing}
-            onClick={() => void handleImport()}
-            title={importTitle}
-          >
-            {importing ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-            {importing ? t('rooms.importing') : t('rooms.import')}
-          </Button>
-        </div>
+        <EmptyState
+          className="min-h-0 flex-1 justify-center pb-0 pt-0"
+          icon={MessagesSquare}
+          title={t('rooms.empty')}
+          body={t('rooms.emptyHint')}
+          action={{
+            label: importing ? t('rooms.importing') : t('rooms.import'),
+            icon: Download,
+            busy: importing,
+            disabled: !isDesktop,
+            title: importTitle,
+            onClick: () => void handleImport(),
+          }}
+        />
       ) : (
         <div className="flex min-h-0 flex-1">
           <RoomSidebar
@@ -199,11 +199,14 @@ export function RoomsView() {
                 />
               </>
             ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-1.5 px-6 text-center">
-                <MessagesSquare className="size-6 text-muted/50" />
-                <p className="text-[12px] font-medium">{t('rooms.noTopics')}</p>
-                <p className="max-w-xs text-[11px] leading-relaxed text-muted">{t('rooms.emptyHint')}</p>
-              </div>
+              <EmptyState
+                compact
+                className="h-full justify-center pb-0 pt-0"
+                icon={MessagesSquare}
+                title={t('rooms.noTopics')}
+                body={t('rooms.emptyHint')}
+                action={{ label: t('rooms.newTopic'), icon: Plus, onClick: openNewTopic }}
+              />
             )}
           </section>
 

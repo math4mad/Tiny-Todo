@@ -1,17 +1,19 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { BookOpen, CalendarDays, Columns3, Inbox, Layers, Link2, MessagesSquare, Search, Star, Archive } from 'lucide-react'
+import { BookOpen, CalendarDays, Columns3, Inbox, Layers, Link2, MessagesSquare, Plus, Search, Star, Archive, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useAppSelector } from '@/store/hooks'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { selectFocus, selectProjects, selectSearchQuery, selectView, selectViewGroups } from '@/store/selectors'
 import { useT, type MessageKey } from '@/i18n'
-import { viewIsFilterable } from '@/store/uiSlice'
+import { uiActions, viewIsFilterable } from '@/store/uiSlice'
 import type { View, ViewKind } from '@/store/uiSlice'
+import { focusQuickAdd } from '@/lib/quickAdd'
 import { FilterBar } from './FilterBar'
 import { ProjectSkills } from './ProjectSkills'
 import { QuickAdd } from './QuickAdd'
 import { TaskRow } from './TaskRow'
 import { KanbanBoard } from './KanbanBoard'
 import { ProjectView } from './ProjectView'
+import { EmptyState, type EmptyStateAction } from './ui/EmptyState'
 
 const EMPTY_KEYS: Record<ViewKind, { icon: typeof Inbox; title: MessageKey; body: MessageKey }> = {
   inbox: { icon: Inbox, title: 'empty.inbox.title', body: 'empty.inbox.body' },
@@ -50,13 +52,29 @@ export function TaskListBody({ view }: { view: View }) {
   const groups = useAppSelector(selectViewGroups)
   const projects = useAppSelector(selectProjects)
   const query = useAppSelector(selectSearchQuery)
+  const dispatch = useAppDispatch()
   const { t } = useT()
 
   const currentProject = view.kind === 'project' ? projects.find((item) => item.id === view.id) : undefined
   const total = groups.reduce((sum, group) => sum + group.tasks.length, 0)
   const empty = EMPTY_KEYS[view.kind]
-  const EmptyIcon = empty.icon
   const hideWhen = view.kind === 'today' || view.kind === 'upcoming'
+
+  // Every empty list offers a way out: clear the filter that hid everything,
+  // go somewhere there is work, or start a to-do.
+  const emptyAction: EmptyStateAction = query
+    ? {
+        label: t('empty.action.clearSearch'),
+        icon: X,
+        onClick: () => dispatch(uiActions.setSearch('')),
+      }
+    : view.kind === 'logbook'
+      ? {
+          label: t('empty.action.openToday'),
+          icon: Star,
+          onClick: () => dispatch(uiActions.setView({ kind: 'today' })),
+        }
+      : { label: t('empty.action.add'), icon: Plus, onClick: focusQuickAdd }
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -71,17 +89,12 @@ export function TaskListBody({ view }: { view: View }) {
         ) : null}
 
         {total === 0 ? (
-          <div className="flex flex-col items-center justify-center px-6 pb-10 pt-24 text-center">
-            <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-hover/80 text-muted">
-              {query ? <Search className="size-6" /> : <EmptyIcon className="size-6" />}
-            </div>
-            <div className="text-[15px] font-semibold tracking-tight">
-              {query ? t('empty.search.title', { q: query }) : t(empty.title)}
-            </div>
-            <p className="mt-1 max-w-[280px] text-[12.5px] leading-relaxed text-muted">
-              {query ? t('empty.search.body') : t(empty.body)}
-            </p>
-          </div>
+          <EmptyState
+            icon={query ? Search : empty.icon}
+            title={query ? t('empty.search.title', { q: query }) : t(empty.title)}
+            body={query ? t('empty.search.body') : t(empty.body)}
+            action={emptyAction}
+          />
         ) : null}
 
         <AnimatePresence initial={false}>

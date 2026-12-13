@@ -17,6 +17,7 @@ import type { RepoRef } from '@/hooks/useProjectDocs'
 import { STALE_BACKEND, useProjectCode } from '@/hooks/useProjectCode'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
+import { EmptyState } from './ui/EmptyState'
 
 /** CodeMirror only loads when a file is open — the tree is cheap. */
 const CodePane = lazy(() => import('./code/CodePane'))
@@ -84,12 +85,15 @@ export function CodeView({ projectId }: { projectId: string }) {
   if (!repo) {
     return (
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[760px] px-7 pb-24 pt-4">
-          <div className="flex items-start gap-2.5 rounded-xl border border-line/80 bg-panel/50 px-3.5 py-3">
-            <FolderOpen className="mt-0.5 size-4 shrink-0 text-muted/70" />
-            <p className="text-[12px] leading-relaxed text-muted">{t('code.noRepo')}</p>
-          </div>
-        </div>
+        <EmptyState
+          icon={FolderOpen}
+          title={t('code.noRepoTitle')}
+          body={t('code.noRepo')}
+          action={{
+            label: t('code.openGitTab'),
+            onClick: () => dispatch(uiActions.setProjectTab({ projectId, tab: 'git' })),
+          }}
+        />
       </div>
     )
   }
@@ -122,6 +126,15 @@ export function CodeView({ projectId }: { projectId: string }) {
           ) : null}
           {loadingTree ? (
             <p className="px-2 py-1 text-[11.5px] text-muted">{t('code.loading')}</p>
+          ) : null}
+          {!loadingTree && tree?.ok && rows.length === 0 ? (
+            <EmptyState
+              compact
+              icon={FolderOpen}
+              title={t('code.emptyTree.title')}
+              body={t('code.emptyTree.body')}
+              action={{ label: t('code.refresh'), icon: RefreshCw, onClick: () => reload() }}
+            />
           ) : null}
           {rows.map((entry) => {
             const depth = depthOf(entry.rel)
@@ -170,8 +183,19 @@ export function CodeView({ projectId }: { projectId: string }) {
         <div className="min-w-0 flex-1 overflow-auto">
           {!selected || (!file && !loadingFile) ? (
             // Nothing selected, or a selection that produced no answer at all:
-            // never leave the pane silently empty.
-            <p className="px-4 py-3 text-[12px] text-muted">{t('code.selectFile')}</p>
+            // never leave the pane silently empty, and offer the next step.
+            <EmptyState
+              compact
+              className="py-10"
+              icon={FileText}
+              title={t('code.noSelection.title')}
+              body={t('code.selectFile')}
+              action={
+                files.length > 0
+                  ? { label: t('code.openFirst'), icon: FileText, onClick: () => select(files[0].rel) }
+                  : { label: t('code.refresh'), icon: RefreshCw, onClick: () => reload() }
+              }
+            />
           ) : loadingFile || !file ? (
             <p className="px-4 py-3 text-[12px] text-muted">{t('code.loading')}</p>
           ) : !file.ok ? (
