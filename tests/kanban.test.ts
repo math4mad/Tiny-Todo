@@ -57,4 +57,32 @@ describe('kanbanColumns', () => {
     )
     expect(columns[0].tasks.map((task) => task.title)).toEqual(['pinned', 'first', 'second'])
   })
+
+  it('puts the latest completed to-do on top of Done', () => {
+    const columns = kanbanColumns(
+      [
+        makeTask({
+          title: 'older',
+          stage: 'done',
+          status: 'completed',
+          completedAt: '2026-12-01T00:00:00.000Z',
+          order: 1,
+          pinned: true,
+        }),
+        makeTask({
+          title: 'newer',
+          stage: 'done',
+          status: 'completed',
+          completedAt: '2026-12-10T00:00:00.000Z',
+          order: 9,
+        }),
+      ],
+      '',
+      { inbox: false },
+    )
+    expect(columns.find((column) => column.stage === 'done')?.tasks.map((task) => task.title)).toEqual([
+      'newer',
+      'older',
+    ])
+  })
 })

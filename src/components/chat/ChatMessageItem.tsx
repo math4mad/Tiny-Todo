@@ -1,17 +1,19 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import Markdown, { type Components } from 'react-markdown'
-import { Copy, RotateCcw, Sparkles } from 'lucide-react'
+import { Copy, Forward, RotateCcw, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { selectMemos, selectProjects, selectTasks } from '@/store/selectors'
 import { uiActions } from '@/store/uiSlice'
 import { formatDateTime } from '@/shared/dates'
-import { linkifyTodoUris } from '@/shared/uri'
+import { linkifyTodoUris, projectUri, taskUri } from '@/shared/uri'
 import { markdownWithTodoLinks, navigateTodoLink } from '@/lib/todoLinks'
 import { openExternal } from '@/lib/bridge'
+import type { ForwardSource } from '@/lib/export'
 import type { ChatMessage } from '@/shared/types'
 import { useT } from '@/i18n'
 import { Button } from '../ui/button'
+import { ForwardMessageDialog } from './ForwardMessageDialog'
 
 const InPreContext = createContext(false)
 
@@ -101,11 +103,30 @@ export function ChatMessageItem({
   const memos = useAppSelector(selectMemos)
   const tasks = useAppSelector(selectTasks)
   const { t, lang } = useT()
+  const [forwardOpen, setForwardOpen] = useState(false)
   const mine = message.sender === 'user'
   const failed = Boolean(message.meta?.errorCode)
   const agentName = message.agentName || t('chat.agent')
   const initial = agentName.trim().charAt(0).toUpperCase() || '?'
   const time = formatDateTime(message.createdAt, lang)
+
+  // Provenance for a forward: the thread the message lives in, who said it and
+  // the link that opens it again.
+  const sourceProject = message.projectId
+    ? projects.find((project) => project.id === message.projectId)
+    : undefined
+  const sourceTask = message.taskId ? tasks.find((task) => task.id === message.taskId) : undefined
+  const forwardSource: ForwardSource = {
+    projectTitle: sourceProject?.title ?? null,
+    taskTitle: sourceTask?.title ?? null,
+    sender: mine ? t('chat.you') : agentName,
+    at: message.createdAt,
+    link: sourceTask
+      ? taskUri(sourceProject ?? null, sourceTask.id)
+      : sourceProject
+        ? projectUri(sourceProject)
+        : null,
+  }
 
   const copyMessage = () => {
     void navigator.clipboard?.writeText(message.content).then(() => {
@@ -123,6 +144,37 @@ export function ChatMessageItem({
     if (navigateTodoLink(href, { dispatch, projects, memos, tasks })) return
     openExternal(href)
   }
+
+  /** Copy / forward, revealed on hover under the bubble (aligned to its edge). */
+  const actions = (align: 'left' | 'right', withForward: boolean) => (
+    <div className="relative h-0 w-full opacity-0 transition-opacity group-hover:opacity-100">
+      <div
+        className={cn(
+          'absolute top-1 flex items-center gap-0.5',
+          align === 'right' ? 'right-0' : 'left-0',
+        )}
+      >
+        <button
+          type="button"
+          onClick={copyMessage}
+          title={t('chat.copyMessage')}
+          className="flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] text-muted transition-colors hover:bg-hover hover:text-fg"
+        >
+          <Copy className="size-2.5" />
+        </button>
+        {withForward ? (
+          <button
+            type="button"
+            onClick={() => setForwardOpen(true)}
+            title={t('chat.forward')}
+            className="flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] text-muted transition-colors hover:bg-hover hover:text-fg"
+          >
+            <Forward className="size-2.5" />
+          </button>
+        ) : null}
+      </div>
+    </div>
+  )
 
   const meta = (
     <div
@@ -176,16 +228,7 @@ export function ChatMessageItem({
                 ),
               )}
             </div>
-            <div className="relative h-0 w-full opacity-0 transition-opacity group-hover:opacity-100">
-              <button
-                type="button"
-                onClick={copyMessage}
-                title={t('chat.copyMessage')}
-                className="absolute right-0 top-1 flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] text-muted transition-colors hover:bg-hover hover:text-fg"
-              >
-                <Copy className="size-2.5" />
-              </button>
-            </div>
+            {actions('right', !failed)}
           </>
         ) : (
           <div className="flex w-full items-start gap-2">
@@ -240,16 +283,7 @@ export function ChatMessageItem({
                   </button>
                 </div>
               ) : (
-                <div className="relative h-0 w-full opacity-0 transition-opacity group-hover:opacity-100">
-                  <button
-                    type="button"
-                    onClick={copyMessage}
-                    title={t('chat.copyMessage')}
-                    className="absolute left-0 top-1 flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] text-muted transition-colors hover:bg-hover hover:text-fg"
-                  >
-                    <Copy className="size-2.5" />
-                  </button>
-                </div>
+                actions('left', true)
               )}
               {message.action && !dismissed ? (
                 <div className="mt-1 flex max-w-[85%] items-center gap-1.5 rounded-md border border-line bg-panel px-2 py-1.5">
@@ -280,6 +314,14 @@ export function ChatMessageItem({
           </div>
         )}
       </div>
+
+      {forwardOpen ? (
+        <ForwardMessageDialog
+          message={message}
+          source={forwardSource}
+          onClose={() => setForwardOpen(false)}
+        />
+      ) : null}
     </>
   )
 }

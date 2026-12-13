@@ -19,7 +19,28 @@ import { selectWorkspaceIndex } from './workspace'
 
 export const selectFilter = (state: RootState): TaskFilter => state.ui.filter ?? ALL_TASKS
 export const selectFilterScope = (state: RootState): FilterScope => selectFilter(state).scope
+export const selectFilterDate = (state: RootState): TaskFilter['date'] => selectFilter(state).date
+export const selectFilterStatus = (state: RootState): TaskFilter['status'] => selectFilter(state).status
+export const selectFilterTagId = (state: RootState): TaskFilter['tagId'] => selectFilter(state).tagId
 export const selectFilterActive = createSelector([selectFilter], (filter) => filterIsActive(filter))
+
+export type TagFilterOption = { id: string; title: string; color: string; count: number }
+
+/**
+ * Tags worth offering in the bar: only the ones that would actually narrow
+ * something (a tag with no open to-do is a dead option, not a filter).
+ */
+export const selectTagFilterOptions = createSelector([selectWorkspaceIndex], (index): TagFilterOption[] =>
+  index.tags
+    .map((tag) => ({
+      id: tag.id,
+      title: tag.title,
+      color: tag.color,
+      count: (index.tasksByTag.get(tag.id) ?? []).filter(isOpenTask).length,
+    }))
+    .filter((option) => option.count > 0)
+    .sort((a, b) => a.title.localeCompare(b.title)),
+)
 
 /** The project the filter points at, for the bar's label and the quick-add default. */
 export const selectFilterProject = createSelector(

@@ -33,6 +33,8 @@ export interface TaskGroup {
   sublabel?: string
   accent?: string
   tasks: Task[]
+  /** full size before a preview cap, so a shortened group still counts right */
+  total?: number
 }
 
 function flat(tasks: Task[]): TaskGroup[] {
@@ -45,6 +47,21 @@ export function sortByOrder(tasks: Task[]): Task[] {
   return [...tasks].sort(
     (a, b) =>
       Number(b.pinned) - Number(a.pinned) ||
+      a.order - b.order ||
+      a.createdAt.localeCompare(b.createdAt),
+  )
+}
+
+/**
+ * Completed / archived tasks, newest completion first. This is the one rule the
+ * board's Done column, the logbook and the search results all share, so a to-do
+ * that was just ticked off lands on top everywhere instead of at the bottom of
+ * a long, order-sorted list.
+ */
+export function sortByCompleted(tasks: Task[]): Task[] {
+  return [...tasks].sort(
+    (a, b) =>
+      (b.completedAt ?? '').localeCompare(a.completedAt ?? '') ||
       a.order - b.order ||
       a.createdAt.localeCompare(b.createdAt),
   )
@@ -107,7 +124,7 @@ function buildGroups(
     return [
       ...flat(sortByOrder(open)),
       ...(done.length
-        ? [{ key: 'done', label: translate(lang, 'group.completed'), tasks: sortByOrder(done) }]
+        ? [{ key: 'done', label: translate(lang, 'group.completed'), tasks: sortByCompleted(done) }]
         : []),
     ]
   }
@@ -168,9 +185,7 @@ function buildGroups(
 
     case 'logbook': {
       const groups = new Map<string, Task[]>()
-      const done = tasks
-        .filter((task) => task.status !== 'open')
-        .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
+      const done = sortByCompleted(tasks.filter((task) => task.status !== 'open'))
       for (const task of done) {
         const key = task.completedAt ? task.completedAt.slice(0, 10) : 'unknown'
         const bucket = groups.get(key)
@@ -299,7 +314,12 @@ export function kanbanColumns(
     options.inbox === false && task.stage === 'inbox' ? 'todo' : task.stage
   return stages.map((stage) => ({
     stage,
-    tasks: sortByOrder(visible.filter((task) => stageOf(task) === stage)),
+    tasks:
+      // The Done column reads like the logbook: the latest completion on top,
+      // not the manual order the open columns still use.
+      stage === 'done'
+        ? sortByCompleted(visible.filter((task) => stageOf(task) === stage))
+        : sortByOrder(visible.filter((task) => stageOf(task) === stage)),
   }))
 }
 

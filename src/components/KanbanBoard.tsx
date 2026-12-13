@@ -33,6 +33,13 @@ const STAGE_DOT: Record<KanbanStage, string> = {
 const EMPTY_COLUMNS: KanbanColumn[] = []
 
 /**
+ * The Done column is an archive: it can hold hundreds of rows, and mounting all
+ * of them made dragging any card janky. The first paint shows the latest
+ * completions only; the footer button reveals the rest on demand.
+ */
+const DONE_PREVIEW = 20
+
+/**
  * The board. Without a `projectId` it is the cross-project page (filter bar on
  * top); with one it is a project's own board (Stage 12), scoped by the project
  * and offering no project filter — the page is already the scope.
@@ -51,6 +58,7 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
   const dragging = useAppSelector((state) => state.ui.draggingTaskId)
   const setDragging = (id: string | null) => dispatch(uiActions.setDraggingTaskId(id))
   const [over, setOver] = useState<KanbanStage | null>(null)
+  const [doneExpanded, setDoneExpanded] = useState(false)
 
   const drop = (stage: KanbanStage, event: React.DragEvent) => {
     event.preventDefault()
@@ -75,6 +83,8 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
         <div className="flex h-full min-w-max gap-3 px-4 pb-24 pt-2">
         {columns.map((column) => {
           const active = over === column.stage
+          const capped = column.stage === 'done' && !doneExpanded && column.tasks.length > DONE_PREVIEW
+          const cards = capped ? column.tasks.slice(0, DONE_PREVIEW) : column.tasks
           return (
             <section
               key={column.stage}
@@ -114,7 +124,7 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
                 <AnimatePresence initial={false}>
                   {(column.stage === 'doing'
                     ? splitDoing(column.tasks).active
-                    : column.tasks
+                    : cards
                   ).map((task, index) => (
                     <KanbanCard
                       key={task.id}
@@ -172,6 +182,16 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
                       </div>
                     )
                   })()
+                ) : null}
+
+                {capped ? (
+                  <button
+                    type="button"
+                    onClick={() => setDoneExpanded(true)}
+                    className="mt-1 w-full rounded-md px-3 py-2 text-[11px] font-medium text-muted transition-colors hover:bg-hover hover:text-fg"
+                  >
+                    {t('group.showAllCompleted', { n: column.tasks.length })}
+                  </button>
                 ) : null}
 
                 {column.tasks.length === 0 ? (

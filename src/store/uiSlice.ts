@@ -275,7 +275,13 @@ const uiSlice = createSlice({
     },
     /** The cross-project pages all narrow through this one action. */
     setFilterScope(state, action: PayloadAction<FilterScope>) {
-      state.filter = { scope: action.payload }
+      // Changing the project keeps the day/tag/status choice: they are three
+      // independent narrowings, not one form that resets on every edit.
+      state.filter = { ...state.filter, scope: action.payload }
+    },
+    /** Date / tag / status edits from the bar's other selects. */
+    setFilter(state, action: PayloadAction<Partial<Omit<TaskFilter, 'scope'>>>) {
+      state.filter = { ...state.filter, ...action.payload }
     },
     clearFilter(state) {
       state.filter = ALL_TASKS

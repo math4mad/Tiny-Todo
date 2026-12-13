@@ -11,6 +11,8 @@ import { ensureMemoBody } from '@/lib/memoBodies'
 import { formatDateTime } from '@/shared/dates'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
+import { ResearchFilterBar } from './research/ResearchFilterBar'
+import { useResearchFilters } from './research/useResearchFilters'
 import { PageShell, Panel } from './ProjectDocPanels'
 
 /**
@@ -27,43 +29,79 @@ import { PageShell, Panel } from './ProjectDocPanels'
 export function ResearchPanel({ projectId }: { projectId: string }) {
   const { t, lang } = useT()
   const groups = useAppSelector((state) => selectProjectResearch(state, projectId))
+  const project = useAppSelector((state) => selectProjectById(state, projectId))
   // "as of" the moment the panel opened; a render must not read the clock.
   const [renderedAt] = useState(() => new Date().toISOString())
+  const {
+    allItems,
+    filtered,
+    memoCount,
+    tagOptions,
+    range,
+    setRange,
+    status,
+    setStatus,
+    tagId,
+    setTagId,
+    exporting,
+    exportFindings,
+  } = useResearchFilters(groups, renderedAt, project?.title ?? t('research.title'))
+
+  const hasItems = allItems.length > 0
 
   return (
     <PageShell width="max-w-[820px]">
-      {groups.open.length === 0 && groups.done.length === 0 ? (
+      {hasItems ? (
+        <ResearchFilterBar
+          range={range}
+          status={status}
+          tagId={tagId}
+          tags={tagOptions}
+          memoCount={memoCount}
+          exporting={exporting}
+          onRangeChange={setRange}
+          onStatusChange={setStatus}
+          onTagChange={setTagId}
+          onExport={() => void exportFindings()}
+        />
+      ) : null}
+
+      {filtered.open.length === 0 && filtered.done.length === 0 ? (
         <Panel>
           <div className="flex items-start gap-2.5">
             <FlaskConical className="mt-0.5 size-4 shrink-0 text-muted/70" />
             <div className="min-w-0 space-y-1">
-              <div className="text-[12.5px] font-medium">{t('research.emptyTitle')}</div>
-              <p className="text-[11.5px] leading-relaxed text-muted">{t('research.emptyBody')}</p>
+              <div className="text-[12.5px] font-medium">
+                {hasItems ? t('research.filter.emptyTitle') : t('research.emptyTitle')}
+              </div>
+              <p className="text-[11.5px] leading-relaxed text-muted">
+                {hasItems ? t('research.filter.emptyBody') : t('research.emptyBody')}
+              </p>
             </div>
           </div>
         </Panel>
       ) : null}
 
-      {groups.open.length > 0 ? (
+      {filtered.open.length > 0 ? (
         <section className="space-y-1.5">
           <h2 className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-            {t('research.digging')} · {groups.open.length}
+            {t('research.digging')} · {filtered.open.length}
           </h2>
-          {groups.open.map((item) => (
+          {filtered.open.map((item) => (
             <ResearchCard key={item.task.id} item={item} projectId={projectId} />
           ))}
         </section>
       ) : null}
 
-      {groups.done.length > 0 ? (
+      {filtered.done.length > 0 ? (
         <section className="space-y-1.5">
           <div className="px-0.5">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-              {t('research.findings')} · {groups.done.length}
+              {t('research.findings')} · {filtered.done.length}
             </h2>
             <p className="mt-0.5 text-[10.5px] text-muted/70">{t('research.findingsHint')}</p>
           </div>
-          {groups.done.map((item) => (
+          {filtered.done.map((item) => (
             <ResearchCard key={item.task.id} item={item} projectId={projectId} />
           ))}
         </section>
