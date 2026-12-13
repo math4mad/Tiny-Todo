@@ -20,9 +20,53 @@ const outfile = path.join(root, 'backend.mjs')
 const sqliteStub = path.join(root, 'tjs-sqlite-stub.mjs')
 
 for (const dir of ['data', 'home', 'cache']) mkdirSync(path.join(state, dir), { recursive: true })
+// P1-8 — run against a real SQLite so snapshots/restores can be exercised:
+// the real `tjs:sqlite` API is mapped onto Node's built-in `node:sqlite`.
 writeFileSync(
   sqliteStub,
-  'export class Database {\n  constructor() {\n    throw new Error("sqlite is not available in this harness")\n  }\n}\n',
+  `import { DatabaseSync } from 'node:sqlite'
+
+export class Database {
+  #db
+  constructor(path) {
+    this.#db = new DatabaseSync(path)
+  }
+  exec(sql) {
+    this.#db.exec(sql)
+  }
+  prepare(sql) {
+    const statement = this.#db.prepare(sql)
+    return {
+      all: (...args) => statement.all(...args).map((row) => ({ ...row })),
+      run: (...args) => {
+        const result = statement.run(...args)
+        return { changes: Number(result.changes), lastInsertRowid: result.lastInsertRowid }
+      },
+      finalize: () => {},
+    }
+  }
+  transaction(fn) {
+    return () => {
+      this.#db.exec('BEGIN')
+      try {
+        const result = fn()
+        this.#db.exec('COMMIT')
+        return result
+      } catch (error) {
+        try {
+          this.#db.exec('ROLLBACK')
+        } catch {
+          // already rolled back
+        }
+        throw error
+      }
+    }
+  }
+  close() {
+    this.#db.close()
+  }
+}
+`,
 )
 
 await build({
@@ -30,7 +74,7 @@ await build({
   bundle: true,
   platform: 'neutral',
   format: 'esm',
-  external: ['tjs:*'],
+  external: ['tjs:*', 'node:sqlite'],
   alias: { 'tjs:sqlite': sqliteStub },
   outfile,
   logLevel: 'warning',
@@ -50,6 +94,15 @@ const tjs = {
   rename: (from, to) => fsp.rename(from, to),
   remove: (target) => fsp.rm(target, { force: true }),
   copyFile: (from, to) => fsp.copyFile(from, to),
+  async readDir(dir) {
+    const entries = await fsp.readdir(dir, { withFileTypes: true })
+    return {
+      async *[Symbol.asyncIterator]() {
+        for (const entry of entries) yield { name: entry.name, isFile: entry.isFile() }
+      },
+      close: async () => {},
+    }
+  },
   spawn() {
     throw new Error('no child processes in this harness')
   },
@@ -97,7 +150,7 @@ const hooks = ['api', 'init', 'onMenu', 'onTray', 'onBeforeQuit', 'onQuit', 'onS
 check('main.ts exports the tinyjs hooks', hooks.every((key) => key in backend))
 
 // Keep in sync with the api key diff when handlers are added or removed.
-check('api exposes every handler it used to', Object.keys(backend.api).length === 64, Object.keys(backend.api).length)
+check('api exposes every handler it used to', Object.keys(backend.api).length === 73, Object.keys(backend.api).length)
 
 await backend.init(app)
 check('init() completed', true)
@@ -188,8 +241,41 @@ check('memo:get ignores an unknown memo', (await backend.api['memo:get']({ id: '
 await backend.api.summary({ today: 3, overdue: 1, inbox: 2 }, app)
 check('summary() updates the tray', true)
 check('setLocale() switches language', (await backend.api.setLocale({ language: 'zh' }, app)) === 'zh')
-check('db:info tolerates a missing database', (await backend.api['db:info']({}, app)) === null)
+check('db:info reports the live database', (await backend.api['db:info']({}, app))?.schema === 3)
 check('skills:load reports a missing catalog', (await backend.api['skills:load']({}, app)).error !== null)
+
+// P1-8 — 删库后恢复：快照里的行要回到 todo.db，并同步重写 todo.json。
+const snapshot = (await backend.api['backup:snapshot']({}, app)).snapshots[0]
+check('backup:snapshot writes a snapshot', Boolean(snapshot?.name), snapshot?.name)
+const grown = await backend.api.save(
+  {
+    library: {
+      ...reloaded.library,
+      tasks: [
+        ...reloaded.library.tasks,
+        { ...reloaded.library.tasks[0], id: 'task_later', title: 'snapshot 之后新增' },
+      ],
+    },
+  },
+  app,
+)
+check('a row written after the snapshot lands', grown.library.tasks.length === 2)
+rmSync(path.join(state, 'data', 'todo.db'))
+const restored = await backend.api['backup:restore']({ name: snapshot.name }, app)
+check('backup:restore survives a deleted database', restored.ok === true, restored.error)
+const afterRestore = await backend.api.pull({}, app)
+check(
+  'restore puts the snapshot rows back',
+  afterRestore.library.tasks.length === 1 && afterRestore.library.memos.length === 1,
+  afterRestore.library.tasks.map((item) => item.id),
+)
+const restoredJson = JSON.parse(readFileSync(loaded.path, 'utf8'))
+const restoredInfo = await backend.api['db:info']({}, app)
+check(
+  'restore keeps todo.json and todo.db in sync',
+  restoredInfo.rows.tasks === restoredJson.tasks.length && restoredInfo.rows.memos === restoredJson.memos.length,
+  { db: restoredInfo.rows, json: restoredJson.tasks.length },
+)
 check('project:roots has a default root', (await backend.api['project:roots']({}, app)).roots.length === 1)
 check('env:info returns a machine name', typeof (await backend.api['env:info']({}, app)).machine === 'string')
 check('sync:info returns peer settings', typeof (await backend.api['sync:info']({}, app)).auto === 'boolean')

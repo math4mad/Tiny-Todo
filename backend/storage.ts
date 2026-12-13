@@ -19,7 +19,7 @@ import {
   snapshotDatabase,
   type SnapshotInfo,
 } from './backup'
-import { openDb, type AuditInput, type TodoDb } from './db'
+import { DB_SCHEMA_VERSION, openDb, storedSchema, type AuditInput, type TodoDb } from './db'
 import { decode, exists } from './fsutil'
 import { updateTray, type SyncMode } from './tray'
 
@@ -149,6 +149,26 @@ function hasRows(info: { rows: Record<string, number> }): boolean {
 }
 
 /**
+ * P1-8 — 迁移前留档。
+ *
+ * `openDb` 的 schema 迁移是就地 ALTER：成功时无感，写坏时没有退路。所以先看
+ * 一眼文件里记的版本，比代码旧就先做一份 before-migrate 快照。比代码新的库
+ * 不在这里处理——`openDb` 会拒绝它，走 before-rebuild 那条路。
+ */
+async function snapshotBeforeMigration(file: string): Promise<void> {
+  if (!syncDir || !(await exists(file))) return
+  const stored = storedSchema(file)
+  // 比代码新的库交给 openDb 拒绝（before-rebuild 那条路），这里只看旧库
+  if (stored === null || stored >= DB_SCHEMA_VERSION) return
+  try {
+    const snapshot = await snapshotDatabase(syncDir, file, { label: 'before-migrate' })
+    if (snapshot) console.log(`todo: snapshot before migrating schema v${stored} → v${DB_SCHEMA_VERSION}`, snapshot.name)
+  } catch (error) {
+    console.error('todo: could not snapshot before migrating the schema', error)
+  }
+}
+
+/**
  * Open the database, and fall back to the export when the file is unusable.
  *
  * The `.db` is a cache of the JSON in exactly this sense: iCloud can hand over a
@@ -158,6 +178,7 @@ function hasRows(info: { rows: Record<string, number> }): boolean {
  */
 export async function openDatabase(): Promise<void> {
   if (!dbFile) return
+  await snapshotBeforeMigration(dbFile)
   db = openDb(dbFile)
   if (!db) {
     // P0-2 — 重建前先把坏库原样留档：schema 不匹配或完整性检查失败时，

@@ -14,7 +14,8 @@
     "skills:sync": "node scripts/sync-skills.mjs",
     "skills:refresh": "node scripts/sync-skills.mjs && npm run build",
     "smoke:blackboard": "node scripts/blackboard-smoke.mjs",
-    "smoke:backend": "node scripts/backend-smoke.mjs"
+    "smoke:backend": "node scripts/backend-smoke.mjs",
+    "db:drill": "node scripts/db-restore.mjs drill"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

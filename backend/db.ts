@@ -400,6 +400,36 @@ function isRecord(row: unknown): row is Row {
 }
 
 /**
+ * P1-8 — schema 版本只读探测：文件里记的是哪一版，一个字都不改。
+ *
+ * `openDb` 会顺手做就地 ALTER 迁移；迁移之前得先知道“文件里的版本”，才能
+ * 决定要不要留一份 before-migrate 快照。打不开、没有 meta 表、值不像版本号
+ * 时返回 null（调用方把它当成“不认识”，不做额外处理）。
+ */
+export function storedSchema(path: string): number | null {
+  let db: Database
+  try {
+    db = new Database(path)
+  } catch {
+    return null
+  }
+  try {
+    const rows = db.prepare("SELECT value FROM meta WHERE key = 'schema'").all() as { value: string }[]
+    if (!rows.length) return null
+    const schema = Number(JSON.parse(rows[0].value))
+    return Number.isFinite(schema) ? schema : null
+  } catch {
+    return null
+  } finally {
+    try {
+      db.close()
+    } catch {
+      // 只读探测，句柄关不关都不影响文件
+    }
+  }
+}
+
+/**
  * Open the database, creating the schema when needed.
  *
  * `null` means "do not trust this file": SQLite could not open it, its
@@ -448,12 +478,17 @@ export function openDb(path: string): TodoDb | null {
     }
 
     const stored = db.prepare("SELECT value FROM meta WHERE key = 'schema'").all() as { value: string }[]
-    if (stored.length) {
-      const schema = Number(JSON.parse(stored[0].value))
-      if (Number.isFinite(schema) && schema > DB_SCHEMA_VERSION) {
-        closeQuietly()
-        return null
-      }
+    const schema = stored.length ? Number(JSON.parse(stored[0].value)) : null
+    if (schema !== null && Number.isFinite(schema) && schema > DB_SCHEMA_VERSION) {
+      closeQuietly()
+      return null
+    }
+    // P1-8 — 把迁移后的版本写回 meta：上面的 ALTER 不碰 meta，不写回的话
+    // `db:info` 会一直报旧版本，下一次启动还会以为库没迁移过、再留一份快照。
+    if (schema !== DB_SCHEMA_VERSION) {
+      db.prepare(
+        "INSERT INTO meta (key, value) VALUES ('schema', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      ).run(JSON.stringify(DB_SCHEMA_VERSION))
     }
   } catch {
     closeQuietly()
