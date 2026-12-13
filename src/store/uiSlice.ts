@@ -109,6 +109,10 @@ export interface UiState {
   searchQuery: string
   paletteOpen: boolean
   settingsOpen: boolean
+  /** P1-7 — 命令面板可直接跳到某个设置分区；null = 用默认分区 */
+  settingsSection: string | null
+  /** P1-7 — 命令面板选中的房间，聊天室据此打开对应会话 */
+  roomId: string | null
   theme: ThemeMode
   palette: PaletteId
   isDark: boolean
@@ -238,6 +242,8 @@ const initialState: UiState = {
   searchQuery: '',
   paletteOpen: false,
   settingsOpen: false,
+  settingsSection: null,
+  roomId: null,
   theme: 'system',
   palette: 'violet',
   isDark: false,
@@ -337,6 +343,19 @@ const uiSlice = createSlice({
     },
     setSettingsOpen(state, action: PayloadAction<boolean>) {
       state.settingsOpen = action.payload
+    },
+    /** P1-7 — 命令面板「设置 · 通知」这类条目：打开面板并落在指定分区。 */
+    openSettings(state, action: PayloadAction<string | null>) {
+      state.settingsSection = action.payload
+      state.settingsOpen = true
+      state.paletteOpen = false
+    },
+    setSettingsSection(state, action: PayloadAction<string>) {
+      state.settingsSection = action.payload
+    },
+    /** P1-7 — 聊天室当前房间放在 store，命令面板才能直接跳进某个房间。 */
+    selectRoom(state, action: PayloadAction<string | null>) {
+      state.roomId = action.payload
     },
     setTheme(state, action: PayloadAction<ThemeMode>) {
       state.theme = action.payload

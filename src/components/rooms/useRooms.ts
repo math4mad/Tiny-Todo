@@ -33,7 +33,8 @@ export function useRooms() {
   const rooms = useAppSelector(selectRooms)
   const agents = useAppSelector(selectAgents)
   const enabledAgents = agents.filter((agent) => agent.enabled)
-  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null)
+  // P1-7 — 当前房间住在 store 里，命令面板与这里共用同一个选择。
+  const requestedRoomId = useAppSelector((state) => state.ui.roomId)
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [newTopicOpen, setNewTopicOpen] = useState(false)
@@ -54,7 +55,7 @@ export function useRooms() {
   const [presetRunning, setPresetRunning] = useState(false)
   const [presetProgress, setPresetProgress] = useState<{ step: number; total: number } | null>(null)
 
-  const selectedRoom = rooms.find((room) => room.id === selectedRoomId) ?? rooms[0] ?? null
+  const selectedRoom = rooms.find((room) => room.id === requestedRoomId) ?? rooms[0] ?? null
   const roomId = selectedRoom?.id ?? ''
   const topics = useAppSelector((state) => (roomId ? selectRoomTopics(state, roomId) : []))
   const roomAgentCards = useAppSelector((state) =>
@@ -117,7 +118,7 @@ export function useRooms() {
     try {
       const result = await createRoom({ title: next, presetId: roomPresetId })
       await refreshFromServer()
-      setSelectedRoomId(result.room.id)
+      dispatch(uiActions.selectRoom(result.room.id))
       setSelectedTopicId(null)
       setDraft('')
       setSelectedAgentIds([])
@@ -194,7 +195,7 @@ export function useRooms() {
   }
 
   function handleSelectRoom(nextRoomId: string) {
-    setSelectedRoomId(nextRoomId)
+    dispatch(uiActions.selectRoom(nextRoomId))
     setSelectedTopicId(null)
     setDraft('')
     setSelectedAgentIds([])
@@ -219,7 +220,7 @@ export function useRooms() {
         body: body.trim() || undefined,
       })
       await refreshFromServer()
-      setSelectedRoomId(result.topic.roomId)
+      if (result.topic.roomId !== roomId) dispatch(uiActions.selectRoom(result.topic.roomId))
       setSelectedTopicId(result.topic.id)
       setDraft('')
       setSelectedAgentIds([])

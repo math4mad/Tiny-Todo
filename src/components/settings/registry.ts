@@ -4,6 +4,7 @@ import {
   Bot,
   FolderKanban,
   HardDrive,
+  Keyboard,
   Languages,
   ListChecks,
   Palette,
@@ -34,6 +35,7 @@ export type SettingsSectionId =
   | 'sync'
   | 'agent'
   | 'projects'
+  | 'shortcuts'
   | 'about'
 
 export interface SettingsSectionDef {
@@ -115,6 +117,13 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     hintKey: 'settings.hintProjects',
     scope: 'host',
     icon: FolderKanban,
+  },
+  {
+    id: 'shortcuts',
+    labelKey: 'settings.navShortcuts',
+    hintKey: 'settings.hintShortcuts',
+    scope: 'none',
+    icon: Keyboard,
   },
   {
     id: 'about',

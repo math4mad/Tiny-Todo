@@ -19,6 +19,7 @@ import { SettingsDialog } from '@/components/SettingsDialog'
 import { Toast } from '@/components/Toast'
 import { LibraryItemDialog } from '@/components/LibraryItemDialog'
 import { focusQuickAdd } from '@/lib/quickAdd'
+import { shortcutFor } from '@/shared/shortcuts'
 import {
   selectAgentsSeededAt,
   selectLibraryLoaded,
@@ -438,35 +439,41 @@ export default function App() {
         return
       }
 
-      const key = event.key.toLowerCase()
-      if (key === 'n' && !event.shiftKey) {
-        event.preventDefault()
-        focusQuickAdd()
-      } else if (key === 'k') {
-        event.preventDefault()
-        dispatch(uiActions.setPaletteOpen(true))
-      } else if (key === 'j') {
-        // Stage 46 — hand a sentence to the dock's agent (⌘Space is Spotlight's).
-        event.preventDefault()
-        dispatch(uiActions.setAutopilotInputOpen(true))
-      } else if (key === ',') {
-        event.preventDefault()
-        dispatch(uiActions.setSettingsOpen(true))
-      } else if (key === 'f') {
-        event.preventDefault()
-        document.getElementById('todo-search')?.focus()
-      } else if (key === 'r' && event.shiftKey) {
-        event.preventDefault()
-        void syncNow()
-      } else if (key === 'd' && event.shiftKey) {
-        event.preventDefault()
-        if (selectedId) dispatch(uiActions.setDetailOpen(!detailOpen))
-      } else if (key === 'n' && event.shiftKey) {
-        event.preventDefault()
-        setNewProjectOpen(true)
-      } else if (['1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(key)) {
-        event.preventDefault()
-        dispatch(uiActions.setView({ kind: VIEW_KEYS[Number(key) - 1] }))
+      // P1-7 — 绑定来自 `shared/shortcuts.ts`，设置里的快捷键表因此不会说谎。
+      const id = shortcutFor({ key: event.key, shift: event.shiftKey })
+      if (!id || id === 'close') return
+      event.preventDefault()
+      switch (id) {
+        case 'palette':
+          dispatch(uiActions.setPaletteOpen(true))
+          break
+        case 'quickAdd':
+          focusQuickAdd()
+          break
+        case 'newProject':
+          setNewProjectOpen(true)
+          break
+        case 'dockAgent':
+          // Stage 46 — hand a sentence to the dock's agent (⌘Space is Spotlight's).
+          dispatch(uiActions.setAutopilotInputOpen(true))
+          break
+        case 'search':
+          document.getElementById('todo-search')?.focus()
+          break
+        case 'settings':
+          dispatch(uiActions.setSettingsOpen(true))
+          break
+        case 'sync':
+          void syncNow()
+          break
+        case 'toggleDetail':
+          if (selectedId) dispatch(uiActions.setDetailOpen(!detailOpen))
+          break
+        case 'views': {
+          const index = Number(event.key) - 1
+          if (VIEW_KEYS[index]) dispatch(uiActions.setView({ kind: VIEW_KEYS[index] }))
+          break
+        }
       }
     }
 

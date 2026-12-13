@@ -7,6 +7,7 @@ import {
   CornerDownLeft,
   Inbox,
   Layers,
+  MessagesSquare,
   Plus,
   Search,
   Sparkles,
@@ -15,11 +16,14 @@ import {
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions, type View } from '@/store/uiSlice'
-import { selectProjects, selectTags, selectTasks } from '@/store/selectors'
+import { selectProjects, selectRooms, selectTags, selectTasks } from '@/store/selectors'
 import { useCreateTask } from '@/hooks/useCreateTask'
+import { focusQuickAdd } from '@/lib/quickAdd'
 import { useT } from '@/i18n'
 import { formatDay } from '@/shared/dates'
+import { shortcutLabel, shortcutOs } from '@/shared/shortcuts'
 import { currentSkillCatalog } from '@/lib/skillCatalog'
+import { SETTINGS_SECTIONS } from './settings/registry'
 import { Dialog, DialogContent } from './ui/dialog'
 import { Kbd } from './bits'
 
@@ -27,6 +31,8 @@ interface Item {
   id: string
   label: string
   hint?: string
+  /** 该动作有全局快捷键时，右侧显示组合键 */
+  keys?: string
   icon: typeof Inbox
   section: string
   run: () => void
@@ -38,11 +44,13 @@ export function CommandPalette() {
   const createTask = useCreateTask()
   const open = useAppSelector((state) => state.ui.paletteOpen)
   const projects = useAppSelector(selectProjects)
+  const rooms = useAppSelector(selectRooms)
   const tags = useAppSelector(selectTags)
   const tasks = useAppSelector(selectTasks)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
+  const os = shortcutOs(typeof navigator === 'undefined' ? undefined : navigator.platform)
 
   const close = useCallback(() => {
     dispatch(uiActions.setPaletteOpen(false))
@@ -139,6 +147,58 @@ export function CommandPalette() {
         ]
       : []
 
+    const roomItems: Item[] = needle
+      ? rooms
+          .filter((room) => match(room.title))
+          .slice(0, 5)
+          .map((room) => ({
+            id: `room-${room.id}`,
+            label: room.title,
+            hint: t('palette.roomHint'),
+            icon: MessagesSquare,
+            section: t('palette.rooms'),
+            run: () => {
+              dispatch(uiActions.selectRoom(room.id))
+              go({ kind: 'rooms' })
+            },
+          }))
+      : []
+
+    // 设置分区也进面板：⌘K →「通知 / 快捷键」比在设置里翻侧栏快。
+    const settingsItems: Item[] = needle
+      ? SETTINGS_SECTIONS.filter((section) => match(t(section.labelKey)))
+          .slice(0, 5)
+          .map((section) => ({
+            id: `settings-${section.id}`,
+            label: t(section.labelKey),
+            hint: t('palette.settingsHint'),
+            icon: section.icon,
+            section: t('palette.settings'),
+            run: () => {
+              dispatch(uiActions.openSettings(section.id))
+              setQuery('')
+              setIndex(0)
+            },
+          }))
+      : []
+
+    // 常驻动作：面板为空时也给一条「继续干活」的路，并标出它的快捷键。
+    const actionItems: Item[] = match(t('palette.quickAdd'))
+      ? [
+          {
+            id: 'quick-add',
+            label: t('palette.quickAdd'),
+            keys: shortcutLabel('quickAdd', os) ?? undefined,
+            icon: Plus,
+            section: t('palette.actions'),
+            run: () => {
+              close()
+              focusQuickAdd()
+            },
+          },
+        ]
+      : []
+
     const skillItems: Item[] = needle
       ? currentSkillCatalog()
           .skills.filter((skill) => match(skill.name) || match(skill.description))
@@ -157,8 +217,18 @@ export function CommandPalette() {
           }))
       : []
 
-    return [...createItems, ...lists, ...projectItems, ...taskItems, ...skillItems, ...tagItems]
-  }, [query, projects, tags, tasks, t, lang, go, close, createTask, dispatch])
+    return [
+      ...createItems,
+      ...actionItems,
+      ...lists,
+      ...projectItems,
+      ...roomItems,
+      ...taskItems,
+      ...skillItems,
+      ...tagItems,
+      ...settingsItems,
+    ]
+  }, [query, projects, rooms, tags, tasks, t, lang, go, close, createTask, dispatch, os])
 
   useEffect(() => {
     const el = listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`)
@@ -231,6 +301,7 @@ export function CommandPalette() {
                 >
                   <Icon className={cn('size-4 shrink-0', itemIndex === index ? 'text-accent' : 'text-muted')} />
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {item.keys ? <Kbd>{item.keys}</Kbd> : null}
                   {item.hint ? <span className="text-[10.5px] text-muted">{item.hint}</span> : null}
                   {itemIndex === index ? (
                     <CornerDownLeft className="size-3 text-muted" />

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
@@ -12,6 +11,7 @@ import { StorageSettings } from './settings/StorageSettings'
 import { AuditSettings } from './settings/AuditSettings'
 import { RuntimeSettings } from './settings/RuntimeSettings'
 import { SyncSettings } from './settings/SyncSettings'
+import { ShortcutSettings } from './settings/ShortcutSettings'
 import { AgentSettings } from './settings/AgentSettings'
 import { ProjectSettings } from './settings/ProjectSettings'
 import { AboutSettings } from './settings/AboutSettings'
@@ -38,6 +38,8 @@ function SectionPanel({ id }: { id: SettingsSectionId }) {
       return <AgentSettings />
     case 'projects':
       return <ProjectSettings />
+    case 'shortcuts':
+      return <ShortcutSettings />
     case 'about':
       return <AboutSettings />
   }
@@ -47,7 +49,9 @@ export function SettingsDialog() {
   const dispatch = useAppDispatch()
   const { t } = useT()
   const open = useAppSelector((state) => state.ui.settingsOpen)
-  const [active, setActive] = useState<SettingsSectionId>('appearance')
+  // 分区住在 store 里：命令面板「设置 · 快捷键」要能直接落到某一页。
+  const requested = useAppSelector((state) => state.ui.settingsSection)
+  const active = SETTINGS_SECTIONS.find((section) => section.id === requested)?.id ?? 'appearance'
 
   return (
     <Dialog open={open} onOpenChange={(next) => dispatch(uiActions.setSettingsOpen(next))}>
@@ -70,7 +74,7 @@ export function SettingsDialog() {
                     key={section.id}
                     type="button"
                     aria-current={selected ? 'page' : undefined}
-                    onClick={() => setActive(section.id)}
+                    onClick={() => dispatch(uiActions.setSettingsSection(section.id))}
                     className={cn(
                       'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] transition-colors',
                       selected
