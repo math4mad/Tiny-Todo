@@ -14,12 +14,16 @@ import { mergeLibraries } from '../src/shared/library'
 import { clampIntervalMinutes, hasPendingChange, syncEndpoint } from '../src/shared/peerSync'
 import { describePeerRound, enabledPeers, normalizePeers, type PeerEntry } from '../src/shared/peers'
 import type { Library } from '../src/shared/types'
+import type { RuntimeStatus } from '../src/shared/health'
 import { startPeerServer, type PeerServerHandle } from './peerServer'
+import { logRuntime } from './runtimeLog'
 
 export interface PeerSyncHost {
   read: () => Promise<Library>
   write: (library: Library) => Promise<Library>
   onLog?: (message: string) => void
+  /** P1-1 — the shared snapshot the peer listener answers /health with. */
+  health?: () => Promise<RuntimeStatus>
 }
 
 export type PeerSyncMode = 'pull' | 'push' | 'both'
@@ -140,15 +144,18 @@ export async function initPeerSync(app: TinyApp, next: PeerSyncHost): Promise<vo
 
   try {
     server = await startPeerServer(
-      { read: () => next.read(), merge: (incoming) => mergeIncoming(incoming) },
+      { read: () => next.read(), merge: (incoming) => mergeIncoming(incoming), health: next.health },
       token,
       savedPort > 0 ? savedPort : 7318,
     )
     settings.deviceUrl = server.url
     await app.store.set(KEY.port, server.port)
     next.onLog?.(`peer server on ${server.url}`)
+    logRuntime('peer', `listening on ${server.url}`)
   } catch (error) {
-    next.onLog?.(`peer server failed: ${error instanceof Error ? error.message : String(error)}`)
+    const message = error instanceof Error ? error.message : String(error)
+    next.onLog?.(`peer server failed: ${message}`)
+    logRuntime('peer', `listener failed: ${message}`, 'error')
   }
 
   restartAutoSync(app)
@@ -239,6 +246,7 @@ export async function runPeerSync(app: TinyApp, mode: PeerSyncMode = 'both'): Pr
   }
   settings.lastAt = at
   settings.lastResult = outcome
+  logRuntime('peer', `${mode} round: ${outcome.message}`, ok ? 'info' : 'warn')
   await app.store.set(KEY.peers, settings.peers)
   await app.store.set(KEY.lastAt, at)
   await app.store.set(KEY.lastResult, outcome)

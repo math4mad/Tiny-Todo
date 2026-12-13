@@ -11,6 +11,7 @@ import { SEAT_RUN_TIMEOUT_MS } from '../src/shared/execution'
 import { piArgs, type SeatId, type SeatPolicy } from '../src/shared/seats'
 import { JsonLineWriter, readLines } from './lineProtocol'
 import {
+  acpStatus,
   configureAcp,
   reapAcp,
   respondAcpPermission,
@@ -369,4 +370,19 @@ export function stopSeat(threadKey?: string): void {
     finishPi(session, '已停止')
     piSessions.delete(key)
   }
+}
+
+/**
+ * P1-1 — how many seat threads this launch has open, and how many are busy.
+ * "Seat looks stuck" and "seat is working" look identical from the page; the
+ * panel needs the difference, so both runtimes report their in-flight prompts.
+ */
+export function seatStatus(): { sessions: number; active: number } {
+  let sessions = piSessions.size
+  let active = 0
+  for (const session of piSessions.values()) if (session.current) active += 1
+  const acp = acpStatus()
+  sessions += acp.sessions
+  active += acp.active
+  return { sessions, active }
 }

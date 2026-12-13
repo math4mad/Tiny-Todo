@@ -9,6 +9,7 @@ import { AppearanceSettings, LanguageSettings } from './settings/AppearanceSetti
 import { GeneralSettings } from './settings/GeneralSettings'
 import { StorageSettings } from './settings/StorageSettings'
 import { AuditSettings } from './settings/AuditSettings'
+import { RuntimeSettings } from './settings/RuntimeSettings'
 import { SyncSettings } from './settings/SyncSettings'
 import { AgentSettings } from './settings/AgentSettings'
 import { ProjectSettings } from './settings/ProjectSettings'
@@ -26,6 +27,8 @@ function SectionPanel({ id }: { id: SettingsSectionId }) {
       return <StorageSettings />
     case 'audit':
       return <AuditSettings />
+    case 'runtime':
+      return <RuntimeSettings />
     case 'sync':
       return <SyncSettings />
     case 'agent':

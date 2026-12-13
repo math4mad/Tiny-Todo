@@ -12,7 +12,10 @@ import { resolveSkillRoute } from './skillRoute'
 import { resolveScanRoots } from './projectRoots'
 import { resolveSeatRuntime, resolveSeats } from './seatPrefs'
 import { ensureChatRoom, shutdownChatRoom } from './chatroomService'
-import { initMcpSettings, mcpEnabledNow, startMcp } from './mcpService'
+import { initMcpSettings, mcpEnabledNow, mcpStatus, startMcp } from './mcpService'
+import { PROTOCOL_VERSIONS } from './mcp'
+import { runtimeHealth } from './runtime'
+import { logRuntime } from './runtimeLog'
 import { activate, detectLanguage, initLanguage, setupMenu, updateTray } from './tray'
 
 export async function init(app: TinyApp): Promise<void> {
@@ -31,6 +34,18 @@ export async function init(app: TinyApp): Promise<void> {
   await openDatabase()
   // P0-2 — 每天第一次打开时留一份 todo.db 快照，再按保留天数清理旧快照。
   await ensureDailySnapshot(app)
+  logRuntime('boot', 'storage and database ready')
+
+  // P1-1 — both /health endpoints answer from the same snapshot; the peer
+  // listener needs it too, so resolve the version once here.
+  const version = await app.info().then((info) => info.version).catch(() => 'unknown')
+  const health = (role: 'mcp' | 'sync') => () =>
+    runtimeHealth({
+      version,
+      role,
+      protocol: role === 'mcp' ? PROTOCOL_VERSIONS[0] : 1,
+      mcp: mcpStatus(),
+    })
 
   // Stage 27 — device-to-device sync over the tailnet. Reads/writes go through
   // the same mutateLibrary the MCP server uses, so a merged library lands on
@@ -39,6 +54,7 @@ export async function init(app: TinyApp): Promise<void> {
     read: currentLibrary,
     write: (library) => mutateLibrary(app, () => library, { source: 'peer' }),
     onLog: (message) => console.log(`todo sync: ${message}`),
+    health: health('sync'),
   })
   await resolveSkillRoute(app)
   await resolveScanRoots(app)
@@ -49,7 +65,10 @@ export async function init(app: TinyApp): Promise<void> {
   void app
     .paths()
     .then((paths) => probeSeats(paths.home))
-    .then((seats) => console.log(`todo seats: ${describeSeats(seats)}`))
+    .then((seats) => {
+      logRuntime('seats', describeSeats(seats))
+      console.log(`todo seats: ${describeSeats(seats)}`)
+    })
     .catch(() => undefined)
 
   // MCP: localhost JSON-RPC for agents. The token is generated once and kept

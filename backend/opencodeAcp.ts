@@ -454,3 +454,10 @@ export function reapAcp(idleMs: number): number {
 export function acpPolicy(): SeatPolicy {
   return policyFor('opencode')
 }
+
+/** P1-1 — how many opencode threads are open, and how many are answering. */
+export function acpStatus(): { sessions: number; active: number } {
+  let active = 0
+  for (const session of sessions.values()) if (session.current) active += 1
+  return { sessions: sessions.size, active }
+}

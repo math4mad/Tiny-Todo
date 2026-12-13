@@ -36,13 +36,24 @@ let syncMode: SyncMode = 'local'
 let dbFile: string | null = null
 let db: TodoDb | null = null
 let writeQueue: Promise<unknown> = Promise.resolve()
+/** P1-1 — how many writes are waiting; reported by /health and the panel. */
+let pendingWrites = 0
 /** Last library the page handed us; newer than disk between debounced saves. */
 let lastKnown: Library | null = null
 
 export function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  pendingWrites += 1
   const run = writeQueue.then(task, task)
   writeQueue = run.catch(() => undefined)
+  void writeQueue.then(() => {
+    pendingWrites -= 1
+  })
   return run
+}
+
+/** Library writes still queued behind the running one. */
+export function pendingWriteCount(): number {
+  return pendingWrites
 }
 
 export async function resolveStorage(app: TinyApp): Promise<void> {

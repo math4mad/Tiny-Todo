@@ -17,6 +17,7 @@
  * links, rooms, seats, agents, chat); shared helpers are in `./mcp/present.ts`.
  */
 import { createId, type Library, type RepoRef } from '../src/shared/types'
+import { buildHealth } from '../src/shared/health'
 import { addRoomAgent, removeRoomAgent, summonRoom } from './rooms'
 import {
   createRoomTopicSynced,
@@ -57,7 +58,7 @@ export { RpcToolError } from './mcp/types'
 export { splitChatAction, sendChatToAgents } from './mcp/chat'
 export type { ChatSendParams, ChatSendResult } from './mcp/chat'
 
-const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
+export const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 
 interface RpcRequest {
   jsonrpc: '2.0'
@@ -433,7 +434,18 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
     }
 
     if (url.pathname === '/health') {
-      return json({ ok: true, name: 'todo', version, protocol: PROTOCOL_VERSIONS[0] })
+      // P1-1 — same shape as the peer server's /health and 设置 → 运行状态.
+      if (options.health) {
+        try {
+          return json(await options.health())
+        } catch (error) {
+          return json({ ok: false, name: 'todo', version, error: String(error) }, 500)
+        }
+      }
+      return json({
+        ...buildHealth({ role: 'mcp', version, protocol: PROTOCOL_VERSIONS[0] }),
+        logs: [],
+      })
     }
 
     // 页面 API 只接受 loopback Host，并校验 Vite 代理注入的共享 token。

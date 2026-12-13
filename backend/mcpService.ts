@@ -2,7 +2,7 @@
  * The MCP endpoint: token/port/enabled settings, server lifecycle, the
  * `mcp.json` descriptor other agents read, and the status the UI shows.
  */
-import { createMcpServer, type McpServerHandle } from './mcp'
+import { createMcpServer, PROTOCOL_VERSIONS, type McpServerHandle } from './mcp'
 import { ensureBlackboard } from './blackboardService'
 import { chatRoomService, chatroomLifecycle, importRoomBoardFromDisk } from './chatroomService'
 import { dispatchAgents } from './agentDispatch'
@@ -17,6 +17,8 @@ import { projectFileFrom } from '../src/shared/projectFile'
 import { scanProjectFolders, writeProjectFile } from './projectScan'
 import { respondPermission, seatPolicy, sendPi, sendOpencode } from './seatRuntime'
 import { saveSeatThreads } from './seatPrefs'
+import { runtimeHealth } from './runtime'
+import { logRuntime } from './runtimeLog'
 import type { SeatRunEvent } from '../src/shared/seatChat'
 
 /** Default localhost port for the MCP endpoint. */
@@ -116,6 +118,7 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
   mcpStarting = (async () => {
     try {
       const blackboardHandler = await ensureBlackboard(app)
+      const version = (await app.info()).version
       const server = createMcpServer({
         // Stage 31 (S2) — an agent (or a script) can hand work to a CLI seat.
         seatSend: (input) =>
@@ -170,7 +173,15 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         token: mcpToken,
         apiToken,
         port: mcpPort,
-        version: (await app.info()).version,
+        version,
+        // P1-1 — GET /health answers with the same picture as 设置 → 运行状态.
+        health: () =>
+          runtimeHealth({
+            version,
+            role: 'mcp',
+            protocol: PROTOCOL_VERSIONS[0],
+            mcp: { enabled: mcpEnabled, running: Boolean(mcp), port: mcp ? mcp.port : mcpPort },
+          }),
         store: {
           read: currentLibrary,
           // P0-3 — tool calls are MCP, unless the HTTP library API says otherwise.
@@ -179,6 +190,8 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         onActivity: ({ tool, at }) => {
           mcpCalls += 1
           mcpLastCallAt = at
+          // Metadata only (tool names), never the arguments a caller sent.
+          logRuntime('mcp', `tool ${tool}`)
           app.push('mcp:activity', { tool, at, calls: mcpCalls })
         },
         onLog: (message) => console.log(`todo mcp: ${message}`),
@@ -273,12 +286,14 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
       }))
       app.push('mcp:status', mcpStatus())
       console.log(`todo mcp: listening on ${mcp.url}`)
+      logRuntime('mcp', `listening on port ${mcp.port}`)
       if (descriptor) console.log(`todo mcp: connection details in ${descriptor}`)
       return mcp
     } catch (error) {
       mcpError = error instanceof Error ? error.message : String(error)
       app.push('mcp:status', mcpStatus())
       console.error('todo mcp: failed to start', error)
+      logRuntime('mcp', `failed to start: ${mcpError}`, 'error')
       return null
     } finally {
       mcpStarting = null
@@ -297,6 +312,7 @@ export async function stopMcp(app: TinyApp): Promise<void> {
     } catch {
       // already closed
     }
+    logRuntime('mcp', 'stopped')
   }
   app.push('mcp:status', mcpStatus())
 }
@@ -351,6 +367,7 @@ export async function rotateMcpTokens(app: TinyApp) {
   await app.store.set('api.token', apiToken)
   const wasRunning = Boolean(mcp)
   await stopMcp(app)
+  logRuntime('security', 'mcp + api tokens rotated')
   if (wasRunning) await startMcp(app)
   await writeMcpDescriptor(app)
   // P0-3 — a rotated token invalidates every agent config that held the old one.

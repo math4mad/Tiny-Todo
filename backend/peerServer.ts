@@ -8,12 +8,15 @@
 //   GET  /sync/library   → this device's library
 //   POST /sync/library   → merge the body in, answer with the merged library
 import type { Library } from '../src/shared/types'
+import { buildHealth, type HealthPayload, type RuntimeStatus } from '../src/shared/health'
 
 export interface PeerServerHost {
   /** the device's own library */
   read: () => Promise<Library>
   /** merge an incoming library in, save it, hand the page the result */
   merge: (incoming: unknown) => Promise<Library>
+  /** P1-1 — the shared runtime snapshot, so /health matches the MCP server's. */
+  health?: () => Promise<RuntimeStatus>
 }
 
 export interface PeerServerHandle {
@@ -67,7 +70,16 @@ export async function startPeerServer(
   const handler = async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
     if (url.pathname === '/health') {
-      return json({ ok: true, name: 'todo-sync', protocol: 1 })
+      // Same shape the MCP server reports; the peer asks the same questions.
+      if (host.health) {
+        try {
+          return json(await host.health())
+        } catch (error) {
+          return json({ ok: false, name: 'todo-sync', error: String(error) }, 500)
+        }
+      }
+      const fallback: HealthPayload = buildHealth({ role: 'sync', version: 'unknown', protocol: 1 })
+      return json({ ...fallback, logs: [] })
     }
     if (url.pathname !== '/sync/library') return json({ error: 'Not found' }, 404)
     if (bearer(request) !== token) {

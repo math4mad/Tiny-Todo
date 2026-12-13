@@ -1,4 +1,5 @@
 import {
+  Activity,
   Bot,
   FolderKanban,
   HardDrive,
@@ -27,6 +28,7 @@ export type SettingsSectionId =
   | 'general'
   | 'storage'
   | 'audit'
+  | 'runtime'
   | 'sync'
   | 'agent'
   | 'projects'
@@ -76,6 +78,13 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     hintKey: 'settings.hintAudit',
     scope: 'host',
     icon: ScrollText,
+  },
+  {
+    id: 'runtime',
+    labelKey: 'settings.navRuntime',
+    hintKey: 'settings.hintRuntime',
+    scope: 'host',
+    icon: Activity,
   },
   {
     id: 'sync',

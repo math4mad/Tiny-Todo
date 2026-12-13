@@ -34,6 +34,8 @@ export interface McpOptions {
   tokenHint?: string
   /** Called after every successful tool call / resource read. */
   onActivity?: (info: { tool: string; at: string }) => void
+  /** P1-1 — the shared runtime snapshot served on GET /health. */
+  health?: () => Promise<Json>
   onLog?: (message: string) => void
   /** Live SKILL-ROUTE catalog; absent = skill tools report an empty catalog. */
   catalog?: () => Promise<SkillCatalog | null>
