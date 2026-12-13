@@ -5,6 +5,7 @@ import {
   proposalReadyToClose,
   proposalTasks,
   proposalsForProject,
+  proposalsForTask,
 } from '../src/shared/proposals'
 
 /**
@@ -180,6 +181,25 @@ describe('proposals per project', () => {
     const library = normalizeLibrary(raw)
     expect(proposalsForProject(library, 'p1').map((proposal) => proposal.id)).toEqual([
       'proposal_1',
+    ])
+  })
+
+  it('offers same-project proposals, or all when the card has no project', () => {
+    const raw = libraryRaw()
+    raw.proposals.push({
+      id: 'proposal_2',
+      projectId: 'p2',
+      title: 'Other project',
+      status: 'active',
+      order: 2,
+      createdAt: '2026-12-13T02:00:00.000Z',
+      updatedAt: '2026-12-13T02:00:00.000Z',
+    })
+    const library = normalizeLibrary(raw)
+    expect(proposalsForTask(library, 'p1').map((proposal) => proposal.id)).toEqual(['proposal_1'])
+    expect(proposalsForTask(library, null).map((proposal) => proposal.id)).toEqual([
+      'proposal_1',
+      'proposal_2',
     ])
   })
 })

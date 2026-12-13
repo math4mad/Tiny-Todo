@@ -829,6 +829,9 @@ const en = {
   'proposal.stage.doing': 'doing',
   'proposal.stage.done': 'done',
   'detail.proposal': 'Proposal',
+  'detail.addToProposal': 'Add to proposal',
+  'detail.proposalNone': 'No proposal',
+  'detail.openProposal': 'Open proposal',
 
   'code.loading': 'Reading the folder…',
   'code.noRepo': 'Connect a local project folder in the Git tab to browse its files here.',
@@ -1852,6 +1855,9 @@ const zh: Record<MessageKey, string> = {
   'proposal.stage.doing': '进行中',
   'proposal.stage.done': '完成',
   'detail.proposal': '提案',
+  'detail.addToProposal': '添加到提案',
+  'detail.proposalNone': '不归属提案',
+  'detail.openProposal': '查看提案',
 
   'code.loading': '正在读取目录…',
   'code.noRepo': '先在 Git 页连接本地项目目录，这里才能浏览它的文件。',

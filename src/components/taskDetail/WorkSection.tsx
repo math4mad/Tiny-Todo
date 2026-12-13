@@ -1,8 +1,9 @@
+import { useMemo } from 'react'
 import { Cpu, GitBranch, Monitor, Waypoints } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { selectProposalById } from '@/store/selectors'
+import { selectProposalById, selectProposals, selectProjects } from '@/store/selectors'
 import { uiActions } from '@/store/uiSlice'
 import { type Task } from '@/shared/types'
 import { currentMachine } from '@/lib/env'
@@ -28,6 +29,21 @@ export function WorkSection({
   const dispatch = useAppDispatch()
   const { t } = useT()
   const proposal = useAppSelector((state) => selectProposalById(state, task.proposalId))
+  const proposals = useAppSelector(selectProposals)
+  const projects = useAppSelector(selectProjects)
+  // P0-6 — “添加到提案”选择器：同项目的提案优先；任务还没有项目时放开全部。
+  const choices = useMemo(() => {
+    const list = proposals.filter(
+      (item) => !task.projectId || item.projectId === task.projectId,
+    )
+    // 归属的提案被归档/换项目时，仍然把当前值留在列表里，避免下拉显示为空
+    if (proposal && !list.some((item) => item.id === proposal.id)) list.unshift(proposal)
+    return list
+  }, [proposals, proposal, task.projectId])
+  const projectTitle = useMemo(
+    () => new Map(projects.map((project) => [project.id, project.title])),
+    [projects],
+  )
   const field =
     'h-7 min-w-0 flex-1 rounded-md border border-transparent bg-hover/45 px-2 text-[12px] outline-none transition-colors placeholder:text-muted/50 focus:border-accent/30 focus:bg-panel'
 
@@ -86,21 +102,39 @@ export function WorkSection({
           </Button>
         </div>
       </div>
-      {proposal ? (
-        // P0-6 — 这张卡属于哪个同源聚合节点，点一下回到提案页看整体进度
-        <button
-          type="button"
-          onClick={() => {
-            dispatch(uiActions.setView({ kind: 'project', id: proposal.projectId }))
-            dispatch(uiActions.setProjectTab({ projectId: proposal.projectId, tab: 'proposals' }))
-            dispatch(uiActions.setDetailOpen(false))
-          }}
-          className="mt-1.5 flex items-center gap-1 text-[11px] text-muted transition-colors hover:text-accent"
+      {/* P0-6 — 页面内的“添加到提案”入口：选中即归属，选空即解除 */}
+      <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted">
+        <Waypoints className="size-3 shrink-0" />
+        <span className="shrink-0">{t('detail.proposal')}</span>
+        <select
+          value={task.proposalId ?? ''}
+          onChange={(event) => patch({ proposalId: event.target.value || null })}
+          aria-label={t('detail.addToProposal')}
+          className="h-6 min-w-0 max-w-[240px] rounded-md border border-line bg-hover/45 px-1.5 text-[11px] text-fg outline-none transition-colors focus:border-accent/30"
         >
-          <Waypoints className="size-3" />
-          {t('detail.proposal')}: {proposal.title}
-        </button>
-      ) : null}
+          <option value="">{t('detail.proposalNone')}</option>
+          {choices.map((item) => (
+            <option key={item.id} value={item.id}>
+              {task.projectId
+                ? item.title
+                : `${item.title} · ${projectTitle.get(item.projectId) ?? ''}`}
+            </option>
+          ))}
+        </select>
+        {proposal ? (
+          <button
+            type="button"
+            onClick={() => {
+              dispatch(uiActions.setView({ kind: 'project', id: proposal.projectId }))
+              dispatch(uiActions.setProjectTab({ projectId: proposal.projectId, tab: 'proposals' }))
+              dispatch(uiActions.setDetailOpen(false))
+            }}
+            className="shrink-0 transition-colors hover:text-accent"
+          >
+            {t('detail.openProposal')}
+          </button>
+        ) : null}
+      </div>
       {task.projectId ? (
         <button
           type="button"
