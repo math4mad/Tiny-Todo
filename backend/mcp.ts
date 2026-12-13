@@ -18,7 +18,8 @@
  */
 import { createId, type Library, type RepoRef } from '../src/shared/types'
 import { buildHealth } from '../src/shared/health'
-import { addRoomAgent, removeRoomAgent, summonRoom } from './rooms'
+import { addRoomAgent, createRoom, removeRoomAgent, setRoomPreset, summonRoom } from './rooms'
+import { isRoomPresetArtifactId, isRoomPresetFlow, isRoomPresetId } from '../src/lib/roomPresets'
 import {
   createRoomTopicSynced,
   listChatRoomAgents,
@@ -662,6 +663,47 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       }
     }
 
+    // P1-2：从协作预设新建房间。
+    if (url.pathname === '/api/rooms' && request.method === 'POST') {
+      const body = await readJson()
+      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
+      try {
+        const presetId = isRoomPresetId(body.presetId) ? body.presetId : null
+        const result = await createRoom(store, { title: String(body.title ?? ''), presetId })
+        options.onActivity?.({ tool: 'room_create', at: nowIso() })
+        return json({ ok: true, ...result })
+      } catch (error) {
+        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    }
+
+    // P1-2：切换预设，或一键转自定义（presetId: null）。
+    if (url.pathname === '/api/rooms/preset' && request.method === 'POST') {
+      const body = await readJson()
+      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
+      try {
+        const result = await setRoomPreset(store, {
+          roomId: String(body.roomId ?? body.room ?? ''),
+          presetId:
+            body.presetId === null
+              ? null
+              : isRoomPresetId(body.presetId)
+                ? body.presetId
+                : undefined,
+          seats: typeof body.seats === 'number' ? body.seats : undefined,
+          flow: isRoomPresetFlow(body.flow) ? body.flow : undefined,
+          review: typeof body.review === 'boolean' ? body.review : undefined,
+          artifacts: Array.isArray(body.artifacts)
+            ? body.artifacts.filter(isRoomPresetArtifactId)
+            : undefined,
+        })
+        options.onActivity?.({ tool: 'room_preset', at: nowIso() })
+        return json({ ok: true, ...result })
+      } catch (error) {
+        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    }
+
     // 外部代理卡：注册与删除。鉴权与上面的 /api/* 完全一致。
     if (url.pathname === '/api/rooms/agents' && request.method === 'POST') {
       const body = await readJson()
@@ -786,6 +828,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
             agentIds: Array.isArray(body.agentIds)
               ? body.agentIds.filter((id): id is string => typeof id === 'string')
               : [],
+            instruction: typeof body.instruction === 'string' ? body.instruction : undefined,
           },
           (params) => options.dispatch!(params),
         )

@@ -1,5 +1,10 @@
 /** tiny API handlers: the ChatRoom blackboard mirror and the ChatRoom service. */
-import { addRoomAgent, removeRoomAgent, summonRoom } from '../rooms'
+import { addRoomAgent, createRoom, removeRoomAgent, setRoomPreset, summonRoom } from '../rooms'
+import type {
+  RoomPresetArtifactId,
+  RoomPresetFlow,
+  RoomPresetId,
+} from '../../src/shared/types'
 import {
   createRoomTopicSynced,
   listChatRoomAgents,
@@ -15,6 +20,40 @@ import { dispatchAgents } from '../agentDispatch'
 
 export const roomsApi: Record<string, TinyApiHandler> = {
   'room:import': async (_params: unknown, app: TinyApp) => importRoomBoardFromDisk(app),
+
+  /** P1-2 — 从五种协作预设或自定义模板新建房间。 */
+  'room:create': async (
+    { title, presetId }: { title?: string; presetId?: RoomPresetId | null },
+    app: TinyApp,
+  ) => createRoom(roomStore(app), { title: String(title ?? ''), presetId: presetId ?? null }),
+
+  /** P1-2 — 切换房间模板，或一键转成自定义。 */
+  'room:preset': async (
+    {
+      roomId,
+      presetId,
+      seats,
+      flow,
+      review,
+      artifacts,
+    }: {
+      roomId?: string
+      presetId?: RoomPresetId | null
+      seats?: number
+      flow?: RoomPresetFlow
+      review?: boolean
+      artifacts?: RoomPresetArtifactId[]
+    },
+    app: TinyApp,
+  ) =>
+    setRoomPreset(roomStore(app), {
+      roomId: String(roomId ?? ''),
+      presetId,
+      seats,
+      flow,
+      review,
+      artifacts,
+    }),
 
   /** Stage 20 — 新建话题（可带首帖）。 */
   'room:createTopic': async (
@@ -102,9 +141,9 @@ export const roomsApi: Record<string, TinyApiHandler> = {
   'room:removeAgent': async ({ id }: { id?: string }, app: TinyApp) =>
     removeRoomAgent(roomStore(app), String(id ?? '')),
 
-  /** Stage 20 — 召唤 1–4 个 Agent 回答话题。 */
+  /** Stage 20 — 召唤 1–4 个 Agent 回答话题；`instruction` 供预设步骤追加要求。 */
   'room:summon': async (
-    { topicId, agentIds }: { topicId?: string; agentIds?: string[] },
+    { topicId, agentIds, instruction }: { topicId?: string; agentIds?: string[]; instruction?: string },
     app: TinyApp,
   ) =>
     summonRoom(
@@ -112,6 +151,7 @@ export const roomsApi: Record<string, TinyApiHandler> = {
       {
         topicId: String(topicId ?? ''),
         agentIds: Array.isArray(agentIds) ? agentIds : [],
+        instruction: typeof instruction === 'string' ? instruction : undefined,
       },
       (params) => dispatchAgents(app, params),
     ),

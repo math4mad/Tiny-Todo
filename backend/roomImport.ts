@@ -12,6 +12,7 @@
  * 因此桌面 tiny API 与 MCP 的 HTTP 路由可以共用同一段逻辑。
  */
 import { byRoomCreated, byRoomPostCreated, mergeLibraries, normalizeLibrary } from '../src/shared/library'
+import { emptyRoomPreset } from '../src/lib/roomPresets'
 import type { Library, RoomBoard, RoomPost, RoomTopic } from '../src/shared/types'
 
 export const CHATROOM_ROOM_ID = 'room_chatroom4agent'
@@ -70,6 +71,7 @@ export function mapChatRoomBoard(raw: unknown): MappedRoomBoard {
     id: CHATROOM_ROOM_ID,
     title: CHATROOM_ROOM_TITLE,
     source: CHATROOM_SOURCE,
+    preset: emptyRoomPreset(),
     createdAt: isoOrNow(raw.createdAt),
     updatedAt: isoOrNow(raw.updatedAt ?? raw.createdAt),
     deletedAt: null,
@@ -187,7 +189,13 @@ export async function importRoomBoard(
     }
 
     const incoming = normalizeLibrary({
-      rooms: [mapped.room],
+      // 重复导入不覆盖本机已经选好的协作模板。
+      rooms: [
+        {
+          ...mapped.room,
+          preset: current.rooms.find((room) => room.id === mapped.room.id)?.preset ?? mapped.room.preset,
+        },
+      ],
       roomTopics: mapped.topics,
       roomPosts: mapped.posts,
     })

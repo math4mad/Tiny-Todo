@@ -176,6 +176,7 @@ export function presentRoom(library: Library, room: RoomBoard) {
     id: room.id,
     title: room.title,
     source: room.source,
+    preset: room.preset,
     topicCount: library.roomTopics.filter((topic) => topic.roomId === room.id && !topic.deletedAt).length,
     postCount: library.roomPosts.filter((post) => post.roomId === room.id && !post.deletedAt).length,
     createdAt: room.createdAt,

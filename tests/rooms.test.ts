@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeLibrary } from '../src/shared/library'
 import {
+  createRoom,
   createRoomTopic,
   postRoomPost,
   resolveRoomTopic,
+  setRoomPreset,
   summonRoom,
   type RoomDispatch,
 } from '../backend/rooms'
@@ -314,5 +316,97 @@ describe('room summon', () => {
 
     release()
     await expect(first).resolves.toMatchObject({ posts: [] })
+  })
+})
+
+describe('room presets', () => {
+  it('creates a room from a preset and keeps the catalog values', async () => {
+    const store = makeStore()
+    const result = await createRoom(store, { title: ' 发布评审 ', presetId: 'review' })
+
+    expect(result.room).toMatchObject({ title: '发布评审', source: 'local' })
+    expect(result.room.id).toMatch(/^room_/)
+    expect(result.room.preset).toEqual({
+      presetId: 'review',
+      seats: 3,
+      flow: 'serial',
+      review: true,
+      artifacts: ['review', 'decision'],
+    })
+    expect(store.current().rooms).toHaveLength(1)
+  })
+
+  it('creates a custom room and rejects an empty title', async () => {
+    await expect(createRoom(makeStore(), { title: '   ' })).rejects.toThrow(/title/)
+
+    const result = await createRoom(makeStore(), { title: '自由房间' })
+    expect(result.room.preset).toEqual({
+      presetId: null,
+      seats: 1,
+      flow: 'single',
+      review: false,
+      artifacts: [],
+    })
+  })
+
+  it('switches between catalog presets', async () => {
+    const store = makeStore({ rooms: [room()] })
+    const result = await setRoomPreset(store, { roomId: 'room_1', presetId: 'research' })
+    expect(result.room.preset).toMatchObject({ presetId: 'research', seats: 4, review: true })
+    expect(store.current().rooms[0].preset.presetId).toBe('research')
+  })
+
+  it('freezes the current ability when switching to custom', async () => {
+    const store = makeStore({ rooms: [room({ preset: { presetId: 'pipeline' } })] })
+    const result = await setRoomPreset(store, { roomId: 'room_1', presetId: null })
+    expect(result.room.preset).toEqual({
+      presetId: null,
+      seats: 3,
+      flow: 'serial',
+      review: false,
+      artifacts: ['steps', 'deliverable'],
+    })
+  })
+
+  it('treats single-field overrides as a custom template and clamps seats', async () => {
+    const store = makeStore({ rooms: [room({ preset: { presetId: 'delegate' } })] })
+    const result = await setRoomPreset(store, { roomId: 'room_1', seats: 9, review: true })
+    expect(result.room.preset).toMatchObject({
+      presetId: null,
+      seats: 4,
+      review: true,
+      flow: 'single',
+    })
+  })
+
+  it('rejects an unknown or deleted room', async () => {
+    const store = makeStore({ rooms: [room({ deletedAt: iso(-1) })] })
+    await expect(setRoomPreset(store, { roomId: 'room_1', presetId: 'research' })).rejects.toThrow(
+      /No room/,
+    )
+    await expect(setRoomPreset(store, { roomId: 'nope', presetId: 'research' })).rejects.toThrow(
+      /No room/,
+    )
+  })
+
+  it('appends the step instruction to the summon prompt', async () => {
+    const store = makeStore({
+      rooms: [room()],
+      roomTopics: [topic()],
+      ...seedAgents,
+    })
+    let seenPrompt = ''
+    const dispatch: RoomDispatch = async ({ prompt }) => {
+      seenPrompt = prompt
+      return { runs: [], skipped: [] }
+    }
+
+    await summonRoom(
+      store,
+      { topicId: 'topic_1', agentIds: ['agent_a'], instruction: '第二步：补齐实现细节。' },
+      dispatch,
+    )
+
+    expect(seenPrompt).toContain('本次步骤的额外要求：第二步：补齐实现细节。')
   })
 })

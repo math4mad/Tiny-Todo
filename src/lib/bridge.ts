@@ -11,7 +11,11 @@ import type {
   ChatRoomStatus,
   Library,
   RoomAgentCard,
+  RoomBoard,
   RoomPost,
+  RoomPresetArtifactId,
+  RoomPresetFlow,
+  RoomPresetId,
   RoomTopic,
 } from '@/shared/types'
 
@@ -169,6 +173,32 @@ async function roomRequest<T>(path: string, input: unknown): Promise<T> {
   return data
 }
 
+/** P1-2 — 从协作预设（或自定义）新建房间。 */
+export async function createRoom(input: {
+  title: string
+  presetId?: RoomPresetId | null
+}): Promise<{ room: RoomBoard; library: Library }> {
+  if (isDesktop) {
+    return (await tiny.api.call('room:create', input)) as { room: RoomBoard; library: Library }
+  }
+  return roomRequest('/api/rooms', input)
+}
+
+/** P1-2 — 切换模板；`presetId: null` 表示转自定义。 */
+export async function updateRoomPreset(input: {
+  roomId: string
+  presetId?: RoomPresetId | null
+  seats?: number
+  flow?: RoomPresetFlow
+  review?: boolean
+  artifacts?: RoomPresetArtifactId[]
+}): Promise<{ room: RoomBoard; library: Library }> {
+  if (isDesktop) {
+    return (await tiny.api.call('room:preset', input)) as { room: RoomBoard; library: Library }
+  }
+  return roomRequest('/api/rooms/preset', input)
+}
+
 export async function createRoomTopic(input: {
   roomId: string
   title: string
@@ -208,6 +238,7 @@ export async function resolveRoomTopic(input: {
 export async function summonRoomAgents(input: {
   topicId: string
   agentIds: string[]
+  instruction?: string
 }): Promise<{
   posts: RoomPost[]
   skipped: { agentId: string; errorCode: string }[]

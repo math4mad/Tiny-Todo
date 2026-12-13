@@ -38,6 +38,7 @@ import {
 } from './types'
 import { slugify } from './uri'
 import { normalizeSuspendDays } from './suspend'
+import { normalizeRoomPresetState } from '../lib/roomPresets'
 
 const TOMBSTONE_TTL_DAYS = 60
 
@@ -300,6 +301,7 @@ export function normalizeRoomBoard(raw: AnyRecord): RoomBoard {
     id: str(raw.id),
     title: str(raw.title, 'Room'),
     source: str(raw.source),
+    preset: normalizeRoomPresetState(raw.preset),
     createdAt: isoOrNow(raw.createdAt),
     updatedAt: isoOrNow(raw.updatedAt),
     deletedAt: nullableStr(raw.deletedAt),

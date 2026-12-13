@@ -10,8 +10,10 @@ import { cn } from '@/lib/utils'
 import { isDesktop } from '@/lib/bridge'
 import { AddAgentDialog } from './rooms/AddAgentDialog'
 import { AgentRail } from './rooms/AgentRail'
+import { NewRoomDialog } from './rooms/NewRoomDialog'
 import { NewTopicDialog } from './rooms/NewTopicDialog'
 import { RoomComposer } from './rooms/RoomComposer'
+import { RoomPresetBar } from './rooms/RoomPresetBar'
 import { RoomSidebar } from './rooms/RoomSidebar'
 import { ServiceChip } from './rooms/ServiceChip'
 import { TopicThread } from './rooms/TopicThread'
@@ -36,6 +38,19 @@ export function RoomsView() {
     busy,
     importing,
     handleImport,
+    newRoomOpen,
+    setNewRoomOpen,
+    roomTitle,
+    setRoomTitle,
+    roomPresetId,
+    setRoomPresetId,
+    creatingRoom,
+    openNewRoom,
+    handleCreateRoom,
+    presetRunning,
+    presetProgress,
+    handleCustomizePreset,
+    handleRunPreset,
     openNewTopic,
     newTopicOpen,
     setNewTopicOpen,
@@ -112,6 +127,10 @@ export function RoomsView() {
               onAuto={handleServiceAuto}
             />
           ) : null}
+          <Button size="sm" variant="ghost" onClick={openNewRoom}>
+            <Plus className="size-3.5" />
+            {t('rooms.newRoom')}
+          </Button>
           <Button size="sm" variant="secondary" disabled={!selectedRoom} onClick={openNewTopic}>
             <Plus className="size-3.5" />
             {t('rooms.newTopic')}
@@ -168,6 +187,18 @@ export function RoomsView() {
           />
 
           <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {selectedRoom ? (
+              <RoomPresetBar
+                preset={selectedRoom.preset}
+                running={presetRunning}
+                progress={presetProgress}
+                canRun={Boolean(topic)}
+                t={t}
+                onCustomize={() => void handleCustomizePreset()}
+                onRun={() => void handleRunPreset()}
+              />
+            ) : null}
+
             {topic ? (
               <>
                 <TopicThread
@@ -220,6 +251,18 @@ export function RoomsView() {
           />
         </div>
       )}
+
+      <NewRoomDialog
+        open={newRoomOpen}
+        onOpenChange={setNewRoomOpen}
+        title={roomTitle}
+        presetId={roomPresetId}
+        creating={creatingRoom}
+        t={t}
+        onTitleChange={setRoomTitle}
+        onPresetChange={setRoomPresetId}
+        onSubmit={handleCreateRoom}
+      />
 
       <NewTopicDialog
         open={newTopicOpen}

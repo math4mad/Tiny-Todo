@@ -8,7 +8,13 @@ import {
   presentRoomPost,
 } from '../present'
 import { RpcToolError, type Json, type ToolCallContext } from '../types'
-import { addRoomAgent, removeRoomAgent, summonRoom } from '../../rooms'
+import { addRoomAgent, createRoom, removeRoomAgent, setRoomPreset, summonRoom } from '../../rooms'
+import {
+  isRoomPresetArtifactId,
+  isRoomPresetFlow,
+  isRoomPresetId,
+  roomPresetPlan,
+} from '../../../src/lib/roomPresets'
 import {
   createRoomTopicSynced,
   postRoomPostSynced,
@@ -39,6 +45,52 @@ export const roomsTools = [
         room: { type: 'string', description: 'Room id or title' },
         limit: { type: 'number', description: 'Max topics, default 50, max 200' },
       },
+    },
+  },
+  {
+    name: 'room_create',
+    title: 'Create a room',
+    description:
+      'Create a room from one of the five collaboration presets (delegate / parallel / pipeline / review / research). Omit `presetId` for a custom template.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        presetId: {
+          type: 'string',
+          enum: ['delegate', 'parallel', 'pipeline', 'review', 'research'],
+          description: 'Omit for a custom template',
+        },
+      },
+      required: ['title'],
+    },
+  },
+  {
+    name: 'room_preset',
+    title: 'Change a room preset',
+    description:
+      'Apply a collaboration preset to a room, or switch it to custom with presetId=null. Single-field overrides (seats/flow/review/artifacts) also switch it to custom.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        room: { type: 'string', description: 'Room id or title' },
+        presetId: {
+          type: ['string', 'null'],
+          enum: ['delegate', 'parallel', 'pipeline', 'review', 'research', null],
+          description: 'null switches to custom while keeping the current ability',
+        },
+        seats: { type: 'number', description: '1–4 agent seats (custom only)' },
+        flow: { type: 'string', enum: ['single', 'parallel', 'serial'] },
+        review: { type: 'boolean', description: 'Add a review step (needs 2+ seats)' },
+        artifacts: {
+          type: 'array',
+          items: {
+            type: 'string',
+            enum: ['decision', 'comparison', 'steps', 'deliverable', 'review', 'sources', 'summary'],
+          },
+        },
+      },
+      required: ['room'],
     },
   },
   {
@@ -97,6 +149,10 @@ export const roomsTools = [
       properties: {
         topic: { type: 'string', description: 'Topic id' },
         agentIds: { type: 'array', items: { type: 'string' } },
+        instruction: {
+          type: 'string',
+          description: 'Extra instruction appended to the prompt (used by room presets)',
+        },
       },
       required: ['topic', 'agentIds'],
     },
@@ -233,6 +289,52 @@ export async function handleRooms(ctx: ToolCallContext): Promise<Json | null> {
       })
     }
 
+    case 'room_create': {
+      const title = String(args.title ?? '').trim()
+      if (!title) throw new RpcToolError('title is required')
+      const result = await createRoom(store, {
+        title,
+        presetId: isRoomPresetId(args.presetId) ? args.presetId : null,
+      })
+      return text({
+        ok: true,
+        room: presentRoom(result.library, result.room),
+        preset: roomPresetPlan(result.room.preset),
+      })
+    }
+
+    case 'room_preset': {
+      const roomRef = String(args.room ?? '').trim()
+      if (!roomRef) throw new RpcToolError('room is required')
+      const needle = roomRef.toLowerCase()
+      const room = library.rooms.find(
+        (item) =>
+          !item.deletedAt &&
+          (item.id.toLowerCase() === needle || item.title.toLowerCase().includes(needle)),
+      )
+      if (!room) throw new RpcToolError(`No room matching “${roomRef}”`)
+      const result = await setRoomPreset(store, {
+        roomId: room.id,
+        presetId:
+          args.presetId === null
+            ? null
+            : isRoomPresetId(args.presetId)
+              ? args.presetId
+              : undefined,
+        seats: typeof args.seats === 'number' ? args.seats : undefined,
+        flow: isRoomPresetFlow(args.flow) ? args.flow : undefined,
+        review: typeof args.review === 'boolean' ? args.review : undefined,
+        artifacts: Array.isArray(args.artifacts)
+          ? args.artifacts.filter(isRoomPresetArtifactId)
+          : undefined,
+      })
+      return text({
+        ok: true,
+        room: presentRoom(result.library, result.room),
+        preset: roomPresetPlan(result.room.preset),
+      })
+    }
+
     case 'room_create_topic': {
       const title = String(args.title ?? '').trim()
       if (!title) throw new RpcToolError('title is required')
@@ -284,7 +386,15 @@ export async function handleRooms(ctx: ToolCallContext): Promise<Json | null> {
       const agentIds = Array.isArray(args.agentIds)
         ? args.agentIds.filter((id): id is string => typeof id === 'string')
         : []
-      const result = await summonRoom(store, { topicId, agentIds }, (params) => dispatch(params))
+      const result = await summonRoom(
+        store,
+        {
+          topicId,
+          agentIds,
+          instruction: typeof args.instruction === 'string' ? args.instruction : undefined,
+        },
+        (params) => dispatch(params),
+      )
       const topic = result.library.roomTopics.find((item) => item.id === topicId)
       return text({
         ok: true,

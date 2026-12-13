@@ -394,10 +394,40 @@ export interface ChatMessage {
  * 与 MCP 读取；导入永远不改写来源项目。
  */
 
+/** P1-2 — 五种协作模板 + 自定义。 */
+export type RoomPresetId = 'delegate' | 'parallel' | 'pipeline' | 'review' | 'research'
+/** 单线、并行、串行。`single` 是单人委托，`serial` 让后一步读到前一步的帖子。 */
+export type RoomPresetFlow = 'single' | 'parallel' | 'serial'
+/** 模板要求留下的产物；只作为提示与验收清单，不做强制校验。 */
+export type RoomPresetArtifactId =
+  | 'decision'
+  | 'comparison'
+  | 'steps'
+  | 'deliverable'
+  | 'review'
+  | 'sources'
+  | 'summary'
+
+/**
+ * 房间当前生效的协作模板。
+ *
+ * `presetId` 指向目录里的定义；一旦用户改动就转成 `null`（自定义），
+ * 此时 seats / flow / review / artifacts 就是唯一事实来源，目录再演化也
+ * 不会悄悄改变这个房间的行为。
+ */
+export interface RoomPresetState {
+  presetId: RoomPresetId | null
+  seats: number
+  flow: RoomPresetFlow
+  review: boolean
+  artifacts: RoomPresetArtifactId[]
+}
+
 export interface RoomBoard {
   id: Id
   title: string
   source: string
+  preset: RoomPresetState
   createdAt: string
   updatedAt: string
   deletedAt: string | null

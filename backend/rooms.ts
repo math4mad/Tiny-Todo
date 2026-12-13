@@ -10,7 +10,22 @@
  */
 import { byRoomPostCreated } from '../src/shared/library'
 import { createId } from '../src/shared/types'
-import type { Library, RoomAgentCard, RoomPost, RoomTopic } from '../src/shared/types'
+import type {
+  Library,
+  RoomAgentCard,
+  RoomBoard,
+  RoomPost,
+  RoomPresetArtifactId,
+  RoomPresetFlow,
+  RoomPresetId,
+  RoomTopic,
+} from '../src/shared/types'
+import {
+  customizeRoomPreset,
+  emptyRoomPreset,
+  normalizeRoomPresetState,
+  presetRoomState,
+} from '../src/lib/roomPresets'
 import type { LibraryStore } from './roomImport'
 import {
   callSurrogate,
@@ -62,6 +77,89 @@ function resolveRoom(library: Library, roomId?: string) {
   if (rooms.length === 1) return rooms[0]
   if (rooms.length === 0) throw new Error('No room has been imported yet')
   throw new Error('roomId is required when more than one room exists')
+}
+
+export interface CreateRoomInput {
+  title: string
+  /** 目录预设；省略或 null 时从自定义模板开始。 */
+  presetId?: RoomPresetId | null
+  source?: string
+}
+
+/** 新建房间；模板决定它的席位、顺序、复核与产物要求。 */
+export async function createRoom(
+  store: LibraryStore,
+  input: CreateRoomInput,
+): Promise<{ library: Library; room: RoomBoard }> {
+  const title = String(input.title ?? '').trim()
+  if (!title) throw new Error('title is required')
+  const preset = input.presetId ? presetRoomState(input.presetId) : emptyRoomPreset()
+  let created: RoomBoard | null = null
+  const library = await store.write((current) => {
+    const stamp = new Date().toISOString()
+    const room: RoomBoard = {
+      id: createId('room'),
+      title,
+      source: String(input.source ?? '').trim() || 'local',
+      preset,
+      createdAt: stamp,
+      updatedAt: stamp,
+      deletedAt: null,
+    }
+    created = room
+    return { ...current, rooms: [...current.rooms, room] }
+  })
+  if (!created) throw new Error('Failed to create room')
+  return { library, room: created }
+}
+
+export interface SetRoomPresetInput {
+  roomId: string
+  presetId?: RoomPresetId | null
+  seats?: number
+  flow?: RoomPresetFlow
+  review?: boolean
+  artifacts?: RoomPresetArtifactId[]
+}
+
+/**
+ * 切换模板。给了 `presetId` 就整体套用目录定义；`null` 表示转自定义并沿用
+ * 当前能力；任何单项覆盖都会把房间固定成自定义，避免目录演化悄悄改动它。
+ */
+export async function setRoomPreset(
+  store: LibraryStore,
+  input: SetRoomPresetInput,
+): Promise<{ library: Library; room: RoomBoard }> {
+  const roomId = String(input.roomId ?? '').trim()
+  if (!roomId) throw new Error('roomId is required')
+  const overrides: Record<string, unknown> = {}
+  if (input.seats !== undefined) overrides.seats = input.seats
+  if (input.flow !== undefined) overrides.flow = input.flow
+  if (input.review !== undefined) overrides.review = input.review
+  if (input.artifacts !== undefined) overrides.artifacts = input.artifacts
+  const hasOverrides = Object.keys(overrides).length > 0
+
+  let updated: RoomBoard | null = null
+  const library = await store.write((current) => {
+    const room = current.rooms.find((item) => item.id === roomId && !item.deletedAt)
+    if (!room) throw new Error(`No room with id ${roomId}`)
+    const base =
+      input.presetId === undefined
+        ? room.preset
+        : input.presetId === null
+          ? customizeRoomPreset(room.preset)
+          : presetRoomState(input.presetId)
+    const preset = normalizeRoomPresetState({
+      ...base,
+      ...overrides,
+      ...(hasOverrides ? { presetId: null } : {}),
+    })
+    const next: RoomBoard = { ...room, preset, updatedAt: new Date().toISOString() }
+    updated = next
+    return { ...current, rooms: current.rooms.map((item) => (item.id === roomId ? next : item)) }
+  })
+  if (!updated) throw new Error(`No room with id ${roomId}`)
+  return { library, room: updated }
 }
 
 /** 新建一个话题；`body` 非空时同时落一条 human 的首帖。 */
@@ -302,6 +400,7 @@ export function buildSummonPrompt(
   roomTitle: string | null,
   topic: RoomTopic,
   posts: RoomPost[],
+  instruction?: string,
 ): string {
   const lines = [
     `这是 ChatRoom-4-Agent 的黑板话题「${topic.title}」${roomTitle ? `（房间：${roomTitle}）` : ''}。`,
@@ -315,6 +414,8 @@ export function buildSummonPrompt(
       lines.push(`${post.authorName || post.role}: ${post.body}`)
     }
   }
+  const extra = instruction?.trim()
+  if (extra) lines.push('', `本次步骤的额外要求：${extra}`)
   lines.push('', '请直接给出你的回复正文。')
   return lines.join('\n')
 }
@@ -360,7 +461,7 @@ export function failedPost(
  */
 export async function summonRoom(
   store: LibraryStore,
-  input: { topicId: string; agentIds?: string[] },
+  input: { topicId: string; agentIds?: string[]; instruction?: string },
   dispatch: RoomDispatch,
   call: SurrogateCall = callSurrogate,
 ): Promise<RoomMutationResult> {
@@ -391,7 +492,7 @@ export async function summonRoom(
       .filter((post) => post.topicId === topic.id && !post.deletedAt)
       .sort(byRoomPostCreated)
       .slice(-ROOM_SUMMON_CONTEXT_POSTS)
-    const prompt = buildSummonPrompt(room?.title ?? null, topic, recent)
+    const prompt = buildSummonPrompt(room?.title ?? null, topic, recent, input.instruction)
 
     // Cards registered for this room answer over A2A; everything else goes to
     // the local dispatcher. An empty local set must not call dispatch at all.
