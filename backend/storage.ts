@@ -8,6 +8,16 @@
  */
 import { memoExcerpt, mergeLibraries, normalizeLibrary, withMemoSummaries } from '../src/shared/library'
 import type { Library } from '../src/shared/types'
+import {
+  DEFAULT_RETENTION_DAYS,
+  dayKey,
+  listSnapshots,
+  normalizeRetention,
+  pruneSnapshots,
+  restoreSnapshotFile,
+  snapshotDatabase,
+  type SnapshotInfo,
+} from './backup'
 import { openDb, type TodoDb } from './db'
 import { decode, exists } from './fsutil'
 import { updateTray, type SyncMode } from './tray'
@@ -15,6 +25,8 @@ import { updateTray, type SyncMode } from './tray'
 const FILE_NAME = 'todo.json'
 /** Stage 13 — the local source of truth, rebuilt from the export when unusable. */
 const DB_NAME = 'todo.db'
+/** P0-2 — 快照保留天数（设备级设置，存在 app.store 里）。 */
+const RETENTION_KEY = 'backup.retentionDays'
 
 let syncDir: string | null = null
 let syncFile: string | null = null
@@ -136,6 +148,15 @@ export async function openDatabase(): Promise<void> {
   if (!dbFile) return
   db = openDb(dbFile)
   if (!db) {
+    // P0-2 — 重建前先把坏库原样留档：schema 不匹配或完整性检查失败时，
+    // 这份副本可能还能被旧版本或手工修复读回来。
+    if (syncDir) {
+      try {
+        await snapshotDatabase(syncDir, dbFile, { label: 'before-rebuild' })
+      } catch (error) {
+        console.error('todo: could not snapshot the unusable database', error)
+      }
+    }
     const broken = `${dbFile}.unusable-${Date.now()}`
     try {
       await tjs.rename(dbFile, broken)
@@ -212,13 +233,20 @@ export async function writeToStore(library: Library): Promise<void> {
 }
 
 /** Write, then tell the page (used when the *agent* changed something). */
-export async function persist(app: TinyApp, library: Library): Promise<void> {
+export async function persist(
+  app: TinyApp,
+  library: Library,
+  options: { reset?: boolean } = {},
+): Promise<void> {
   await writeToStore(library)
   app.push('sync:remote', {
     library: withMemoSummaries(library),
     path: syncFile,
     mode: syncMode,
     db: db?.path ?? null,
+    // P0-2 — 恢复快照是一次整体回退：页面要直接替换而不是按时间戳合并，
+    // 否则本地更新的行会立刻把旧快照“合并”回来。
+    reset: options.reset === true,
   })
 }
 
@@ -271,3 +299,131 @@ export function database(): TodoDb | null {
 export function setLastKnown(library: Library): void {
   lastKnown = library
 }
+
+/* ── P0-2 — 每日快照、保留天数与一键恢复 ───────────────────────────────── */
+
+export interface BackupSummary {
+  dir: string | null
+  retentionDays: number
+  snapshots: SnapshotInfo[]
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+export async function retentionDays(app: TinyApp): Promise<number> {
+  try {
+    return normalizeRetention(await app.store.get(RETENTION_KEY))
+  } catch {
+    return DEFAULT_RETENTION_DAYS
+  }
+}
+
+export async function backupInfo(app: TinyApp): Promise<BackupSummary> {
+  return {
+    dir: syncDir,
+    retentionDays: await retentionDays(app),
+    snapshots: syncDir ? await listSnapshots(syncDir) : [],
+  }
+}
+
+/** 启动时：当天还没有快照就留一份，然后按保留天数清理旧快照。 */
+export async function ensureDailySnapshot(app: TinyApp): Promise<void> {
+  const dir = syncDir
+  const file = dbFile
+  if (!dir || !file) return
+  try {
+    await enqueue(async () => {
+      await snapshotDatabase(dir, file)
+      await pruneSnapshots(dir, await retentionDays(app))
+    })
+  } catch (error) {
+    // 备份失败不应拦住启动：数据库本身仍然是好的
+    console.error('todo: daily snapshot failed', error)
+  }
+}
+
+/** 设置页的“立即备份”：覆盖当天的日常快照，再清一次旧快照。 */
+export async function createSnapshot(app: TinyApp): Promise<BackupSummary> {
+  const dir = syncDir
+  const file = dbFile
+  if (dir && file) {
+    await enqueue(async () => {
+      await snapshotDatabase(dir, file, { force: true })
+      await pruneSnapshots(dir, await retentionDays(app))
+    })
+    db?.recordAudit({ action: 'db.snapshot', source: 'settings', target: `todo-${dayKey()}.db` })
+  }
+  return backupInfo(app)
+}
+
+/** 保留天数改完立刻清理一次，列表马上反映新值。 */
+export async function setBackupRetention(app: TinyApp, days: unknown): Promise<BackupSummary> {
+  const value = normalizeRetention(days)
+  await app.store.set(RETENTION_KEY, value)
+  if (syncDir) await pruneSnapshots(syncDir, value)
+  return backupInfo(app)
+}
+
+export interface RestoreOutcome {
+  ok: boolean
+  error?: string
+  summary: BackupSummary
+}
+
+/**
+ * 一键恢复：先用当前库留一份 before-restore 副本，再把快照文件换回去。
+ *
+ * 恢复的是数据库，导出（todo.json）随后立即重写，所以页面、MCP 与同步对端
+ * 看到的都是同一份回退后的数据；动作本身写进 audit 表。
+ */
+export async function restoreFromSnapshot(app: TinyApp, name: string): Promise<RestoreOutcome> {
+  const dir = syncDir
+  const file = dbFile
+  if (!dir || !file) {
+    return { ok: false, error: 'Storage is not ready yet', summary: await backupInfo(app) }
+  }
+  const snapshots = await listSnapshots(dir)
+  if (!snapshots.some((snapshot) => snapshot.name === name)) {
+    return { ok: false, error: 'Snapshot not found', summary: await backupInfo(app) }
+  }
+
+  return enqueue(async () => {
+    // 1. 恢复前先给当前库留底（这一步失败就不继续，否则没有退路）
+    const safety = await snapshotDatabase(dir, file, { label: 'before-restore' })
+
+    // 2. 关掉句柄，文件级换回
+    try {
+      db?.close()
+    } catch {
+      // 句柄已经坏了，关不关都不影响下面的文件替换
+    }
+    db = null
+    try {
+      await restoreSnapshotFile(dir, name, file)
+    } catch (error) {
+      db = openDb(file)
+      return { ok: false, error: messageOf(error), summary: await backupInfo(app) }
+    }
+
+    // 3. 重新打开并回写导出；打不开就用刚才的保险副本还原
+    db = openDb(file)
+    if (!db) {
+      if (safety) await restoreSnapshotFile(dir, safety.name, file).catch(() => undefined)
+      db = openDb(file)
+      return { ok: false, error: 'Snapshot unusable', summary: await backupInfo(app) }
+    }
+
+    const library = db.readLibrary()
+    await persist(app, library, { reset: true })
+    db.recordAudit({
+      action: 'db.restore',
+      source: 'settings',
+      target: name,
+      detail: safety ? `safety=${safety.name}` : null,
+    })
+    return { ok: true, summary: await backupInfo(app) }
+  })
+}
+

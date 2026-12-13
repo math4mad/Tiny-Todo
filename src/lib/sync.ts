@@ -155,9 +155,26 @@ async function flush() {
 }
 
 async function handleRemote(payload: unknown) {
-  const data = payload as { library?: Library; mode?: 'local' | 'browser'; path?: string | null }
+  const data = payload as {
+    library?: Library
+    mode?: 'local' | 'browser'
+    path?: string | null
+    /** P0-2 — 恢复快照：整体替换，不按更新时间合并。 */
+    reset?: boolean
+  }
   if (!data?.library) return
   const remote = normalizeLibrary(data.library)
+  if (data.reset) {
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    clearRetry()
+    failureStreak = 0
+    lastSerialized = serialize(remote)
+    applyRemote(remote, data.mode ?? 'local', data.path ?? null)
+    return
+  }
   const local = selectLibrary(store.getState())
   const merged = mergeLibraries(local, remote)
   const remoteSerialized = JSON.stringify(remote)

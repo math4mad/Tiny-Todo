@@ -2,10 +2,14 @@
 import { mergeLibraries, normalizeLibrary, withMemoSummaries } from '../../src/shared/library'
 import type { Library } from '../../src/shared/types'
 import {
+  backupInfo,
+  createSnapshot,
   currentLibrary,
   database,
   enqueue,
   readExport,
+  restoreFromSnapshot,
+  setBackupRetention,
   setLastKnown,
   storageInfo,
   writeToStore,
@@ -82,6 +86,18 @@ export const libraryApi: Record<string, TinyApiHandler> = {
     const db = database()
     return db ? await db.info() : null
   },
+
+  /* ── P0-2 — 快照列表、立即备份、保留天数、一键恢复 ─────────────────── */
+
+  'backup:list': async (_params: unknown, app: TinyApp) => backupInfo(app),
+
+  'backup:snapshot': async (_params: unknown, app: TinyApp) => createSnapshot(app),
+
+  'backup:retention': async ({ days }: { days: number }, app: TinyApp) =>
+    setBackupRetention(app, days),
+
+  'backup:restore': async ({ name }: { name: string }, app: TinyApp) =>
+    restoreFromSnapshot(app, name),
 
   setLocale: async ({ language: tag }: { language: string }, app: TinyApp) => {
     setLanguage(tag === 'zh' ? 'zh' : 'en', app)

@@ -201,6 +201,16 @@ CREATE TABLE IF NOT EXISTS room_agent_cards (
   payload TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS room_agent_cards_room ON room_agent_cards(room_id, enabled);
+
+CREATE TABLE IF NOT EXISTS audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  action TEXT NOT NULL,
+  source TEXT,
+  target TEXT,
+  detail TEXT
+);
+CREATE INDEX IF NOT EXISTS audit_at ON audit(at);
 `
 
 type Row = Record<string, unknown>
@@ -324,6 +334,23 @@ export interface DbInfo {
   journalMode: string
 }
 
+export interface AuditEntry {
+  at: string
+  action: string
+  source: string | null
+  target: string | null
+  detail: string | null
+}
+
+/** 写审计只需要动作名，其余字段按需补。 */
+export interface AuditInput {
+  action: string
+  source?: string | null
+  target?: string | null
+  detail?: string | null
+  at?: string
+}
+
 export interface TodoDb {
   path: string
   readLibrary(): Library
@@ -333,6 +360,10 @@ export interface TodoDb {
   readEntity(table: string, id: string): Row | null
   /** Rows for one indexed column, e.g. a project's tasks. */
   find(table: string, column: string, value: string): Row[]
+  /** P0-2 — 破坏性动作留痕（恢复快照等）。 */
+  recordAudit(entry: AuditInput): void
+  /** 最近的审计记录，新的在前。 */
+  recentAudit(limit?: number): AuditEntry[]
   info(): Promise<DbInfo>
   close(): void
 }
@@ -526,6 +557,25 @@ export function openDb(path: string): TodoDb | null {
           return []
         }
       })
+    },
+    recordAudit(entry) {
+      statementFor(
+        'audit:insert',
+        () => 'INSERT INTO audit (at, action, source, target, detail) VALUES (?, ?, ?, ?, ?)',
+      ).run(
+        entry.at ?? new Date().toISOString(),
+        entry.action,
+        entry.source ?? null,
+        entry.target ?? null,
+        entry.detail ?? null,
+      )
+    },
+    recentAudit(limit = 50) {
+      const count = Math.min(200, Math.max(1, Math.round(Number(limit) || 50)))
+      const rows = db
+        .prepare('SELECT at, action, source, target, detail FROM audit ORDER BY id DESC LIMIT ?')
+        .all(count) as AuditEntry[]
+      return rows
     },
     async info() {
       const rows: Record<string, number> = {}

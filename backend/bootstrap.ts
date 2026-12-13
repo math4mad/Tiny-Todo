@@ -6,7 +6,7 @@
  * ChatRoom service. Everything it touches lives in its own module.
  */
 import { describeSeats, probeSeats } from './seats'
-import { currentLibrary, mutateLibrary, openDatabase, resolveStorage } from './storage'
+import { currentLibrary, ensureDailySnapshot, mutateLibrary, openDatabase, resolveStorage } from './storage'
 import { initPeerSync } from './peerSync'
 import { resolveSkillRoute } from './skillRoute'
 import { resolveScanRoots } from './projectRoots'
@@ -29,6 +29,8 @@ export async function init(app: TinyApp): Promise<void> {
 
   await resolveStorage(app)
   await openDatabase()
+  // P0-2 — 每天第一次打开时留一份 todo.db 快照，再按保留天数清理旧快照。
+  await ensureDailySnapshot(app)
 
   // Stage 27 — device-to-device sync over the tailnet. Reads/writes go through
   // the same mutateLibrary the MCP server uses, so a merged library lands on
