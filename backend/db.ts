@@ -24,7 +24,7 @@ import { normalizeLibrary } from '../src/shared/library'
 import type { Library } from '../src/shared/types'
 
 /** Bumped when the SQL below changes shape; a mismatch re-imports the export. */
-export const DB_SCHEMA_VERSION = 1
+export const DB_SCHEMA_VERSION = 2
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (
@@ -71,6 +71,17 @@ CREATE TABLE IF NOT EXISTS tags (
   deleted_at TEXT,
   payload TEXT NOT NULL
 );
+
+-- P0-6 — 同源任务聚合节点；任务通过 proposal_id 一对一归属。
+CREATE TABLE IF NOT EXISTS proposals (
+  id TEXT PRIMARY KEY,
+  project_id TEXT,
+  status TEXT,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS proposals_project ON proposals(project_id);
 
 CREATE TABLE IF NOT EXISTS memos (
   id TEXT PRIMARY KEY,
@@ -239,7 +250,7 @@ const SPECS: EntitySpec[] = [
   {
     table: 'tasks',
     key: 'tasks',
-    columns: ['project_id', 'stage', 'status', 'when_key', 'completed_at', 'ord'],
+    columns: ['project_id', 'stage', 'status', 'when_key', 'completed_at', 'ord', 'proposal_id'],
     values: (row) => [
       at(row, 'projectId'),
       at(row, 'stage'),
@@ -247,6 +258,7 @@ const SPECS: EntitySpec[] = [
       at(row, 'when'),
       at(row, 'completedAt'),
       Number(row.order) || 0,
+      at(row, 'proposalId'),
     ],
   },
   {
@@ -257,6 +269,12 @@ const SPECS: EntitySpec[] = [
   },
   { table: 'areas', key: 'areas', columns: [], values: () => [] },
   { table: 'tags', key: 'tags', columns: [], values: () => [] },
+  {
+    table: 'proposals',
+    key: 'proposals',
+    columns: ['project_id', 'status'],
+    values: (row) => [at(row, 'projectId'), at(row, 'status')],
+  },
   {
     table: 'memos',
     key: 'memos',
@@ -412,6 +430,13 @@ export function openDb(path: string): TodoDb | null {
     db.exec('PRAGMA journal_mode = DELETE')
     db.exec('PRAGMA synchronous = FULL')
     db.exec(SCHEMA)
+    // P0-6 — additive migration: a v1 database has no proposal_id yet, and
+    // CREATE TABLE IF NOT EXISTS cannot add a column to an existing table.
+    const taskColumns = db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]
+    if (!taskColumns.some((column) => column.name === 'proposal_id')) {
+      db.exec('ALTER TABLE tasks ADD COLUMN proposal_id TEXT')
+    }
+    db.exec('CREATE INDEX IF NOT EXISTS tasks_proposal ON tasks(proposal_id)')
 
     const stored = db.prepare("SELECT value FROM meta WHERE key = 'schema'").all() as { value: string }[]
     if (stored.length) {

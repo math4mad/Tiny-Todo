@@ -57,6 +57,7 @@ export type ProjectTab =
   | 'list'
   | 'board'
   | 'research'
+  | 'proposals'
   | 'chat'
   | 'git'
   | 'stages'
@@ -69,6 +70,7 @@ export const PROJECT_TABS: ProjectTab[] = [
   'home',
   'list',
   'research',
+  'proposals',
   'git',
   'stages',
   'skills',

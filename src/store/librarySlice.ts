@@ -14,6 +14,7 @@ import {
   type McpServer,
   type Memo,
   type Project,
+  type Proposal,
   type RoomAgentCard,
   type RoomBoard,
   type RoomPost,
@@ -62,6 +63,12 @@ export const tagsAdapter = createEntityAdapter<Tag, string>({
 export const memosAdapter = createEntityAdapter<Memo, string>({
   selectId: (memo) => memo.id,
   sortComparer: byMemoOrder,
+})
+
+/** P0-6 — same-origin aggregation nodes, ordered like projects. */
+export const proposalsAdapter = createEntityAdapter<Proposal, string>({
+  selectId: (proposal) => proposal.id,
+  sortComparer: byOrderThenCreated,
 })
 
 export const chatMessagesAdapter = createEntityAdapter<ChatMessage, string>({
@@ -136,6 +143,7 @@ export interface EntitiesState {
   projects: EntityState<Project, string>
   areas: EntityState<Area, string>
   tags: EntityState<Tag, string>
+  proposals: EntityState<Proposal, string>
   skillLinks: EntityState<SkillLink, string>
   linkCategories: EntityState<LinkCategory, string>
   links: EntityState<WebLink, string>
@@ -163,6 +171,7 @@ const initialState: EntitiesState = {
   projects: projectsAdapter.getInitialState(),
   areas: areasAdapter.getInitialState(),
   tags: tagsAdapter.getInitialState(),
+  proposals: proposalsAdapter.getInitialState(),
   skillLinks: skillLinksAdapter.getInitialState(),
   linkCategories: linkCategoriesAdapter.getInitialState(),
   links: linksAdapter.getInitialState(),
@@ -191,6 +200,7 @@ function applyLibrary(state: EntitiesState, raw: Library) {
   state.projects = projectsAdapter.setAll(state.projects, library.projects)
   state.areas = areasAdapter.setAll(state.areas, library.areas)
   state.tags = tagsAdapter.setAll(state.tags, library.tags)
+  state.proposals = proposalsAdapter.setAll(state.proposals, library.proposals)
   state.skillLinks = skillLinksAdapter.setAll(state.skillLinks, library.skillLinks)
   state.linkCategories = linkCategoriesAdapter.setAll(state.linkCategories, library.linkCategories)
   state.links = linksAdapter.setAll(state.links, library.links)

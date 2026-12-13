@@ -10,6 +10,7 @@ import {
   type Memo,
   type Priority,
   type Project,
+  type Proposal,
   type RepoRef,
   type RoomAgentCard,
   type RoomBoard,
@@ -19,6 +20,7 @@ import {
   type WebLink,
 } from '../../src/shared/types'
 import { tagKey } from '../../src/shared/tags'
+import { proposalProgress } from '../../src/shared/proposals'
 import { memoUri, parseTodoUri, projectRef, projectUri, taskUri } from '../../src/shared/uri'
 import { skillUri, type SkillCatalog, type SkillEntry } from '../../src/shared/skills'
 
@@ -92,6 +94,12 @@ export function presentTask(library: Library, task: Task) {
     reviewAt: task.reviewAt,
     sourceTaskId: task.sourceTaskId,
     sourceMemoId: task.sourceMemoId,
+    proposalId: task.proposalId,
+    proposal: task.proposalId
+      ? (library.proposals.find(
+          (proposal) => proposal.id === task.proposalId && !proposal.deletedAt,
+        )?.title ?? null)
+      : null,
     project: project ? project.title : null,
     projectId: task.projectId,
     projectKey: project ? projectRef(project) : null,
@@ -113,6 +121,48 @@ export function presentTask(library: Library, task: Task) {
     updatedAt: task.updatedAt,
     completedAt: task.completedAt,
   }
+}
+
+/**
+ * P0-6 — a proposal on the wire: the node plus its derived progress and the
+ * ids of the cards that point at it, so an agent can verify attribution
+ * without a second call.
+ */
+export function presentProposal(library: Library, proposal: Proposal) {
+  const progress = proposalProgress(library, proposal.id)
+  const project = library.projects.find(
+    (item) => item.id === proposal.projectId && !item.deletedAt,
+  )
+  return {
+    id: proposal.id,
+    title: proposal.title,
+    goal: proposal.goal,
+    status: proposal.status,
+    project: project ? project.title : null,
+    projectId: proposal.projectId,
+    sourceLinks: proposal.sourceLinks,
+    progress,
+    taskIds: library.tasks
+      .filter((task) => !task.deletedAt && task.proposalId === proposal.id)
+      .map((task) => task.id),
+    createdAt: proposal.createdAt,
+    updatedAt: proposal.updatedAt,
+  }
+}
+
+export function findProposal(library: Library, ref: string) {
+  const raw = ref.trim()
+  const needle = raw.toLowerCase()
+  if (!needle) return undefined
+  return (
+    library.proposals.find((proposal) => proposal.id === raw && !proposal.deletedAt) ??
+    library.proposals.find(
+      (proposal) => !proposal.deletedAt && proposal.title.toLowerCase() === needle,
+    ) ??
+    library.proposals.find(
+      (proposal) => !proposal.deletedAt && proposal.title.toLowerCase().includes(needle),
+    )
+  )
 }
 
 export function text(value: unknown) {

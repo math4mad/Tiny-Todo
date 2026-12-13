@@ -24,6 +24,7 @@ import {
   mcpServersAdapter,
   memosAdapter,
   projectsAdapter,
+  proposalsAdapter,
   roomAgentCardsAdapter,
   roomPostsAdapter,
   roomTopicsAdapter,
@@ -45,6 +46,7 @@ import type {
   McpServer,
   Memo,
   Project,
+  Proposal,
   RoomAgentCard,
   RoomBoard,
   RoomPost,
@@ -61,6 +63,7 @@ const projectSelectors = projectsAdapter.getSelectors()
 const areaSelectors = areasAdapter.getSelectors()
 const tagSelectors = tagsAdapter.getSelectors()
 const memoSelectors = memosAdapter.getSelectors()
+const proposalSelectors = proposalsAdapter.getSelectors()
 const chatMessageSelectors = chatMessagesAdapter.getSelectors()
 const skillLinkSelectors = skillLinksAdapter.getSelectors()
 const linkCategorySelectors = linkCategoriesAdapter.getSelectors()
@@ -85,6 +88,8 @@ export const selectAllAreas = (state: RootState): Area[] =>
   areaSelectors.selectAll(state.entities.areas)
 export const selectAllTags = (state: RootState): Tag[] =>
   tagSelectors.selectAll(state.entities.tags)
+export const selectAllProposals = (state: RootState): Proposal[] =>
+  proposalSelectors.selectAll(state.entities.proposals)
 export const selectAllMemos = (state: RootState): Memo[] =>
   memoSelectors.selectAll(state.entities.memos)
 export const selectAllChatMessages = (state: RootState): ChatMessage[] =>
@@ -127,6 +132,9 @@ export const selectAreas = createSelector([selectAllAreas], (areas) =>
 )
 export const selectTags = createSelector([selectAllTags], (tags) =>
   tags.filter((tag) => !tag.deletedAt),
+)
+export const selectProposals = createSelector([selectAllProposals], (proposals) =>
+  proposals.filter((proposal) => !proposal.deletedAt),
 )
 export const selectMemos = createSelector([selectAllMemos], (memos) =>
   memos.filter((memo) => !memo.deletedAt),
@@ -212,6 +220,9 @@ export const selectAreaById = (state: RootState, id: string | null): Area | null
 export const selectTagById = (state: RootState, id: string | null): Tag | null =>
   id ? liveRow(state.entities.tags.entities[id]) : null
 
+export const selectProposalById = (state: RootState, id: string | null): Proposal | null =>
+  id ? liveRow(state.entities.proposals.entities[id]) : null
+
 export const selectMemoById = (state: RootState, id: string | null): Memo | null =>
   id ? liveRow(state.entities.memos.entities[id]) : null
 
@@ -243,6 +254,7 @@ export const selectLibrary = createSelector(
     selectAllProjects,
     selectAllAreas,
     selectAllTags,
+    selectAllProposals,
     selectAllSkillLinks,
     selectAllLinkCategories,
     selectAllLinks,
@@ -268,6 +280,7 @@ export const selectLibrary = createSelector(
     projects,
     areas,
     tags,
+    proposals,
     skillLinks,
     linkCategories,
     links,
@@ -293,6 +306,7 @@ export const selectLibrary = createSelector(
     projects,
     areas,
     tags,
+    proposals,
     skillLinks,
     linkCategories,
     links,

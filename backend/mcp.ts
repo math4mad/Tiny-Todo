@@ -44,6 +44,7 @@ import { RpcToolError, type Json, type McpOptions, type ToolCallContext } from '
 import { linksTools, handleLinks } from './mcp/tools/links'
 import { tasksTools, handleTasks } from './mcp/tools/tasks'
 import { projectsTools, handleProjects } from './mcp/tools/projects'
+import { proposalsTools, handleProposals } from './mcp/tools/proposals'
 import { memosTools, handleMemos } from './mcp/tools/memos'
 import { skillsTools, handleSkills } from './mcp/tools/skills'
 import { roomsTools, handleRooms } from './mcp/tools/rooms'
@@ -69,6 +70,7 @@ const TOOLS = [
   ...blackboardTools(),
   ...tasksTools,
   ...projectsTools,
+  ...proposalsTools,
   ...memosTools,
   ...skillsTools,
   ...linksTools,
@@ -89,6 +91,7 @@ const HANDLERS = [
   handleRooms,
   handleTasks,
   handleProjects,
+  handleProposals,
   handleMemos,
   handleSkills,
   handleLinks,

@@ -809,6 +809,26 @@ const en = {
   'project.tab.mcp': 'MCP',
   'project.tab.snapshots': 'Snapshots',
   'project.tab.code': 'Code',
+  'project.tab.proposals': 'Proposals',
+
+  // P0-6 — same-origin aggregation
+  'proposal.empty': 'No proposals yet',
+  'proposal.emptyHint':
+    'A proposal is the centre node for cards that came out of one research report or discussion. Attach cards with update_task { proposalId } and progress is derived here.',
+  'proposal.progress': '{{done}}/{{total}} done',
+  'proposal.source': 'Source',
+  'proposal.cards': 'Cards',
+  'proposal.noTasks': 'No cards attached yet.',
+  'proposal.readyToClose': 'ready to close',
+  'proposal.status.drafting': 'drafting',
+  'proposal.status.active': 'active',
+  'proposal.status.done': 'done',
+  'proposal.status.archived': 'archived',
+  'proposal.stage.inbox': 'inbox',
+  'proposal.stage.todo': 'to do',
+  'proposal.stage.doing': 'doing',
+  'proposal.stage.done': 'done',
+  'detail.proposal': 'Proposal',
 
   'code.loading': 'Reading the folder…',
   'code.noRepo': 'Connect a local project folder in the Git tab to browse its files here.',
@@ -1812,6 +1832,26 @@ const zh: Record<MessageKey, string> = {
   'project.tab.mcp': 'MCP',
   'project.tab.snapshots': '截图',
   'project.tab.code': '代码',
+  'project.tab.proposals': '提案',
+
+  // P0-6 — 同源任务聚合
+  'proposal.empty': '还没有提案',
+  'proposal.emptyHint':
+    '提案是一次调研或大讨论拆出的卡片的中心节点。用 update_task { proposalId } 把卡片归进来，完成度会在这里自动推导。',
+  'proposal.progress': '{{done}}/{{total}} 已完成',
+  'proposal.source': '来源',
+  'proposal.cards': '任务卡片',
+  'proposal.noTasks': '还没有归属的卡片。',
+  'proposal.readyToClose': '可以收尾',
+  'proposal.status.drafting': '草稿',
+  'proposal.status.active': '进行中',
+  'proposal.status.done': '完成',
+  'proposal.status.archived': '已归档',
+  'proposal.stage.inbox': '收件箱',
+  'proposal.stage.todo': '待办',
+  'proposal.stage.doing': '进行中',
+  'proposal.stage.done': '完成',
+  'detail.proposal': '提案',
 
   'code.loading': '正在读取目录…',
   'code.noRepo': '先在 Git 页连接本地项目目录，这里才能浏览它的文件。',

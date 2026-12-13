@@ -22,6 +22,8 @@ import {
   type Memo,
   type Priority,
   type Project,
+  type Proposal,
+  type ProposalStatus,
   type RepoRef,
   type RoomAgentCard,
   type RoomBoard,
@@ -174,6 +176,7 @@ export function normalizeTask(raw: AnyRecord): Task {
     reviewAt: nullableStr(raw.reviewAt),
     sourceTaskId: nullableStr(raw.sourceTaskId),
     sourceMemoId: nullableStr(raw.sourceMemoId),
+    proposalId: nullableStr(raw.proposalId),
     order: num(raw.order),
     commit: str(raw.commit),
     machine: str(raw.machine),
@@ -571,6 +574,28 @@ export function normalizeProject(raw: AnyRecord, index = 0): Project {
   }
 }
 
+/** P0-6 — 同源任务聚合节点：一条来源线 + 一个中心目标。 */
+export function normalizeProposal(raw: AnyRecord, index = 0): Proposal {
+  const status: ProposalStatus =
+    raw.status === 'active' || raw.status === 'done' || raw.status === 'archived'
+      ? (raw.status as ProposalStatus)
+      : 'drafting'
+  return {
+    id: str(raw.id),
+    projectId: str(raw.projectId),
+    title: str(raw.title, 'Untitled proposal'),
+    goal: str(raw.goal),
+    status,
+    sourceLinks: Array.isArray(raw.sourceLinks)
+      ? raw.sourceLinks.filter((link): link is string => typeof link === 'string' && link.length > 0)
+      : [],
+    order: num(raw.order, index),
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
 export function normalizeArea(raw: AnyRecord, index = 0): Area {
   return {
     id: str(raw.id),
@@ -615,6 +640,7 @@ export function normalizeLibrary(raw: unknown): Library {
       agents: [],
       mcpServers: [],
       agentRuns: [],
+      proposals: [],
       rooms: [],
       roomTopics: [],
       roomPosts: [],
@@ -660,6 +686,12 @@ export function normalizeLibrary(raw: unknown): Library {
         .filter(isRecord)
         .map((tag, index) => normalizeTag(tag, index))
         .filter((tag) => tag.id.length > 0)
+    : []
+  const proposals = Array.isArray(raw.proposals)
+    ? raw.proposals
+        .filter(isRecord)
+        .map((proposal, index) => normalizeProposal(proposal, index))
+        .filter((proposal) => proposal.id.length > 0)
     : []
   const skillLinks = Array.isArray(raw.skillLinks)
     ? raw.skillLinks
@@ -736,6 +768,7 @@ export function normalizeLibrary(raw: unknown): Library {
     projects: pruneTombstones(projects).sort(byOrderThenCreated),
     areas: pruneTombstones(areas).sort(byOrderThenCreated),
     tags: pruneTombstones(tags).sort(byOrderThenTitle),
+    proposals: pruneTombstones(proposals).sort(byOrderThenCreated),
     skillLinks: pruneTombstones(skillLinks).sort(byOrderThenCreated),
     linkCategories: pruneTombstones(linkCategories).sort(byOrderThenTitle),
     links: pruneTombstones(links).sort(byLinkOrder),
@@ -844,6 +877,7 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
     projects: mergeList(a.projects, b.projects),
     areas: mergeList(a.areas, b.areas),
     tags: mergeList(a.tags, b.tags),
+    proposals: mergeList(a.proposals, b.proposals),
     skillLinks: mergeList(a.skillLinks, b.skillLinks),
     linkCategories: mergeList(a.linkCategories, b.linkCategories),
     links: mergeList(a.links, b.links),

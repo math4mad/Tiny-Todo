@@ -49,6 +49,7 @@ export function makeTask(
     completedAt: null,
     deletedAt: null,
     ...fields,
+    proposalId: fields.proposalId ?? null,
     title: fields.title.trim() || 'New to-do',
   }
 }

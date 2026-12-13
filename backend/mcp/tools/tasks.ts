@@ -12,6 +12,7 @@ import {
   presentTask,
   text,
   findProject,
+  findProposal,
   findTask,
   ensureTags,
   applyStage,
@@ -31,6 +32,10 @@ export const tasksTools = [
         stage: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done'] },
         status: { type: 'string', enum: ['open', 'completed', 'canceled', 'all'] },
         project: { type: 'string', description: 'Project title or id' },
+        proposal: {
+          type: 'string',
+          description: 'Proposal id or title — only cards attached to that same-origin node',
+        },
         tag: { type: 'string', description: 'Tag title (with or without #)' },
         query: { type: 'string', description: 'Substring of the title, notes or checklist' },
         limit: { type: 'number', description: 'Default 50, max 200' },
@@ -73,6 +78,10 @@ export const tasksTools = [
           type: 'string',
           description: 'the memo the follow-up was drafted from (one memo → one follow-up)',
         },
+        proposalId: {
+          type: 'string',
+          description: 'the same-origin proposal this card belongs to (P0-6 aggregation node)',
+        },
         commit: { type: 'string', description: 'git sha the work landed in (short is fine)' },
         machine: { type: 'string', description: 'machine that did the work' },
         model: { type: 'string', description: 'model that did the work' },
@@ -98,6 +107,11 @@ export const tasksTools = [
         projectId: { type: ['string', 'null'] },
         tags: { type: 'array', items: { type: 'string' } },
         stage: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done'] },
+        proposalId: {
+          type: ['string', 'null'],
+          description:
+            'attach to a proposal id/title, or null to detach; one card belongs to one proposal',
+        },
         commit: { type: ['string', 'null'] },
         machine: { type: ['string', 'null'] },
         model: { type: ['string', 'null'] },
@@ -166,6 +180,8 @@ export async function handleTasks(ctx: ToolCallContext): Promise<Json | null> {
       const limit = Math.min(Math.max(Number(args.limit) || 50, 1), 200)
       const project =
         typeof args.project === 'string' ? findProject(library, args.project) : undefined
+      const proposal =
+        typeof args.proposal === 'string' ? findProposal(library, args.proposal) : undefined
       const tagTitle =
         typeof args.tag === 'string' ? args.tag.trim().replace(/^#/, '').toLowerCase() : null
 
@@ -174,6 +190,7 @@ export async function handleTasks(ctx: ToolCallContext): Promise<Json | null> {
       else if (status !== 'all') tasks = tasks.filter((task) => task.status === status)
       if (stage) tasks = tasks.filter((task) => task.stage === stage)
       if (project) tasks = tasks.filter((task) => task.projectId === project.id)
+      if (proposal) tasks = tasks.filter((task) => task.proposalId === proposal.id)
       if (tagTitle) {
         const tagIds = library.tags
           .filter((tag) => !tag.deletedAt && tag.title.toLowerCase() === tagTitle)
@@ -253,6 +270,9 @@ export async function handleTasks(ctx: ToolCallContext): Promise<Json | null> {
       const next = await store.write((lib) => {
         const project = projectRef ? findProject(lib, projectRef) : undefined
         if (projectRef && !project) throw new RpcToolError(`No project matching “${projectRef}”`)
+        const proposalRef = typeof args.proposalId === 'string' ? args.proposalId : null
+        const proposal = proposalRef ? findProposal(lib, proposalRef) : undefined
+        if (proposalRef && !proposal) throw new RpcToolError(`No proposal matching “${proposalRef}”`)
         const tagIds = tagTitles.length ? ensureTags(lib, tagTitles, stamp) : []
         const stage = requestedStage ?? (project || when ? 'todo' : 'inbox')
         const task: Task = {
@@ -272,6 +292,7 @@ export async function handleTasks(ctx: ToolCallContext): Promise<Json | null> {
           reviewAt: args.review === true ? stamp : null,
           sourceTaskId: typeof args.sourceTaskId === 'string' ? args.sourceTaskId : null,
           sourceMemoId: typeof args.sourceMemoId === 'string' ? args.sourceMemoId : null,
+          proposalId: proposal ? proposal.id : null,
           order: Date.now(),
           commit: typeof args.commit === 'string' ? args.commit.trim() : '',
           machine: typeof args.machine === 'string' ? args.machine.trim() : '',
@@ -303,6 +324,12 @@ export async function handleTasks(ctx: ToolCallContext): Promise<Json | null> {
         else if (typeof args.sourceTaskId === 'string') patch.sourceTaskId = args.sourceTaskId
         if (args.sourceMemoId === null) patch.sourceMemoId = null
         else if (typeof args.sourceMemoId === 'string') patch.sourceMemoId = args.sourceMemoId
+        if (args.proposalId === null) patch.proposalId = null
+        else if (typeof args.proposalId === 'string') {
+          const proposal = findProposal(lib, args.proposalId)
+          if (!proposal) throw new RpcToolError(`No proposal matching “${args.proposalId}”`)
+          patch.proposalId = proposal.id
+        }
         if (typeof args.title === 'string') patch.title = args.title.trim() || task.title
         if (typeof args.notes === 'string') patch.notes = args.notes
         if ('when' in args) patch.when = resolveWhen(args.when)

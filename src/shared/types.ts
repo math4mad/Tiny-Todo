@@ -6,7 +6,7 @@
  * entity, by `updatedAt`).
  */
 
-export const LIBRARY_VERSION = 13
+export const LIBRARY_VERSION = 14
 
 export type Id = string
 
@@ -81,6 +81,11 @@ export interface Task {
    * button again.
    */
   sourceMemoId: Id | null
+  /**
+   * P0-6 — the proposal (same-origin aggregation node) this task belongs to.
+   * One task belongs to at most one proposal; cross-cutting filters stay tags.
+   */
+  proposalId: Id | null
   /** manual ordering inside a list */
   order: number
   /**
@@ -597,6 +602,34 @@ export interface LinkCategory {
   deletedAt: string | null
 }
 
+/* ─────────────────────────── Same-origin aggregation (P0-6) ────────────────
+ *
+ * 一次调研或大讨论会拆出多张任务卡，它们共享同一个中心目标。标签是多对多的
+ * 横切分类，回答不了“这次整体完成度多少 / 这张卡从哪来 / 能不能归档”。Proposal
+ * 就是那个中心节点：任务通过 `proposalId` 一对一归属，状态与完成度由聚合推导。
+ */
+
+export type ProposalStatus = 'drafting' | 'active' | 'done' | 'archived'
+
+export const PROPOSAL_STATUSES: ProposalStatus[] = ['drafting', 'active', 'done', 'archived']
+
+export interface Proposal {
+  id: Id
+  /** 归属项目；提案始终挂在一个项目下 */
+  projectId: Id
+  title: string
+  /** 一句话中心目标 */
+  goal: string
+  /** `done` 由名下任务推导提示，`archived` 才手工设置 */
+  status: ProposalStatus
+  /** 溯源：调研文档、memo、tiny-todo:// 链接 */
+  sourceLinks: string[]
+  order: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 export interface Library {
   version: number
   tasks: Task[]
@@ -605,6 +638,8 @@ export interface Library {
   projects: Project[]
   areas: Area[]
   tags: Tag[]
+  /** P0-6 — 同源任务聚合节点 */
+  proposals: Proposal[]
   skillLinks: SkillLink[]
   linkCategories: LinkCategory[]
   links: WebLink[]
@@ -719,6 +754,7 @@ export function emptyLibrary(): Library {
     agents: [],
     mcpServers: [],
     agentRuns: [],
+    proposals: [],
     rooms: [],
     roomTopics: [],
     roomPosts: [],

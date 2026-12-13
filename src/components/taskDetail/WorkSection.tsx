@@ -1,7 +1,8 @@
-import { Cpu, GitBranch, Monitor } from 'lucide-react'
+import { Cpu, GitBranch, Monitor, Waypoints } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
-import { useAppDispatch } from '@/store/hooks'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { selectProposalById } from '@/store/selectors'
 import { uiActions } from '@/store/uiSlice'
 import { type Task } from '@/shared/types'
 import { currentMachine } from '@/lib/env'
@@ -26,6 +27,7 @@ export function WorkSection({
 }) {
   const dispatch = useAppDispatch()
   const { t } = useT()
+  const proposal = useAppSelector((state) => selectProposalById(state, task.proposalId))
   const field =
     'h-7 min-w-0 flex-1 rounded-md border border-transparent bg-hover/45 px-2 text-[12px] outline-none transition-colors placeholder:text-muted/50 focus:border-accent/30 focus:bg-panel'
 
@@ -84,6 +86,21 @@ export function WorkSection({
           </Button>
         </div>
       </div>
+      {proposal ? (
+        // P0-6 — 这张卡属于哪个同源聚合节点，点一下回到提案页看整体进度
+        <button
+          type="button"
+          onClick={() => {
+            dispatch(uiActions.setView({ kind: 'project', id: proposal.projectId }))
+            dispatch(uiActions.setProjectTab({ projectId: proposal.projectId, tab: 'proposals' }))
+            dispatch(uiActions.setDetailOpen(false))
+          }}
+          className="mt-1.5 flex items-center gap-1 text-[11px] text-muted transition-colors hover:text-accent"
+        >
+          <Waypoints className="size-3" />
+          {t('detail.proposal')}: {proposal.title}
+        </button>
+      ) : null}
       {task.projectId ? (
         <button
           type="button"
