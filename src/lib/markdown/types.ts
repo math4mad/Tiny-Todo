@@ -1,0 +1,71 @@
+/**
+ * The Markdown model (Nib-1).
+ *
+ * One parse, two consumers: the preview renders the block tree, and Nib-4 maps
+ * a selection back to source through the same tree. That is why every node
+ * carries absolute source offsets — `start`/`end` are indices into the original
+ * markdown string, not into a copied slice.
+ */
+export interface Span {
+  start: number
+  end: number
+}
+
+export type InlineKind = 'text' | 'br' | 'code' | 'strong' | 'em' | 'del' | 'link' | 'image'
+
+export interface Inline {
+  kind: InlineKind
+  /** full source span, markers included (`**a phrase**`, not `a phrase`) */
+  span: Span
+  /** literal text for text/code nodes, the label for a link */
+  text: string
+  href?: string
+  title?: string
+  children?: Inline[]
+}
+
+export type Align = 'left' | 'center' | 'right' | null
+
+export type BlockKind =
+  | 'frontmatter'
+  | 'heading'
+  | 'paragraph'
+  | 'code'
+  | 'hr'
+  | 'quote'
+  | 'alert'
+  | 'list'
+  | 'listItem'
+  | 'table'
+  | 'container'
+
+export interface Block {
+  kind: BlockKind
+  span: Span
+  /** heading level, list nesting depth, quote depth */
+  level?: number
+  /** list: ordered?; list item: task item? */
+  ordered?: boolean
+  /** list item: `- [x]` */
+  task?: boolean
+  checked?: boolean
+  /** fence info string (`ts`) / container type (`tip`) / alert type (`note`) */
+  variant?: string
+  /** frontmatter + fenced code keep their raw text */
+  text?: string
+  /** list item marker as written (`-`, `1.`) */
+  marker?: string
+  /** table cells, row-major, with their inline content */
+  header?: Inline[][]
+  rows?: Inline[][][]
+  align?: Align[]
+  inline?: Inline[]
+  children?: Block[]
+}
+
+/** A flat text range that maps 1:1 onto rendered text (Nib-4). */
+export interface TextRange {
+  start: number
+  end: number
+  text: string
+}

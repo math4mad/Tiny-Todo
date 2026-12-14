@@ -1,27 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import {
-  ArrowLeft,
-  Bold,
-  Check,
-  Code2,
-  Columns2,
-  Copy,
-  Eye,
-  Heading2,
-  Italic,
-  Link2,
-  List,
-  ListChecks,
-  ListOrdered,
-  Minus,
-  PenLine,
-  Pin,
-  PinOff,
-  Quote,
-  Strikethrough,
-  Trash2,
-} from 'lucide-react'
+import { ArrowLeft, Check, Copy, Link2, Pin, PinOff, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
@@ -40,12 +19,12 @@ import { memoExcerpt } from '@/shared/library'
 import { memoUri } from '@/shared/uri'
 import { navigateTodoLink } from '@/lib/todoLinks'
 import { ensureMemoBody } from '@/lib/memoBodies'
-import { markdown } from '@/lib/markdown'
+import { memoToHtml } from '@/lib/export'
 import { openExternal } from '@/lib/bridge'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
-
-type Mode = 'write' | 'split' | 'preview'
+import { MemoToolbar, type Mode } from './memo/MemoToolbar'
+import { useMemoTools } from './memo/useMemoTools'
 
 const MODE_KEY = 'todo.memo.mode'
 
@@ -55,38 +34,10 @@ function readMode(): Mode {
   return saved === 'write' || saved === 'preview' || saved === 'split' ? saved : 'split'
 }
 
-function lineBounds(value: string, start: number, end: number): [number, number] {
-  const from = value.lastIndexOf('\n', Math.max(0, start - 1)) + 1
-  const to = value.indexOf('\n', end)
-  return [from, to === -1 ? value.length : to]
-}
-
 function countUnits(value: string): number {
   if (!value.trim()) return 0
   if (/[\u3400-\u9fff]/.test(value)) return value.replace(/\s/g, '').length
   return value.trim().split(/\s+/).length
-}
-
-function ToolButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={label}
-      aria-label={label}
-      className="flex size-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-fg"
-    >
-      {children}
-    </button>
-  )
 }
 
 function MemoEditorInner({ memo }: { memo: Memo }) {
@@ -195,70 +146,17 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
     }
   }
 
-  const wrap = (before: string, after = before, placeholder = '') => {
-    const element = textareaRef.current
-    if (!element) return
-    const start = element.selectionStart
-    const end = element.selectionEnd
-    const selected = body.slice(start, end) || placeholder
-    edit(
-      (value) => `${value.slice(0, start)}${before}${selected}${after}${value.slice(end)}`,
-      [start + before.length, start + before.length + selected.length],
-    )
-  }
+  const tools = useMemoTools({
+    body,
+    edit,
+    textareaRef,
+    onCycleMode: () =>
+      setMode((current) => (current === 'write' ? 'split' : current === 'split' ? 'preview' : 'write')),
+  })
 
-  const prefix = (make: (index: number) => string, isPrefixed = (line: string) => line.startsWith(make(0))) => {
-    const element = textareaRef.current
-    if (!element) return
-    const [from, to] = lineBounds(body, element.selectionStart, element.selectionEnd)
-    const block = body.slice(from, to)
-    const lines = block.split('\n')
-    const already = lines.every(isPrefixed)
-    const next = lines
-      .map((line, index) => {
-        if (already) return line.replace(make(index), '')
-        return `${make(index)}${line}`
-      })
-      .join('\n')
-    edit((value) => `${value.slice(0, from)}${next}${value.slice(to)}`, [from, from + next.length])
-  }
-
-  const insert = (snippet: string) => {
-    const element = textareaRef.current
-    const start = element?.selectionStart ?? body.length
-    const end = element?.selectionEnd ?? body.length
-    const lead = start === 0 || body[start - 1] === '\n' ? '' : '\n'
-    edit((value) => `${value.slice(0, start)}${lead}${snippet}${value.slice(end)}`, [
-      start + lead.length + snippet.length,
-      start + lead.length + snippet.length,
-    ])
-  }
-
-  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    const meta = event.metaKey || event.ctrlKey
-    if (event.key === 'Tab') {
-      event.preventDefault()
-      wrap('  ', '')
-      return
-    }
-    if (!meta) return
-    const key = event.key.toLowerCase()
-    if (key === 'b') {
-      event.preventDefault()
-      wrap('**', '**', 'bold')
-    } else if (key === 'i') {
-      event.preventDefault()
-      wrap('*', '*', 'italic')
-    } else if (key === 'k') {
-      event.preventDefault()
-      wrap('[', '](https://)', 'link')
-    } else if (key === 'e') {
-      event.preventDefault()
-      setMode((current) => (current === 'write' ? 'split' : current === 'split' ? 'preview' : 'write'))
-    }
-  }
-
-  const preview = useMemo(() => markdown.render(body), [body])
+  // One renderer for preview and export (Nib-1): `memoToHtml` is what a
+  // downloaded .html contains, title included.
+  const preview = useMemo(() => memoToHtml({ title, body }), [title, body])
 
   const goToTask = () => {
     if (task && !task.deletedAt) {
@@ -368,67 +266,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1 border-b border-line bg-panel/40 px-3 py-1.5">
-        <ToolButton label={t('memo.bold')} onClick={() => wrap('**', '**', 'bold')}>
-          <Bold className="size-3.5" />
-        </ToolButton>
-        <ToolButton label={t('memo.italic')} onClick={() => wrap('*', '*', 'italic')}>
-          <Italic className="size-3.5" />
-        </ToolButton>
-        <ToolButton label={t('memo.strike')} onClick={() => wrap('~~', '~~', 'strike')}>
-          <Strikethrough className="size-3.5" />
-        </ToolButton>
-        <span className="mx-1 h-4 w-px bg-line" />
-        <ToolButton label={t('memo.heading')} onClick={() => prefix(() => '## ')}>
-          <Heading2 className="size-3.5" />
-        </ToolButton>
-        <ToolButton label={t('memo.list')} onClick={() => prefix(() => '- ')}>
-          <List className="size-3.5" />
-        </ToolButton>
-        <ToolButton label={t('memo.ordered')} onClick={() => prefix((index) => `${index + 1}. `, (line) => /^\d+\.\s/.test(line))}>
-          <ListOrdered className="size-3.5" />
-        </ToolButton>
-        <ToolButton label={t('memo.task')} onClick={() => prefix(() => '- [ ] ')}>
-          <ListChecks className="size-3.5" />
-        </ToolButton>
-        <span className="mx-1 h-4 w-px bg-line" />
-        <ToolButton label={t('memo.code')} onClick={() => wrap('`', '`', 'code')}>
-          <Code2 className="size-3.5" />
-        </ToolButton>
-        <ToolButton label={t('memo.quote')} onClick={() => prefix(() => '> ')}>
-          <Quote className="size-3.5" />
-        </ToolButton>
-        <ToolButton label={t('memo.link')} onClick={() => wrap('[', '](https://)', 'link')}>
-          <Link2 className="size-3.5" />
-        </ToolButton>
-        <ToolButton label={t('memo.rule')} onClick={() => insert('\n---\n')}>
-          <Minus className="size-3.5" />
-        </ToolButton>
-
-        <div className="ml-auto flex items-center gap-0.5 rounded-lg border border-line bg-panel p-0.5">
-          {[
-            { key: 'write' as Mode, icon: PenLine, label: t('memo.write') },
-            { key: 'split' as Mode, icon: Columns2, label: t('memo.split') },
-            { key: 'preview' as Mode, icon: Eye, label: t('memo.preview') },
-          ].map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setMode(item.key)}
-              title={item.label}
-              aria-label={item.label}
-              aria-pressed={mode === item.key}
-              className={cn(
-                'flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors',
-                mode === item.key ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-fg',
-              )}
-            >
-              <item.icon className="size-3" />
-              <span className="hidden lg:inline">{item.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <MemoToolbar tools={tools} mode={mode} onMode={setMode} />
 
       <div className="min-h-0 flex-1 overflow-hidden">
         {loaded ? (
@@ -451,7 +289,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
                     dirty.current = true
                     setBody(event.target.value)
                   }}
-                  onKeyDown={onKeyDown}
+                  onKeyDown={tools.onKeyDown}
                   placeholder={t('memo.placeholder')}
                   spellCheck
                   className="min-h-0 flex-1 resize-none bg-transparent px-6 py-4 text-[13.5px] leading-[1.85] text-fg outline-none placeholder:text-muted/50"
@@ -470,8 +308,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
                 if (navigateTodoLink(href, { dispatch, projects, memos, tasks })) return
                 openExternal(href)
               }}>
-                {title.trim() ? <h1 className="memo-prose-title">{title}</h1> : null}
-                {body.trim() ? (
+                {body.trim() || title.trim() ? (
                   <div className="memo-prose" dangerouslySetInnerHTML={{ __html: preview }} />
                 ) : (
                   <div className="text-[13px] text-muted/70">{t('memo.noContent')}</div>
