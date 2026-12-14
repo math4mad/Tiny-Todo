@@ -31,6 +31,7 @@ import {
   type RoomPostKind,
   type RoomPostRole,
   type RoomTopic,
+  type RunVerification,
   type SkillLink,
   type Tag,
   type Task,
@@ -140,6 +141,8 @@ export function normalizeTask(raw: AnyRecord): Task {
         id: str(item.id, `check_${index}`),
         title: str(item.title),
         done: boolean(item.done),
+        // Stage 53 — 旧库没有这个字段：缺省即「建议满足」，不是必须标准。
+        ...(item.required === true ? { required: true } : {}),
       }))
     : []
 
@@ -175,6 +178,7 @@ export function normalizeTask(raw: AnyRecord): Task {
     repeat,
     pinned: boolean(raw.pinned),
     reviewAt: nullableStr(raw.reviewAt),
+    reviewNote: str(raw.reviewNote),
     sourceTaskId: nullableStr(raw.sourceTaskId),
     sourceMemoId: nullableStr(raw.sourceMemoId),
     proposalId: nullableStr(raw.proposalId),
@@ -518,6 +522,46 @@ export function normalizeMcpServer(raw: AnyRecord, index = 0): McpServer {
   }
 }
 
+/** Stage 53 — 证据只接受元数据：压成一行、截断，计数不为负。 */
+export function normalizeRunVerification(raw: unknown): RunVerification | null {
+  if (!isRecord(raw)) return null
+  const clean = (value: unknown, limit: number) =>
+    String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, limit)
+  const count = (value: unknown): number | null => {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) && parsed >= 0 ? Math.trunc(parsed) : null
+  }
+  const commands = Array.isArray(raw.commands)
+    ? raw.commands
+        .filter(isRecord)
+        .map((item) => ({
+          command: clean(item.command, 300),
+          exitCode: count(item.exitCode),
+          summary: clean(item.summary, 200),
+        }))
+        .filter((item) => item.command.length > 0)
+        .slice(0, 20)
+    : []
+  const tests = isRecord(raw.tests)
+    ? {
+        total: count(raw.tests.total),
+        passed: count(raw.tests.passed),
+        failed: count(raw.tests.failed),
+        summary: clean(raw.tests.summary, 200),
+      }
+    : null
+  const diff = isRecord(raw.diff)
+    ? {
+        files: count(raw.diff.files) ?? 0,
+        insertions: count(raw.diff.insertions) ?? 0,
+        deletions: count(raw.diff.deletions) ?? 0,
+      }
+    : null
+  const source: RunVerification['source'] =
+    raw.source === 'manual' || raw.source === 'git' ? raw.source : 'agent'
+  return { commands, tests, diff, source, recordedAt: isoOrNow(raw.recordedAt) }
+}
+
 export function normalizeAgentRun(raw: AnyRecord, index = 0): AgentRun {
   const status: AgentRun['status'] =
     raw.status === 'ok' || raw.status === 'error' || raw.status === 'canceled' ? raw.status : 'running'
@@ -540,6 +584,7 @@ export function normalizeAgentRun(raw: AnyRecord, index = 0): AgentRun {
     error: str(raw.error),
     output: str(raw.output),
     durationMs: num(raw.durationMs),
+    verification: normalizeRunVerification(raw.verification),
     startedAt: isoOrNow(raw.startedAt),
     finishedAt: nullableStr(raw.finishedAt),
     deletedAt: nullableStr(raw.deletedAt),

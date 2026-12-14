@@ -6,7 +6,7 @@
  * entity, by `updatedAt`).
  */
 
-export const LIBRARY_VERSION = 14
+export const LIBRARY_VERSION = 15
 
 export type Id = string
 
@@ -42,6 +42,11 @@ export interface ChecklistItem {
   id: Id
   title: string
   done: boolean
+  /**
+   * Stage 53 — 验收标准 vs 普通步骤。`true` 是「必须满足」：验收时未勾选就必须
+   * 说明原因。旧库没有这个字段，一律按「建议满足」读。
+   */
+  required?: boolean
 }
 
 export interface Task {
@@ -69,6 +74,11 @@ export interface Task {
    * it back (→ null). Null = not waiting for review.
    */
   reviewAt: string | null
+  /**
+   * Stage 53 — 最近一次退回的原因。退回必须写原因（写在这里），下一次派单会把它
+   * 作为上下文交给 agent；验收通过后清空。
+   */
+  reviewNote: string
   /**
    * Stage 30 — the research to-do this one was spun out of. A completed
    * research task leaves a memo that is really “now go build this”; the follow-
@@ -255,6 +265,52 @@ export type AgentErrorCode = (typeof AGENT_ERROR_CODES)[number]
 export type RunStatus = 'running' | 'ok' | 'error' | 'canceled'
 
 /**
+ * Stage 53 — 一次运行留下的验证证据。只存元数据（命令、退出码、测试计数、改动
+ * 统计），不存命令输出正文：证据用来判断「做没做」，不是第二份内容存储。
+ */
+export interface RunCommandEvidence {
+  /** 实际跑的命令行，已压成一行 */
+  command: string
+  /** 退出码；agent 没拿到时为 null（例如超时被杀） */
+  exitCode: number | null
+  /** 一行结果摘要，可空 */
+  summary: string
+}
+
+export interface RunTestEvidence {
+  total: number | null
+  passed: number | null
+  failed: number | null
+  summary: string
+}
+
+export interface RunDiffEvidence {
+  files: number
+  insertions: number
+  deletions: number
+}
+
+export interface RunVerification {
+  commands: RunCommandEvidence[]
+  tests: RunTestEvidence | null
+  diff: RunDiffEvidence | null
+  /** 证据从哪里来：agent 经 MCP 回报，或人/后端补录 */
+  source: 'agent' | 'manual' | 'git'
+  recordedAt: string
+}
+
+export function hasRunEvidence(run: AgentRun | null | undefined): boolean {
+  const verification = run?.verification
+  if (!verification) return false
+  return (
+    verification.commands.length > 0 ||
+    verification.tests !== null ||
+    (verification.diff !== null &&
+      (verification.diff.files > 0 || verification.diff.insertions > 0 || verification.diff.deletions > 0))
+  )
+}
+
+/**
  * One dispatch of one agent. Written twice — `running` when it starts, then
  * finalised — so the history keeps the timing of a parallel run and stays
  * readable after the agent or its model is edited / deleted (hence the name,
@@ -277,6 +333,11 @@ export interface AgentRun {
   error: string
   output: string
   durationMs: number
+  /**
+   * Stage 53 — 这次运行自己留下的证据。空 = 没有证据，验收面板会直说，而不是
+   * 让人去读 agent 的自述。
+   */
+  verification: RunVerification | null
   startedAt: string
   finishedAt: string | null
   deletedAt: string | null

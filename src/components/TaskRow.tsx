@@ -152,8 +152,6 @@ export const TaskRow = memo(function TaskRow({
           )
           return
         }
-        dispatch(uiActions.selectTask(task.id))
-        dispatch(uiActions.setDetailOpen(true))
         dispatch(uiActions.showToast({ message: t('task.runTraeStarted', { title: task.title }) }))
       })
       .catch((error: unknown) => {
@@ -310,7 +308,8 @@ export const TaskRow = memo(function TaskRow({
           </ContextMenu.Item>
           <ContextMenu.Item
             className={MENU_ITEM}
-            onSelect={() => dispatch(entitiesActions.taskReviewResolved({ id: task.id, accept: false }))}
+            // Stage 53 — 退回必须写原因，所以从卡片菜单直接进详情，在那里填。
+            onSelect={select}
           >
             <RotateCcw className="size-3.5 text-muted" /> {t('task.reviewBack')}
           </ContextMenu.Item>

@@ -29,6 +29,7 @@ import type { ExecutionBackendId } from '@/shared/execution'
 import type { AgentRun } from '@/shared/types'
 import type { SeatId } from '@/shared/seats'
 import { taskUri } from '@/shared/uri'
+import { reviewPromptBlock } from '@/shared/review'
 import { translate, type MessageKey, type Vars } from '@/i18n/translations'
 import {
   DEFAULT_QUEUE_LIMIT,
@@ -214,7 +215,8 @@ export function defaultPrompt(uri: string): string {
     '1. 先读 AGENTS.MD、README.md 和 Stage/init.md（以及最近的 Stage 文档）；',
     '2. 按项目约定做最小的一步改动，能跑就跑一遍测试；',
     '3. 做完把结果写进这张卡片的备注，并在 `update_task` 里写 commit / machine / model；',
-    '4. 不确定的地方先问，不要猜。',
+    '4. 跑过的命令与退出码用 `record_verification` 回写到本次运行；',
+    '5. 不确定的地方先问，不要猜。',
   ].join('\n')
 }
 
@@ -452,7 +454,11 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
   }
 
   const uri = taskUri(project, task.id)
-  const prompt = config.prompt.trim() || defaultPrompt(uri)
+  // Stage 53 — 卡片上下文（验收标准 + 上次退回原因）跟着派单一起走，
+  // 自定义 prompt 也一样生效：agent 不该靠猜「怎样才算做完」。
+  const base = config.prompt.trim() || defaultPrompt(uri)
+  const context = reviewPromptBlock(task)
+  const prompt = context ? `${base}\n\n${context}` : base
   const ref = parseExecutorId(config.executor)
   if (!ref) return null
   const agent = ref.kind === 'agent' ? snapshot.entities.agents.entities[ref.target] : undefined

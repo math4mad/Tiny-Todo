@@ -92,6 +92,7 @@ export function presentTask(library: Library, task: Task) {
     stage: task.stage,
     pinned: task.pinned,
     reviewAt: task.reviewAt,
+    reviewNote: task.reviewNote,
     sourceTaskId: task.sourceTaskId,
     sourceMemoId: task.sourceMemoId,
     proposalId: task.proposalId,
@@ -502,6 +503,9 @@ export function applyStage(task: Task, stage: Task['stage'], stamp: string) {
   if (stage === 'done') {
     task.status = 'completed'
     task.completedAt = task.completedAt ?? stamp
+    // Stage 53 — 显式完成即结束验收：不留下过期的待验收标记与退回原因。
+    task.reviewAt = null
+    task.reviewNote = ''
   } else {
     task.status = 'open'
     task.completedAt = null

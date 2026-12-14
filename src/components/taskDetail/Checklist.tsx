@@ -74,6 +74,29 @@ export function Checklist({ task }: { task: Task }) {
                 item.done && 'text-muted line-through',
               )}
             />
+            {/* Stage 53 — 验收标准：必须满足的条目在验收面板里会被点名 */}
+            <button
+              type="button"
+              onClick={() =>
+                update(
+                  task.checklist.map((entry) =>
+                    entry.id === item.id
+                      ? { ...entry, ...(entry.required === true ? { required: false } : { required: true }) }
+                      : entry,
+                  ),
+                )
+              }
+              aria-pressed={item.required === true}
+              title={item.required === true ? t('detail.markSuggested') : t('detail.markRequired')}
+              className={cn(
+                'shrink-0 rounded px-1 text-[9.5px] font-semibold uppercase tracking-[0.06em] transition-opacity',
+                item.required === true
+                  ? 'bg-warning/15 text-warning'
+                  : 'text-muted/60 opacity-0 hover:text-fg group-hover:opacity-100',
+              )}
+            >
+              {item.required === true ? t('detail.required') : t('detail.suggested')}
+            </button>
             <button
               type="button"
               onClick={() => update(task.checklist.filter((entry) => entry.id !== item.id))}

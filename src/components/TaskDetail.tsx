@@ -24,6 +24,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { DatePicker, PriorityPicker, RepeatPicker, TagPicker } from './taskDetail/pickers'
 import { Checklist } from './taskDetail/Checklist'
+import { ReviewPanel } from './taskDetail/ReviewPanel'
 import { WorkSection } from './taskDetail/WorkSection'
 import { MemoSection } from './taskDetail/MemoSection'
 import { NotesField } from './taskDetail/NotesField'
@@ -226,38 +227,7 @@ export function TaskDetail() {
                 />
               </div>
 
-              {task.reviewAt ? (
-                <div className="mt-3 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[12px] font-medium text-warning">{t('detail.reviewTitle')}</div>
-                    <div className="mt-0.5 text-[11px] leading-relaxed text-muted">
-                      {t('detail.reviewBody')}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <Button size="sm" variant="ghost" onClick={() => setDiffOpen(true)}>
-                      {t('diff.open')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        dispatch(entitiesActions.taskReviewResolved({ id: task.id, accept: true }))
-                      }
-                    >
-                      {t('task.reviewAccept')}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() =>
-                        dispatch(entitiesActions.taskReviewResolved({ id: task.id, accept: false }))
-                      }
-                    >
-                      {t('task.reviewBack')}
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
+              {task.reviewAt ? <ReviewPanel task={task} onViewDiff={() => setDiffOpen(true)} /> : null}
 
               <div className="mt-4 flex flex-wrap gap-1.5">
                 <DatePicker

@@ -23,8 +23,13 @@ import { Database } from 'tjs:sqlite'
 import { normalizeLibrary } from '../src/shared/library'
 import type { Library } from '../src/shared/types'
 
-/** Bumped when the SQL below changes shape; a mismatch re-imports the export. */
-export const DB_SCHEMA_VERSION = 3
+/**
+ * Bumped when the SQL below changes shape; a mismatch re-imports the export.
+ *
+ * v4 (Stage 53) — `AgentRun.verification` 与 `Task.reviewNote` 只进 `payload`，
+ * SQL 不变；仍然升版本，让 P1-8 的「迁移前快照」在第一次启动时留档。
+ */
+export const DB_SCHEMA_VERSION = 4
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (

@@ -290,6 +290,7 @@ export async function handleTasks(ctx: ToolCallContext): Promise<Json | null> {
           repeat: null,
           pinned: args.pinned === true,
           reviewAt: args.review === true ? stamp : null,
+          reviewNote: '',
           sourceTaskId: typeof args.sourceTaskId === 'string' ? args.sourceTaskId : null,
           sourceMemoId: typeof args.sourceMemoId === 'string' ? args.sourceMemoId : null,
           proposalId: proposal ? proposal.id : null,

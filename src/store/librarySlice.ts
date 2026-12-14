@@ -306,7 +306,15 @@ const librarySlice = createSlice({
         const stamp = nowIso()
         tasksAdapter.updateOne(state.tasks, {
           id: task.id,
-          changes: { status: 'completed', stage: 'done', completedAt: stamp, updatedAt: stamp },
+          changes: {
+            status: 'completed',
+            stage: 'done',
+            completedAt: stamp,
+            // Stage 53 — 完成就是验收结束：待验收状态与退回原因不再挂在卡上。
+            reviewAt: null,
+            reviewNote: '',
+            updatedAt: stamp,
+          },
         })
         const next = nextOccurrence(task)
         if (next) tasksAdapter.addOne(state.tasks, next)
@@ -351,13 +359,18 @@ const librarySlice = createSlice({
       touch(state)
     },
     /** Accept (→ done) or send back (→ in progress, still in Doing). */
-    taskReviewResolved(state, action: PayloadAction<{ id: string; accept: boolean }>) {
+    taskReviewResolved(
+      state,
+      action: PayloadAction<{ id: string; accept: boolean; reason?: string }>,
+    ) {
       const stamp = nowIso()
       if (action.payload.accept) {
         tasksAdapter.updateOne(state.tasks, {
           id: action.payload.id,
           changes: {
             reviewAt: null,
+            // 验收通过后，上一次退回原因不再需要回灌给 agent。
+            reviewNote: '',
             stage: 'done',
             status: 'completed',
             completedAt: stamp,
@@ -367,7 +380,14 @@ const librarySlice = createSlice({
       } else {
         tasksAdapter.updateOne(state.tasks, {
           id: action.payload.id,
-          changes: { reviewAt: null, stage: 'doing', status: 'open', updatedAt: stamp },
+          changes: {
+            reviewAt: null,
+            // Stage 53 — 退回必须带原因；空原因由调用方拦住，这里再兜一层。
+            reviewNote: (action.payload.reason ?? '').trim(),
+            stage: 'doing',
+            status: 'open',
+            updatedAt: stamp,
+          },
         })
       }
       touch(state)
@@ -382,6 +402,8 @@ const librarySlice = createSlice({
       if (stage === 'done') {
         changes.status = 'completed'
         changes.completedAt = task.completedAt ?? stamp
+        changes.reviewAt = null
+        changes.reviewNote = ''
       } else {
         changes.status = 'open'
         changes.completedAt = null
