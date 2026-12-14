@@ -17,6 +17,7 @@ import {
   Minus,
   PenLine,
   Quote,
+  SquarePen,
   Strikethrough,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -51,10 +52,14 @@ export function MemoToolbar({
   tools,
   mode,
   onMode,
+  editablePreview,
+  onToggleEditablePreview,
 }: {
   tools: MemoTools
   mode: Mode
   onMode: (mode: Mode) => void
+  editablePreview: boolean
+  onToggleEditablePreview: () => void
 }) {
   const { t } = useT()
   const { wrap, prefix, insert } = tools
@@ -100,7 +105,22 @@ export function MemoToolbar({
         <Minus className="size-3.5" />
       </ToolButton>
 
-      <div className="ml-auto flex items-center gap-0.5 rounded-lg border border-line bg-panel p-0.5">
+      <button
+        type="button"
+        onClick={onToggleEditablePreview}
+        aria-pressed={editablePreview}
+        title={t('memo.editablePreview')}
+        aria-label={t('memo.editablePreview')}
+        className={cn(
+          'ml-auto flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors',
+          editablePreview ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-fg',
+        )}
+      >
+        <SquarePen className="size-3" />
+        <span className="hidden xl:inline">{t('memo.editablePreview')}</span>
+      </button>
+
+      <div className="flex items-center gap-0.5 rounded-lg border border-line bg-panel p-0.5">
         {[
           { key: 'write' as Mode, icon: PenLine, label: t('memo.write') },
           { key: 'split' as Mode, icon: Columns2, label: t('memo.split') },

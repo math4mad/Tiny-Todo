@@ -117,11 +117,11 @@ function tocHtml(block: Block, headings: HeadingInfo[]): string {
   }
   const list = headings.filter((heading) => heading.level >= from && heading.level <= to)
   if (!list.length) {
-    return `<nav class="md-toc">\n<div class="md-toc-title">${escapeHtml(title)}</div>\n</nav>\n`
+    return `<nav class="md-toc" data-args="${escapeHtml((block.text ?? '').trim())}">\n<div class="md-toc-title">${escapeHtml(title)}</div>\n</nav>\n`
   }
 
   const base = Math.min(...list.map((heading) => heading.level))
-  let out = `<nav class="md-toc">\n<div class="md-toc-title">${escapeHtml(title)}</div>\n<ul>\n`
+  let out = `<nav class="md-toc" data-args="${escapeHtml((block.text ?? '').trim())}">\n<div class="md-toc-title">${escapeHtml(title)}</div>\n<ul>\n`
   let depth = 0
   for (const heading of list) {
     const level = heading.level - base
@@ -204,7 +204,7 @@ function blockHtml(block: Block, options: RenderOptions, features: MarkdownFeatu
   switch (block.kind) {
     case 'frontmatter':
       if (!features.frontmatter) return ''
-      return `<pre class="md-frontmatter">${escapeHtml(block.text ?? '')}</pre>\n`
+      return `<pre class="md-frontmatter" data-block="frontmatter">${escapeHtml(block.text ?? '')}</pre>\n`
     case 'heading': {
       const level = block.level ?? 1
       const heading = headings.find((item) => item.span.start === block.span.start)

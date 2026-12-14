@@ -24,9 +24,16 @@ import { openExternal } from '@/lib/bridge'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
 import { MemoToolbar, type Mode } from './memo/MemoToolbar'
+import { MemoPreview } from './memo/MemoPreview'
 import { useMemoTools } from './memo/useMemoTools'
 
 const MODE_KEY = 'todo.memo.mode'
+const EDITABLE_KEY = 'todo.memo.editablePreview'
+
+function readEditable(): boolean {
+  if (typeof localStorage === 'undefined') return true
+  return localStorage.getItem(EDITABLE_KEY) !== '0'
+}
 
 function readMode(): Mode {
   if (typeof localStorage === 'undefined') return 'split'
@@ -58,6 +65,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   const [fetchedAt, setFetchedAt] = useState(memo.bodyLoaded ? memo.updatedAt : '')
   const loaded = memo.bodyLoaded || fetchedAt === memo.updatedAt
   const [mode, setMode] = useState<Mode>(readMode)
+  const [editablePreview, setEditablePreview] = useState(readEditable)
   const [saving, setSaving] = useState(false)
   const dirty = useRef(false)
   const latest = useRef({ title, body })
@@ -131,6 +139,10 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
     localStorage.setItem(MODE_KEY, mode)
   }, [mode])
 
+  useEffect(() => {
+    localStorage.setItem(EDITABLE_KEY, editablePreview ? '1' : '0')
+  }, [editablePreview])
+
   const edit = (mutate: (value: string) => string, select?: [number, number]) => {
     // Nothing to edit before the markdown arrives — a toolbar click would
     // otherwise stamp this memo as “body loaded” with an empty body.
@@ -157,6 +169,17 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   // One renderer for preview and export (Nib-1): `memoToHtml` is what a
   // downloaded .html contains, title included.
   const preview = useMemo(() => memoToHtml({ title, body }), [title, body])
+
+  /** Stage 48 — a todo link opens inside the app; only real URLs leave it. */
+  const onPreviewClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const anchor = (event.target as HTMLElement).closest('a')
+    if (!anchor) return
+    event.preventDefault()
+    const href = anchor.getAttribute('href')
+    if (!href) return
+    if (navigateTodoLink(href, { dispatch, projects, memos, tasks })) return
+    openExternal(href)
+  }
 
   const goToTask = () => {
     if (task && !task.deletedAt) {
@@ -266,7 +289,13 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
         </div>
       </div>
 
-      <MemoToolbar tools={tools} mode={mode} onMode={setMode} />
+      <MemoToolbar
+        tools={tools}
+        mode={mode}
+        onMode={setMode}
+        editablePreview={editablePreview}
+        onToggleEditablePreview={() => setEditablePreview((value) => !value)}
+      />
 
       <div className="min-h-0 flex-1 overflow-hidden">
         {loaded ? (
@@ -298,18 +327,15 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
             ) : null}
 
             {shown !== 'write' ? (
-              <div className="min-h-0 min-w-0 overflow-y-auto px-7 py-5" onClick={(event) => {
-                const anchor = (event.target as HTMLElement).closest('a')
-                if (!anchor) return
-                event.preventDefault()
-                const href = anchor.getAttribute('href')
-                if (!href) return
-                // Stage 48 — a todo link opens inside the app; only real URLs leave it.
-                if (navigateTodoLink(href, { dispatch, projects, memos, tasks })) return
-                openExternal(href)
-              }}>
+              <div className="min-h-0 min-w-0 overflow-y-auto px-7 py-5" onClick={onPreviewClick}>
                 {body.trim() || title.trim() ? (
-                  <div className="memo-prose" dangerouslySetInnerHTML={{ __html: preview }} />
+                  <MemoPreview
+                    html={preview}
+                    body={body}
+                    editable={editablePreview}
+                    onMarkdown={(next) => edit(() => next)}
+                    onLink={onPreviewClick}
+                  />
                 ) : (
                   <div className="text-[13px] text-muted/70">{t('memo.noContent')}</div>
                 )}
