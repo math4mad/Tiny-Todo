@@ -366,7 +366,9 @@ function parseList(source: string, lines: Line[], from: number, to: number): Lis
     const item = LIST_ITEM.exec(text)
     if (item && item[1].length === indent && /\d/.test(item[2]) === ordered) {
       const markerEnd = indent + item[2].length + (item[3].length || 1)
-      const bodyOffset = Math.min(markerEnd, text.length)
+      // Offsets are absolute: a nested list line already carries its parent's
+      // prefix, so marker widths are added to it, never replace it.
+      const bodyOffset = line.offset + Math.min(markerEnd, text.length)
       const inner: Line[] = [{ start: line.start, end: line.end, offset: bodyOffset }]
       let j = i + 1
       while (j < to) {
@@ -389,17 +391,17 @@ function parseList(source: string, lines: Line[], from: number, to: number): Lis
           if (nextItem[1].length <= indent) break
           // A nested list keeps its own indentation relative to this item.
           const strip = Math.min(nextItem[1].length, indent + 2)
-          inner.push({ start: nextLine.start, end: nextLine.end, offset: strip })
+          inner.push({ start: nextLine.start, end: nextLine.end, offset: nextLine.offset + strip })
           j += 1
           continue
         }
         if (/^ {0,3}(`{3,}|~{3,})/.test(nextText) || !/^\s*/.test(nextText)) {
-          inner.push({ start: nextLine.start, end: nextLine.end, offset: 0 })
+          inner.push({ start: nextLine.start, end: nextLine.end, offset: nextLine.offset })
           j += 1
           continue
         }
         const lead = nextText.length - nextText.trimStart().length
-        inner.push({ start: nextLine.start, end: nextLine.end, offset: Math.min(lead, indent + 2) })
+        inner.push({ start: nextLine.start, end: nextLine.end, offset: nextLine.offset + Math.min(lead, indent + 2) })
         j += 1
       }
 

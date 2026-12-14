@@ -63,6 +63,18 @@ describe('markdown model (Nib-1)', () => {
     expect(html).toContain('disabled')
   })
 
+  it('walks nested lists instead of recursing forever', () => {
+    const html = markdown.render('- a\n  - b\n    - c')
+    expect(html.match(/<ul>/g)).toHaveLength(3)
+    expect(html).toContain('<p>c</p>')
+  })
+
+  it('keeps a task list nested under a bullet list', () => {
+    const html = markdown.render('- plan\n  - [ ] draft')
+    expect(html.match(/<ul>/g)).toHaveLength(2)
+    expect(html).toContain('memo-task-item')
+  })
+
   it('escapes raw HTML instead of rendering it', () => {
     expect(markdown.render('<img src=x onerror=alert(1)>')).not.toContain('<img')
     expect(markdown.render('<b>hi</b>')).toContain('&lt;b&gt;')
