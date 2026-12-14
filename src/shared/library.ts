@@ -636,6 +636,7 @@ export function normalizeProposal(raw: AnyRecord, index = 0): Proposal {
     sourceLinks: Array.isArray(raw.sourceLinks)
       ? raw.sourceLinks.filter((link): link is string => typeof link === 'string' && link.length > 0)
       : [],
+    parentProposalId: nullableStr(raw.parentProposalId),
     order: num(raw.order, index),
     createdAt: isoOrNow(raw.createdAt),
     updatedAt: isoOrNow(raw.updatedAt),

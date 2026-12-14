@@ -5,7 +5,7 @@
  * 一对一归属（见 update_task / create_task），完成度由 `presentProposal`
  * 从名下任务实时推导——不在提案行里存计数，避免两边不一致。
  */
-import { createId, PROPOSAL_STATUSES, type Proposal, type ProposalStatus } from '../../../src/shared/types'
+import { createId, PROPOSAL_STATUSES, type Library, type Proposal, type ProposalStatus } from '../../../src/shared/types'
 import { findProject, findProposal, presentProposal, text } from '../present'
 import { RpcToolError, type Json, type ToolCallContext } from '../types'
 
@@ -21,6 +21,33 @@ function resolveLinks(value: unknown): string[] | null {
     .filter((item): item is string => typeof item === 'string')
     .map((item) => item.trim())
     .filter(Boolean)
+}
+
+/**
+ * 提案层级 — 父提案必须存在、同项目、且不能形成环。
+ *
+ * 六步流程只嵌套一层：父提案是顶层节点，子提案挂上去。这里仍按链走一遍，
+ * 防止有人手动把两个节点互相指成父子。
+ */
+function resolveParent(
+  library: Library,
+  ref: string,
+  projectId: string,
+  selfId: string | null,
+): string {
+  const parent = findProposal(library, ref)
+  if (!parent) throw new RpcToolError(`No proposal matching “${ref}”`)
+  if (parent.id === selfId) throw new RpcToolError('a proposal cannot be its own parent')
+  if (parent.projectId !== projectId) {
+    throw new RpcToolError('the parent proposal must live in the same project')
+  }
+  let cursor: Proposal | undefined = parent
+  for (let step = 0; step < library.proposals.length && cursor; step += 1) {
+    if (cursor.id === selfId) throw new RpcToolError('that parent would create a cycle')
+    const nextId: string | null = cursor.parentProposalId
+    cursor = nextId ? library.proposals.find((item) => item.id === nextId && !item.deletedAt) : undefined
+  }
+  return parent.id
 }
 
 export const proposalsTools = [
@@ -67,6 +94,11 @@ export const proposalsTools = [
           items: { type: 'string' },
           description: 'Documents, memos or tiny-todo:// links this proposal came from',
         },
+        parentProposalId: {
+          type: ['string', 'null'],
+          description:
+            'Parent proposal (the ③ /to-tickets hand-off). Same project; null = top level. Only one level of nesting.',
+        },
       },
       required: ['title'],
     },
@@ -84,6 +116,10 @@ export const proposalsTools = [
         goal: { type: 'string' },
         status: { type: 'string', enum: ['drafting', 'active', 'done', 'archived'] },
         sourceLinks: { type: 'array', items: { type: 'string' } },
+        parentProposalId: {
+          type: ['string', 'null'],
+          description: 'Attach to a parent proposal id/title, or null to detach',
+        },
         project: { type: ['string', 'null'] },
         projectId: { type: ['string', 'null'] },
       },
@@ -152,6 +188,11 @@ export async function handleProposals(ctx: ToolCallContext): Promise<Json | null
       const next = await store.write((lib) => {
         const project = findProject(lib, projectRef)
         if (!project) throw new RpcToolError(`No project matching “${projectRef}”`)
+        const parentRef =
+          typeof args.parentProposalId === 'string' ? args.parentProposalId.trim() : ''
+        const parentProposalId = parentRef
+          ? resolveParent(lib, parentRef, project.id, null)
+          : null
         const proposal: Proposal = {
           id,
           projectId: project.id,
@@ -159,6 +200,7 @@ export async function handleProposals(ctx: ToolCallContext): Promise<Json | null
           goal: typeof args.goal === 'string' ? args.goal.trim() : '',
           status,
           sourceLinks: links,
+          parentProposalId,
           order: Date.now(),
           createdAt: stamp,
           updatedAt: stamp,
@@ -198,6 +240,13 @@ export async function handleProposals(ctx: ToolCallContext): Promise<Json | null
         }
 
         const merged: Proposal = { ...proposal, ...patch }
+        if ('parentProposalId' in args) {
+          const ref = args.parentProposalId
+          if (ref === null || ref === '') merged.parentProposalId = null
+          else if (typeof ref === 'string') {
+            merged.parentProposalId = resolveParent(lib, ref, merged.projectId, proposal.id)
+          }
+        }
         lib.proposals = lib.proposals.map((item) => (item.id === proposal.id ? merged : item))
         return lib
       })
@@ -213,6 +262,12 @@ export async function handleProposals(ctx: ToolCallContext): Promise<Json | null
         if (!proposal) throw new RpcToolError(`No proposal with id ${id}`)
         lib.proposals = lib.proposals.map((item) =>
           item.id === proposal.id ? { ...item, deletedAt: stamp, updatedAt: stamp } : item,
+        )
+        // 子提案还活着：父节点删了就把它们提回顶层，避免挂在一个看不见的父上。
+        lib.proposals = lib.proposals.map((item) =>
+          item.parentProposalId === proposal.id
+            ? { ...item, parentProposalId: null, updatedAt: stamp }
+            : item,
         )
         // 卡片本身保留，只是不再归属这个已删除的节点
         lib.tasks = lib.tasks.map((task) =>

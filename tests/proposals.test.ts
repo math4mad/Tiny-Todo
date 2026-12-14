@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeLibrary } from '../src/shared/library'
 import {
+  handoffTask,
   proposalProgress,
   proposalReadyToClose,
+  proposalRows,
   proposalTasks,
   proposalsForProject,
   proposalsForTask,
 } from '../src/shared/proposals'
+import { handleProposals } from '../backend/mcp/tools/proposals'
+import { RpcToolError, type Json, type McpOptions, type McpStore, type ToolCallContext } from '../backend/mcp/types'
+import type { Library } from '../src/shared/types'
 
 /**
  * P0-6 — 同源任务聚合：归属字段的持久化形状与完成度推导。
@@ -201,5 +206,153 @@ describe('proposals per project', () => {
       'proposal_1',
       'proposal_2',
     ])
+  })
+})
+
+/* ── Stage 53 — 提案层级 ───────────────────────────────────────────────── */
+
+const proposal = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  projectId: 'p1',
+  title: id,
+  status: 'active',
+  order: 1,
+  createdAt: '2026-12-14T00:00:00.000Z',
+  updatedAt: '2026-12-14T00:00:00.000Z',
+  ...extra,
+})
+
+describe('proposal nesting', () => {
+  it('keeps parentProposalId and defaults to null', () => {
+    const library = normalizeLibrary({
+      proposals: [proposal('root'), proposal('child', { parentProposalId: 'root' })],
+    })
+    expect(library.proposals.find((item) => item.id === 'child')?.parentProposalId).toBe('root')
+    expect(library.proposals.find((item) => item.id === 'root')?.parentProposalId).toBeNull()
+  })
+
+  it('groups one level: children sit beside their parent, deeper nodes return to the top', () => {
+    const library = normalizeLibrary({
+      proposals: [
+        proposal('root'),
+        proposal('child', { parentProposalId: 'root', order: 2 }),
+        proposal('grand', { parentProposalId: 'child', order: 3 }),
+        proposal('other', { projectId: 'p2', parentProposalId: 'root', order: 4 }),
+      ],
+    })
+    const rows = proposalRows(library, 'p1')
+    expect(rows.map((row) => row.proposal.id)).toEqual(['root', 'grand'])
+    expect(rows[0].children.map((item) => item.id)).toEqual(['child'])
+    expect(rows[1].children).toEqual([])
+  })
+
+  it('finds the ③ /to-tickets hand-off row', () => {
+    const tasks = normalizeLibrary({
+      tasks: [
+        { id: 'a', title: '② 写 spec（/to-spec）' },
+        { id: 'b', title: '③ 拆票（/to-tickets）' },
+        { id: 'c', title: '④ 实现（/implement）' },
+      ],
+    }).tasks
+    expect(handoffTask(tasks)?.id).toBe('b')
+    const numbered = normalizeLibrary({
+      tasks: [
+        { id: 'b2', title: '③ 拆票' },
+        { id: 'c2', title: '④ 实现' },
+      ],
+    }).tasks
+    expect(handoffTask(numbered)?.id).toBe('b2')
+    expect(handoffTask(tasks.filter((task) => !/to-tickets|③/.test(task.title)))).toBeNull()
+  })
+})
+
+describe('parentProposalId write path (MCP)', () => {
+  const makeContext = (library: Library, name: string, args: Json) => {
+    let current = library
+    const store: McpStore = {
+      read: async () => current,
+      write: async (mutate) => {
+        current = mutate(current)
+        return current
+      },
+    }
+    const options: McpOptions = { store, token: 't', apiToken: 'a', port: 0, version: 'test' }
+    const ctx: ToolCallContext = {
+      name,
+      args,
+      library: current,
+      stamp: '2026-12-14T12:00:00.000Z',
+      store,
+      options,
+      broadcastChat: () => {},
+      log: () => {},
+    }
+    return { ctx, read: () => current }
+  }
+
+  const library = () =>
+    normalizeLibrary({
+      projects: [
+        { id: 'p1', key: 'p1', title: 'P1' },
+        { id: 'p2', key: 'p2', title: 'P2' },
+      ],
+      proposals: [
+        proposal('root'),
+        proposal('child', { parentProposalId: null, order: 2 }),
+        proposal('foreign', { projectId: 'p2', order: 3 }),
+      ],
+    })
+
+  it('links a child and detaches with null', async () => {
+    const linked = makeContext(library(), 'update_proposal', {
+      id: 'child',
+      parentProposalId: 'root',
+    })
+    await handleProposals(linked.ctx)
+    expect(
+      linked.read().proposals.find((item) => item.id === 'child')?.parentProposalId,
+    ).toBe('root')
+
+    const detached = makeContext(linked.read(), 'update_proposal', {
+      id: 'child',
+      parentProposalId: null,
+    })
+    await handleProposals(detached.ctx)
+    expect(
+      detached.read().proposals.find((item) => item.id === 'child')?.parentProposalId,
+    ).toBeNull()
+  })
+
+  it('refuses cycles and cross-project parents', async () => {
+    const cycle = makeContext(library(), 'update_proposal', {
+      id: 'child',
+      parentProposalId: 'root',
+    })
+    await handleProposals(cycle.ctx)
+
+    const back = makeContext(cycle.read(), 'update_proposal', {
+      id: 'root',
+      parentProposalId: 'child',
+    })
+    await expect(handleProposals(back.ctx)).rejects.toBeInstanceOf(RpcToolError)
+
+    const cross = makeContext(library(), 'update_proposal', {
+      id: 'child',
+      parentProposalId: 'foreign',
+    })
+    await expect(handleProposals(cross.ctx)).rejects.toBeInstanceOf(RpcToolError)
+  })
+
+  it('lifts children to the top when their parent is deleted', async () => {
+    const linked = makeContext(library(), 'update_proposal', {
+      id: 'child',
+      parentProposalId: 'root',
+    })
+    await handleProposals(linked.ctx)
+    const removed = makeContext(linked.read(), 'delete_proposal', { id: 'root' })
+    await handleProposals(removed.ctx)
+    expect(
+      removed.read().proposals.find((item) => item.id === 'child')?.parentProposalId,
+    ).toBeNull()
   })
 })

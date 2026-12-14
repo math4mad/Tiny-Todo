@@ -730,6 +730,11 @@ export interface Proposal {
   status: ProposalStatus
   /** 溯源：调研文档、memo、tiny-todo:// 链接 */
   sourceLinks: string[]
+  /**
+   * 提案层级 — 父提案。六步流程里 ③ /to-tickets 拆出来的执行子提案挂在这里；
+   * null = 顶层。只做一层嵌套，子提案仍是独立节点，不并进父提案。
+   */
+  parentProposalId: Id | null
   order: number
   createdAt: string
   updatedAt: string

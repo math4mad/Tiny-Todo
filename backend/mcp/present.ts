@@ -134,6 +134,11 @@ export function presentProposal(library: Library, proposal: Proposal) {
   const project = library.projects.find(
     (item) => item.id === proposal.projectId && !item.deletedAt,
   )
+  const parent = proposal.parentProposalId
+    ? library.proposals.find(
+        (item) => item.id === proposal.parentProposalId && !item.deletedAt,
+      )
+    : undefined
   return {
     id: proposal.id,
     title: proposal.title,
@@ -142,6 +147,12 @@ export function presentProposal(library: Library, proposal: Proposal) {
     project: project ? project.title : null,
     projectId: proposal.projectId,
     sourceLinks: proposal.sourceLinks,
+    // 提案层级 — 父提案：③ /to-tickets 拆出来的子提案挂在这里
+    parentProposalId: proposal.parentProposalId,
+    parent: parent ? parent.title : null,
+    childProposalIds: library.proposals
+      .filter((item) => !item.deletedAt && item.parentProposalId === proposal.id)
+      .map((item) => item.id),
     progress,
     taskIds: library.tasks
       .filter((task) => !task.deletedAt && task.proposalId === proposal.id)

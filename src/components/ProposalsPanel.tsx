@@ -1,51 +1,42 @@
-import { useMemo } from 'react'
-import { Circle, CircleCheck, Link2, Waypoints } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Waypoints } from 'lucide-react'
+import { useAppSelector } from '@/store/hooks'
 import { selectLibrary } from '@/store/selectors'
-import { uiActions } from '@/store/uiSlice'
-import { proposalProgress, proposalReadyToClose, proposalTasks } from '@/shared/proposals'
-import type { Proposal, ProposalStatus } from '@/shared/types'
-import { navigateTodoLink } from '@/lib/todoLinks'
-import { openExternal } from '@/lib/bridge'
+import {
+  handoffTask,
+  proposalRows,
+  proposalTasks,
+  type ProposalRowView,
+} from '@/shared/proposals'
 import { useT } from '@/i18n'
-import { SECTION_LABEL } from '@/lib/styles'
-import type { MessageKey } from '@/i18n'
+import { ProposalCard } from './proposals/ProposalCard'
 
-/** 状态徽标的颜色，和看板的语气一致：草稿灰、进行中蓝、完成绿、归档淡。 */
-const STATUS_CLASS: Record<ProposalStatus, string> = {
-  drafting: 'bg-hover text-muted',
-  active: 'bg-accent-soft text-accent',
-  done: 'bg-[#30d158]/15 text-[#2aa84a]',
-  archived: 'bg-hover text-muted/70',
-}
+/** 父卡与子提案之间的连接带宽度；箭头只画在这条带子里。 */
+const GUTTER = 56
 
-const STATUS_KEY: Record<ProposalStatus, MessageKey> = {
-  drafting: 'proposal.status.drafting',
-  active: 'proposal.status.active',
-  done: 'proposal.status.done',
-  archived: 'proposal.status.archived',
+interface Connector {
+  id: string
+  /** 贝塞尔路径，坐标以连接带左上角为原点 */
+  d: string
+  /** 终点纵坐标，用来在子提案左缘画一个小圆点 */
+  y: number
 }
 
 /**
  * P0-6 — 一个项目的同源任务聚合页。
  *
- * 每个提案是一张中心卡片：目标、来源链接、推导出的完成度，以及归属到它名下
- * 的任务。任务的归属由 `proposalId` 决定（MCP 的 update_task 写入），所以这里
- * 只读——页面上的数字与 agent 看到的是同一份。
+ * 版式（提案层级）：
+ * - 顶层提案单列显示：目标、进度、名下卡片，不画任何连接线。
+ * - 带子提案的顶层提案分两列：左边是父提案和它的六步卡，右边是独立的子提案；
+ *   只有父卡里的 ③ /to-tickets 行向右发一支箭头，指向子提案，不从父卡往每张
+ *   子卡画扇形线，也不把子提案并进父卡内部。
  */
 export function ProposalsPanel({ projectId }: { projectId: string }) {
   const { t } = useT()
   const library = useAppSelector(selectLibrary)
-  const proposals = useMemo(
-    () =>
-      library.proposals.filter(
-        (proposal) => !proposal.deletedAt && proposal.projectId === projectId,
-      ),
-    [library.proposals, projectId],
-  )
+  const rows = useMemo(() => proposalRows(library, projectId), [library, projectId])
 
-  if (proposals.length === 0) {
+  if (rows.length === 0) {
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center p-8">
         <div className="max-w-[420px] text-center">
@@ -68,149 +59,133 @@ export function ProposalsPanel({ projectId }: { projectId: string }) {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-[820px] space-y-4 px-7 pb-24 pt-5">
-        {proposals.map((proposal) => (
-          <ProposalCard key={proposal.id} proposal={proposal} />
-        ))}
+      <div className="mx-auto w-full max-w-[1120px] space-y-4 px-7 pb-24 pt-5">
+        {rows.map((row) =>
+          row.children.length > 0 ? (
+            <NestedRow key={row.proposal.id} row={row} />
+          ) : (
+            <div key={row.proposal.id} className="max-w-[760px]">
+              <ProposalCard proposal={row.proposal} library={library} />
+            </div>
+          ),
+        )}
       </div>
     </div>
   )
 }
 
-function ProposalCard({ proposal }: { proposal: Proposal }) {
-  const dispatch = useAppDispatch()
-  const { t } = useT()
+/**
+ * 父提案 + 子提案的一行。
+ *
+ * 连接线不是父卡对子卡的扇出：起点固定在父卡 ③ /to-tickets 那一行，终点是右侧
+ * 子提案卡的标题区。父卡没有 ③（或没有子提案）时就不画线。
+ */
+function NestedRow({ row }: { row: ProposalRowView }) {
   const library = useAppSelector(selectLibrary)
-  const progress = proposalProgress(library, proposal.id)
-  const tasks = proposalTasks(library, proposal.id)
-  const ready = proposalReadyToClose(proposal, progress)
-  const open = tasks.filter((task) => task.status === 'open')
-  const done = tasks.filter((task) => task.status !== 'open')
+  const tasks = useMemo(
+    () => proposalTasks(library, row.proposal.id),
+    [library, row.proposal.id],
+  )
+  const handoff = handoffTask(tasks)
+  const taskKey = tasks.map((task) => task.id).join('|')
+  const childKey = row.children.map((child) => child.id).join('|')
 
-  const openLink = (href: string) => {
-    if (
-      navigateTodoLink(href, {
-        dispatch,
-        projects: library.projects,
-        memos: library.memos,
-        tasks: library.tasks,
-      })
-    )
+  const rowRef = useRef<HTMLDivElement>(null)
+  const handoffRef = useRef<HTMLButtonElement | null>(null)
+  const childRefs = useRef(new Map<string, HTMLElement>())
+  const [links, setLinks] = useState<Connector[]>([])
+  const [originY, setOriginY] = useState<number | null>(null)
+
+  const measure = useCallback(() => {
+    const rowElement = rowRef.current
+    const origin = handoffRef.current
+    if (!rowElement || !origin) {
+      setOriginY(null)
+      setLinks([])
       return
-    if (/^https?:\/\//i.test(href)) openExternal(href)
-  }
+    }
+    const rowBox = rowElement.getBoundingClientRect()
+    if (rowBox.height === 0) return
+    const originBox = origin.getBoundingClientRect()
+    const startY = originBox.top - rowBox.top + originBox.height / 2
+    const endX = GUTTER - 4
+    const midX = endX / 2
+    const next: Connector[] = []
+    for (const [id, element] of childRefs.current) {
+      const box = element.getBoundingClientRect()
+      // 指向子提案卡的标题区，而不是卡片正中：一眼看出箭头落在哪张提案上
+      const endY = box.top - rowBox.top + Math.min(28, box.height / 2)
+      next.push({
+        id,
+        y: endY,
+        // 起点伸进父卡 padding 一点，视觉上从 ③ 这一行出发
+        d: `M -10 ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`,
+      })
+    }
+    setOriginY(startY)
+    setLinks(next)
+  }, [])
 
-  const selectTask = (taskId: string) => {
-    dispatch(uiActions.selectTask(taskId))
-    dispatch(uiActions.setDetailOpen(true))
-  }
+  // 连接线依赖父子两列的实际位置：窗口缩放、卡片增删、完成状态重排都会改变。
+  // 量位置放进 rAF，避免在 layout effect 里同步 setState 触发级联渲染。
+  useLayoutEffect(() => {
+    let frame = 0
+    const schedule = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    }
+    schedule()
+    const rowElement = rowRef.current
+    const observer = new ResizeObserver(schedule)
+    if (rowElement) observer.observe(rowElement)
+    window.addEventListener('resize', schedule)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      window.removeEventListener('resize', schedule)
+    }
+  }, [measure, taskKey, childKey])
 
   return (
-    <section className="rounded-xl border border-line bg-panel p-4">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <h3 className="text-[13.5px] font-semibold tracking-tight">{proposal.title}</h3>
-            <span
-              className={cn(
-                'rounded px-1.5 py-px text-[9.5px] font-medium uppercase tracking-wide',
-                STATUS_CLASS[proposal.status],
-              )}
-            >
-              {t(STATUS_KEY[proposal.status])}
-            </span>
-            {ready ? (
-              <span className="rounded bg-[#30d158]/15 px-1.5 py-px text-[9.5px] text-[#2aa84a]">
-                {t('proposal.readyToClose')}
-              </span>
-            ) : null}
-          </div>
-          {proposal.goal ? (
-            <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{proposal.goal}</p>
+    <div
+      ref={rowRef}
+      className="grid grid-cols-[minmax(320px,420px)_56px_minmax(0,1fr)] max-lg:grid-cols-1"
+    >
+      <ProposalCard
+        proposal={row.proposal}
+        library={library}
+        registerTask={(task, element) => {
+          if (task.id === handoff?.id) handoffRef.current = element
+        }}
+      />
+
+      <div className="relative max-lg:hidden" aria-hidden>
+        <svg className="absolute inset-0 h-full w-full overflow-visible text-line-strong">
+          {originY !== null && links.length > 0 ? (
+            <circle cx={-10} cy={originY} r={2.5} fill="currentColor" />
           ) : null}
-        </div>
-        <div className="shrink-0 text-right">
-          <div className="text-[15px] font-semibold tabular-nums leading-tight">
-            {progress.percent}%
-          </div>
-          <div className="text-[10px] text-muted">
-            {t('proposal.progress', { done: progress.done, total: progress.total })}
-          </div>
-        </div>
+          {links.map((link) => (
+            <g key={link.id}>
+              <path d={link.d} fill="none" stroke="currentColor" strokeWidth={1} />
+              <circle cx={GUTTER - 4} cy={link.y} r={2} fill="currentColor" />
+            </g>
+          ))}
+        </svg>
       </div>
 
-      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-hover">
-        <div
-          className="h-full rounded-full bg-accent transition-[width] duration-300"
-          style={{ width: `${progress.percent}%` }}
-        />
+      <div className="min-w-0 space-y-3 max-lg:mt-3">
+        {row.children.map((child) => (
+          <ProposalCard
+            key={child.id}
+            proposal={child}
+            library={library}
+            sectionRef={(element) => {
+              if (element) childRefs.current.set(child.id, element)
+              else childRefs.current.delete(child.id)
+            }}
+          />
+        ))}
       </div>
-
-      {proposal.sourceLinks.length > 0 ? (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className={cn(SECTION_LABEL, 'text-muted/70')}>{t('proposal.source')}</span>
-          {proposal.sourceLinks.map((href) => {
-            const clickable = /^(https?:|tiny-todo:)/i.test(href)
-            return (
-              <button
-                key={href}
-                type="button"
-                disabled={!clickable}
-                onClick={() => openLink(href)}
-                title={href}
-                className={cn(
-                  'flex max-w-full items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[10px]',
-                  clickable
-                    ? 'text-muted transition-colors hover:bg-hover hover:text-fg'
-                    : 'text-muted/70',
-                )}
-              >
-                <Link2 className="size-2.5 shrink-0" />
-                <span className="truncate">{href.replace(/^.*\//, '')}</span>
-              </button>
-            )
-          })}
-        </div>
-      ) : null}
-
-      <div className="mt-3 border-t border-line/70 pt-2.5">
-        <div className={cn(SECTION_LABEL, 'mb-1 text-muted/70')}>{t('proposal.cards')}</div>
-        {tasks.length === 0 ? (
-          <p className="text-[11px] text-muted/80">{t('proposal.noTasks')}</p>
-        ) : (
-          <ul className="space-y-0.5">
-            {[...open, ...done].map((task) => {
-              const completed = task.status !== 'open'
-              return (
-                <li key={task.id}>
-                  <button
-                    type="button"
-                    onClick={() => selectTask(task.id)}
-                    className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-hover"
-                  >
-                    {completed ? (
-                      <CircleCheck className="size-3.5 shrink-0 text-[#30d158]" />
-                    ) : (
-                      <Circle className="size-3.5 shrink-0 text-muted/60" />
-                    )}
-                    <span
-                      className={cn(
-                        'min-w-0 flex-1 truncate text-[12px]',
-                        completed && 'text-muted line-through decoration-muted/40',
-                      )}
-                    >
-                      {task.title}
-                    </span>
-                    <span className="shrink-0 text-[10px] text-muted/70">
-                      {t(`proposal.stage.${task.stage}` as MessageKey)}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </div>
-    </section>
+    </div>
   )
 }
