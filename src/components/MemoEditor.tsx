@@ -25,6 +25,7 @@ import { useT } from '@/i18n'
 import { Button } from './ui/button'
 import { MemoToolbar, type Mode } from './memo/MemoToolbar'
 import { MemoPreview } from './memo/MemoPreview'
+import { useMemoSelection } from './memo/useMemoSelection'
 import { useMemoTools } from './memo/useMemoTools'
 
 const MODE_KEY = 'todo.memo.mode'
@@ -169,6 +170,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   // One renderer for preview and export (Nib-1): `memoToHtml` is what a
   // downloaded .html contains, title included.
   const preview = useMemo(() => memoToHtml({ title, body }), [title, body])
+  const selection = useMemoSelection({ body, textareaRef })
 
   /** Stage 48 — a todo link opens inside the app; only real URLs leave it. */
   const onPreviewClick = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -319,6 +321,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
                     setBody(event.target.value)
                   }}
                   onKeyDown={tools.onKeyDown}
+                  onSelect={selection.onSourceSelect}
                   placeholder={t('memo.placeholder')}
                   spellCheck
                   className="min-h-0 flex-1 resize-none bg-transparent px-6 py-4 text-[13.5px] leading-[1.85] text-fg outline-none placeholder:text-muted/50"
@@ -333,8 +336,10 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
                     html={preview}
                     body={body}
                     editable={editablePreview}
+                    hits={selection.hits}
                     onMarkdown={(next) => edit(() => next)}
                     onLink={onPreviewClick}
+                    onSelect={selection.onRenderedSelect}
                   />
                 ) : (
                   <div className="text-[13px] text-muted/70">{t('memo.noContent')}</div>

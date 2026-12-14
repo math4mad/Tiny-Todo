@@ -496,3 +496,9 @@
 .memo-prose .tok-number { color: #b45309; }
 .memo-prose .tok-keyword { color: #8250df; font-weight: 600; }
 .memo-prose .tok-punct { color: var(--muted); }
+
+/* Nib-4: the preview side of a source selection, painted without touching the DOM. */
+::highlight(md-source-selection) {
+  background: color-mix(in oklab, var(--accent) 26%, transparent);
+  color: inherit;
+}

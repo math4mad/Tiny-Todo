@@ -117,11 +117,11 @@ function tocHtml(block: Block, headings: HeadingInfo[]): string {
   }
   const list = headings.filter((heading) => heading.level >= from && heading.level <= to)
   if (!list.length) {
-    return `<nav class="md-toc" data-args="${escapeHtml((block.text ?? '').trim())}">\n<div class="md-toc-title">${escapeHtml(title)}</div>\n</nav>\n`
+    return `<nav class="md-toc" data-md-skip data-args="${escapeHtml((block.text ?? '').trim())}">\n<div class="md-toc-title" data-md-skip>${escapeHtml(title)}</div>\n</nav>\n`
   }
 
   const base = Math.min(...list.map((heading) => heading.level))
-  let out = `<nav class="md-toc" data-args="${escapeHtml((block.text ?? '').trim())}">\n<div class="md-toc-title">${escapeHtml(title)}</div>\n<ul>\n`
+  let out = `<nav class="md-toc" data-md-skip data-args="${escapeHtml((block.text ?? '').trim())}">\n<div class="md-toc-title" data-md-skip>${escapeHtml(title)}</div>\n<ul>\n`
   let depth = 0
   for (const heading of list) {
     const level = heading.level - base
@@ -176,15 +176,15 @@ function containerHtml(block: Block, options: RenderOptions, features: MarkdownF
     return tocHtml(block, options.headings ?? [])
   }
   const title = block.text
-    ? `<div class="md-container-title">${escapeHtml(block.text)}</div>\n`
-    : `<div class="md-container-title">${escapeHtml(type)}</div>\n`
+    ? `<div class="md-container-title" data-md-skip>${escapeHtml(block.text)}</div>\n`
+    : `<div class="md-container-title" data-md-skip>${escapeHtml(type)}</div>\n`
   return `<div class="md-container md-container-${escapeHtml(type)}" data-type="${escapeHtml(type)}">\n${title}${renderBlocks(block.children ?? [], options)}</div>\n`
 }
 
 function alertHtml(block: Block, options: RenderOptions): string {
   const type = (block.variant ?? 'note').toLowerCase()
   const title = ALERT_TITLES[type] ?? type
-  return `<blockquote class="md-alert md-alert-${escapeHtml(type)}" data-type="${escapeHtml(type)}">\n<p class="md-alert-title">${escapeHtml(title)}</p>\n${renderBlocks(block.children ?? [], options)}</blockquote>\n`
+  return `<blockquote class="md-alert md-alert-${escapeHtml(type)}" data-type="${escapeHtml(type)}">\n<p class="md-alert-title" data-md-skip>${escapeHtml(title)}</p>\n${renderBlocks(block.children ?? [], options)}</blockquote>\n`
 }
 
 function codeHtml(block: Block, features: MarkdownFeatures): string {

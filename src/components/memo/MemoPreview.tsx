@@ -12,6 +12,8 @@
  */
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { nodesFromDom } from '@/lib/markdown/dom'
+import { applyHighlights, selectionOffsets } from '@/lib/markdown/domRange'
+import type { BlockHit } from '@/lib/markdown/locate'
 import { unmd } from '@/lib/markdown/unmd'
 
 interface Caret {
@@ -74,24 +76,29 @@ export function MemoPreview({
   html,
   body,
   editable,
+  hits,
   onMarkdown,
   onLink,
+  onSelect,
 }: {
   html: string
   /** the markdown the html was rendered from — the write-back comparison */
   body: string
   editable: boolean
+  /** the source selection, as ranges inside each block's rendered text */
+  hits: BlockHit[]
   onMarkdown: (next: string) => void
   onLink: (event: React.MouseEvent<HTMLDivElement>) => void
+  onSelect: (hit: BlockHit | null) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const applied = useRef('')
   const timer = useRef<number | null>(null)
-  const latest = useRef({ body, onMarkdown })
+  const latest = useRef({ body, onMarkdown, hits, onSelect })
 
   useEffect(() => {
-    latest.current = { body, onMarkdown }
-  }, [body, onMarkdown])
+    latest.current = { body, onMarkdown, hits, onSelect }
+  }, [body, onMarkdown, hits, onSelect])
 
   useLayoutEffect(() => {
     const element = ref.current
@@ -106,6 +113,27 @@ export function MemoPreview({
     const element = ref.current
     if (element) element.setAttribute('contenteditable', editable ? 'true' : 'false')
   }, [editable])
+
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (element) applyHighlights(element, hits)
+  }, [hits, html])
+
+  // Selecting in the preview is the other direction of Nib-4: report the
+  // rendered offsets, the editor maps them back to source positions.
+  useEffect(() => {
+    const onSelectionChange = () => {
+      const element = ref.current
+      if (!element) return
+      const selection = window.getSelection()
+      if (!selection || selection.isCollapsed) return
+      if (!element.contains(selection.anchorNode) || !element.contains(selection.focusNode)) return
+      const hit = selectionOffsets(element)
+      latest.current.onSelect(hit)
+    }
+    document.addEventListener('selectionchange', onSelectionChange)
+    return () => document.removeEventListener('selectionchange', onSelectionChange)
+  }, [])
 
   useEffect(() => () => {
     if (timer.current) window.clearTimeout(timer.current)
