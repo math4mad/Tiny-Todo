@@ -21,6 +21,7 @@ import { navigateTodoLink } from '@/lib/todoLinks'
 import { ensureMemoBody } from '@/lib/memoBodies'
 import { memoToHtml } from '@/lib/export'
 import { openExternal } from '@/lib/bridge'
+import { useMarkdownSettings } from '@/lib/markdown/features'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
 import { MemoToolbar, type Mode } from './memo/MemoToolbar'
@@ -182,7 +183,8 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
 
   // One renderer for preview and export (Nib-1): `memoToHtml` is what a
   // downloaded .html contains, title included.
-  const preview = useMemo(() => memoToHtml({ title, body }), [title, body])
+  const { features } = useMarkdownSettings()
+  const preview = useMemo(() => memoToHtml({ title, body }, { features }), [title, body, features])
   const selection = useMemoSelection({ body, textareaRef })
   useScrollAnchor({
     enabled: syncScroll && mode === 'split',

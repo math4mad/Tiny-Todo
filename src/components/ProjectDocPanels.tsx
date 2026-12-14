@@ -14,6 +14,7 @@ import { repoLabel } from '@/shared/git'
 import { call, isDesktop } from '@/lib/bridge'
 import { setProjectSuspended } from '@/lib/projectSuspend'
 import { markdown } from '@/lib/markdown'
+import { useMarkdownSettings } from '@/lib/markdown/features'
 import { projectImageUrl } from '@/lib/projectApi'
 import { useT, type MessageKey } from '@/i18n'
 import { useProjectDocs, type RepoRef } from '@/hooks/useProjectDocs'
@@ -43,7 +44,8 @@ export function Panel({ children }: { children: React.ReactNode }) {
 export function DocBody({ doc, limit }: { doc: ProjectDoc; limit?: number }) {
   const { t } = useT()
   const source = limit ? doc.text.slice(0, limit) : doc.text
-  const html = useMemo(() => markdown.render(source), [source])
+  const { features } = useMarkdownSettings()
+  const html = useMemo(() => markdown.render(source, { features }), [source, features])
   return (
     <div className="memo-prose max-w-none">
       <div dangerouslySetInnerHTML={{ __html: html }} />

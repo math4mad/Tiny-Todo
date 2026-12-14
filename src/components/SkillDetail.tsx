@@ -16,6 +16,7 @@ import { selectLanguage, selectProjects, selectSkillLinksForSkill } from '@/stor
 import { skillUri, type SkillEntry } from '@/shared/skills'
 import { formatDay } from '@/shared/dates'
 import { markdown } from '@/lib/markdown'
+import { useMarkdownSettings } from '@/lib/markdown/features'
 import { makeSkillLink } from '@/lib/skills'
 import { loadSkillDoc, type SkillDoc } from '@/lib/skillCatalog'
 import { isDesktop, call } from '@/lib/bridge'
@@ -59,7 +60,8 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
     }
   }, [skill])
 
-  const html = useMemo(() => (doc?.ok ? markdown.render(doc.body) : ''), [doc])
+  const { features } = useMarkdownSettings()
+  const html = useMemo(() => (doc?.ok ? markdown.render(doc.body, { features }) : ''), [doc, features])
   const linkedProjects = links
     .map((link) => projects.find((project) => project.id === link.projectId))
     .filter((project): project is NonNullable<typeof project> => Boolean(project))

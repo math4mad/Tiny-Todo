@@ -11,7 +11,7 @@ export interface Span {
   end: number
 }
 
-export type InlineKind = 'text' | 'br' | 'code' | 'strong' | 'em' | 'del' | 'link' | 'image'
+export type InlineKind = 'text' | 'br' | 'code' | 'strong' | 'em' | 'del' | 'link' | 'image' | 'math'
 
 export interface Inline {
   kind: InlineKind
@@ -38,6 +38,7 @@ export type BlockKind =
   | 'listItem'
   | 'table'
   | 'container'
+  | 'math'
 
 export interface Block {
   kind: BlockKind

@@ -123,6 +123,24 @@ export function parseInline(source: string, start: number, end: number): Inline[
       continue
     }
 
+    if (ch === '$' && source[i + 1] !== ' ' && source[i + 1] !== '$') {
+      // Inline math: `$a^2$`. A lone `$` in prose stays text.
+      const close = source.indexOf('$', i + 1)
+      if (close !== -1 && close < end && !/\s/.test(source[close - 1] ?? ' ')) {
+        flush(i)
+        out.push({
+          kind: 'math',
+          text: source.slice(i + 1, close),
+          span: { start: i, end: close + 1 },
+        })
+        i = close + 1
+        textStart = i
+        continue
+      }
+      i += 1
+      continue
+    }
+
     if (ch === '~' && source[i + 1] === '~') {
       const close = findClose(source, '~~', i + 2, end)
       if (close !== -1) {
@@ -265,7 +283,7 @@ export function textRanges(nodes: Inline[], out: TextRange[] = []): TextRange[] 
       out.push({ start: node.span.start, end: node.span.end, text: '' })
     } else if (node.kind === 'image') {
       continue
-    } else if (node.kind === 'code') {
+    } else if (node.kind === 'code' || node.kind === 'math') {
       const inner = node.span.start + 1
       out.push({ start: inner, end: inner + node.text.length, text: node.text })
     } else if (node.kind === 'link' && !node.children) {

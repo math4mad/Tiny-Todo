@@ -10,6 +10,7 @@ import {
 } from '@/store/selectors'
 import type { Task } from '@/shared/types'
 import { markdown } from '@/lib/markdown'
+import { useMarkdownSettings } from '@/lib/markdown/features'
 import { navigateTodoLink } from '@/lib/todoLinks'
 import { openExternal } from '@/lib/bridge'
 import { useT } from '@/i18n'
@@ -89,7 +90,8 @@ export function NotesField({
     [],
   )
 
-  const previewHtml = useMemo(() => markdown.render(draft), [draft])
+  const { features } = useMarkdownSettings()
+  const previewHtml = useMemo(() => markdown.render(draft, { features }), [draft, features])
 
   const onPreviewClick = (event: React.MouseEvent<HTMLDivElement>) => {
     const anchor = (event.target as HTMLElement).closest('a')

@@ -1,5 +1,6 @@
 import {
   Activity,
+  FileCode2,
   Bell,
   Bot,
   FolderKanban,
@@ -35,6 +36,7 @@ export type SettingsSectionId =
   | 'sync'
   | 'agent'
   | 'projects'
+  | 'markdown'
   | 'shortcuts'
   | 'about'
 
@@ -117,6 +119,13 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     hintKey: 'settings.hintProjects',
     scope: 'host',
     icon: FolderKanban,
+  },
+  {
+    id: 'markdown',
+    labelKey: 'settings.navMarkdown',
+    hintKey: 'settings.hintMarkdown',
+    scope: 'device',
+    icon: FileCode2,
   },
   {
     id: 'shortcuts',

@@ -19,7 +19,13 @@ const ALERT_TITLES: Record<string, string> = {
   caution: 'Caution',
 }
 
-const DEFAULT_FEATURES: MarkdownFeatures = {
+const EMOJI: Record<string, string> = {
+  smile: '🙂', joy: '😂', heart: '❤️', thumbsup: '👍', thumbsdown: '👎',
+  tada: '🎉', fire: '🔥', bug: '🐛', rocket: '🚀', check: '✅', x: '❌',
+  warning: '⚠️', bulb: '💡', memo: '📝', book: '📚', clock: '🕒', star: '⭐',
+}
+
+export const DEFAULT_FEATURES: MarkdownFeatures = {
   tables: true,
   containers: true,
   alerts: true,
@@ -45,23 +51,31 @@ function slugify(text: string): string {
   return slug || 'section'
 }
 
-function renderInlineNode(node: Inline): string {
+function emojify(text: string): string {
+  return text.replace(/:([a-z0-9_+-]+):/g, (match, name: string) => EMOJI[name] ?? match)
+}
+
+function renderInlineNode(node: Inline, features: MarkdownFeatures): string {
   switch (node.kind) {
     case 'text':
-      return escapeHtml(node.text)
+      return escapeHtml(features.emoji ? emojify(node.text) : node.text)
+    case 'math':
+      return features.math
+        ? `<span class="md-math-inline">${escapeHtml(node.text)}</span>`
+        : `<code>${escapeHtml(node.text)}</code>`
     case 'br':
       return '<br>\n'
     case 'code':
       return `<code>${escapeHtml(node.text)}</code>`
     case 'strong':
-      return `<strong>${renderInline(node.children ?? [])}</strong>`
+      return `<strong>${renderInline(node.children ?? [], features)}</strong>`
     case 'em':
-      return `<em>${renderInline(node.children ?? [])}</em>`
+      return `<em>${renderInline(node.children ?? [], features)}</em>`
     case 'del':
-      return `<s>${renderInline(node.children ?? [])}</s>`
+      return `<s>${renderInline(node.children ?? [], features)}</s>`
     case 'link': {
       const title = node.title ? ` title="${escapeHtml(node.title)}"` : ''
-      const body = node.children ? renderInline(node.children) : escapeHtml(node.text)
+      const body = node.children ? renderInline(node.children, features) : escapeHtml(node.text)
       return `<a href="${escapeHtml(node.href ?? '')}"${title} target="_blank" rel="noreferrer noopener">${body}</a>`
     }
     case 'image': {
@@ -73,8 +87,8 @@ function renderInlineNode(node: Inline): string {
   }
 }
 
-export function renderInline(nodes: Inline[]): string {
-  return nodes.map(renderInlineNode).join('')
+export function renderInline(nodes: Inline[], features: MarkdownFeatures = DEFAULT_FEATURES): string {
+  return nodes.map((node) => renderInlineNode(node, features)).join('')
 }
 
 /** Every heading in document order — the input `::: toc` renders from. */
@@ -157,15 +171,15 @@ function listItemHtml(block: Block, options: RenderOptions): string {
   return `<li${cls}>${box}${children}</li>\n`
 }
 
-function tableHtml(block: Block): string {
+function tableHtml(block: Block, features: MarkdownFeatures): string {
   const align = block.align ?? []
   const style = (index: number): string => {
     const value = align[index]
     return value ? ` style="text-align:${value}"` : ''
   }
-  const head = (block.header ?? []).map((cell, index) => `<th${style(index)}>${renderInline(cell)}</th>`).join('')
+  const head = (block.header ?? []).map((cell, index) => `<th${style(index)}>${renderInline(cell, features)}</th>`).join('')
   const body = (block.rows ?? [])
-    .map((row) => `<tr>${row.map((cell, index) => `<td${style(index)}>${renderInline(cell)}</td>`).join('')}</tr>`)
+    .map((row) => `<tr>${row.map((cell, index) => `<td${style(index)}>${renderInline(cell, features)}</td>`).join('')}</tr>`)
     .join('\n')
   return `<table>\n<thead>\n<tr>${head}</tr>\n</thead>\n${body ? `<tbody>\n${body}\n</tbody>\n` : ''}</table>\n`
 }
@@ -209,12 +223,16 @@ function blockHtml(block: Block, options: RenderOptions, features: MarkdownFeatu
       const level = block.level ?? 1
       const heading = headings.find((item) => item.span.start === block.span.start)
       const id = heading ? ` id="${escapeHtml(heading.id)}"` : ''
-      return `<h${level}${id}>${renderInline(block.inline ?? [])}</h${level}>\n`
+      return `<h${level}${id}>${renderInline(block.inline ?? [], features)}</h${level}>\n`
     }
     case 'paragraph':
-      return `<p>${renderInline(block.inline ?? [])}</p>\n`
+      return `<p>${renderInline(block.inline ?? [], features)}</p>\n`
     case 'hr':
       return '<hr>\n'
+    case 'math':
+      return features.math
+        ? `<div class="md-math">${escapeHtml(block.text ?? '')}</div>\n`
+        : `<pre><code class="language-math">${escapeHtml(block.text ?? '')}\n</code></pre>\n`
     case 'code':
       return codeHtml(block, features)
     case 'quote':
@@ -239,7 +257,7 @@ function blockHtml(block: Block, options: RenderOptions, features: MarkdownFeatu
       return listItemHtml(block, options)
     case 'table':
       return features.tables
-        ? tableHtml(block)
+        ? tableHtml(block, features)
         : `<pre><code>${escapeHtml(inlineText(block.header?.flat() ?? []))}</code></pre>\n`
     default:
       return ''

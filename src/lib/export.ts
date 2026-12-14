@@ -15,7 +15,7 @@ import type { ChatMessage, Memo, Project, Tag, Task } from '@/shared/types'
 import { formatDateTime, formatLongDay } from '@/shared/dates'
 import { memoUri, slugify, taskUri } from '@/shared/uri'
 import type { Lang } from '@/i18n/translations'
-import { escapeHtml, markdown } from './markdown'
+import { escapeHtml, markdown, type RenderOptions } from './markdown'
 
 /** Maps the caller already has in hand — export never reaches into the store. */
 export interface ExportLookup {
@@ -225,16 +225,23 @@ export function memoToMarkdown(memo: Memo, lang: Lang = 'zh'): string {
  * and the screen cannot drift apart. The title is part of the document because
  * the preview shows it above the body.
  */
-export function memoToHtml(memo: Pick<Memo, 'title' | 'body'>): string {
+export function memoToHtml(
+  memo: Pick<Memo, 'title' | 'body'>,
+  options?: RenderOptions,
+): string {
   const heading = memo.title.trim()
   const title = heading ? `<h1 class="memo-prose-title">${escapeHtml(heading)}</h1>\n` : ''
-  return `${title}${markdown.render(memo.body)}`
+  return `${title}${markdown.render(memo.body, options)}`
 }
 
 /** A standalone `.html` file for one memo, styles inlined by the caller. */
-export function memoHtmlDocument(memo: Pick<Memo, 'title' | 'body'>, css = ''): string {
+export function memoHtmlDocument(
+  memo: Pick<Memo, 'title' | 'body'>,
+  css = '',
+  options?: RenderOptions,
+): string {
   const title = memo.title.trim() || 'Memo'
-  return `<!doctype html>\n<html lang="zh">\n<head>\n<meta charset="utf-8">\n<title>${escapeHtml(title)}</title>\n<style>${css}</style>\n</head>\n<body>\n<article class="memo-prose">\n${memoToHtml(memo)}</article>\n</body>\n</html>\n`
+  return `<!doctype html>\n<html lang="zh">\n<head>\n<meta charset="utf-8">\n<title>${escapeHtml(title)}</title>\n<style>${css}</style>\n</head>\n<body>\n<article class="memo-prose">\n${memoToHtml(memo, options)}</article>\n</body>\n</html>\n`
 }
 
 /** The Research page's findings, in the same shape as a task list export. */

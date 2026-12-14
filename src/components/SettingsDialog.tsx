@@ -12,6 +12,7 @@ import { AuditSettings } from './settings/AuditSettings'
 import { RuntimeSettings } from './settings/RuntimeSettings'
 import { SyncSettings } from './settings/SyncSettings'
 import { ShortcutSettings } from './settings/ShortcutSettings'
+import { MarkdownSettings } from './settings/MarkdownSettings'
 import { AgentSettings } from './settings/AgentSettings'
 import { ProjectSettings } from './settings/ProjectSettings'
 import { AboutSettings } from './settings/AboutSettings'
@@ -38,6 +39,8 @@ function SectionPanel({ id }: { id: SettingsSectionId }) {
       return <AgentSettings />
     case 'projects':
       return <ProjectSettings />
+    case 'markdown':
+      return <MarkdownSettings />
     case 'shortcuts':
       return <ShortcutSettings />
     case 'about':

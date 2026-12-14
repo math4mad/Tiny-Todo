@@ -502,3 +502,26 @@
   background: color-mix(in oklab, var(--accent) 26%, transparent);
   color: inherit;
 }
+
+/* Nib-6: math and charts degrade to code when their switch is off. */
+.memo-prose .md-math,
+.memo-prose .md-math-inline {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  color: color-mix(in oklab, var(--accent) 70%, var(--fg));
+}
+.memo-prose .md-math {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--hover) 55%, transparent);
+  padding: 8px 10px;
+  margin: 0 0 0.9em;
+  white-space: pre-wrap;
+  font-size: 12.5px;
+}
+.memo-prose .md-math-inline {
+  background: var(--hover);
+  border-radius: 4px;
+  padding: 0.05em 0.3em;
+  font-size: 0.92em;
+}

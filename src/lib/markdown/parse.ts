@@ -188,6 +188,30 @@ function parseRange(source: string, lines: Line[], from: number, to: number): Bl
       continue
     }
 
+    // `$$` on its own line opens a display-math block (Nib-6).
+    if (text.trim().startsWith('$$')) {
+      const firstLine = text.trim()
+      const inlineEnd = firstLine.length > 4 ? firstLine.lastIndexOf('$$') : -1
+      let close = -1
+      if (inlineEnd > 0) close = i
+      else {
+        for (let j = i + 1; j < to; j += 1) {
+          if (content(source, lines[j]).trim().endsWith('$$')) {
+            close = j
+            break
+          }
+        }
+      }
+      const stop = close === -1 ? to - 1 : close
+      const inner = [text.trim().slice(2), ...lines.slice(i + 1, stop + 1).map((l) => content(source, l))]
+        .join('\n')
+        .replace(/\$\$\s*$/, '')
+        .trim()
+      out.push({ kind: 'math', span: spanOf(lines, i, stop), text: inner })
+      i = close === -1 ? to : close + 1
+      continue
+    }
+
     const container = CONTAINER.exec(text)
     if (container && container[1] && text.trim() !== ':::') {
       const close = findContainerClose(source, lines, i + 1, to)
