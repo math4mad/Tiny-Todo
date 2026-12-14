@@ -26,14 +26,21 @@ import { Button } from './ui/button'
 import { MemoToolbar, type Mode } from './memo/MemoToolbar'
 import { MemoPreview } from './memo/MemoPreview'
 import { useMemoSelection } from './memo/useMemoSelection'
+import { useScrollAnchor } from './memo/useScrollAnchor'
 import { useMemoTools } from './memo/useMemoTools'
 
 const MODE_KEY = 'todo.memo.mode'
 const EDITABLE_KEY = 'todo.memo.editablePreview'
+const SYNC_KEY = 'todo.memo.syncScroll'
 
 function readEditable(): boolean {
   if (typeof localStorage === 'undefined') return true
   return localStorage.getItem(EDITABLE_KEY) !== '0'
+}
+
+function readSync(): boolean {
+  if (typeof localStorage === 'undefined') return true
+  return localStorage.getItem(SYNC_KEY) !== '0'
 }
 
 function readMode(): Mode {
@@ -67,10 +74,12 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   const loaded = memo.bodyLoaded || fetchedAt === memo.updatedAt
   const [mode, setMode] = useState<Mode>(readMode)
   const [editablePreview, setEditablePreview] = useState(readEditable)
+  const [syncScroll, setSyncScroll] = useState(readSync)
   const [saving, setSaving] = useState(false)
   const dirty = useRef(false)
   const latest = useRef({ title, body })
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const previewScrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     latest.current = { title, body }
@@ -144,6 +153,10 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
     localStorage.setItem(EDITABLE_KEY, editablePreview ? '1' : '0')
   }, [editablePreview])
 
+  useEffect(() => {
+    localStorage.setItem(SYNC_KEY, syncScroll ? '1' : '0')
+  }, [syncScroll])
+
   const edit = (mutate: (value: string) => string, select?: [number, number]) => {
     // Nothing to edit before the markdown arrives — a toolbar click would
     // otherwise stamp this memo as “body loaded” with an empty body.
@@ -171,6 +184,13 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   // downloaded .html contains, title included.
   const preview = useMemo(() => memoToHtml({ title, body }), [title, body])
   const selection = useMemoSelection({ body, textareaRef })
+  useScrollAnchor({
+    enabled: syncScroll && mode === 'split',
+    body,
+    blocks: selection.blocks,
+    textareaRef,
+    previewRef: previewScrollRef,
+  })
 
   /** Stage 48 — a todo link opens inside the app; only real URLs leave it. */
   const onPreviewClick = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -297,6 +317,8 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
         onMode={setMode}
         editablePreview={editablePreview}
         onToggleEditablePreview={() => setEditablePreview((value) => !value)}
+        syncScroll={syncScroll}
+        onToggleSyncScroll={() => setSyncScroll((value) => !value)}
       />
 
       <div className="min-h-0 flex-1 overflow-hidden">
@@ -330,7 +352,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
             ) : null}
 
             {shown !== 'write' ? (
-              <div className="min-h-0 min-w-0 overflow-y-auto px-7 py-5" onClick={onPreviewClick}>
+              <div ref={previewScrollRef} className="min-h-0 min-w-0 overflow-y-auto px-7 py-5" onClick={onPreviewClick}>
                 {body.trim() || title.trim() ? (
                   <MemoPreview
                     html={preview}

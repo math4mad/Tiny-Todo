@@ -4,6 +4,7 @@
  * `useMemoTools`, the layout stays in MemoEditor.
  */
 import {
+  ArrowUpDown,
   Bold,
   Code2,
   Columns2,
@@ -54,12 +55,16 @@ export function MemoToolbar({
   onMode,
   editablePreview,
   onToggleEditablePreview,
+  syncScroll,
+  onToggleSyncScroll,
 }: {
   tools: MemoTools
   mode: Mode
   onMode: (mode: Mode) => void
   editablePreview: boolean
   onToggleEditablePreview: () => void
+  syncScroll: boolean
+  onToggleSyncScroll: () => void
 }) {
   const { t } = useT()
   const { wrap, prefix, insert } = tools
@@ -105,6 +110,7 @@ export function MemoToolbar({
         <Minus className="size-3.5" />
       </ToolButton>
 
+      <span className="ml-auto" />
       <button
         type="button"
         onClick={onToggleEditablePreview}
@@ -112,12 +118,27 @@ export function MemoToolbar({
         title={t('memo.editablePreview')}
         aria-label={t('memo.editablePreview')}
         className={cn(
-          'ml-auto flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors',
+          'flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors',
           editablePreview ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-fg',
         )}
       >
         <SquarePen className="size-3" />
         <span className="hidden xl:inline">{t('memo.editablePreview')}</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onToggleSyncScroll}
+        aria-pressed={syncScroll}
+        title={t('memo.syncScroll')}
+        aria-label={t('memo.syncScroll')}
+        className={cn(
+          'flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors',
+          syncScroll ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-fg',
+        )}
+      >
+        <ArrowUpDown className="size-3" />
+        <span className="hidden xl:inline">{t('memo.syncScroll')}</span>
       </button>
 
       <div className="flex items-center gap-0.5 rounded-lg border border-line bg-panel p-0.5">

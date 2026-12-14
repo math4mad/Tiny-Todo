@@ -54,5 +54,5 @@ export function useMemoSelection({
     element.scrollTop = Math.max(0, line * lineHeight - element.clientHeight / 2)
   }
 
-  return { hits, onSourceSelect, onRenderedSelect, clearHits: () => setHits([]) }
+  return { blocks, hits, onSourceSelect, onRenderedSelect, clearHits: () => setHits([]) }
 }

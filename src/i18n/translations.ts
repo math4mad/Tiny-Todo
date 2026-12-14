@@ -577,6 +577,7 @@ const en = {
   'memo.link': 'Link',
   'memo.rule': 'Divider',
   'memo.editablePreview': 'Editable preview',
+  'memo.syncScroll': 'Sync scroll',
 
   'date.today': 'Today',
   'date.tomorrow': 'Tomorrow',
@@ -1843,6 +1844,7 @@ const zh: Record<MessageKey, string> = {
   'memo.link': '链接',
   'memo.rule': '分隔线',
   'memo.editablePreview': '可编辑预览',
+  'memo.syncScroll': '同步滚动',
 
   'date.today': '今天',
   'date.tomorrow': '明天',
