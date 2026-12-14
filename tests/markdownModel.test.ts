@@ -81,3 +81,64 @@ describe('markdown export shares the preview renderer (Nib-1)', () => {
     expect(memoToHtml({ title: '  ', body: 'hi' })).toBe(markdown.render('hi'))
   })
 })
+
+describe('markdown read-only depth (Nib-2)', () => {
+  it('aligns table columns from the delimiter row', () => {
+    const html = markdown.render('| a | b | c |\n| :--- | :---: | ---: |\n| 1 | 2 | 3 |')
+    expect(html).toContain('<th style="text-align:left">a</th>')
+    expect(html).toContain('<th style="text-align:center">b</th>')
+    expect(html).toContain('<th style="text-align:right">c</th>')
+    expect(html).toContain('<td style="text-align:center">2</td>')
+  })
+
+  it('allows inline code and links inside cells', () => {
+    const html = markdown.render('| a |\n| --- |\n| `x` [y](https://e.com) |')
+    expect(html).toContain('<code>x</code>')
+    expect(html).toContain('href="https://e.com"')
+  })
+
+  it('renders known containers, keeps unknown ones neutral', () => {
+    expect(markdown.render('::: tip\nbe nice\n:::')).toContain('md-container-tip')
+    const unknown = markdown.render('::: mystery\nstill here\n:::')
+    expect(unknown).toContain('md-container-mystery')
+    expect(unknown).toContain('still here')
+  })
+
+  it('generates a toc with a level range', () => {
+    const doc = ['# One', '## Two', '### Three', '::: toc 2-3', ':::'].join('\n\n')
+    const html = markdown.render(doc)
+    expect(html).toContain('md-toc')
+    expect(html).toContain('href="#two"')
+    expect(html).toContain('href="#three"')
+    expect(html).not.toContain('href="#one"')
+  })
+
+  it('recognises GitHub alerts', () => {
+    const html = markdown.render('> [!WARNING]\n> careful')
+    expect(html).toContain('md-alert-warning')
+    expect(html).toContain('Warning')
+    expect(html).toContain('careful')
+  })
+
+  it('treats a plain quote as a quote, not an alert', () => {
+    const html = markdown.render('> just a quote')
+    expect(html).not.toContain('md-alert')
+    expect(html).toContain('<blockquote>')
+  })
+
+  it('colours fenced code and keeps ~~~ fences', () => {
+    expect(markdown.render('```ts\nconst a = 1\n```')).toContain('tok-keyword')
+    expect(markdown.render('~~~js\nlet b = 2\n~~~')).toContain('tok-keyword')
+  })
+
+  it('shows front matter verbatim instead of parsing it', () => {
+    const html = markdown.render('---\ntitle: x\n---\n\nbody')
+    expect(html).toContain('md-frontmatter')
+    expect(html).toContain('title: x')
+    expect(html).not.toContain('<hr>')
+  })
+
+  it('escapes HTML inside code fences', () => {
+    expect(markdown.render('```\n<script>\n```')).toContain('&lt;script&gt;')
+  })
+})

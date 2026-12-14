@@ -69,3 +69,29 @@ export interface TextRange {
   end: number
   text: string
 }
+
+/** Which constructs the renderer may use (Nib-6 exposes these as settings). */
+export interface MarkdownFeatures {
+  tables: boolean
+  containers: boolean
+  alerts: boolean
+  highlight: boolean
+  toc: boolean
+  frontmatter: boolean
+  math: boolean
+  charts: boolean
+  emoji: boolean
+}
+
+export interface HeadingInfo {
+  level: number
+  text: string
+  id: string
+  span: Span
+}
+
+export interface RenderOptions {
+  features?: Partial<MarkdownFeatures>
+  /** Document headings, for `::: toc`; derived from the blocks when absent. */
+  headings?: HeadingInfo[]
+}

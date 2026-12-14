@@ -7,10 +7,10 @@
  */
 import { parseMarkdown } from './parse'
 import { plainText, renderBlocks } from './render'
-import type { Block } from './types'
+import type { Block, RenderOptions } from './types'
 
 export interface MarkdownRenderer {
-  render: (source: string) => string
+  render: (source: string, options?: RenderOptions) => string
   /** Plain text excerpt, for cards and list rows. */
   plain: (source: string, limit?: number) => string
   parse: (source: string) => Block[]
@@ -19,7 +19,7 @@ export interface MarkdownRenderer {
 
 export function createMarkdown(): MarkdownRenderer {
   return {
-    render: (source) => renderBlocks(parseMarkdown(source)),
+    render: (source, options) => renderBlocks(parseMarkdown(source), options),
     plain: (source, limit = 180) => plainText(renderBlocks(parseMarkdown(source)), limit),
     parse: (source) => parseMarkdown(source),
     blocks: (blocks) => renderBlocks(blocks),
@@ -30,5 +30,16 @@ export const markdown = createMarkdown()
 
 export { parseMarkdown } from './parse'
 export { escapeHtml, inlineText, parseInline, textRanges } from './inline'
-export { renderBlocks, renderInline, plainText } from './render'
-export type { Align, Block, BlockKind, Inline, InlineKind, Span, TextRange } from './types'
+export { collectHeadings, renderBlocks, renderInline, plainText } from './render'
+export type {
+  Align,
+  Block,
+  BlockKind,
+  HeadingInfo,
+  Inline,
+  InlineKind,
+  MarkdownFeatures,
+  RenderOptions,
+  Span,
+  TextRange,
+} from './types'
