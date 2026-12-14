@@ -105,6 +105,18 @@ export function handoffTask(tasks: Task[]): Task | null {
 }
 
 /**
+ * 六步流程的 ④ /implement 节点：它的完成态由子提案的卡片聚合推导，
+ * 面板在这一行挂 `↳ 子层 n/m` 徽标。识别方式与 `handoffTask` 一致。
+ */
+export function implementTask(tasks: Task[]): Task | null {
+  return (
+    tasks.find((task) => /\/implement\b/i.test(task.title)) ??
+    tasks.find((task) => /^\s*④/.test(task.title)) ??
+    null
+  )
+}
+
+/**
  * 某张任务卡可以归属的提案：同项目优先；任务还没有项目时放开全部，
  * 让“先建卡、后归档”也能用。
  */

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { normalizeLibrary } from '../src/shared/library'
 import {
   handoffTask,
+  implementTask,
   proposalProgress,
   proposalReadyToClose,
   proposalRows,
@@ -263,6 +264,20 @@ describe('proposal nesting', () => {
     }).tasks
     expect(handoffTask(numbered)?.id).toBe('b2')
     expect(handoffTask(tasks.filter((task) => !/to-tickets|③/.test(task.title)))).toBeNull()
+  })
+
+  it('finds the ④ /implement row that carries the child aggregate badge', () => {
+    const tasks = normalizeLibrary({
+      tasks: [
+        { id: 'a', title: '③ 拆票（/to-tickets）' },
+        { id: 'b', title: '④ 实现（/implement）' },
+        { id: 'c', title: '⑤ 双轴评审（/code-review）' },
+      ],
+    }).tasks
+    expect(implementTask(tasks)?.id).toBe('b')
+    const numbered = normalizeLibrary({ tasks: [{ id: 'b2', title: '④ 实现' }] }).tasks
+    expect(implementTask(numbered)?.id).toBe('b2')
+    expect(implementTask(tasks.filter((task) => !/implement|④/.test(task.title)))).toBeNull()
   })
 })
 

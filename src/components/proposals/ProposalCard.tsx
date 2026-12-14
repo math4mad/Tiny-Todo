@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
-import { proposalProgress, proposalReadyToClose, proposalTasks } from '@/shared/proposals'
+import { proposalProgress, proposalReadyToClose, proposalTasks, implementTask } from '@/shared/proposals'
 import type { Library, Proposal, ProposalStatus, Task } from '@/shared/types'
 import { navigateTodoLink } from '@/lib/todoLinks'
 import { openExternal } from '@/lib/bridge'
@@ -37,12 +37,18 @@ export function ProposalCard({
   library,
   sectionRef,
   registerTask,
+  aggregate,
 }: {
   proposal: Proposal
   library: Library
   sectionRef?: (element: HTMLElement | null) => void
   /** 把某张卡的元素交给外层量位置（只有父卡的 ③ /to-tickets 行需要） */
   registerTask?: (task: Task, element: HTMLButtonElement | null) => void
+  /**
+   * 子提案聚合：挂在父卡 ④ /implement 行右侧的徽标。
+   * 只做展示与定位，不改 ④ 的完成语义——它仍走待验收门禁。
+   */
+  aggregate?: { done: number; total: number; onLocate: () => void }
 }) {
   const dispatch = useAppDispatch()
   const { t } = useT()
@@ -75,8 +81,42 @@ export function ProposalCard({
     dispatch(uiActions.setDetailOpen(true))
   }
 
+  // 子提案的归属：父卡在同一页里，点击就滚回去（窄屏折叠成单列时同样成立）。
+  const parent = proposal.parentProposalId
+    ? library.proposals.find(
+        (item) => item.id === proposal.parentProposalId && !item.deletedAt,
+      )
+    : undefined
+  const jumpToParent = () => {
+    if (!parent) return
+    document
+      .getElementById(`proposal-${parent.id}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  // ④ /implement 行：父层聚合子提案的完成数。只展示，不改完成语义。
+  const implement = implementTask(tasks)
+  const childBadge = aggregate
+    ? {
+        label: t('proposal.childBadge', {
+          done: String(aggregate.done),
+          total: String(aggregate.total),
+        }),
+        title:
+          aggregate.total > 0 && aggregate.done === aggregate.total
+            ? t('proposal.childBadgeReady')
+            : t('proposal.childBadgeBlocked'),
+        ready: aggregate.total > 0 && aggregate.done === aggregate.total,
+        onClick: aggregate.onLocate,
+      }
+    : null
+
   return (
-    <section ref={sectionRef} className="rounded-xl border border-line bg-panel p-4">
+    <section
+      ref={sectionRef}
+      id={`proposal-${proposal.id}`}
+      className="scroll-mt-4 rounded-xl border border-line bg-panel p-4"
+    >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -95,6 +135,20 @@ export function ProposalCard({
               </span>
             ) : null}
           </div>
+          {parent ? (
+            <div className="mt-1 text-[10.5px] leading-relaxed text-muted/75">
+              <span aria-hidden>↳ </span>
+              {t('proposal.parentOf')}
+              <button
+                type="button"
+                onClick={jumpToParent}
+                title={t('proposal.jumpToParent')}
+                className="rounded underline-offset-2 transition-colors hover:text-accent hover:underline focus-visible:text-accent focus-visible:underline"
+              >
+                {parent.title}
+              </button>
+            </div>
+          ) : null}
           {proposal.goal ? (
             <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{proposal.goal}</p>
           ) : null}
@@ -160,6 +214,7 @@ export function ProposalCard({
                 register={
                   registerTask ? (element) => registerTask(task, element) : undefined
                 }
+                badge={implement?.id === task.id ? childBadge : null}
               />
             ))}
           </ul>
@@ -173,20 +228,23 @@ function ProposalTaskRow({
   task,
   onOpen,
   register,
+  badge,
 }: {
   task: Task
   onOpen: () => void
   register?: (element: HTMLButtonElement | null) => void
+  /** ④ 行右侧的 `↳ 子层 n/m`：点击定位到右列子提案 */
+  badge?: { label: string; title: string; ready: boolean; onClick: () => void } | null
 }) {
   const { t } = useT()
   const completed = task.status !== 'open'
   return (
-    <li>
+    <li className="flex items-center gap-1">
       <button
         ref={register}
         type="button"
         onClick={onOpen}
-        className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-hover"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-hover"
       >
         {completed ? (
           <CircleCheck className="size-3.5 shrink-0 text-[#30d158]" />
@@ -205,6 +263,21 @@ function ProposalTaskRow({
           {t(`proposal.stage.${task.stage}` as MessageKey)}
         </span>
       </button>
+      {badge ? (
+        <button
+          type="button"
+          onClick={badge.onClick}
+          title={badge.title}
+          className={cn(
+            'shrink-0 rounded-md border px-1.5 py-px text-[9.5px] font-medium tabular-nums transition-colors',
+            badge.ready
+              ? 'border-accent/30 bg-accent-soft text-accent hover:bg-accent/15'
+              : 'border-line-strong bg-hover/50 text-muted hover:bg-hover hover:text-fg',
+          )}
+        >
+          ↳ {badge.label}
+        </button>
+      ) : null}
     </li>
   )
 }

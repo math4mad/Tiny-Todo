@@ -4,6 +4,7 @@ import { useAppSelector } from '@/store/hooks'
 import { selectLibrary } from '@/store/selectors'
 import {
   handoffTask,
+  proposalProgress,
   proposalRows,
   proposalTasks,
   type ProposalRowView,
@@ -20,6 +21,8 @@ interface Connector {
   d: string
   /** 终点纵坐标，用来在子提案左缘画一个小圆点 */
   y: number
+  /** 起点横坐标（③ 行右缘），圆点画在这里 */
+  startX: number
 }
 
 /**
@@ -90,11 +93,24 @@ function NestedRow({ row }: { row: ProposalRowView }) {
   const taskKey = tasks.map((task) => task.id).join('|')
   const childKey = row.children.map((child) => child.id).join('|')
 
+  // ④ 行徽标：父层聚合子提案的完成数（只展示，不改完成语义）
+  const aggregate = useMemo(() => {
+    let done = 0
+    let total = 0
+    for (const child of row.children) {
+      const progress = proposalProgress(library, child.id)
+      done += progress.done
+      total += progress.total
+    }
+    return { done, total }
+  }, [library, row.children])
+
   const rowRef = useRef<HTMLDivElement>(null)
   const handoffRef = useRef<HTMLButtonElement | null>(null)
   const childRefs = useRef(new Map<string, HTMLElement>())
   const [links, setLinks] = useState<Connector[]>([])
   const [originY, setOriginY] = useState<number | null>(null)
+  const [originX, setOriginX] = useState<number>(-10)
 
   const measure = useCallback(() => {
     const rowElement = rowRef.current
@@ -108,6 +124,9 @@ function NestedRow({ row }: { row: ProposalRowView }) {
     if (rowBox.height === 0) return
     const originBox = origin.getBoundingClientRect()
     const startY = originBox.top - rowBox.top + originBox.height / 2
+    // 起点精确到 ③ 行的右缘：用父卡右边界换算，卡片内边距变了也不会漂。
+    const panelBox = rowElement.firstElementChild?.getBoundingClientRect()
+    const startX = panelBox ? originBox.right - panelBox.right : -10
     const endX = GUTTER - 4
     const midX = endX / 2
     const next: Connector[] = []
@@ -118,11 +137,12 @@ function NestedRow({ row }: { row: ProposalRowView }) {
       next.push({
         id,
         y: endY,
-        // 起点伸进父卡 padding 一点，视觉上从 ③ 这一行出发
-        d: `M -10 ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`,
+        startX,
+        d: `M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`,
       })
     }
     setOriginY(startY)
+    setOriginX(startX)
     setLinks(next)
   }, [])
 
@@ -146,6 +166,10 @@ function NestedRow({ row }: { row: ProposalRowView }) {
     }
   }, [measure, taskKey, childKey])
 
+  // `tickets` 标签落在第一条连线的中点；多条子提案时取第一张，避免互相压住。
+  const firstLink = links.find((link) => link.id === row.children[0]?.id)
+  const labelY = originY !== null && firstLink ? (originY + firstLink.y) / 2 : null
+
   return (
     <div
       ref={rowRef}
@@ -157,12 +181,22 @@ function NestedRow({ row }: { row: ProposalRowView }) {
         registerTask={(task, element) => {
           if (task.id === handoff?.id) handoffRef.current = element
         }}
+        aggregate={{
+          ...aggregate,
+          onLocate: () => {
+            const first = row.children[0]
+            if (!first) return
+            childRefs.current
+              .get(first.id)
+              ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          },
+        }}
       />
 
       <div className="relative max-lg:hidden" aria-hidden>
         <svg className="absolute inset-0 h-full w-full overflow-visible text-line-strong">
           {originY !== null && links.length > 0 ? (
-            <circle cx={-10} cy={originY} r={2.5} fill="currentColor" />
+            <circle cx={originX} cy={originY} r={2.5} fill="currentColor" />
           ) : null}
           {links.map((link) => (
             <g key={link.id}>
@@ -170,6 +204,23 @@ function NestedRow({ row }: { row: ProposalRowView }) {
               <circle cx={GUTTER - 4} cy={link.y} r={2} fill="currentColor" />
             </g>
           ))}
+          {labelY !== null ? (
+            // artifact key：这条线传的是拆票结果，不是普通归属
+            <g transform={`translate(${GUTTER / 2} ${labelY})`}>
+              <rect
+                x={-17}
+                y={-7}
+                width={34}
+                height={14}
+                rx={7}
+                strokeWidth={1}
+                className="fill-panel stroke-line-strong"
+              />
+              <text textAnchor="middle" y={3} fontSize={8} className="fill-muted">
+                tickets
+              </text>
+            </g>
+          ) : null}
         </svg>
       </div>
 
