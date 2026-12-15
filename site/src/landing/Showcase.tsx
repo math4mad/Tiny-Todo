@@ -1,18 +1,24 @@
 import { Reveal } from '../components/Reveal'
 import { SectionHeading } from '../components/SectionHeading'
-import today from '../../../dev-snapshot/d219d4b7-e9c2-46a3-87be-f34af329c6a9.jpeg'
-import inbox from '../../../dev-snapshot/047d4c3c-0d74-4cc6-a8f7-9c0ca01c8cde.jpeg'
-import dark from '../../../dev-snapshot/93fe9cd9-e2ad-46d5-8a65-2c01c0d27428.jpeg'
-import detail from '../../../dev-snapshot/0a55e020-1676-4668-9352-3c08c6845d77.jpeg'
-import palette from '../../../dev-snapshot/1b220c8a-308f-4742-9496-67fd1a09e1d0.jpeg'
-import projects from '../../../dev-snapshot/3f42551b-2858-477e-a14c-50defebf2a54.jpeg'
+import smartLists from '../../../dev-snapshot/app-smart-lists.jpeg'
+import proposals from '../../../dev-snapshot/app-proposals.jpeg'
+import readyToClose from '../../../dev-snapshot/app-ready-to-close.jpeg'
+import taskDetail from '../../../dev-snapshot/app-task-detail.jpeg'
+import commitPicker from '../../../dev-snapshot/app-commit-picker.jpeg'
+import commitDiff from '../../../dev-snapshot/app-commit-diff.jpeg'
+import git from '../../../dev-snapshot/app-git.jpeg'
+import agentSeats from '../../../dev-snapshot/app-agent-seats.jpeg'
+import palette from '../../../dev-snapshot/app-command-palette.jpeg'
 
 const SHOTS = [
-  { src: today, title: 'Today', desc: '今天要做什么，一眼看清' },
-  { src: dark, title: 'Dark mode', desc: '暗色界面常驻菜单栏' },
-  { src: inbox, title: 'Inbox', desc: '先收下，再慢慢整理' },
-  { src: detail, title: 'Task detail', desc: 'notes、memo 与阶段集中在一处' },
-  { src: projects, title: 'Projects', desc: '项目页聚合看板、Git 与 Proposals' },
+  { src: smartLists, title: 'Smart lists', desc: '按项目分组的智能清单' },
+  { src: proposals, title: 'Proposals', desc: '六步提案流程一目了然' },
+  { src: readyToClose, title: 'Ready to close', desc: '收尾折叠区与卡片菜单' },
+  { src: taskDetail, title: 'Task detail', desc: '笔记、提交与 Agent 席位' },
+  { src: commitPicker, title: 'Commit picker', desc: '从 Git 历史挑选提交' },
+  { src: commitDiff, title: 'Commit diff', desc: '直接查看提交改动' },
+  { src: git, title: 'Git', desc: '提交历史、分支与工作区' },
+  { src: agentSeats, title: 'Agent seats', desc: 'Agent 权限与项目策略' },
   { src: palette, title: 'Command palette', desc: '⌘K 直达任何动作' },
 ]
 
@@ -35,7 +41,7 @@ export function Showcase() {
                     src={shot.src}
                     alt={`${shot.title} 界面截图`}
                     loading="lazy"
-                    className="aspect-[16/10] w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                    className="aspect-[16/10] w-full transform-gpu object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.07]"
                   />
                 </div>
                 <figcaption className="flex items-baseline justify-between gap-3 px-4 py-3">

@@ -1,7 +1,7 @@
 import { ArrowRight, Braces, Command, Database, Sparkles, Waypoints } from 'lucide-react'
 import { Reveal } from '../components/Reveal'
 import { GithubIcon } from '../components/GithubIcon'
-import todayShot from '../../../dev-snapshot/d219d4b7-e9c2-46a3-87be-f34af329c6a9.jpeg'
+import boardShot from '../../../dev-snapshot/app-board.jpeg'
 
 const REPO_URL = 'https://github.com/math4mad/Tiny-Todo'
 
@@ -88,14 +88,16 @@ export function Hero() {
               <span className="size-2.5 rounded-full bg-[#febc2e]" />
               <span className="size-2.5 rounded-full bg-[#28c840]" />
               <span className="ml-2 flex-1 truncate text-center font-mono text-[10px] text-white/35">
-                Tiny-Todo — Today
+                Tiny-Todo — Board
               </span>
             </div>
-            <img
-              src={todayShot}
-              alt="Tiny-Todo Today 视图截图"
-              className="w-full rounded-xl border border-white/5"
-            />
+            <div className="group overflow-hidden rounded-xl border border-white/5">
+              <img
+                src={boardShot}
+                alt="Tiny-Todo Board 看板视图截图"
+                className="w-full transform-gpu transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+              />
+            </div>
           </div>
 
           <div className="glass absolute -bottom-5 -left-4 hidden items-center gap-2.5 rounded-xl px-3.5 py-2.5 shadow-xl sm:flex">
@@ -103,7 +105,7 @@ export function Hero() {
               ✓
             </span>
             <div>
-              <div className="text-[11.5px] font-medium text-white">今天 · 3 件事</div>
+              <div className="text-[11.5px] font-medium text-white">看板 · 29 张卡片</div>
               <div className="text-[10px] text-white/45">离线可用 · 自动保存</div>
             </div>
           </div>
