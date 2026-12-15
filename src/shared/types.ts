@@ -6,20 +6,25 @@
  * entity, by `updatedAt`).
  */
 
+/** 当前库文件格式版本；迁移逻辑按它判断是否需要升级。 */
 export const LIBRARY_VERSION = 15
 
+/** 实体主键：带前缀的短随机串（如 `task_…`）。 */
 export type Id = string
 
+/** 任务生命周期状态；看板的 `done` 列对应 `completed`。 */
 export type TaskStatus = 'open' | 'completed' | 'canceled'
 
 /** Kanban column a task lives in. `done` mirrors `status === 'completed'`. */
 export type KanbanStage = 'inbox' | 'todo' | 'doing' | 'done'
 
+/** 看板四列按从左到右的固定顺序排列。 */
 export const KANBAN_STAGES: KanbanStage[] = ['inbox', 'todo', 'doing', 'done']
 
 /** Reserved shortcut kinds for the Stage 2 dock (not persisted yet). */
 export type ShortcutKind = 'url' | 'folder' | 'book'
 
+/** Stage 2 dock 里的一个预留快捷入口（尚未持久化）。 */
 export interface ShortcutSlot {
   kind: ShortcutKind
   /** Where the shortcut points: a URL, a folder path, or a book path. */
@@ -29,15 +34,19 @@ export interface ShortcutSlot {
 /** `'someday'`, a local `YYYY-MM-DD` day, or null (= anytime / inbox). */
 export type When = 'someday' | string | null
 
+/** 优先级：0 = 无，1 = 低，2 = 中，3 = 高；对应 `PRIORITY_COLORS`。 */
 export type Priority = 0 | 1 | 2 | 3
 
+/** 重复频率：日 / 周 / 月 / 年。 */
 export type RepeatFreq = 'daily' | 'weekly' | 'monthly' | 'yearly'
 
+/** 任务的重复规则：按 `interval` 个 `freq` 周期重置。 */
 export interface RepeatRule {
   freq: RepeatFreq
   interval: number
 }
 
+/** 任务清单里的一项步骤或验收标准。 */
 export interface ChecklistItem {
   id: Id
   title: string
@@ -49,6 +58,12 @@ export interface ChecklistItem {
   required?: boolean
 }
 
+/**
+ * 一条待办：任务卡的全部持久化字段。
+ *
+ * `notes` 存 markdown 文本；实体之间的关联都走 id（`projectId` / `tagIds` /
+ * `proposalId` 等），跨设备合并按 `updatedAt` 逐项取新。
+ */
 export interface Task {
   id: Id
   title: string
@@ -130,8 +145,10 @@ export type ProviderKind = 'openai-compatible'
 
 /** Free (incl. local) vs paid — paid models may only run plan/decision/review. */
 export type Billing = 'free' | 'paid'
+/** 全部计费档位，按从免费到付费排序。 */
 export const BILLING_TIERS: Billing[] = ['free', 'paid']
 
+/** 一个模型提供方（v1 均为 OpenAI 兼容端点）；API key 本身只存本地。 */
 export interface AgentProvider {
   id: Id
   name: string
@@ -149,6 +166,7 @@ export interface AgentProvider {
   deletedAt: string | null
 }
 
+/** 提供方下的一个可选模型，含计费档位与上下文窗口。 */
 export interface AgentModel {
   /** `${providerId}/${providerModelId}`, so a call log can be reconciled */
   id: Id
@@ -175,9 +193,12 @@ export const AGENT_ROLES = [
   'discussant',
   'summarizer',
 ] as const
+/** 智能体角色，取自 `AGENT_ROLES`。 */
 export type AgentRole = (typeof AGENT_ROLES)[number]
 
+/** 智能体可承担的任务类型（编码 / 测试 / 规划 / 决策 / 审核 / 融合）。 */
 export const AGENT_TASK_TYPES = ['coding', 'test', 'plan', 'decision', 'review', 'fusion'] as const
+/** 单个任务类型，取自 `AGENT_TASK_TYPES`。 */
 export type AgentTaskType = (typeof AGENT_TASK_TYPES)[number]
 
 /** Paid models are only allowed for these task types — under the strict policy. */
@@ -190,8 +211,10 @@ export const PAID_TASK_TYPES: AgentTaskType[] = ['plan', 'decision', 'review']
  * enforces the Academy matrix and is what a shared/free-first setup should use.
  */
 export type BillingPolicy = 'any' | 'strict'
+/** 可选的计费策略列表（`any` = 不限制，`strict` = 仅允许免费模型做规划/决策/审核）。 */
 export const BILLING_POLICIES: BillingPolicy[] = ['any', 'strict']
 
+/** 每种角色允许承担的任务类型；派单前由 `isTaskAllowedForRole` 校验。 */
 export const ROLE_TASK_CONSTRAINTS: Record<AgentRole, AgentTaskType[]> = {
   worker: ['coding', 'test'],
   'coding-reviewer': ['review'],
@@ -221,6 +244,7 @@ export interface AgentProfile {
   deletedAt: string | null
 }
 
+/** MCP 服务器的传输方式：HTTP 端点或 stdio 子进程。 */
 export type McpTransport = 'http' | 'stdio'
 
 /** A global MCP endpoint. The app's own server is the builtin one. */
@@ -260,8 +284,10 @@ export const AGENT_ERROR_CODES = [
   'CANCELED',
   'INTERNAL',
 ] as const
+/** 派单失败的错误码，取自 `AGENT_ERROR_CODES`。 */
 export type AgentErrorCode = (typeof AGENT_ERROR_CODES)[number]
 
+/** 一次 agent 运行的状态：进行中 / 成功 / 出错 / 已取消。 */
 export type RunStatus = 'running' | 'ok' | 'error' | 'canceled'
 
 /**
@@ -277,6 +303,7 @@ export interface RunCommandEvidence {
   summary: string
 }
 
+/** 测试结果摘要：总数 / 通过数 / 失败数与一行说明。 */
 export interface RunTestEvidence {
   total: number | null
   passed: number | null
@@ -284,12 +311,14 @@ export interface RunTestEvidence {
   summary: string
 }
 
+/** 改动统计：涉及文件数、新增行数、删除行数。 */
 export interface RunDiffEvidence {
   files: number
   insertions: number
   deletions: number
 }
 
+/** 一次运行的验证证据集合：命令、测试与 diff 三部分。 */
 export interface RunVerification {
   commands: RunCommandEvidence[]
   tests: RunTestEvidence | null
@@ -299,6 +328,7 @@ export interface RunVerification {
   recordedAt: string
 }
 
+/** 这次运行是否留下了至少一条非空的验证证据。 */
 export function hasRunEvidence(run: AgentRun | null | undefined): boolean {
   const verification = run?.verification
   if (!verification) return false
@@ -344,14 +374,17 @@ export interface AgentRun {
   updatedAt: string
 }
 
+/** 运行是否已经结束（不再是 `running`）。 */
 export function isRunFinished(run: AgentRun): boolean {
   return run.status !== 'running'
 }
 
+/** 该角色是否允许承担这种任务类型（按 `ROLE_TASK_CONSTRAINTS`）。 */
 export function isTaskAllowedForRole(role: AgentRole, taskType: AgentTaskType): boolean {
   return ROLE_TASK_CONSTRAINTS[role].includes(taskType)
 }
 
+/** 在当前计费策略下，该计费档位是否允许执行这种任务类型。 */
 export function isTaskAllowedForBilling(
   billing: Billing,
   taskType: AgentTaskType,
@@ -403,6 +436,7 @@ export type ChatSender = 'user' | 'agent'
 /** What an agent asked the app to do, rendered as an actionable card. */
 export type ChatActionType = 'complete_task' | 'update_status' | 'add_memo' | 'create_subtask'
 
+/** 对话动作卡支持的全部动作类型。 */
 export const CHAT_ACTION_TYPES: ChatActionType[] = [
   'complete_task',
   'update_status',
@@ -410,6 +444,7 @@ export const CHAT_ACTION_TYPES: ChatActionType[] = [
   'create_subtask',
 ]
 
+/** 智能体请求应用执行的一个动作（类型 + 参数）。 */
 export interface ChatAction {
   type: ChatActionType
   payload: Record<string, unknown>
@@ -443,6 +478,7 @@ export interface ChatMessageMeta {
   sessionId?: string
 }
 
+/** 一条任务级或项目级的对话消息（用户或智能体发出）。 */
 export interface ChatMessage {
   id: Id
   /** set for a to-do conversation (null on a project-level thread) */
@@ -499,6 +535,7 @@ export interface RoomPresetState {
   artifacts: RoomPresetArtifactId[]
 }
 
+/** ChatRoom-4-Agent 黑板在本地的只读镜像（房间元信息）。 */
 export interface RoomBoard {
   id: Id
   title: string
@@ -509,11 +546,16 @@ export interface RoomBoard {
   deletedAt: string | null
 }
 
+/** 话题类型：普通笔记或请求。 */
 export type RoomTopicKind = 'note' | 'request'
+/** 话题状态：待处理或已解决。 */
 export type RoomTopicStatus = 'open' | 'resolved'
+/** 发帖者角色：人 / 智能体 / 系统。 */
 export type RoomPostRole = 'human' | 'agent' | 'system'
+/** 帖子类型：笔记 / 请求 / 回复 / 决定。 */
 export type RoomPostKind = 'note' | 'request' | 'reply' | 'decision'
 
+/** 黑板上的一个话题，归属于某个房间。 */
 export interface RoomTopic {
   id: Id
   roomId: Id
@@ -527,6 +569,7 @@ export interface RoomTopic {
   deletedAt: string | null
 }
 
+/** 黑板话题下的一条帖子，可带模型与耗时信息。 */
 export interface RoomPost {
   id: Id
   roomId: Id
@@ -582,14 +625,17 @@ export interface RoomAgentCard {
  */
 export type RepoKind = 'local' | 'remote'
 
+/** 支持的仓库类型列表。 */
 export const REPO_KINDS: RepoKind[] = ['local', 'remote']
 
+/** 项目源码位置：本地文件夹路径或远程 git 仓库地址。 */
 export interface RepoRef {
   kind: RepoKind
   /** absolute folder path (`local`) or a git URL such as https://…/repo.git (`remote`) */
   target: string
 }
 
+/** 一个项目：任务、备忘录、git 仓库与文档的归属容器。 */
 export interface Project {
   id: Id
   /** stable, human-typable handle used by `tiny-todo://projects/<key>` */
@@ -617,6 +663,7 @@ export interface Project {
   deletedAt: string | null
 }
 
+/** 项目分组（侧栏「领域」），用于给项目归类。 */
 export interface Area {
   id: Id
   title: string
@@ -627,6 +674,7 @@ export interface Area {
   deletedAt: string | null
 }
 
+/** 任务标签；`preset` 非空时标题随界面语言同步。 */
 export interface Tag {
   id: Id
   title: string
@@ -671,6 +719,7 @@ export interface SkillLink {
  */
 export type LinkAccessMode = 'human-only' | 'mcp-proxy' | 'api-endpoint'
 
+/** 链接可被消费的全部访问模式。 */
 export const LINK_ACCESS_MODES: LinkAccessMode[] = ['human-only', 'mcp-proxy', 'api-endpoint']
 
 /**
@@ -715,10 +764,13 @@ export interface LinkCategory {
  * 就是那个中心节点：任务通过 `proposalId` 一对一归属，状态与完成度由聚合推导。
  */
 
+/** 提案状态：草稿、进行中、已完成、已归档。 */
 export type ProposalStatus = 'drafting' | 'active' | 'done' | 'archived'
 
+/** 全部提案状态，按生命周期顺序排列。 */
 export const PROPOSAL_STATUSES: ProposalStatus[] = ['drafting', 'active', 'done', 'archived']
 
+/** 同源任务聚合节点：一个中心目标 + 归属它的任务卡。 */
 export interface Proposal {
   id: Id
   /** 归属项目；提案始终挂在一个项目下 */
@@ -741,6 +793,7 @@ export interface Proposal {
   deletedAt: string | null
 }
 
+/** 整个本地库的可序列化快照；单文件同步与合并都以它为单位。 */
 export interface Library {
   version: number
   tasks: Task[]
@@ -776,6 +829,7 @@ export interface Library {
   updatedAt: string
 }
 
+/** 项目可选的强调色色板（十六进制）。 */
 export const PROJECT_COLORS = [
   '#6d5efc',
   '#0a84ff',
@@ -787,6 +841,7 @@ export const PROJECT_COLORS = [
   '#bf5af2',
 ] as const
 
+/** 各优先级对应的颜色；0 为透明（不高亮）。 */
 export const PRIORITY_COLORS: Record<Priority, string> = {
   0: 'transparent',
   1: '#0a84ff',
@@ -794,6 +849,7 @@ export const PRIORITY_COLORS: Record<Priority, string> = {
   3: '#ff453a',
 }
 
+/** 生成带前缀的短随机 id（如 `task_ab12cd34ef56`）。 */
 export function createId(prefix = 'id'): Id {
   const random =
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -804,9 +860,12 @@ export function createId(prefix = 'id'): Id {
 
 /* ── ChatRoom-4-Agent service (Stage 23) ─────────────────────────────────── */
 
+/** ChatRoom-4-Agent 服务的运行状态。 */
 export type ChatRoomState = 'running' | 'starting' | 'stopped' | 'error'
+/** 服务启动命令的来源：配置命令 / 环境变量 / 应用默认 / 开发脚本。 */
 export type ChatRoomLaunchSource = 'command' | 'env' | 'app' | 'dev'
 
+/** ChatRoom-4-Agent 服务的启动配置。 */
 export interface ChatRoomConfig {
   /** start the service when Tiny-Todo boots */
   autoStart: boolean
@@ -816,12 +875,14 @@ export interface ChatRoomConfig {
   command: string
 }
 
+/** 服务健康检查返回的摘要。 */
 export interface ChatRoomHealth {
   name: string
   version: string
   agents: number
 }
 
+/** 服务当前运行状态、健康信息与启动来源。 */
 export interface ChatRoomStatus {
   state: ChatRoomState
   url: string
@@ -848,6 +909,7 @@ export interface ChatRoomAgentInfo {
   enabled: boolean
 }
 
+/** 创建一个空库（带上当前 `LIBRARY_VERSION` 与时间戳）。 */
 export function emptyLibrary(): Library {
   return {
     version: LIBRARY_VERSION,

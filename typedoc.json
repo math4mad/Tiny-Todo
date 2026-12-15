@@ -1,0 +1,21 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "Tiny Todo — Data Model",
+  "entryPoints": ["src/shared/types.ts"],
+  "tsconfig": "tsconfig.app.json",
+  "out": "docs/api",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "excludeExternals": true,
+  "readme": "none",
+  "cleanOutputDir": true,
+  "navigationLinks": {
+    "项目主页": "../index.html",
+    "使用教程": "../tutorial.html"
+  },
+  "validation": {
+    "notDocumented": false,
+    "notExported": true,
+    "invalidLink": true
+  }
+}

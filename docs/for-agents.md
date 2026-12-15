@@ -195,3 +195,71 @@ Overview tab says so — that is the same checklist as section 1, just in the UI
 [ ] ensure_project {key, title, repo:{kind:"local", target:<abs path>}}
 [ ] create_task for the work; update_task with commit/machine/model when done
 ```
+
+## 6. TypeDoc type documentation (this repository)
+
+`src/shared/types.ts` is the data model contract shared by the page and the
+backend. Every top-level `export` declaration there must be preceded by a
+`/** … */` JSDoc block; `tests/typedoc.test.ts` scans the file and fails if one
+is missing.
+
+```sh
+npm run docs        # generates docs/api/index.html (gitignored, not committed)
+```
+
+- Source of truth is the JSDoc plus `typedoc.json`; rerun `npm run docs` after
+  editing comments.
+- The app stays on TypeScript 7 (`~7.0.2`), while TypeDoc 0.28.20 needs the
+  TypeScript 6 compiler API. The root devDependencies therefore include the
+  alias `"typescript-docs": "npm:typescript@6.0.3"`; at `npm run docs` time,
+  `scripts/typedoc-register.mjs` + `scripts/typedoc-loader.mjs` redirect
+  TypeDoc's `typescript` import to that alias. Do not downgrade the app's
+  `typescript` for TypeDoc. If an incremental install leaves
+  `node_modules/.bin/tsc` pointing at the alias (`npx tsc -v` shows `6.0.3`),
+  run `npm rebuild typescript`; a clean `npm ci` points it at `7.0.2`.
+- **Before adding a third-party devDependency or docs tool, run a minimal
+  feasibility check in a temp folder first** (version range, peerDependencies,
+  one real command through). The `typedoc@0.28` vs TypeScript 7 crash was a
+  rework that this step would have caught. When the peer range conflicts, the
+  repo's `.npmrc` sets `legacy-peer-deps=true` so plain `npm install` / `npm ci`
+  still work; do not drop it without switching the alias strategy.
+
+## 7. Project site (GitHub Pages) and TypeDoc entry
+
+The public project site lives in `site/` (Vite + React 19 + Tailwind 4, reusing
+the root dependencies) and is published to the `gh-pages` branch by
+[`.github/workflows/pages.yml`](../.github/workflows/pages.yml).
+
+```sh
+npm run site:dev        # local site dev server (Vite, port 5180)
+npm run site:typecheck  # tsc -p site/tsconfig.json
+npm run site:build      # npm run docs + site typecheck + vite build → site/dist
+npm run site:preview    # preview the built site (port 4180)
+```
+
+- Entries: `site/index.html` (landing page) and `site/tutorial.html` (the
+  11-chapter Chinese tutorial). Both use `base: './'` so they work under the
+  `/Tiny-Todo/` GitHub Pages sub-path.
+- `site/vite.config.ts` ships a small build plugin that copies `docs/api` (the
+  TypeDoc output) into `site/dist/api` and writes `.nojekyll`; there is no
+  separate docs deploy step.
+- `typedoc.json` sets `navigationLinks` so the API docs link back to
+  `../index.html` (项目主页) and `../tutorial.html` (使用教程).
+- Workflow: on pushes to `main` touching site/docs paths and on
+  `workflow_dispatch`, GitHub Actions runs `npm ci` → `npm run site:build` →
+  `peaceiris/actions-gh-pages@v4` with `publish_dir: ./site/dist`,
+  `publish_branch: gh-pages`, `force_orphan: true`, using
+  `permissions: contents: write`.
+- First-time setup: repository Settings → Pages → Build and deployment → Source
+  = *Deploy from a branch* → branch `gh-pages`, folder `/ (root)`. The site is
+  then served at
+  [https://math4mad.github.io/Tiny-Todo/](https://math4mad.github.io/Tiny-Todo/),
+  with the tutorial at `tutorial.html` and the API docs at `api/index.html`.
+- `tests/site.test.ts` guards this contract (site files, `site:*` scripts,
+  workflow contents, `typedoc.json` navigation links, and the tutorial
+  chapters). `site/dist/` is gitignored; never commit the build output.
+- Keep the workflow `paths` filter limited to **tracked** files that actually
+  feed the build: generated directories (`docs/api/`, `site/dist/`) are
+  gitignored, never appear in a push event, and listing them is a dead filter.
+- Do not add external CDNs or web fonts to `site/`: the landing page uses the
+  system font stack and self-contained assets only.

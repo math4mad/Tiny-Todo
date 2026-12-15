@@ -26,6 +26,12 @@ dist-ssr
 # tinyjs build output
 .build
 
+# TypeDoc 生成物（真源是 src/shared/types.ts 的 JSDoc + typedoc.json，npm run docs 重新生成）
+docs/api/
+
+# 项目主页构建输出（npm run site:build → GitHub Actions 发布到 gh-pages）
+site/dist/
+
 # 本机 Tailscale 展示包（软链到 ~/tiny-todo-pages），不入库
 public/projects
 

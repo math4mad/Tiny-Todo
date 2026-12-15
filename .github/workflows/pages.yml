@@ -1,0 +1,53 @@
+name: Deploy project site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'src/shared/types.ts'
+      - 'typedoc.json'
+      - 'scripts/typedoc-register.mjs'
+      - 'scripts/typedoc-loader.mjs'
+      - 'dev-snapshot/**'
+      - 'public/favicon.svg'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.npmrc'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-gh-pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build site (TypeDoc + typecheck + Vite)
+        run: npm run site:build
+
+      - name: Publish site/dist to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site/dist
+          publish_branch: gh-pages
+          force_orphan: true
+          commit_message: 'chore(site): deploy ${{ github.sha }}'

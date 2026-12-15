@@ -5,6 +5,11 @@ backend), React, Redux Toolkit, TypeScript, Tailwind CSS and shadcn-style
 primitives. It lives in the menu bar, syncs device-to-device over Tailscale, and
 animates every state change with Motion.
 
+**Project site:** [https://math4mad.github.io/Tiny-Todo/](https://math4mad.github.io/Tiny-Todo/)
+· [使用教程（tutorial.html）](https://math4mad.github.io/Tiny-Todo/tutorial.html)
+· [TypeDoc API 文档](https://math4mad.github.io/Tiny-Todo/api/index.html)
+— built from `site/` and published to the `gh-pages` branch by GitHub Actions.
+
 ## Features
 
 - **Things-style lists** — Inbox, Today, Upcoming, Anytime, Someday, Logbook

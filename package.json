@@ -7,6 +7,11 @@
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "tsc -b && vite build --base=./",
     "lint": "oxlint",
+    "docs": "node --import ./scripts/typedoc-register.mjs node_modules/typedoc/bin/typedoc",
+    "site:dev": "vite --config site/vite.config.ts",
+    "site:typecheck": "tsc -p site/tsconfig.json",
+    "site:build": "npm run docs && tsc -p site/tsconfig.json && vite build --config site/vite.config.ts",
+    "site:preview": "vite preview --config site/vite.config.ts",
     "check:size": "node scripts/check-size.mjs",
     "test": "node scripts/check-size.mjs && vitest run",
     "preview": "vite preview",
@@ -62,7 +67,9 @@
     "oxlint": "^1.94.0",
     "redux-logger": "^3.0.6",
     "tailwindcss": "^4.3.5",
+    "typedoc": "0.28.20",
     "typescript": "~7.0.2",
+    "typescript-docs": "npm:typescript@6.0.3",
     "vite": "^8.4.0",
     "vitest": "^2.1.0"
   }
