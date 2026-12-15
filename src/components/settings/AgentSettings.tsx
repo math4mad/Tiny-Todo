@@ -4,6 +4,9 @@ import { cn } from '@/lib/utils'
 import { useT } from '@/i18n'
 import { call, isDesktop, on } from '@/lib/bridge'
 import { seatInfo, setSeats } from '@/lib/seats'
+import { useAppSelector } from '@/store/hooks'
+import { selectProjects } from '@/store/selectors'
+import { projectPolicyFor } from '@/shared/projectPolicy'
 import {
   SEAT_POLICIES,
   seatStatus,
@@ -133,6 +136,67 @@ function SeatSettings() {
           </div>
         )
       })}
+    </SettingsSection>
+  )
+}
+
+/**
+ * Stage 56 — 项目策略的只读视图。修改入口在项目标题栏（SeatBar），
+ * 这里只确认「改了一次对整个项目生效」的结果，避免两处可写造成分叉。
+ */
+function ProjectPolicySettings() {
+  const { t } = useT()
+  const [state, setState] = useState<SeatState | null>(null)
+  const projects = useAppSelector(selectProjects)
+
+  useEffect(() => {
+    if (!isDesktop) return
+    let live = true
+    void seatInfo().then((next) => {
+      if (live) setState(next)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+
+  if (!isDesktop || !state) return null
+
+  return (
+    <SettingsSection
+      titleKey="settings.projectPolicy"
+      hintKey="settings.projectPolicyHint"
+      scope="host"
+    >
+      {projects.length === 0 ? (
+        <p className="text-[11px] leading-relaxed text-muted/80">{t('settings.projectPolicyEmpty')}</p>
+      ) : (
+        <div className="space-y-1">
+          {projects.map((project) => {
+            const policy = projectPolicyFor(state.projectPolicy, project.id)
+            const overridden = Boolean(state.projectPolicy[project.id])
+            return (
+              <div
+                key={project.id}
+                className="flex items-center gap-2 rounded-lg border border-line bg-hover/40 px-2 py-1.5"
+              >
+                <span className="min-w-0 flex-1 truncate text-[12px]">{project.title}</span>
+                {!overridden ? (
+                  <span className="text-[10px] uppercase tracking-wide text-muted/60">
+                    {t('settings.projectPolicyDefault')}
+                  </span>
+                ) : null}
+                <span className="rounded-full bg-accent-soft px-1.5 py-[1px] text-[10.5px] text-accent">
+                  {t(`seat.policy.${policy.approval}`)}
+                </span>
+                <span className="rounded-full bg-hover px-1.5 py-[1px] text-[10.5px] text-muted">
+                  {t(`projectPolicy.verification.${policy.verification}`)}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </SettingsSection>
   )
 }
@@ -270,6 +334,7 @@ export function AgentSettings() {
   return (
     <div className="space-y-5">
       <SeatSettings />
+      <ProjectPolicySettings />
       <McpSettings />
     </div>
   )

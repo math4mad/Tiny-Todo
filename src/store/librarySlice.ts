@@ -25,6 +25,7 @@ import {
   type WebLink,
 } from '@/shared/types'
 import { addDays, addMonths, addYears, dayKey } from '@/shared/dates'
+import { gradeTask, latestRunForTask } from '@/shared/rubric'
 import {
   byLinkOrder,
   byRoomCreated,
@@ -358,13 +359,28 @@ const librarySlice = createSlice({
       })
       touch(state)
     },
-    /** Accept (→ done) or send back (→ in progress, still in Doing). */
+    /**
+     * Accept (→ done) or send back (→ in progress, still in Doing).
+     *
+     * Stage 56 — Done 门禁：先按最新一次运行与验收标准定档（gradeTask），
+     * 只有 canAccept 的档位才能进 Done；无证据的 run 默认停在待验收。
+     * `requireEvidence: false` 只在项目策略把 verification 设为 optional 时由
+     * 验收面板显式传入，表示人工签字放行。
+     */
     taskReviewResolved(
       state,
-      action: PayloadAction<{ id: string; accept: boolean; reason?: string }>,
+      action: PayloadAction<{ id: string; accept: boolean; reason?: string; requireEvidence?: boolean }>,
     ) {
       const stamp = nowIso()
       if (action.payload.accept) {
+        const task = state.tasks.entities[action.payload.id]
+        if (!task) return
+        const run = latestRunForTask(
+          Object.values(state.agentRuns.entities).filter((item): item is AgentRun => Boolean(item)),
+          task.id,
+        )
+        const verdict = gradeTask(task, run, { requireEvidence: action.payload.requireEvidence })
+        if (!verdict.canAccept) return
         tasksAdapter.updateOne(state.tasks, {
           id: action.payload.id,
           changes: {

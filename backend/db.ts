@@ -228,6 +228,7 @@ CREATE TABLE IF NOT EXISTS audit (
   result TEXT
 );
 CREATE INDEX IF NOT EXISTS audit_at ON audit(at);
+CREATE INDEX IF NOT EXISTS audit_target ON audit(target);
 `
 
 type Row = Record<string, unknown>
@@ -390,6 +391,8 @@ export interface TodoDb {
   recordAudit(entry: AuditInput): void
   /** 最近的审计记录，新的在前。 */
   recentAudit(limit?: number): AuditEntry[]
+  /** Stage 55 — 某张卡片的时间线（按 target 过滤），新的在前。 */
+  auditForTarget(target: string, limit?: number): AuditEntry[]
   info(): Promise<DbInfo>
   close(): void
 }
@@ -481,6 +484,8 @@ export function openDb(path: string): TodoDb | null {
     if (!auditColumns.some((column) => column.name === 'result')) {
       db.exec('ALTER TABLE audit ADD COLUMN result TEXT')
     }
+    // Stage 55 — 按 target 查卡片时间线；老库没有这个索引，补上
+    db.exec('CREATE INDEX IF NOT EXISTS audit_target ON audit(target)')
 
     const stored = db.prepare("SELECT value FROM meta WHERE key = 'schema'").all() as { value: string }[]
     const schema = stored.length ? Number(JSON.parse(stored[0].value)) : null
@@ -650,6 +655,15 @@ export function openDb(path: string): TodoDb | null {
       const rows = db
         .prepare('SELECT at, action, source, target, detail, result FROM audit ORDER BY id DESC LIMIT ?')
         .all(count) as AuditEntry[]
+      return rows
+    },
+    auditForTarget(target, limit = 100) {
+      const count = Math.min(200, Math.max(1, Math.round(Number(limit) || 100)))
+      const rows = db
+        .prepare(
+          'SELECT at, action, source, target, detail, result FROM audit WHERE target = ? ORDER BY id DESC LIMIT ?',
+        )
+        .all(target, count) as AuditEntry[]
       return rows
     },
     async info() {

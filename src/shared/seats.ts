@@ -9,6 +9,7 @@
 // task routes `@pi` / `@opencode` to it. S1 (this stage) only shows whether the
 // CLI is installed, logged in and running; the routing lands in S2.
 import type { MessageKey } from '@/i18n'
+import type { ProjectPolicyMap } from './projectPolicy'
 
 export type SeatId = 'pi' | 'opencode'
 
@@ -40,6 +41,8 @@ export interface SeatState {
   policies: Partial<Record<SeatId, SeatPolicy>>
   /** S35 — per-project overrides */
   projectPolicies: ProjectPolicies
+  /** Stage 56 — 统一项目策略（approval + verification），一次改动全项目生效 */
+  projectPolicy: ProjectPolicyMap
   at: string
 }
 

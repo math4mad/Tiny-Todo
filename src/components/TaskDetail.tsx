@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Copy, CopyPlus, Link2, Pin, PinOff, Trash2, X } from 'lucide-react'
+import { ChevronRight, Copy, CopyPlus, Link2, Pin, PinOff, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -25,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { DatePicker, PriorityPicker, RepeatPicker, TagPicker } from './taskDetail/pickers'
 import { Checklist } from './taskDetail/Checklist'
 import { ReviewPanel } from './taskDetail/ReviewPanel'
+import { TaskTimeline } from './taskDetail/TaskTimeline'
 import { WorkSection } from './taskDetail/WorkSection'
 import { MemoSection } from './taskDetail/MemoSection'
 import { NotesField } from './taskDetail/NotesField'
@@ -46,6 +47,7 @@ export function TaskDetail() {
   const memos = useAppSelector((state) => selectMemosForTask(state, taskId))
   const projects = useAppSelector(selectProjects)
   const tags = useAppSelector(selectTags)
+  const currentProject = task ? (projects.find((item) => item.id === task.projectId) ?? null) : null
   const titleRef = useRef<HTMLTextAreaElement>(null)
   /** Stage 42 — "what did the executor change": the commit's diff, in place. */
   const [diffOpen, setDiffOpen] = useState(false)
@@ -148,8 +150,34 @@ export function TaskDetail() {
         {task ? (
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex h-[62px] shrink-0 items-center gap-2 border-b border-line px-5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">{t('detail.todo')}</span>
-              <div className="ml-auto flex items-center gap-1">
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                {currentProject ? (
+                  <>
+                    <button
+                      type="button"
+                      title={currentProject.title}
+                      onClick={() => {
+                        dispatch(uiActions.setView({ kind: 'project', id: currentProject.id }))
+                        dispatch(uiActions.setDetailOpen(false))
+                      }}
+                      className="flex min-w-0 shrink-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted transition-colors hover:text-fg"
+                    >
+                      <span
+                        className="size-[7px] shrink-0 rounded-full"
+                        style={{ backgroundColor: currentProject.color }}
+                      />
+                      <span className="max-w-[150px] truncate">{currentProject.title}</span>
+                    </button>
+                    <ChevronRight className="size-3 shrink-0 text-muted/50" />
+                  </>
+                ) : (
+                  <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">
+                    {t('detail.inbox')}
+                  </span>
+                )}
+                <span className="min-w-0 truncate text-[12px] font-medium text-fg/90">{task.title}</span>
+              </div>
+              <div className="ml-auto flex shrink-0 items-center gap-1">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -303,6 +331,8 @@ export function TaskDetail() {
               <div className="mt-5 border-t border-line pt-4">
                 <Checklist task={task} />
               </div>
+
+              <TaskTimeline task={task} />
 
               <div className="mt-6 space-y-1 border-t border-line pt-3 text-[10.5px] text-muted/80">
                 <div>{t('detail.created', { date: formatDateTime(task.createdAt, lang) })}</div>

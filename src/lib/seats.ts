@@ -1,6 +1,7 @@
 // Stage 31 — the page's handle on agent seats (CLI agents the app can drive).
 import { call, isDesktop } from './bridge'
 import type { ProjectPolicies, SeatId, SeatState } from '@/shared/seats'
+import type { ProjectPolicyMap } from '@/shared/projectPolicy'
 
 const EMPTY: SeatState = {
   seats: [],
@@ -8,6 +9,7 @@ const EMPTY: SeatState = {
   models: {},
   policies: {},
   projectPolicies: {},
+  projectPolicy: {},
   at: '',
 }
 
@@ -31,6 +33,23 @@ export interface SeatsPatch {
   models: SeatState['models']
   policies: SeatState['policies']
   projectPolicies: SeatState['projectPolicies']
+  projectPolicy: ProjectPolicyMap
+}
+
+/** Stage 56 — stored policy only (no CLI probes); cheap enough for dispatch paths. */
+export interface SeatPoliciesSnapshot {
+  policies: SeatState['policies']
+  projectPolicies: SeatState['projectPolicies']
+  projectPolicy: ProjectPolicyMap
+}
+
+export async function seatPolicies(): Promise<SeatPoliciesSnapshot | null> {
+  if (!isDesktop) return null
+  try {
+    return await call<SeatPoliciesSnapshot>('seats:policies')
+  } catch {
+    return null
+  }
 }
 
 export async function setSeats(patch: {
@@ -40,6 +59,8 @@ export async function setSeats(patch: {
   policies?: Partial<Record<SeatId, string>>
   /** set the policy of one seat inside one project */
   projectPolicies?: ProjectPolicies
+  /** Stage 56 — 统一项目策略：改一次全项目生效 */
+  projectPolicy?: ProjectPolicyMap
 }): Promise<SeatsPatch | null> {
   if (!isDesktop) return null
   try {

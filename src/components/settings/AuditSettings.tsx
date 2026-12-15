@@ -27,6 +27,16 @@ const ACTION_LABELS: Record<string, MessageKey> = {
   'db.snapshot': 'settings.auditActionSnapshot',
   'db.restore': 'settings.auditActionRestore',
   'mcp.token.rotate': 'settings.auditActionTokenRotate',
+  // Stage 55 — 卡片生命周期
+  'task.create': 'settings.auditActionTaskCreate',
+  'task.dispatch': 'settings.auditActionTaskDispatch',
+  'task.run': 'settings.auditActionTaskRun',
+  'task.verify': 'settings.auditActionTaskVerify',
+  'task.submit': 'settings.auditActionTaskSubmit',
+  'task.accept': 'settings.auditActionTaskAccept',
+  'task.reject': 'settings.auditActionTaskReject',
+  'task.reopen': 'settings.auditActionTaskReopen',
+  'task.restore': 'settings.auditActionTaskRestore',
 }
 
 const SOURCE_LABELS: Record<string, MessageKey> = {

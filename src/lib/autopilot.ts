@@ -21,7 +21,8 @@ import { uiActions, type AutopilotLive } from '@/store/uiSlice'
 import { selectLanguage, selectProjectById, selectTaskById } from '@/store/selectors'
 import { makeAgentRun, makeChatMessage } from '@/lib/tasks'
 import { onSeatEvent, respondSeat, sendSeatMessage, stopSeat } from '@/lib/seatChat'
-import { call } from '@/lib/bridge'
+import { call, isDesktop } from '@/lib/bridge'
+import { seatPolicies } from '@/lib/seats'
 import { notifyAgentEvent } from '@/lib/notifications'
 import { threadKeyFor, threadKeyWithSeat } from '@/shared/seatChat'
 import { executorId, parseExecutorId } from '@/shared/executor'
@@ -29,7 +30,10 @@ import type { ExecutionBackendId } from '@/shared/execution'
 import type { AgentRun } from '@/shared/types'
 import type { SeatId } from '@/shared/seats'
 import { taskUri } from '@/shared/uri'
-import { reviewPromptBlock } from '@/shared/review'
+import { buildDispatchPrompt, type DispatchTask } from '@/shared/dispatch'
+import type { ProjectDocs } from '@/shared/docs'
+import { fetchProjectDocs } from '@/lib/projectApi'
+import type { Project } from '@/shared/types'
 import { translate, type MessageKey, type Vars } from '@/i18n/translations'
 import {
   DEFAULT_QUEUE_LIMIT,
@@ -207,17 +211,26 @@ export async function setAutopilotPrompt(
   return next
 }
 
-/** Default prompt: enough context for a CLI agent to start without guessing. */
-export function defaultPrompt(uri: string): string {
-  return [
-    `推进这张卡片：${uri}`,
-    '',
-    '1. 先读 AGENTS.MD、README.md 和 Stage/init.md（以及最近的 Stage 文档）；',
-    '2. 按项目约定做最小的一步改动，能跑就跑一遍测试；',
-    '3. 做完把结果写进这张卡片的备注，并在 `update_task` 里写 commit / machine / model；',
-    '4. 跑过的命令与退出码用 `record_verification` 回写到本次运行；',
-    '5. 不确定的地方先问，不要猜。',
-  ].join('\n')
+/** Stage 57 — 默认派单模板：由卡片生成目标 / 验收标准 / 项目规则 / 退回原因。 */
+export function defaultPrompt(uri: string, task?: DispatchTask, rules?: string | null): string {
+  return buildDispatchPrompt({
+    uri,
+    task: task ?? { title: '', notes: '', checklist: [], reviewNote: '' },
+    rules,
+  })
+}
+
+/** 项目规则来自 AGENTS.MD（后端截断），读不到时退回默认指引。 */
+async function projectRules(project: Project): Promise<string | null> {
+  if (project.repo?.kind !== 'local' || !project.repo.target) return null
+  try {
+    const docs = isDesktop
+      ? await call<ProjectDocs>('project:docs', { repo: project.repo })
+      : await fetchProjectDocs(project.repo)
+    return docs.agents?.text ?? null
+  } catch {
+    return null
+  }
 }
 
 function state(): RootState {
@@ -425,7 +438,15 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
   const queue = queues.get(project.id)
   const backend = backendOf(config.executor)
   if (!backend) return null
-  const guardrails = guardrailsFor({ backend, projectId: project.id })
+  // Stage 56 — 统一项目策略：一个项目一档 approval / verification，派单时按它算 guardrails
+  const policyPrefs = await seatPolicies()
+  const guardrails = guardrailsFor({
+    backend,
+    projectId: project.id,
+    approval: policyPrefs?.policies,
+    projectPolicies: policyPrefs?.projectPolicies,
+    projectPolicy: policyPrefs?.projectPolicy,
+  })
   const leftover = Object.values(snapshot.entities.agentRuns.entities).some(
     (run) => isStaleRunning(run) && run?.taskId === task.id,
   )
@@ -454,11 +475,10 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
   }
 
   const uri = taskUri(project, task.id)
-  // Stage 53 — 卡片上下文（验收标准 + 上次退回原因）跟着派单一起走，
-  // 自定义 prompt 也一样生效：agent 不该靠猜「怎样才算做完」。
-  const base = config.prompt.trim() || defaultPrompt(uri)
-  const context = reviewPromptBlock(task)
-  const prompt = context ? `${base}\n\n${context}` : base
+  // Stage 57 — 派单 prompt 由卡片生成：目标 + 验收标准 + 项目规则 + 上次退回原因。
+  // 自定义 prompt 仍可覆盖开场话术，但卡片上下文始终跟着走。
+  const rules = await projectRules(project)
+  const prompt = buildDispatchPrompt({ uri, task, rules, customPrompt: config.prompt })
   const ref = parseExecutorId(config.executor)
   if (!ref) return null
   const agent = ref.kind === 'agent' ? snapshot.entities.agents.entities[ref.target] : undefined

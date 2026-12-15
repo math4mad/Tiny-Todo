@@ -16,6 +16,7 @@ import {
   writeToStore,
 } from '../storage'
 import { detectLanguage, language, setLanguage, setSummary, updateTray, type Summary } from '../tray'
+import { recordLessons } from '../lessons'
 
 export const libraryApi: Record<string, TinyApiHandler> = {
   load: async () => {
@@ -48,7 +49,7 @@ export const libraryApi: Record<string, TinyApiHandler> = {
     }
   },
 
-  save: async ({ library }: { library: Library }) =>
+  save: async ({ library }: { library: Library }, app: TinyApp) =>
     enqueue(async () => {
       const { path, db, mode } = storageInfo()
       const disk = await readExport()
@@ -66,6 +67,8 @@ export const libraryApi: Record<string, TinyApiHandler> = {
       // P0-3 — the page only sends the library; deletions are inferred here so
       // every UI delete lands in the audit table without per-action plumbing.
       recordAuditDiff(before, merged, 'ui')
+      // Stage 57 — 被退回的卡片把失败经验汇入项目 Stage/Lessons.md
+      await recordLessons(app, before, merged)
       return {
         // Echo the bodies the page already had (and none it did not): a page
         // that sent `A` must read back `A`, or every save would look like a
@@ -106,6 +109,13 @@ export const libraryApi: Record<string, TinyApiHandler> = {
 
   /** P0-3 — 最近 50 条破坏性操作，设置页只读展示。 */
   'audit:list': async () => database()?.recentAudit(50) ?? [],
+
+  /** Stage 55 — 一张卡片的时间线（新的在前）。 */
+  'audit:task': async ({ taskId }: { taskId: string }) => {
+    const id = typeof taskId === 'string' ? taskId.trim() : ''
+    if (!id) return []
+    return database()?.auditForTarget(id, 100) ?? []
+  },
 
   setLocale: async ({ language: tag }: { language: string }, app: TinyApp) => {
     setLanguage(tag === 'zh' ? 'zh' : 'en', app)

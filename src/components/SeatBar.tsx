@@ -7,11 +7,20 @@ import { seatInfo, setSeats } from '@/lib/seats'
 import { saveAutopilot, setAutopilotPrompt, stopAutopilot } from '@/lib/autopilot'
 import { executorCatalog } from '@/shared/executor'
 import { selectAgentModels, selectAgentProviders, selectAgents } from '@/store/selectors'
-import { policyFor, seatStatus, SEAT_POLICIES, type SeatId, type SeatPolicy, type SeatProbe, type SeatState } from '@/shared/seats'
+import { seatStatus, type SeatId, type SeatProbe, type SeatState } from '@/shared/seats'
+import {
+  APPROVAL_MODES,
+  projectPolicyFor,
+  VERIFICATION_REQUIREMENTS,
+  withProjectPolicy,
+  type ProjectPolicy,
+} from '@/shared/projectPolicy'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
@@ -120,16 +129,26 @@ export function SeatBar({
     setBusy(null)
   }
 
-  /** Stage 35 — the policy this project uses for one seat. */
-  const setPolicy = async (seat: SeatId, policy: SeatPolicy) => {
+  /**
+   * Stage 56 — 统一项目策略：approval + verification 改一次对整个项目生效。
+   * 旧的 per-seat 覆盖仍保留在数据里，但这里只写统一策略。
+   */
+  const setProjectPolicy = async (patch: Partial<ProjectPolicy>) => {
     if (!projectId) return
-    const next = { ...(state?.projectPolicies ?? {}), [projectId]: { ...(state?.projectPolicies?.[projectId] ?? {}), [seat]: policy } }
-    setState((current) => (current ? { ...current, projectPolicies: next } : current))
-    const saved = await setSeats({ projectPolicies: { [projectId]: next[projectId] } })
+    const nextMap = withProjectPolicy(state?.projectPolicy, projectId, patch)
+    setState((current) => (current ? { ...current, projectPolicy: nextMap } : current))
+    const saved = await setSeats({ projectPolicy: { [projectId]: nextMap[projectId] ?? {} } })
     if (saved) {
       setState((current) =>
         current
-          ? { ...current, attached: saved.attached, models: saved.models, policies: saved.policies, projectPolicies: saved.projectPolicies }
+          ? {
+              ...current,
+              attached: saved.attached,
+              models: saved.models,
+              policies: saved.policies,
+              projectPolicies: saved.projectPolicies,
+              projectPolicy: saved.projectPolicy,
+            }
           : current,
       )
     }
@@ -206,34 +225,50 @@ export function SeatBar({
           </button>
         )
       })}
-      {attached.length > 0
-        ? attached.map((id) => {
-            const seat = state.seats.find((item) => item.id === id)
-            if (!seat) return null
-            const policy = policyFor(id, state.policies, state.projectPolicies, projectId)
+      {projectId
+        ? (() => {
+            const policy = projectPolicyFor(state.projectPolicy, projectId)
             return (
-              <DropdownMenu key={`policy-${id}`}>
+              <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    title={t('seat.policyFor', { name: id, policy: t(`seat.policy.${policy}`) })}
+                    title={`${t('projectPolicy.title')} — ${t('projectPolicy.hint')}`}
                     className="flex items-center gap-1 rounded-full border border-line px-1.5 py-[3px] text-[10.5px] text-muted transition-colors hover:text-fg"
                   >
-                    {t(`seat.policy.short.${policy}`)}
+                    {t('projectPolicy.badge', {
+                      approval: t(`seat.policy.short.${policy.approval}`),
+                      verification: t(`projectPolicy.verification.${policy.verification}.short`),
+                    })}
                     <ChevronDown className="size-2.5" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
-                  {SEAT_POLICIES.map((option) => (
-                    <DropdownMenuItem key={option} onSelect={() => void setPolicy(id, option)}>
-                      {policy === option ? '● ' : ''}
-                      {t(`seat.policy.${option}`)} · {id}
+                  <DropdownMenuLabel>{t('projectPolicy.approval')}</DropdownMenuLabel>
+                  {APPROVAL_MODES.map((option) => (
+                    <DropdownMenuItem
+                      key={`approval-${option}`}
+                      onSelect={() => void setProjectPolicy({ approval: option })}
+                    >
+                      {policy.approval === option ? '● ' : ''}
+                      {t(`seat.policy.${option}`)}
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>{t('projectPolicy.verification')}</DropdownMenuLabel>
+                  {VERIFICATION_REQUIREMENTS.map((option) => (
+                    <DropdownMenuItem
+                      key={`verification-${option}`}
+                      onSelect={() => void setProjectPolicy({ verification: option })}
+                    >
+                      {policy.verification === option ? '● ' : ''}
+                      {t(`projectPolicy.verification.${option}`)}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
             )
-          })
+          })()
         : null}
       {withAutopilot && projectId && executors.length > 0 ? (
         <div className="flex items-center gap-1 rounded-full border border-line px-1.5 py-[2px]">

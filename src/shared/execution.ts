@@ -141,6 +141,8 @@ export interface GuardrailInput {
   approval?: Partial<Record<'pi' | 'opencode', ApprovalMode>>
   /** Stage 35 per-project overrides */
   projectPolicies?: Record<string, Partial<Record<'pi' | 'opencode', ApprovalMode>>>
+  /** Stage 56 — 统一项目策略（优先级最高，改一次全项目生效） */
+  projectPolicy?: Record<string, { approval?: ApprovalMode; verification?: string }>
   projectId?: string | null
   billingPolicy?: BillingPolicy
   /** Stage 39 — how many cards may queue up per project */
@@ -162,7 +164,8 @@ export function guardrailsFor(input: GuardrailInput): Guardrails {
   const backend = executionBackend(input.backend)
   const seat = input.backend === 'pi' || input.backend === 'opencode' ? input.backend : null
   const local = seat && input.projectId ? input.projectPolicies?.[input.projectId]?.[seat] : undefined
-  const mode: ApprovalMode = seat ? (local ?? input.approval?.[seat] ?? 'confirm') : 'trust'
+  const unified = seat && input.projectId ? input.projectPolicy?.[input.projectId]?.approval : undefined
+  const mode: ApprovalMode = seat ? (unified ?? local ?? input.approval?.[seat] ?? 'confirm') : 'trust'
   return {
     backend: input.backend,
     approval: { mode, enforced: backend.capabilities.permissions },

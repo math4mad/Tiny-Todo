@@ -8,7 +8,8 @@
  */
 import { memoExcerpt, mergeLibraries, normalizeLibrary, withMemoSummaries } from '../src/shared/library'
 import type { Library } from '../src/shared/types'
-import { diffDeletions, type AuditSource } from './audit'
+import { diffDeletions, diffLifecycle, type AuditSource } from './audit'
+import { recordLessons } from './lessons'
 import {
   DEFAULT_RETENTION_DAYS,
   dayKey,
@@ -301,6 +302,7 @@ export async function mutateLibrary(
     const merged = disk.library ? mergeLibraries(disk.library, incoming) : incoming
     await persist(app, merged)
     recordAuditDiff(before, merged, options.source ?? 'system')
+    await recordLessons(app, before, merged)
     updateTray(app)
     return merged
   })
@@ -350,9 +352,11 @@ export function recordAudit(entry: AuditInput): void {
   }
 }
 
-/** 比较一次写入前后，把新出现的删除落成审计行。 */
+/** 比较一次写入前后，把新出现的删除与卡片生命周期落成审计行。 */
 export function recordAuditDiff(before: Library, after: Library, source: AuditSource): void {
-  for (const event of diffDeletions(before, after, source)) recordAudit(event)
+  for (const event of [...diffDeletions(before, after, source), ...diffLifecycle(before, after, source)]) {
+    recordAudit(event)
+  }
 }
 
 /* ── P0-2 — 每日快照、保留天数与一键恢复 ───────────────────────────────── */

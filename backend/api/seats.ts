@@ -3,10 +3,16 @@ import { describeSeats, probeSeats } from '../seats'
 import { respondPermission, sendOpencode, sendPi, seatThreads, stopSeat } from '../seatRuntime'
 import { exists } from '../fsutil'
 import { updateTray } from '../tray'
-import { AUTOPILOT_KEY, applySeatPatch, saveSeatThreads, seatPreferences } from '../seatPrefs'
-import { policyFor, type SeatId as SeatIdAlias } from '../../src/shared/seats'
+import {
+  AUTOPILOT_KEY,
+  applySeatPatch,
+  effectiveSeatPolicy,
+  saveSeatThreads,
+  seatPreferences,
+} from '../seatPrefs'
 import type { SeatRunEvent } from '../../src/shared/seatChat'
 import type { ProjectPolicies, SeatState } from '../../src/shared/seats'
+import type { ProjectPolicyMap } from '../../src/shared/projectPolicy'
 
 export const seatsApi: Record<string, TinyApiHandler> = {
   'autopilot:get': async (_params: unknown, app: TinyApp) => {
@@ -19,6 +25,16 @@ export const seatsApi: Record<string, TinyApiHandler> = {
   'autopilot:set': async ({ configs }: { configs?: Record<string, unknown> }, app: TinyApp) => {
     await app.store.set(AUTOPILOT_KEY, configs ?? {})
     return { ok: true }
+  },
+
+  /** Stage 56 — stored policies only（不探测 CLI，派单/设置只读取档位时用）. */
+  'seats:policies': async () => {
+    const prefs = seatPreferences()
+    return {
+      policies: prefs.policies,
+      projectPolicies: prefs.projectPolicies,
+      projectPolicy: prefs.projectPolicy,
+    }
   },
 
   /** Stage 31 — installed? logged in? running? for the seat chips. */
@@ -52,13 +68,8 @@ export const seatsApi: Record<string, TinyApiHandler> = {
     }
     if (!(await exists(dir))) return { ok: false, error: `目录不存在：${dir}` }
 
-    const prefs = seatPreferences()
-    const policy = policyFor(
-      seat as SeatIdAlias,
-      prefs.policies,
-      prefs.projectPolicies,
-      projectId ?? null,
-    )
+    // Stage 56 — 统一项目策略优先，改一次整个项目生效
+    const policy = effectiveSeatPolicy(seat, projectId ?? null)
     const runId = `seat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
     const emit = (event: SeatRunEvent) => {
       app.push('seat:event', event)
@@ -104,6 +115,7 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       models?: Record<string, string>
       policies?: Record<string, string>
       projectPolicies?: ProjectPolicies
+      projectPolicy?: ProjectPolicyMap
     },
     app: TinyApp,
   ) => applySeatPatch(app, patch),

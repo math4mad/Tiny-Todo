@@ -11,10 +11,16 @@ import {
   isSeatPolicy,
   normalizeAttached,
   normalizeProjectPolicies,
+  policyFor,
   type ProjectPolicies,
   type SeatId,
   type SeatPolicy,
 } from '../src/shared/seats'
+import {
+  normalizeProjectPolicyMap,
+  projectPolicyFor,
+  type ProjectPolicyMap,
+} from '../src/shared/projectPolicy'
 
 /** Stage 31 — CLI agent seats: which project uses which, and the model per seat. */
 const SEAT_KEY = 'agents.seats'
@@ -29,6 +35,8 @@ let seatModels: Partial<Record<SeatId, string>> = {}
 let seatPolicies: Partial<Record<SeatId, SeatPolicy>> = {}
 /** S35 — per-project overrides of the policy above */
 let seatProjectPolicies: ProjectPolicies = {}
+/** Stage 56 — 统一项目策略：approval + verification，改一次全项目生效 */
+let projectPolicy: ProjectPolicyMap = {}
 
 /** The current preferences, as the settings panel and `seats:info` show them. */
 export function seatPreferences() {
@@ -37,7 +45,22 @@ export function seatPreferences() {
     models: seatModels,
     policies: seatPolicies,
     projectPolicies: seatProjectPolicies,
+    projectPolicy,
   }
+}
+
+/**
+ * Stage 56 — 某项目里一个 seat 实际生效的权限档位。
+ * 统一项目策略优先，其次旧的 per-seat 项目覆盖，再回落全局。
+ */
+export function effectiveSeatPolicy(seat: SeatId, projectId?: string | null): SeatPolicy {
+  if (projectId && projectPolicy[projectId]?.approval) return projectPolicy[projectId].approval as SeatPolicy
+  return policyFor(seat, seatPolicies, seatProjectPolicies, projectId)
+}
+
+/** 某项目生效的验证要求（默认 required）。 */
+export function verificationRequired(projectId?: string | null): boolean {
+  return projectPolicyFor(projectPolicy, projectId).verification === 'required'
 }
 
 export function seatPolicyValue(seat: SeatId): SeatPolicy {
@@ -57,6 +80,7 @@ export async function applySeatPatch(
     models?: Record<string, string>
     policies?: Record<string, string>
     projectPolicies?: ProjectPolicies
+    projectPolicy?: ProjectPolicyMap
   },
 ) {
   if (typeof patch.projectId === 'string') {
@@ -86,6 +110,15 @@ export async function applySeatPatch(
       else delete seatProjectPolicies[projectId]
     }
   }
+  // Stage 56 — 统一项目策略：{ projectId: { approval?, verification? } }
+  if (patch.projectPolicy && typeof patch.projectPolicy === 'object') {
+    for (const [projectId, value] of Object.entries(patch.projectPolicy)) {
+      if (!projectId || !value || typeof value !== 'object') continue
+      const clean = normalizeProjectPolicyMap({ [projectId]: value })[projectId]
+      if (clean) projectPolicy[projectId] = clean
+      else delete projectPolicy[projectId]
+    }
+  }
   await saveSeats(app)
   return seatPreferences()
 }
@@ -110,6 +143,9 @@ export async function resolveSeats(app: TinyApp): Promise<void> {
     seatProjectPolicies = normalizeProjectPolicies(
       (saved as { projectPolicies?: unknown } | null)?.projectPolicies,
     )
+    projectPolicy = normalizeProjectPolicyMap(
+      (saved as { projectPolicy?: unknown } | null)?.projectPolicy,
+    )
     const policies = saved?.policies
     seatPolicies = {}
     if (policies && typeof policies === 'object') {
@@ -120,6 +156,7 @@ export async function resolveSeats(app: TinyApp): Promise<void> {
   } catch {
     seatAttached = {}
     seatModels = {}
+    projectPolicy = {}
   }
 }
 
@@ -183,6 +220,7 @@ async function saveSeats(app: TinyApp): Promise<void> {
       models: seatModels,
       policies: seatPolicies,
       projectPolicies: seatProjectPolicies,
+      projectPolicy,
     })
   } catch {
     // the in-memory values stay authoritative for this run
