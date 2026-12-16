@@ -16,14 +16,26 @@ import { todoRouteKey, type TodoRoute } from '@/shared/uri'
 
 export const ROUTER_HISTORY_LIMIT = 50
 
+export type RouterNavKind =
+  | 'none'
+  | 'push'
+  | 'replace'
+  | 'redirect'
+  | 'pop'
+  | 'back'
+  | 'forward'
+  | 'sync'
+
 export interface RouterState {
   /** oldest → newest; `history[index]` is the current route */
   history: TodoRoute[]
   index: number
-  /** bumped by back / forward / pop / redirect so App re-applies history[index] */
+  /** bumped by back / forward / pop / redirect / sync so App re-applies history[index] */
   applySeq: number
   /** true once App has consumed the initial hash (or decided there is none) */
   booted: boolean
+  /** Stage 63 — how the cursor last moved, so App can mirror it into browser history */
+  lastNav: RouterNavKind
 }
 
 const initialState: RouterState = {
@@ -31,12 +43,13 @@ const initialState: RouterState = {
   index: -1,
   applySeq: 0,
   booted: false,
+  lastNav: 'none',
 }
 
-function pushRoute(state: RouterState, next: TodoRoute): void {
+function pushRoute(state: RouterState, next: TodoRoute): boolean {
   const nextKey = todoRouteKey(next)
   const current = state.index >= 0 ? state.history[state.index] : undefined
-  if (current && todoRouteKey(current) === nextKey) return
+  if (current && todoRouteKey(current) === nextKey) return false
   const kept = state.history.slice(0, state.index + 1)
   kept.push(next)
   if (kept.length > ROUTER_HISTORY_LIMIT) {
@@ -44,16 +57,18 @@ function pushRoute(state: RouterState, next: TodoRoute): void {
   }
   state.history = kept
   state.index = kept.length - 1
+  return true
 }
 
-function replaceRoute(state: RouterState, next: TodoRoute): void {
+function replaceRoute(state: RouterState, next: TodoRoute): boolean {
   if (state.index < 0) {
     state.history = [next]
     state.index = 0
-    return
+    return true
   }
-  if (todoRouteKey(state.history[state.index]) === todoRouteKey(next)) return
+  if (todoRouteKey(state.history[state.index]) === todoRouteKey(next)) return false
   state.history[state.index] = next
+  return true
 }
 
 const routerSlice = createSlice({
@@ -62,15 +77,15 @@ const routerSlice = createSlice({
   reducers: {
     /** Legacy/fallback: record the route the UI is showing now. */
     record(state, action: PayloadAction<TodoRoute>) {
-      pushRoute(state, action.payload)
+      if (pushRoute(state, action.payload)) state.lastNav = 'push'
     },
     /** Explicit navigation push (UI is updated by the caller in the same tick). */
     push(state, action: PayloadAction<TodoRoute>) {
-      pushRoute(state, action.payload)
+      if (pushRoute(state, action.payload)) state.lastNav = 'push'
     },
     /** Explicit in-place replacement without moving the cursor. */
     replace(state, action: PayloadAction<TodoRoute>) {
-      replaceRoute(state, action.payload)
+      if (replaceRoute(state, action.payload)) state.lastNav = 'replace'
     },
     /**
      * Replace the current history entry with a safe route and apply it to the
@@ -101,12 +116,14 @@ const routerSlice = createSlice({
         }
       }
       state.applySeq += 1
+      state.lastNav = 'redirect'
     },
     /** Close an overlay: pop if there is history, else apply the fallback route. */
     pop(state, action: PayloadAction<TodoRoute | undefined>) {
       if (state.index > 0) {
         state.index -= 1
         state.applySeq += 1
+        state.lastNav = 'pop'
         return
       }
       const fallback = action.payload
@@ -126,16 +143,28 @@ const routerSlice = createSlice({
         }
       }
       state.applySeq += 1
+      state.lastNav = 'pop'
     },
     back(state) {
       if (state.index <= 0) return
       state.index -= 1
       state.applySeq += 1
+      state.lastNav = 'back'
     },
     forward(state) {
       if (state.index >= state.history.length - 1) return
       state.index += 1
       state.applySeq += 1
+      state.lastNav = 'forward'
+    },
+    /** Browser Back/Forward landed on an existing entry: move the cursor to it. */
+    sync(state, action: PayloadAction<number>) {
+      const index = action.payload
+      if (!Number.isInteger(index) || index < 0 || index >= state.history.length) return
+      if (index === state.index) return
+      state.index = index
+      state.applySeq += 1
+      state.lastNav = 'sync'
     },
     markBooted(state) {
       state.booted = true

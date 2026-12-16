@@ -25,6 +25,8 @@ export type ShortcutId =
   | 'views'
   | 'toggleDetail'
   | 'close'
+  | 'back'
+  | 'forward'
 
 /** 分组只影响设置页的排版顺序。 */
 export type ShortcutGroup = 'global' | 'task'
@@ -51,6 +53,8 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'settings', key: ',', group: 'global' },
   { id: 'sync', key: 'r', shift: true, group: 'global' },
   { id: 'views', key: '1', range: true, group: 'global' },
+  { id: 'back', key: '[', group: 'global' },
+  { id: 'forward', key: ']', group: 'global' },
   { id: 'toggleDetail', key: 'd', shift: true, group: 'task' },
   { id: 'close', key: 'escape', mod: false, group: 'global' },
 ]

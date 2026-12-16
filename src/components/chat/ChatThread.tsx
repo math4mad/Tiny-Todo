@@ -103,6 +103,9 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
         override={thread.override}
         onOverrideChange={thread.setOverride}
         onStop={() => void thread.stop()}
+        contextRefs={thread.contextRefs}
+        onAddContexts={thread.addContextRefs}
+        onRemoveContext={thread.removeContextRef}
       />
     </div>
   )

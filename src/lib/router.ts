@@ -7,12 +7,17 @@
  * turns that state into the canonical `TodoRoute` used for the hash and
  * session history.
  */
+import type { TaskFilter } from '@/shared/filters'
 import {
   projectRef,
+  routeBaseKey,
   TODO_PROJECT_TABS,
   TODO_VIEW_KINDS,
+  withTodoRouteParams,
   type TodoProjectTab,
   type TodoRoute,
+  type TodoRouteAgentTab,
+  type TodoRouteParams,
   type TodoViewKind,
 } from '@/shared/uri'
 
@@ -50,8 +55,52 @@ export interface RouteSource {
   focusedProposalId: string | null
   /** false = task dialog is closed even if a task id is still selected */
   detailOpen: boolean
+  searchQuery: string
+  filter: TaskFilter
+  agentsTab: string
+  settingsOpen: boolean
+  settingsSection: string | null
   projects: RouteProject[]
   tasks: RouteTask[]
+}
+
+const AGENT_TAB_VALUES = new Set<string>(['providers', 'models', 'agents', 'mcp', 'runs'])
+
+/** Stage 63 (P1-2) — URL query part derived from the page state. */
+export function routeParamsFromSource(source: RouteSource): TodoRouteParams | undefined {
+  const params: TodoRouteParams = {}
+  if (source.searchQuery) params.q = source.searchQuery
+  const { filter } = source
+  if (filter.scope.kind === 'unassigned') params.scope = 'unassigned'
+  else if (filter.scope.kind === 'project') params.scope = filter.scope.id
+  if (filter.date !== 'any') params.date = filter.date
+  if (filter.status !== 'any') params.status = filter.status
+  if (filter.tagId) params.tag = filter.tagId
+  if (
+    source.view.kind === 'agents' &&
+    source.agentsTab !== 'providers' &&
+    AGENT_TAB_VALUES.has(source.agentsTab)
+  ) {
+    params.agents = source.agentsTab as TodoRouteAgentTab
+  }
+  if (source.settingsOpen) params.settings = source.settingsSection ?? 'appearance'
+  return Object.keys(params).length > 0 ? params : undefined
+}
+
+/**
+ * Stage 63 (P1-2) — same page with only query changes replaces the history
+ * entry (typing search / adjusting filters shouldn't spam Back); switching
+ * Agent Academy sub-tabs and opening Settings still push.
+ */
+export function routeChangeMode(prev: TodoRoute | null, next: TodoRoute): 'push' | 'replace' {
+  if (!prev) return 'push'
+  if (routeBaseKey(prev) !== routeBaseKey(next)) return 'push'
+  const p = prev.params ?? {}
+  const n = next.params ?? {}
+  if ((p.settings !== undefined) !== (n.settings !== undefined)) return 'push'
+  if ((p.settings ?? '') !== (n.settings ?? '')) return 'replace'
+  if ((p.agents ?? '') !== (n.agents ?? '')) return 'push'
+  return 'replace'
 }
 
 function isViewKind(kind: string): kind is TodoViewKind {
@@ -98,6 +147,11 @@ export function backgroundRoute(
 }
 
 export function deriveTodoRoute(source: RouteSource): TodoRoute {
+  const base = deriveBaseRoute(source)
+  return withTodoRouteParams(base, routeParamsFromSource(source))
+}
+
+function deriveBaseRoute(source: RouteSource): TodoRoute {
   if (source.memoId) {
     return { kind: 'memo', memoId: source.memoId, project: null, taskId: null }
   }
@@ -184,6 +238,8 @@ export interface RouteGuardSources {
   tasks: RouteTask[]
   memos: RouteMemo[]
   proposals: RouteProposal[]
+  /** preserve URL query state when redirecting a stale route */
+  params?: TodoRouteParams
 }
 
 export function routeStillValid(route: TodoRoute, sources: RouteGuardSources): boolean {
@@ -222,5 +278,8 @@ export function guardFallbackRoute(
 ): TodoRoute | null {
   if (routeStillValid(route, sources)) return null
   const fallback = backgroundRoute(sources.view, sources.projects, sources.projectTabs)
-  return routeStillValid(fallback, sources) ? fallback : { kind: 'view', view: 'today' }
+  const safe: TodoRoute = routeStillValid(fallback, sources)
+    ? fallback
+    : { kind: 'view', view: 'today' }
+  return withTodoRouteParams(safe, sources.params)
 }

@@ -104,7 +104,7 @@ export function ProposalsPanel({ projectId }: { projectId: string }) {
     )
 
   return (
-    <div ref={rootRef} className="min-h-0 flex-1 overflow-y-auto">
+    <div ref={rootRef} className="min-h-0 flex-1 overflow-y-auto" data-route-scroll="main">
       <div className="mx-auto w-full max-w-[1120px] space-y-4 px-7 pb-24 pt-5">
         {active.map(renderRow)}
         {closing.length > 0 ? (

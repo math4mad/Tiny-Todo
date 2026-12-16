@@ -31,4 +31,43 @@ describe('chat message meta', () => {
     const merged = mergeLibraries(library, library)
     expect(merged.chatMessages[0].meta).toEqual({ seat: 'pi', sessionId: 's1' })
   })
+
+  it('keeps and cleans contextRefs (P0 structured context chips)', () => {
+    const parsed = message({
+      contextRefs: [
+        { kind: 'task', id: 'task_1', label: 'Ship chat', uri: 'tiny-todo://tasks/task_1' },
+        { kind: 'task', id: 'task_1', label: 'duplicate' },
+        { kind: 'proposal', id: 'proposal_1' },
+        { kind: 'bogus', id: 'x' },
+      ],
+    })
+    expect(parsed.meta).toEqual({
+      contextRefs: [
+        { kind: 'task', id: 'task_1', label: 'Ship chat', uri: 'tiny-todo://tasks/task_1' },
+        { kind: 'proposal', id: 'proposal_1' },
+      ],
+    })
+    expect(message({ contextRefs: [] })?.meta).toBeNull()
+    expect(message({ contextRefs: [{ kind: 'task', id: '' }] })?.meta).toBeNull()
+
+    const library = normalizeLibrary({
+      version: 12,
+      chatMessages: [
+        {
+          id: 'chat_ctx',
+          projectId: 'p1',
+          sender: 'user',
+          content: 'look at this',
+          meta: { contextRefs: [{ kind: 'memo', id: 'memo_1', label: 'Notes' }] },
+        },
+      ],
+    })
+    expect(library.chatMessages[0].meta?.contextRefs).toEqual([
+      { kind: 'memo', id: 'memo_1', label: 'Notes' },
+    ])
+    // Merging the same library keeps the references intact.
+    expect(mergeLibraries(library, library).chatMessages[0].meta?.contextRefs).toEqual([
+      { kind: 'memo', id: 'memo_1', label: 'Notes' },
+    ])
+  })
 })

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { ChevronDown, Circle, CircleCheck, Copy, Link2 } from 'lucide-react'
+import { ChevronDown, Circle, CircleCheck, Copy, Link2, MessageSquare } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch } from '@/store/hooks'
@@ -21,6 +21,8 @@ import {
 import { Button } from '../ui/button'
 import type { Library, Proposal, ProposalStatus, Task } from '@/shared/types'
 import { proposalUri } from '@/shared/uri'
+import { CHAT_CONTEXT_DRAG_MIME, proposalChatContextRef } from '@/shared/chatContext'
+import { useReferenceToChat } from '@/hooks/useChatContextActions'
 import { navigateTodoLink } from '@/lib/todoLinks'
 import { openExternal } from '@/lib/bridge'
 import { useT } from '@/i18n'
@@ -67,6 +69,7 @@ export function ProposalCard({
 }) {
   const dispatch = useAppDispatch()
   const { t } = useT()
+  const referenceChat = useReferenceToChat()
   const progress = proposalProgress(library, proposal.id)
   const tasks = useMemo(() => proposalTasks(library, proposal.id), [library, proposal.id])
   const status = effectiveProposalStatus(proposal, progress)
@@ -161,6 +164,14 @@ export function ProposalCard({
       ref={sectionRef}
       id={`proposal-${proposal.id}`}
       className="scroll-mt-4 rounded-xl border border-line bg-panel p-4"
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.setData(
+          CHAT_CONTEXT_DRAG_MIME,
+          JSON.stringify(proposalChatContextRef(proposal, project)),
+        )
+        event.dataTransfer.effectAllowed = 'copy'
+      }}
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
@@ -239,6 +250,15 @@ export function ProposalCard({
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void copyLink(false)}>
                 <Copy className="size-3.5" /> {t('proposal.copyLink')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() =>
+                  referenceChat(proposalChatContextRef(proposal, project), {
+                    projectId: proposal.projectId,
+                  })
+                }
+              >
+                <MessageSquare className="size-3.5" /> {t('proposal.referenceChat')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

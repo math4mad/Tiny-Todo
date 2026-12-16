@@ -2,6 +2,7 @@
 import {
   createId,
   type ChatAction,
+  type ChatContextRef,
   type ChatEffort,
   type ChatMessage,
   type Library,
@@ -9,6 +10,7 @@ import {
   type Task,
 } from '../../src/shared/types'
 import { chatThreadKey } from '../../src/shared/chatModel'
+import { buildChatContextPromptBlock } from '../../src/shared/chatContext'
 import { beginChatRun, finishChatRun } from '../chatRuns'
 import { findProject, findTaskRef, nowIso } from './present'
 import type { McpOptions, McpStore } from './types'
@@ -54,6 +56,7 @@ function buildChatPrompt(
   library: Library,
   scope: { task?: Task; project?: Project },
   text: string,
+  contextBlock = '',
 ): string {
   const task = scope.task
   const project = scope.project
@@ -100,6 +103,9 @@ function buildChatPrompt(
           .map((message) => `${message.sender === 'user' ? '用户' : message.agentName || 'Agent'}：${message.content}`)
           .join('\n')}`
       : '',
+    contextBlock
+      ? `附带的上下文引用（用户选择的任务/提案/备忘录/项目，请结合它们回答）：\n${contextBlock}`
+      : '',
     '',
     `用户最新消息：${text}`,
     '',
@@ -121,6 +127,8 @@ export interface ChatSendParams {
   modelId?: string | null
   /** P1-3 — 本轮推理强度；`null`/未给 = 不带。 */
   effort?: ChatEffort | null
+  /** P0 — structured context chips attached to this message. */
+  contextRefs?: ChatContextRef[]
 }
 
 export interface ChatSendResult {
@@ -144,6 +152,7 @@ export async function sendChatToAgents(input: {
   agentIds?: string[]
   modelId?: string | null
   effort?: ChatEffort | null
+  contextRefs?: ChatContextRef[]
 }): Promise<ChatSendResult> {
   const library = await input.store.read()
   const task = input.taskId ? findTaskRef(library, input.taskId) : undefined
@@ -167,7 +176,8 @@ export async function sendChatToAgents(input: {
 
   try {
     const agentIds = (input.agentIds ?? []).filter((id) => typeof id === 'string' && id.length > 0)
-    const prompt = buildChatPrompt(library, { task, project }, text)
+    const contextBlock = buildChatContextPromptBlock(input.contextRefs, library)
+    const prompt = buildChatPrompt(library, { task, project }, text, contextBlock)
     const result = await input.dispatch({
       agentIds: agentIds.length ? agentIds : undefined,
       prompt,

@@ -38,6 +38,7 @@ import {
   type WebLink,
 } from './types'
 import { slugify } from './uri'
+import { normalizeChatContextRefs } from './chatContext'
 import { normalizeSuspendDays } from './suspend'
 import { normalizeRoomPresetState } from '../lib/roomPresets'
 
@@ -279,6 +280,8 @@ function normalizeChatMeta(raw: unknown): ChatMessage['meta'] {
     // Stage 31 — which CLI seat answered, and its own session id
     seat: nullableStr(raw.seat) ?? undefined,
     sessionId: nullableStr(raw.sessionId) ?? undefined,
+    // P0 — structured context chips attached to the message
+    contextRefs: normalizeChatContextRefs(raw.contextRefs),
   }
   return Object.values(meta).some(Boolean) ? meta : null
 }

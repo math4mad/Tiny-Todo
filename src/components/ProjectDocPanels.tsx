@@ -30,7 +30,7 @@ export function PageShell({
   width?: string
 }) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <div className="min-h-0 flex-1 overflow-y-auto" data-route-scroll="main">
       <div className={cn('mx-auto w-full space-y-2.5 px-7 pb-24 pt-4', width)}>{children}</div>
     </div>
   )

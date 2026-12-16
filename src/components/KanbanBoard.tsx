@@ -15,6 +15,7 @@ import { maybeStartAutopilot } from '@/lib/autopilot'
 import { FilterBar } from './FilterBar'
 import { TaskRow } from './TaskRow'
 import { STAGE_DOT, STAGE_LABEL } from '@/lib/stages'
+import { CHAT_CONTEXT_DRAG_MIME, taskChatContextRef } from '@/shared/chatContext'
 
 /** Stable identity for the project-scoped selector while no project is passed. */
 const EMPTY_COLUMNS: KanbanColumn[] = []
@@ -66,7 +67,7 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
           <FilterBar className="mb-0" />
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden">
+      <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden" data-route-scroll="main">
         <div className="flex h-full min-w-max gap-3 px-4 pb-24 pt-2">
         {columns.map((column) => {
           const active = over === column.stage
@@ -122,7 +123,11 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
                       projectColor={task.projectId ? projectMap.get(task.projectId)?.color : undefined}
                       onDragStart={(event) => {
                         event.dataTransfer.setData('text/task-id', task.id)
-                        event.dataTransfer.effectAllowed = 'move'
+                        event.dataTransfer.setData(
+                          CHAT_CONTEXT_DRAG_MIME,
+                          JSON.stringify(taskChatContextRef(task, task.projectId ? (projectMap.get(task.projectId) ?? null) : null)),
+                        )
+                        event.dataTransfer.effectAllowed = 'copyMove'
                         setDragging(task.id)
                       }}
                       onDragEnd={() => {
@@ -152,7 +157,11 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
                             projectColor={task.projectId ? projectMap.get(task.projectId)?.color : undefined}
                             onDragStart={(event) => {
                               event.dataTransfer.setData('text/task-id', task.id)
-                              event.dataTransfer.effectAllowed = 'move'
+                              event.dataTransfer.setData(
+                                CHAT_CONTEXT_DRAG_MIME,
+                                JSON.stringify(taskChatContextRef(task, task.projectId ? (projectMap.get(task.projectId) ?? null) : null)),
+                              )
+                              event.dataTransfer.effectAllowed = 'copyMove'
                               setDragging(task.id)
                             }}
                             onDragEnd={() => {

@@ -111,26 +111,122 @@ export type TodoProjectTab = (typeof TODO_PROJECT_TABS)[number]
  * `unknown` keeps the raw text so a caller can tell a broken todo link from a
  * plain URL (`parseTodoRoute` returns null for the latter).
  */
+export type TodoRouteDateFilter = 'today' | 'week' | 'overdue'
+export type TodoRouteStatusFilter = 'open' | 'done'
+export type TodoRouteAgentTab = 'providers' | 'models' | 'agents' | 'mcp' | 'runs'
+
+/**
+ * Stage 63 (P1-2) — page state carried in the URL query:
+ * search `q`, task filter fields, Agents sub-tab and the open Settings section.
+ * All fields are optional so ordinary `tiny-todo://` resource links stay clean.
+ */
+export interface TodoRouteParams {
+  q?: string
+  /** filter scope: 'unassigned' or a project id; omitted means all projects */
+  scope?: string
+  date?: TodoRouteDateFilter
+  status?: TodoRouteStatusFilter
+  tag?: string
+  /** Agent Academy sub-tab (`view: agents`); providers is the default */
+  agents?: TodoRouteAgentTab
+  /** Settings section; presence means the settings dialog is open */
+  settings?: string
+}
+
+type WithParams = { params?: TodoRouteParams }
+
 export type TodoRoute =
-  | { kind: 'view'; view: TodoViewKind }
-  | { kind: 'area'; id: string }
-  | { kind: 'tag'; id: string }
-  | { kind: 'project'; project: string; tab?: TodoProjectTab }
-  | { kind: 'proposal'; project: string; proposalId: string }
-  | { kind: 'task'; project: string | null; taskId: string }
-  | { kind: 'memo'; memoId: string; project: string | null; taskId: string | null }
-  | { kind: 'skill'; skillId: string }
-  | { kind: 'unknown'; raw: string }
+  | ({ kind: 'view'; view: TodoViewKind } & WithParams)
+  | ({ kind: 'area'; id: string } & WithParams)
+  | ({ kind: 'tag'; id: string } & WithParams)
+  | ({ kind: 'project'; project: string; tab?: TodoProjectTab } & WithParams)
+  | ({ kind: 'proposal'; project: string; proposalId: string } & WithParams)
+  | ({ kind: 'task'; project: string | null; taskId: string } & WithParams)
+  | ({ kind: 'memo'; memoId: string; project: string | null; taskId: string | null } & WithParams)
+  | ({ kind: 'skill'; skillId: string } & WithParams)
+  | ({ kind: 'unknown'; raw: string } & WithParams)
 
 const VIEW_KIND_SET = new Set<string>(TODO_VIEW_KINDS)
 const PROJECT_TAB_SET = new Set<string>(TODO_PROJECT_TABS)
+const DATE_FILTER_SET = new Set<string>(['today', 'week', 'overdue'])
+const STATUS_FILTER_SET = new Set<string>(['open', 'done'])
+const AGENT_TAB_SET = new Set<string>(['providers', 'models', 'agents', 'mcp', 'runs'])
+
+function parseRouteParams(query: string): TodoRouteParams | undefined {
+  if (!query) return undefined
+  const search = new URLSearchParams(query)
+  const params: TodoRouteParams = {}
+  const q = search.get('q')
+  if (q) params.q = q
+  const scope = search.get('scope')
+  if (scope && scope !== 'all') params.scope = scope
+  const date = search.get('date')
+  if (date && DATE_FILTER_SET.has(date)) params.date = date as TodoRouteDateFilter
+  const status = search.get('status')
+  if (status && STATUS_FILTER_SET.has(status)) params.status = status as TodoRouteStatusFilter
+  const tag = search.get('tag')
+  if (tag) params.tag = tag
+  const agents = search.get('agents')
+  if (agents && AGENT_TAB_SET.has(agents) && agents !== 'providers') {
+    params.agents = agents as TodoRouteAgentTab
+  }
+  const settings = search.get('settings')
+  if (settings) params.settings = settings
+  return Object.keys(params).length > 0 ? params : undefined
+}
+
+/** Merge query params onto a base route (omitting the field when empty). */
+export function withTodoRouteParams(
+  route: TodoRoute,
+  params: TodoRouteParams | undefined,
+): TodoRoute {
+  if (route.kind === 'unknown') return route
+  const { params: _old, ...base } = route
+  const clean: TodoRouteParams = {}
+  if (params?.q) clean.q = params.q
+  if (params?.scope && params.scope !== 'all') clean.scope = params.scope
+  if (params?.date && DATE_FILTER_SET.has(params.date)) clean.date = params.date
+  if (params?.status && STATUS_FILTER_SET.has(params.status)) clean.status = params.status
+  if (params?.tag) clean.tag = params.tag
+  if (params?.agents && AGENT_TAB_SET.has(params.agents) && params.agents !== 'providers') {
+    clean.agents = params.agents
+  }
+  if (params?.settings) clean.settings = params.settings
+  return (Object.keys(clean).length > 0 ? { ...base, params: clean } : base) as TodoRoute
+}
+
+/** Remove one query param (e.g. close the Settings dialog from the URL). */
+export function withoutTodoRouteParam(
+  route: TodoRoute,
+  key: keyof TodoRouteParams,
+): TodoRoute {
+  if (route.kind === 'unknown' || !route.params || !(key in route.params)) return route
+  const next = { ...route.params }
+  delete next[key]
+  return withTodoRouteParams(route, next)
+}
+
+/** Route identity ignoring query params (used to decide push vs replace). */
+export function routeBaseKey(route: TodoRoute): string {
+  return todoRouteKey(withTodoRouteParams(route, undefined))
+}
 
 /** Parse a `tiny-todo://` route; null when the input is not a todo link. */
 export function parseTodoRoute(input: string): TodoRoute | null {
   const text = input.trim()
   if (!text.toLowerCase().startsWith(`${TODO_SCHEME}://`)) return null
   const rest = text.slice(TODO_SCHEME.length + 3)
-  const path = rest.split(/[?#]/)[0]
+  const withoutHash = rest.split('#')[0]
+  const queryAt = withoutHash.indexOf('?')
+  const path = queryAt >= 0 ? withoutHash.slice(0, queryAt) : withoutHash
+  const query = queryAt >= 0 ? withoutHash.slice(queryAt + 1) : ''
+  const base = parseTodoPath(path, text)
+  if (!base || base.kind === 'unknown') return base
+  const params = parseRouteParams(query)
+  return params ? withTodoRouteParams(base, params) : base
+}
+
+function parseTodoPath(path: string, text: string): TodoRoute | null {
   let parts: string[]
   try {
     parts = path.split('/').filter(Boolean).map(decodeURIComponent)
@@ -247,6 +343,23 @@ export function proposalUri(
 
 /** Build the canonical URI for a route (unknown keeps its raw input). */
 export function buildTodoRouteUri(route: TodoRoute): string {
+  const base = buildTodoRouteBaseUri(route)
+  if (route.kind === 'unknown' || !route.params) return base
+  const search = new URLSearchParams()
+  if (route.params.q) search.set('q', route.params.q)
+  if (route.params.scope && route.params.scope !== 'all') search.set('scope', route.params.scope)
+  if (route.params.date) search.set('date', route.params.date)
+  if (route.params.status) search.set('status', route.params.status)
+  if (route.params.tag) search.set('tag', route.params.tag)
+  if (route.params.agents && route.params.agents !== 'providers') {
+    search.set('agents', route.params.agents)
+  }
+  if (route.params.settings) search.set('settings', route.params.settings)
+  const query = search.toString()
+  return query ? `${base}?${query}` : base
+}
+
+function buildTodoRouteBaseUri(route: TodoRoute): string {
   switch (route.kind) {
     case 'view':
       return viewUri(route.view)

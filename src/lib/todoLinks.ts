@@ -40,9 +40,24 @@ export function navigateTodoLink(href: string, ctx: TodoLinkContext): boolean {
   return true
 }
 
+export interface ApplyTodoRouteOptions {
+  /** reset search / filter / tabs / settings from the route query, even if empty (URL navigation) */
+  resetQuery?: boolean
+}
+
 /** Apply a parsed route to the UI state. Returns false when the target is invalid. */
-export function applyTodoRoute(route: TodoRoute, ctx: TodoLinkContext): boolean {
+export function applyTodoRoute(
+  route: TodoRoute,
+  ctx: TodoLinkContext,
+  options?: ApplyTodoRouteOptions,
+): boolean {
   const { dispatch, projects, memos, tasks, proposals } = ctx
+  const finish = (ok: boolean): boolean => {
+    if (ok && (options?.resetQuery || route.params)) {
+      dispatch(uiActions.applyRouteQuery(route.params ?? {}))
+    }
+    return ok
+  }
 
   if (route.kind === 'unknown') {
     dispatch(uiActions.showToast({ message: UNKNOWN_LINK(route.raw) }))
@@ -50,20 +65,20 @@ export function applyTodoRoute(route: TodoRoute, ctx: TodoLinkContext): boolean 
   }
   if (route.kind === 'view') {
     dispatch(uiActions.setView({ kind: route.view }))
-    return true
+    return finish(true)
   }
   if (route.kind === 'area') {
     dispatch(uiActions.setView({ kind: 'area', id: route.id }))
-    return true
+    return finish(true)
   }
   if (route.kind === 'tag') {
     dispatch(uiActions.setView({ kind: 'tag', id: route.id }))
-    return true
+    return finish(true)
   }
   if (route.kind === 'skill') {
     dispatch(uiActions.setView({ kind: 'skills' }))
     dispatch(uiActions.selectSkill(route.skillId))
-    return true
+    return finish(true)
   }
 
   const project = route.project
@@ -79,7 +94,7 @@ export function applyTodoRoute(route: TodoRoute, ctx: TodoLinkContext): boolean 
     const projectId = project!.id
     dispatch(uiActions.setView({ kind: 'project', id: projectId }))
     if (route.tab) dispatch(uiActions.setProjectTab({ projectId, tab: route.tab }))
-    return true
+    return finish(true)
   }
 
   if (route.kind === 'proposal') {
@@ -95,7 +110,7 @@ export function applyTodoRoute(route: TodoRoute, ctx: TodoLinkContext): boolean 
     dispatch(uiActions.setView({ kind: 'project', id: projectId }))
     dispatch(uiActions.setProjectTab({ projectId, tab: 'proposals' }))
     dispatch(uiActions.focusProposal(proposal.id))
-    return true
+    return finish(true)
   }
 
   if (route.kind === 'memo') {
@@ -115,7 +130,7 @@ export function applyTodoRoute(route: TodoRoute, ctx: TodoLinkContext): boolean 
       dispatch(uiActions.setDetailOpen(true))
     }
     dispatch(uiActions.openMemo(memo.id))
-    return true
+    return finish(true)
   }
 
   // task
@@ -128,7 +143,7 @@ export function applyTodoRoute(route: TodoRoute, ctx: TodoLinkContext): boolean 
   if (targetProject) dispatch(uiActions.setView({ kind: 'project', id: targetProject }))
   dispatch(uiActions.selectTask(task.id))
   dispatch(uiActions.setDetailOpen(true))
-  return true
+  return finish(true)
 }
 
 /** Legacy entry for callers that already hold a parsed `TodoLink`. */

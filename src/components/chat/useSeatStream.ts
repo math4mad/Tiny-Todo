@@ -11,6 +11,7 @@ import { threadKeyFor, threadKeyWithSeat } from '@/shared/seatChat'
 import { seatStatus, type SeatState } from '@/shared/seats'
 import { refreshFromServer } from '@/lib/sync'
 import { useT } from '@/i18n'
+import type { ChatContextRef } from '@/shared/types'
 import type { ChatScope } from './ChatThread'
 
 export interface StreamingReplyState {
@@ -117,7 +118,11 @@ export function useSeatStream(scope: ChatScope) {
    * the project needs a local folder, because that folder is the CLI's cwd —
    * it decides which AGENTS.md, tools and history the agent sees.
    */
-  const askSeat = async (seat: 'pi' | 'opencode', prompt: string) => {
+  const askSeat = async (
+    seat: 'pi' | 'opencode',
+    prompt: string,
+    contextRefs: ChatContextRef[] = [],
+  ) => {
     // Always read fresh: the chips next to the title can be toggled while this
     // thread is open, and a stale `seats: []` would silently refuse to send.
     const info = await seatInfo()
@@ -158,6 +163,7 @@ export function useSeatStream(scope: ChatScope) {
       cwd: project.repo.target,
       text: prompt,
       projectId: project.id,
+      ...(contextRefs.length ? { contextRefs } : {}),
     })
     if (!result.ok || !result.runId) {
       dispatch(uiActions.showToast({ message: t('chat.seatFailed', { error: result.error ?? '?' }) }))

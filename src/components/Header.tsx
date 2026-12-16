@@ -14,6 +14,7 @@ import {
   selectViewTitle,
 } from '@/store/selectors'
 import { routerActions } from '@/store/routerSlice'
+import { browserBack, browserForward } from '@/lib/browserHistory'
 import { syncNow } from '@/lib/sync'
 import { formatFullDate } from '@/shared/dates'
 import { useT } from '@/i18n'
@@ -100,7 +101,9 @@ export function Header() {
           size="icon-sm"
           className="size-8 rounded-lg text-muted disabled:opacity-30"
           disabled={!canGoBack}
-          onClick={() => dispatch(routerActions.back())}
+          onClick={() => {
+            if (!browserBack()) dispatch(routerActions.back())
+          }}
           title={t('header.back')}
           aria-label={t('header.back')}
         >
@@ -111,7 +114,9 @@ export function Header() {
           size="icon-sm"
           className="size-8 rounded-lg text-muted disabled:opacity-30"
           disabled={!canGoForward}
-          onClick={() => dispatch(routerActions.forward())}
+          onClick={() => {
+            if (!browserForward()) dispatch(routerActions.forward())
+          }}
           title={t('header.forward')}
           aria-label={t('header.forward')}
         >

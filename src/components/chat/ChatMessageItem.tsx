@@ -14,6 +14,7 @@ import type { ChatMessage } from '@/shared/types'
 import { useT } from '@/i18n'
 import { Button } from '../ui/button'
 import { ForwardMessageDialog } from './ForwardMessageDialog'
+import { ChatContextChips } from './ChatContextChips'
 
 const InPreContext = createContext(false)
 
@@ -107,6 +108,7 @@ export function ChatMessageItem({
   const [forwardOpen, setForwardOpen] = useState(false)
   const mine = message.sender === 'user'
   const failed = Boolean(message.meta?.errorCode)
+  const contextRefs = message.meta?.contextRefs
   const agentName = message.agentName || t('chat.agent')
   const initial = agentName.trim().charAt(0).toUpperCase() || '?'
   const time = formatDateTime(message.createdAt, lang)
@@ -229,6 +231,9 @@ export function ChatMessageItem({
                 ),
               )}
             </div>
+            {contextRefs?.length ? (
+              <ChatContextChips refs={contextRefs} align="end" className="mt-1 max-w-[85%]" />
+            ) : null}
             {actions('right', !failed)}
           </>
         ) : (
@@ -270,6 +275,9 @@ export function ChatMessageItem({
                   </div>
                 )}
               </div>
+              {contextRefs?.length ? (
+                <ChatContextChips refs={contextRefs} className="mt-1 max-w-[85%]" />
+              ) : null}
               {failed ? (
                 <div className="mt-1 flex items-center gap-1.5">
                   <span className="text-[10px] text-danger/80">

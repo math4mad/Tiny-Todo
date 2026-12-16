@@ -5,6 +5,7 @@
  * development: storage falls back to localStorage and native calls no-op.
  */
 import type {
+  ChatContextRef,
   ChatEffort,
   ChatMessage,
   ChatRoomAgentInfo,
@@ -118,6 +119,8 @@ export async function sendChat(params: {
   /** P1-3 — 本轮覆盖；两个字段为 null 时走默认。 */
   modelId?: string | null
   effort?: ChatEffort | null
+  /** P0 — structured context chips attached to this message. */
+  contextRefs?: ChatContextRef[]
 }): Promise<ChatSendResult> {
   if (isDesktop) return (await tiny.api.call('chat:send', params)) as ChatSendResult
 

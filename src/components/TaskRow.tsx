@@ -13,6 +13,8 @@ import { seatInfo } from '@/lib/seats'
 import { autopilotLabel, maybeStartAutopilot, stopAutopilot } from '@/lib/autopilot'
 import { failureForCard, formatElapsed, queuePosition } from '@/lib/autopilotUi'
 import { useT } from '@/i18n'
+import { referenceToChat } from '@/hooks/useChatContextActions'
+import { taskChatContextRef } from '@/shared/chatContext'
 import { call, isDesktop } from '@/lib/bridge'
 import { dayKey, daysFromToday, formatDay } from '@/shared/dates'
 import { TodoCheckbox, PriorityFlag, ProgressRing } from './bits'
@@ -361,6 +363,9 @@ export const TaskRow = memo(function TaskRow({
         }}
       >
         <Copy className="size-3.5" /> {t('task.copyLink')}
+      </ContextMenu.Item>
+      <ContextMenu.Item className={MENU_ITEM} onSelect={() => referenceToChat(dispatch, taskChatContextRef(task, project), project ? { projectId: project.id } : { taskId: task.id }, t('chat.contextAdded'))}>
+        <MessageSquare className="size-3.5" /> {t('task.referenceChat')}
       </ContextMenu.Item>
       <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
       <ContextMenu.Item

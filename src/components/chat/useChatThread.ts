@@ -11,7 +11,8 @@ import {
 } from '@/store/selectors'
 import { projectUri, taskUri } from '@/shared/uri'
 import { chatThreadKey, normalizeChatModelOverride } from '@/shared/chatModel'
-import type { ChatModelOverride } from '@/shared/types'
+import { chatContextRefKey, mergeChatContextRefs } from '@/shared/chatContext'
+import type { ChatContextRef, ChatModelOverride } from '@/shared/types'
 import { isDesktop } from '@/lib/bridge'
 import { refreshFromServer } from '@/lib/sync'
 import { useT } from '@/i18n'
@@ -42,26 +43,41 @@ export function useChatThread(scope: ChatScope) {
   const [draft, setDraft] = useState('')
   const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([])
   const prelude = useAppSelector((state) => state.ui.chatPrelude)
+  const threadKey = chatThreadKey({ taskId: scopeTaskId, projectId: scope.projectId })
+  const [contextState, setContextState] = useState<{ key: string; refs: ChatContextRef[] }>(() => ({
+    key: threadKey,
+    refs: [],
+  }))
+  const contextRefs = contextState.key === threadKey ? contextState.refs : []
+  const updateContextRefs = (updater: (current: ChatContextRef[]) => ChatContextRef[]) => {
+    setContextState((state) => ({
+      key: threadKey,
+      refs: updater(state.key === threadKey ? state.refs : []),
+    }))
+  }
 
   // P1-3 — 覆盖按线程存：换任务就换一份，恢复默认就是删掉这个键。
-  const overrideKey = chatThreadKey({ taskId: scopeTaskId, projectId: scope.projectId })
+  const overrideKey = threadKey
   const storedOverride = useAppSelector((state) => state.ui.chatModelOverrides[overrideKey])
   const override = useMemo(() => normalizeChatModelOverride(storedOverride), [storedOverride])
   const setOverride = (next: ChatModelOverride) => {
     dispatch(uiActions.setChatModelOverride({ key: overrideKey, override: next }))
   }
 
-  // Stage 32 — a to-do card hands its URI here: put it in the box once.
+  // Stage 32 / P0 — a card hands a draft and/or context chips here once.
   useEffect(() => {
-    if (!prelude) return
-    const key = scope.kind === 'task' ? `task:${scope.taskId}` : `project:${scope.projectId}`
-    if (prelude.key !== key) return
+    if (!prelude || prelude.key !== threadKey) return
     // Consumed after the render that delivered it, not during that pass.
     void (async () => {
-      setDraft(prelude.text)
+      if (prelude.text) setDraft(prelude.text)
+      if (prelude.contextRefs?.length) {
+        updateContextRefs((current) => mergeChatContextRefs(current, prelude.contextRefs))
+      }
       dispatch(uiActions.chatPreludeTaken())
     })()
-  }, [prelude, scope, dispatch])
+    // updateContextRefs is a render-local helper; the prelude/key drive this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prelude, threadKey, dispatch])
 
   const seat = useSeatStream(scope)
   const scroll = useChatScroll(scopeKey, messages.length)
@@ -107,6 +123,20 @@ export function useChatThread(scope: ChatScope) {
   })
   const actions = useChatMessageActions(scope)
 
+  const addContextRefs = (refs: ChatContextRef[]) => {
+    updateContextRefs((current) => mergeChatContextRefs(current, refs))
+  }
+  const removeContextRef = (ref: ChatContextRef) => {
+    updateContextRefs((current) =>
+      current.filter((item) => chatContextRefKey(item) !== chatContextRefKey(ref)),
+    )
+  }
+  const send = (content: string): boolean => {
+    const sent = reply.send(content, contextRefs)
+    if (sent) updateContextRefs(() => [])
+    return sent
+  }
+
   const tokens = useMemo(() => {
     const characters = messages.reduce((total, message) => total + message.content.length, 0)
     const estimate = Math.round(characters / 4)
@@ -133,8 +163,11 @@ export function useChatThread(scope: ChatScope) {
     agents: enabledAgents,
     draft,
     setDraft,
+    contextRefs,
+    addContextRefs,
+    removeContextRef,
     thinking: reply.thinking,
-    send: reply.send,
+    send,
     retry: reply.retry,
     applied: actions.applied,
     dismissed: actions.dismissed,

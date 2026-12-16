@@ -107,13 +107,13 @@ export function ProjectView({ projectId }: { projectId: string }) {
       ) : tab === 'proposals' ? (
         <ProposalsPanel projectId={projectId} />
       ) : tab === 'chat' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto" data-route-scroll="main">
           <div className="mx-auto w-full max-w-[760px] px-7 pb-24 pt-4">
             <ChatThread scope={{ kind: 'project', projectId }} tall />
           </div>
         </div>
       ) : tab === 'git' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto" data-route-scroll="main">
           <div className="mx-auto w-full max-w-[760px] px-7 pb-24 pt-4">
             <GitTree projectId={projectId} variant="page" />
           </div>

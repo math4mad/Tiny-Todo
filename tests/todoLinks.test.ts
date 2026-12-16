@@ -199,6 +199,29 @@ describe('todoLinks: routing', () => {
     expect(missingMemo.actions.map((action) => action.type)).toEqual(['ui/showToast'])
   })
 
+  it('applies route query params after the core route action', () => {
+    const rec = recorder()
+    const result = applyTodoRoute(
+      { kind: 'view', view: 'today', params: { q: 'road', scope: 'p1' } },
+      ctx(rec.dispatch),
+    )
+    expect(result).toBe(true)
+    expect(rec.actions.map((action) => action.type)).toEqual(['ui/setView', 'ui/applyRouteQuery'])
+    expect(rec.actions[1].payload).toEqual({ q: 'road', scope: 'p1' })
+
+    const locationRec = recorder()
+    applyTodoRoute(
+      { kind: 'view', view: 'inbox' },
+      ctx(locationRec.dispatch),
+      { resetQuery: true },
+    )
+    expect(locationRec.actions.map((action) => action.type)).toEqual([
+      'ui/setView',
+      'ui/applyRouteQuery',
+    ])
+    expect(locationRec.actions[1].payload).toEqual({})
+  })
+
   it('opens a memo whose task context is gone without selecting the dead task', () => {
     const orphan = makeMemo({ taskId: 'task_gone', title: 'Orphan', body: 'body' }) as Memo
     const rec = recorder()

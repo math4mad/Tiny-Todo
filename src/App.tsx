@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { MotionConfig } from 'motion/react'
+import { useStore } from 'react-redux'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import type { RootState } from '@/store'
 import {
   ACCENT_INTENSITIES,
   MOTION_MODES,
@@ -23,8 +25,23 @@ import { LibraryItemDialog } from '@/components/LibraryItemDialog'
 import { MainView } from '@/router/viewRegistry'
 import { focusQuickAdd } from '@/lib/quickAdd'
 import { shortcutFor } from '@/shared/shortcuts'
-import { parseRouteHash, routeHash } from '@/shared/uri'
-import { guardFallbackRoute, routeStillValid } from '@/lib/router'
+import {
+  parseRouteHash,
+  routeHash,
+  todoRouteKey,
+  type TodoRoute,
+} from '@/shared/uri'
+import { guardFallbackRoute, routeChangeMode, routeStillValid } from '@/lib/router'
+import {
+  browserBack,
+  browserForward,
+  browserHistoryState,
+  captureRouteScroll,
+  restoreRouteScroll,
+  saveBrowserScroll,
+  type RouteScrollPosition,
+  type TodoHistoryState,
+} from '@/lib/browserHistory'
 import { useCloseMemo, useCloseTaskDetail } from '@/hooks/useOverlayRoutes'
 import {
   selectAgentsSeededAt,
@@ -32,6 +49,7 @@ import {
   selectLibraryLoaded,
   selectRouterApplySeq,
   selectRouterBooted,
+  selectRouterLastNav,
   selectRouterRoute,
   selectTags,
   selectTagsSeededAt,
@@ -69,6 +87,7 @@ const VIEW_KEYS = [
 
 export default function App() {
   const dispatch = useAppDispatch()
+  const store = useStore<RootState>()
   const theme = useAppSelector((state) => state.ui.theme)
   const palette = useAppSelector((state) => state.ui.palette)
   const motion = useAppSelector((state) => state.ui.motion)
@@ -102,12 +121,18 @@ export default function App() {
   const routerBooted = useAppSelector(selectRouterBooted)
   const routerApplySeq = useAppSelector(selectRouterApplySeq)
   const routerTarget = useAppSelector(selectRouterRoute)
+  const routerLastNav = useAppSelector(selectRouterLastNav)
+  const routerIndex = useAppSelector((state) => state.router.index)
   const hashSeededRef = useRef(false)
   const appliedSeqRef = useRef(0)
   const currentRouteRef = useRef(currentRoute)
   useEffect(() => {
     currentRouteRef.current = currentRoute
   }, [currentRoute])
+  const lastRecordedRouteRef = useRef<TodoRoute | null>(null)
+  const browserSyncedRef = useRef(false)
+  const suppressPopRef = useRef<{ index: number } | null>(null)
+  const handledLocationRef = useRef<string | null>(null)
   // External `open:uri` links that arrive before the library / router is ready.
   const pendingUriRef = useRef<string[]>([])
   const closeDetail = useCloseTaskDetail()
@@ -505,6 +530,16 @@ export default function App() {
     }
   }, [dispatch, libraryLoaded, routerBooted, projects, memos, tasks, proposals])
 
+  // Stage 63 — scroll restoration is owned by the route history below.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('scrollRestoration' in window.history)) return
+    const previous = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    return () => {
+      window.history.scrollRestoration = previous
+    }
+  }, [])
+
   // Stage 60 — boot the route from the window hash once the library is ready.
   // No hash (or an empty/invalid one) just keeps today's default view.
   useEffect(() => {
@@ -512,16 +547,26 @@ export default function App() {
     if (!hashSeededRef.current) {
       hashSeededRef.current = true
       const initial = parseRouteHash(window.location.hash)
-      if (initial) applyTodoRoute(initial, { dispatch, projects, memos, tasks, proposals })
+      if (initial) {
+        applyTodoRoute(
+          initial,
+          { dispatch, projects, memos, tasks, proposals },
+          { resetQuery: true },
+        )
+      }
     }
     dispatch(routerActions.markBooted())
   }, [libraryLoaded, routerBooted, dispatch, projects, memos, tasks, proposals])
 
-  // Record every UI-derived route change into the session history. Routes
-  // pointing at a missing/deleted entity are left to the guard below, so a
-  // stale intermediate route never gets pushed into history.
+  // Record every UI-derived route change into the session history. Same-page
+  // query changes (search / filters / settings section) replace the current
+  // entry; real navigation pushes. Routes pointing at a missing/deleted entity
+  // are left to the guard below so a stale intermediate route never gets
+  // pushed into history.
   useEffect(() => {
     if (!libraryLoaded || !routerBooted) return
+    const previous = lastRecordedRouteRef.current
+    lastRecordedRouteRef.current = currentRoute
     if (
       !routeStillValid(currentRoute, {
         view,
@@ -534,7 +579,11 @@ export default function App() {
     ) {
       return
     }
-    dispatch(routerActions.record(currentRoute))
+    if (routeChangeMode(previous, currentRoute) === 'replace') {
+      dispatch(routerActions.replace(currentRoute))
+    } else {
+      dispatch(routerActions.record(currentRoute))
+    }
   }, [
     dispatch,
     libraryLoaded,
@@ -548,45 +597,220 @@ export default function App() {
     proposals,
   ])
 
-  // Mirror the route into the window hash (replaceState, so browser history
-  // does not fight the in-app back/forward stack).
+  // Stage 63 — mirror the settled route into the browser history stack
+  // (pushState / replaceState with `__todo` state: index, key, from, scroll).
+  useEffect(() => {
+    if (!routerBooted || !routerTarget) return
+    const currentKey = todoRouteKey(currentRoute)
+    if (currentKey !== todoRouteKey(routerTarget)) return
+    const hash = routeHash(currentRoute)
+    if (!hash) return
+    const nav = routerLastNav
+    const state = browserHistoryState()
+    const sameHash = window.location.hash === hash
+    const makeState = (
+      from: string | null,
+      scroll: RouteScrollPosition[] | undefined,
+    ): TodoHistoryState => ({
+      __todo: true,
+      index: routerIndex,
+      key: currentKey,
+      from,
+      scroll,
+    })
+
+    if (!browserSyncedRef.current) {
+      // First sync (boot / deep link / reload): replace the entry the browser
+      // opened us on, preserving its saved scroll if it belongs to this route.
+      const scroll = state?.key === currentKey ? state.scroll : undefined
+      window.history.replaceState(makeState(state?.key ?? null, scroll), '', hash)
+      restoreRouteScroll(scroll)
+      browserSyncedRef.current = true
+      return
+    }
+
+    if (nav === 'back' || nav === 'forward' || nav === 'pop') {
+      if (!state) {
+        window.history.replaceState(makeState(null, captureRouteScroll()), '', hash)
+        return
+      }
+      if (state.index !== routerIndex) return // the cursor-move effect calls history.go
+      if (state.key !== currentKey || !sameHash) {
+        window.history.replaceState(makeState(state.from, undefined), '', hash)
+        restoreRouteScroll([])
+      }
+      return
+    }
+
+    if (nav === 'sync') {
+      if (!state || state.index !== routerIndex || state.key !== currentKey || !sameHash) {
+        const scroll = state?.scroll ?? captureRouteScroll()
+        window.history.replaceState(makeState(state?.from ?? null, scroll), '', hash)
+      }
+      restoreRouteScroll(state?.scroll)
+      return
+    }
+
+    if (nav === 'replace') {
+      window.history.replaceState(makeState(state?.from ?? null, state?.scroll), '', hash)
+      return
+    }
+
+    if (nav === 'redirect') {
+      window.history.replaceState(makeState(state?.from ?? null, undefined), '', hash)
+      restoreRouteScroll([])
+      return
+    }
+
+    // push / record
+    if (state && state.key === currentKey && state.index === routerIndex && sameHash) return
+    const hashRoute = parseRouteHash(window.location.hash)
+    const hashKey = hashRoute && hashRoute.kind !== 'unknown' ? todoRouteKey(hashRoute) : null
+    if (hashKey === currentKey) {
+      // The browser already changed URL (hand-edited hash / boot deep link /
+      // link navigation): adopt that entry instead of pushing a duplicate.
+      const scroll = state?.key === currentKey ? state.scroll : undefined
+      window.history.replaceState(makeState(state?.key ?? null, scroll), '', hash)
+      restoreRouteScroll(scroll)
+    } else {
+      // Task details (sheet) and Settings (modal) sit over the current page:
+      // keep the background scroll instead of snapping it to the top.
+      const overlay = currentRoute.kind === 'task' || Boolean(currentRoute.params?.settings)
+      const scroll = overlay ? captureRouteScroll() : undefined
+      window.history.pushState(makeState(state?.key ?? null, scroll), '', hash)
+      if (!overlay) restoreRouteScroll([])
+    }
+  }, [routerBooted, routerTarget, currentRoute, routerLastNav, routerIndex])
+
+  // Programmatic back/forward/pop (not driven by the browser) mirror the
+  // cursor move into browser history with history.go(), ignored on echo.
   useEffect(() => {
     if (!routerBooted) return
-    const next = routeHash(currentRoute)
-    if (!next) return
-    if (window.location.hash !== next) window.history.replaceState(null, '', next)
-  }, [routerBooted, currentRoute])
+    if (routerLastNav !== 'back' && routerLastNav !== 'forward' && routerLastNav !== 'pop') return
+    const state = browserHistoryState()
+    if (!state || state.index === routerIndex) return
+    const delta = routerIndex - state.index
+    suppressPopRef.current = { index: routerIndex }
+    window.history.go(delta)
+    const timer = window.setTimeout(() => {
+      if (suppressPopRef.current?.index === routerIndex) suppressPopRef.current = null
+    }, 800)
+    return () => window.clearTimeout(timer)
+  }, [routerBooted, routerLastNav, routerIndex])
 
-  // A hand-edited hash or a link in the same browser window navigates too.
-  // Unknown / stale hashes are rewritten back to the current valid route.
+  // Browser Back/Forward + hand-edited hash / same-window links. Known entries
+  // simply move the router cursor; unknown or stale locations are normalised.
   useEffect(() => {
     if (!routerBooted) return
     const restoreHash = () => {
-      const fallback = routeHash(currentRouteRef.current)
-      if (fallback && window.location.hash !== fallback) {
-        window.history.replaceState(null, '', fallback)
+      const state = store.getState()
+      const route = selectCurrentRoute(state)
+      const fallback = routeHash(route)
+      if (!fallback) return
+      const historyState = browserHistoryState()
+      const nextState =
+        historyState ??
+        ({
+          __todo: true,
+          index: state.router.index,
+          key: todoRouteKey(route),
+          from: null,
+        } satisfies TodoHistoryState)
+      if (window.location.hash !== fallback || !historyState) {
+        window.history.replaceState(nextState, '', fallback)
       }
     }
-    const onHash = () => {
+    const handleLocation = () => {
+      const state = browserHistoryState()
+      const suppress = suppressPopRef.current
+      if (suppress && state?.index === suppress.index) {
+        suppressPopRef.current = null
+        handledLocationRef.current = `${state.index}:${window.location.hash}`
+        restoreRouteScroll(state.scroll)
+        return
+      }
+      const locationId = `${state?.index ?? 'x'}:${window.location.hash}`
+      if (handledLocationRef.current === locationId) return
+      handledLocationRef.current = locationId
+
       const route = parseRouteHash(window.location.hash)
       if (!route) {
         restoreHash()
         return
       }
-      const applied = applyTodoRoute(route, { dispatch, projects, memos, tasks, proposals })
+      const key = todoRouteKey(route)
+      const appState = store.getState()
+      const currentKey = todoRouteKey(selectCurrentRoute(appState))
+      if (state && state.index >= 0 && state.index < appState.router.history.length) {
+        const target = appState.router.history[state.index]
+        if (target && todoRouteKey(target) === key) {
+          if (state.index !== appState.router.index) {
+            dispatch(routerActions.sync(state.index))
+            return
+          }
+          if (currentKey !== key) {
+            const applied = applyTodoRoute(
+              route,
+              { dispatch, projects, memos, tasks, proposals },
+              { resetQuery: true },
+            )
+            if (!applied) restoreHash()
+            return
+          }
+          restoreRouteScroll(state.scroll)
+          return
+        }
+      }
+      if (key === currentKey) {
+        restoreRouteScroll(state?.scroll)
+        return
+      }
+      const applied = applyTodoRoute(
+        route,
+        { dispatch, projects, memos, tasks, proposals },
+        { resetQuery: true },
+      )
       if (!applied) restoreHash()
     }
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
-  }, [routerBooted, dispatch, projects, memos, tasks, proposals])
+    window.addEventListener('popstate', handleLocation)
+    window.addEventListener('hashchange', handleLocation)
+    return () => {
+      window.removeEventListener('popstate', handleLocation)
+      window.removeEventListener('hashchange', handleLocation)
+    }
+  }, [routerBooted, dispatch, projects, memos, tasks, proposals, store])
 
-  // Header back / forward / close / redirect: apply the history cursor only
-  // when it was moved by an explicit action, not on every route record.
+  // Persist the current page's scroll position onto the active browser entry.
+  useEffect(() => {
+    if (!routerBooted) return
+    let frame = 0
+    const schedule = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        saveBrowserScroll()
+      })
+    }
+    const onPageHide = () => saveBrowserScroll()
+    document.addEventListener('scroll', schedule, true)
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      if (frame) cancelAnimationFrame(frame)
+      document.removeEventListener('scroll', schedule, true)
+      window.removeEventListener('pagehide', onPageHide)
+    }
+  }, [routerBooted])
+
+  // Apply the history cursor moved by back / forward / pop / redirect / sync.
   useEffect(() => {
     if (!routerBooted || routerApplySeq === 0 || routerApplySeq === appliedSeqRef.current) return
     appliedSeqRef.current = routerApplySeq
     if (routerTarget) {
-      applyTodoRoute(routerTarget, { dispatch, projects, memos, tasks, proposals })
+      applyTodoRoute(
+        routerTarget,
+        { dispatch, projects, memos, tasks, proposals },
+        { resetQuery: true },
+      )
     }
   }, [routerBooted, routerApplySeq, routerTarget, dispatch, projects, memos, tasks, proposals])
 
@@ -601,6 +825,7 @@ export default function App() {
       tasks,
       memos,
       proposals,
+      params: currentRoute.params,
     })
     if (!fallback) return
     dispatch(routerActions.redirect(fallback))
@@ -666,6 +891,18 @@ export default function App() {
       const typing = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA'
 
       if (!meta) {
+        if (
+          event.altKey &&
+          (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+        ) {
+          event.preventDefault()
+          if (event.key === 'ArrowLeft') {
+            if (!browserBack()) dispatch(routerActions.back())
+          } else if (!browserForward()) {
+            dispatch(routerActions.forward())
+          }
+          return
+        }
         if (event.key === 'Escape' && !typing) {
           // Let an open popover/dialog consume Escape first (Radix closes it);
           // otherwise dismissing a date picker would also close the details.
@@ -689,6 +926,12 @@ export default function App() {
       if (!id || id === 'close') return
       event.preventDefault()
       switch (id) {
+        case 'back':
+          if (!browserBack()) dispatch(routerActions.back())
+          break
+        case 'forward':
+          if (!browserForward()) dispatch(routerActions.forward())
+          break
         case 'palette':
           dispatch(uiActions.setPaletteOpen(true))
           break
@@ -762,7 +1005,7 @@ export default function App() {
           <Dock />
         </main>
 
-        {/* To-do detail as a modal overlay, independent of the column layout. */}
+        {/* To-do detail as a route-backed right sheet, independent of the column layout. */}
         <TaskDetail />
         <CommandPalette />
         <SettingsDialog />

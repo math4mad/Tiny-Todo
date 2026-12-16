@@ -12,6 +12,9 @@ import {
 } from '../seatPrefs'
 import type { SeatRunEvent } from '../../src/shared/seatChat'
 import type { ProjectPolicies, SeatState } from '../../src/shared/seats'
+import type { ChatContextRef } from '../../src/shared/types'
+import { buildChatContextPromptBlock, normalizeChatContextRefs } from '../../src/shared/chatContext'
+import { currentLibrary } from '../storage'
 import type { ProjectPolicyMap } from '../../src/shared/projectPolicy'
 
 export const seatsApi: Record<string, TinyApiHandler> = {
@@ -56,7 +59,15 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       cwd,
       text,
       projectId,
-    }: { threadKey?: string; backend?: string; cwd?: string; text?: string; projectId?: string },
+      contextRefs,
+    }: {
+      threadKey?: string
+      backend?: string
+      cwd?: string
+      text?: string
+      projectId?: string
+      contextRefs?: ChatContextRef[]
+    },
     app: TinyApp,
   ) => {
     const key = String(threadKey ?? '').trim()
@@ -67,6 +78,16 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       return { ok: false, error: 'threadKey / cwd / text / backend are required' }
     }
     if (!(await exists(dir))) return { ok: false, error: `目录不存在：${dir}` }
+
+    // P0 — a seat receives the same structured context chips as API agents.
+    const refs = normalizeChatContextRefs(contextRefs)
+    let fullPrompt = prompt
+    if (refs?.length) {
+      const block = buildChatContextPromptBlock(refs, await currentLibrary())
+      if (block) {
+        fullPrompt = `${prompt}\n\n附带的上下文引用（用户选择的任务/提案/备忘录/项目，请结合它们回答）：\n${block}`
+      }
+    }
 
     // Stage 56 — 统一项目策略优先，改一次整个项目生效
     const policy = effectiveSeatPolicy(seat, projectId ?? null)
@@ -79,8 +100,8 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       }
     }
     try {
-      if (seat === 'pi') sendPi({ threadKey: key, cwd: dir, text: prompt, runId, emit, policy })
-      else sendOpencode({ threadKey: key, cwd: dir, text: prompt, runId, emit, policy })
+      if (seat === 'pi') sendPi({ threadKey: key, cwd: dir, text: fullPrompt, runId, emit, policy })
+      else sendOpencode({ threadKey: key, cwd: dir, text: fullPrompt, runId, emit, policy })
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }

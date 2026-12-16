@@ -35,7 +35,7 @@ export function AgentAcademy() {
   const { keyMap, loading: loadingKeys, reload: reloadKeys } = useProviderKeys(providers)
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <div className="min-h-0 flex-1 overflow-y-auto" data-route-scroll="main">
       <div className="mx-auto w-full max-w-[860px] space-y-3 px-5 pb-24 pt-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <Stat icon={Server} value={summary.providers} label={t('agents.stat.providers')} />

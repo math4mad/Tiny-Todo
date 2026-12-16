@@ -1,8 +1,27 @@
-import { useRef } from 'react'
+import { useRef, type DragEvent, type ClipboardEvent } from 'react'
 import { Bot, Square } from 'lucide-react'
 import { CHAT_EFFORTS } from '@/shared/chatModel'
-import type { AgentModel, AgentProfile, ChatEffort, ChatModelOverride } from '@/shared/types'
+import {
+  CHAT_CONTEXT_DRAG_MIME,
+  MAX_CHAT_CONTEXT_REFS,
+  chatContextRefKey,
+  consumeChatContextLinks,
+  mergeChatContextRefs,
+  normalizeChatContextRef,
+  type ChatContextSources,
+} from '@/shared/chatContext'
+import type {
+  AgentModel,
+  AgentProfile,
+  ChatContextRef,
+  ChatEffort,
+  ChatModelOverride,
+} from '@/shared/types'
 import { useT } from '@/i18n'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { uiActions } from '@/store/uiSlice'
+import { selectMemos, selectProjects, selectProposals, selectTasks } from '@/store/selectors'
+import { ChatContextChips } from './ChatContextChips'
 import { useMentionMenu } from '@/hooks/useMentionMenu'
 import { useCreateTask } from '@/hooks/useCreateTask'
 import { MentionMenu } from '../mention/MentionMenu'
@@ -35,6 +54,10 @@ export interface ChatComposerProps {
   override: ChatModelOverride
   onOverrideChange: (next: ChatModelOverride) => void
   onStop: () => void
+  /** P0 — context chips attached to the next message. */
+  contextRefs: ChatContextRef[]
+  onAddContexts: (refs: ChatContextRef[]) => void
+  onRemoveContext: (ref: ChatContextRef) => void
 }
 
 /** Radix Select 不接受空字符串，用一个显式哨兵表示「默认」。 */
@@ -61,8 +84,17 @@ export function ChatComposer({
   override,
   onOverrideChange,
   onStop,
+  contextRefs,
+  onAddContexts,
+  onRemoveContext,
 }: ChatComposerProps) {
   const { t } = useT()
+  const dispatch = useAppDispatch()
+  const tasks = useAppSelector(selectTasks)
+  const projects = useAppSelector(selectProjects)
+  const proposals = useAppSelector(selectProposals)
+  const memos = useAppSelector(selectMemos)
+  const lookup: ChatContextSources = { tasks, projects, proposals, memos }
   const effortLabel: Record<ChatEffort, string> = {
     low: t('chat.effort.low'),
     medium: t('chat.effort.medium'),
@@ -82,6 +114,71 @@ export function ChatComposer({
     onCreateTask: (query) => createTask(query),
   })
 
+  const addContexts = (incoming: ChatContextRef[]) => {
+    const fresh = mergeChatContextRefs(incoming).filter(
+      (ref) => !contextRefs.some((current) => chatContextRefKey(current) === chatContextRefKey(ref)),
+    )
+    if (fresh.length === 0) return
+    const remaining = MAX_CHAT_CONTEXT_REFS - contextRefs.length
+    if (remaining <= 0) {
+      dispatch(uiActions.showToast({ message: t('chat.contextLimit', { max: MAX_CHAT_CONTEXT_REFS }) }))
+      return
+    }
+    if (fresh.length > remaining) {
+      dispatch(uiActions.showToast({ message: t('chat.contextLimit', { max: MAX_CHAT_CONTEXT_REFS }) }))
+    }
+    onAddContexts(fresh.slice(0, remaining))
+  }
+
+  const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const text = event.clipboardData?.getData('text/plain') ?? ''
+    if (!text) return
+    const consumed = consumeChatContextLinks(text, lookup)
+    if (consumed.refs.length === 0) return
+    event.preventDefault()
+    addContexts(consumed.refs)
+    if (consumed.text) {
+      const element = event.currentTarget
+      const start = element.selectionStart ?? draft.length
+      const end = element.selectionEnd ?? draft.length
+      const next = `${draft.slice(0, start)}${consumed.text}${draft.slice(end)}`
+      onDraftChange(next)
+      requestAnimationFrame(() => {
+        element.focus()
+        const caret = start + consumed.text.length
+        element.setSelectionRange(caret, caret)
+      })
+    }
+  }
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    const types = event.dataTransfer?.types ?? []
+    if (!types.includes(CHAT_CONTEXT_DRAG_MIME) && !types.includes('text/uri-list')) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+  }
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    const raw = event.dataTransfer?.getData(CHAT_CONTEXT_DRAG_MIME)
+    if (raw) {
+      event.preventDefault()
+      try {
+        const ref = normalizeChatContextRef(JSON.parse(raw))
+        if (ref) addContexts([ref])
+      } catch {
+        // ignore malformed drag payload
+      }
+      return
+    }
+    const text = event.dataTransfer?.getData('text/plain') ?? ''
+    if (!text) return
+    const consumed = consumeChatContextLinks(text, lookup)
+    if (consumed.refs.length === 0) return
+    event.preventDefault()
+    addContexts(consumed.refs)
+    if (consumed.text) onDraftChange(`${draft}${draft ? ' ' : ''}${consumed.text}`)
+  }
+
   const submit = ({ text }: PromptInputMessage) => {
     if (!text.trim() || thinking) return
     onSend()
@@ -89,6 +186,7 @@ export function ChatComposer({
   }
 
   return (
+    <div className="relative" onDragOver={handleDragOver} onDrop={handleDrop}>
     <PromptInput
       className="mt-2"
       value={draft}
@@ -96,15 +194,24 @@ export function ChatComposer({
       onSubmit={submit}
       status={thinking ? 'streaming' : 'ready'}
     >
-      {menu ? (
+      {menu || contextRefs.length > 0 ? (
         <PromptInputHeader className="relative">
-          <MentionMenu
-            groups={menu.groups}
-            create={menu.create}
-            activeIndex={menu.activeIndex}
-            onPick={pick}
-            onHover={setActiveIndex}
-          />
+          {contextRefs.length > 0 ? (
+            <ChatContextChips
+              refs={contextRefs}
+              onRemove={onRemoveContext}
+              className="mb-1.5 px-0.5"
+            />
+          ) : null}
+          {menu ? (
+            <MentionMenu
+              groups={menu.groups}
+              create={menu.create}
+              activeIndex={menu.activeIndex}
+              onPick={pick}
+              onHover={setActiveIndex}
+            />
+          ) : null}
         </PromptInputHeader>
       ) : null}
 
@@ -112,6 +219,7 @@ export function ChatComposer({
         <PromptInputTextarea
           placeholder={t('chat.placeholder')}
           onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
           onValueChange={track}
           inputRef={inputRef}
         />
@@ -213,5 +321,6 @@ export function ChatComposer({
         <div className="mt-1 px-1 text-[10px] text-muted/70">{t('chat.mentionHint')}</div>
       </PromptInputFooter>
     </PromptInput>
+    </div>
   )
 }

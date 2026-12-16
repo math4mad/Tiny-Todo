@@ -8,11 +8,14 @@ import {
   projectTabUri,
   projectUri,
   proposalUri,
+  routeBaseKey,
   routeHash,
   tagUri,
   taskUri,
   todoRouteKey,
   viewUri,
+  withTodoRouteParams,
+  withoutTodoRouteParam,
   type TodoRoute,
 } from '../src/shared/uri'
 import {
@@ -21,8 +24,11 @@ import {
   fallbackMemoRoute,
   fallbackTaskRoute,
   guardFallbackRoute,
+  routeChangeMode,
   routeStillValid,
 } from '../src/lib/router'
+import { ALL_TASKS } from '../src/shared/filters'
+import { uiActions, uiReducer } from '../src/store/uiSlice'
 import { ROUTER_HISTORY_LIMIT, routerActions, routerReducer } from '../src/store/routerSlice'
 import { TODO_PROJECT_TABS } from '../src/shared/uri'
 import { PROJECT_TABS } from '../src/store/uiSlice'
@@ -184,6 +190,52 @@ describe('uri: typed TodoRoute contract', () => {
     expect(parseRouteHash('#/nope')).toMatchObject({ kind: 'unknown' })
   })
 
+  it('round-trips URL query params for search, filters, agents tab and settings', () => {
+    const withQuery: TodoRoute[] = [
+      {
+        kind: 'view',
+        view: 'today',
+        params: {
+          q: 'road map',
+          scope: 'proj_1',
+          date: 'week',
+          status: 'open',
+          tag: 'tag_1',
+        },
+      },
+      { kind: 'view', view: 'agents', params: { agents: 'models' } },
+      { kind: 'view', view: 'kanban', params: { scope: 'unassigned', date: 'overdue' } },
+      { kind: 'project', project: 'tinytodo', tab: 'board', params: { settings: 'general' } },
+    ]
+    for (const route of withQuery) {
+      const uri = buildTodoRouteUri(route)
+      expect(uri, uri).toContain('?')
+      expect(parseTodoRoute(uri), uri).toEqual(route)
+      const hash = routeHash(route)
+      expect(parseRouteHash(hash!), uri).toEqual(route)
+    }
+    expect(buildTodoRouteUri(withQuery[0])).toBe(
+      'tiny-todo://today?q=road+map&scope=proj_1&date=week&status=open&tag=tag_1',
+    )
+    expect(buildTodoRouteUri(withQuery[1])).toBe('tiny-todo://agents?agents=models')
+    // Invalid / default query values are dropped on parse.
+    expect(parseTodoRoute('tiny-todo://today?date=nope&agents=providers&scope=all')).toEqual({
+      kind: 'view',
+      view: 'today',
+    })
+    // Query params are part of route identity; stripping them restores the base key.
+    expect(todoRouteKey(withQuery[0])).not.toBe(todoRouteKey({ kind: 'view', view: 'today' }))
+    expect(routeBaseKey(withQuery[0])).toBe(routeBaseKey({ kind: 'view', view: 'today' }))
+    expect(withoutTodoRouteParam(withQuery[3], 'settings')).toEqual({
+      kind: 'project',
+      project: 'tinytodo',
+      tab: 'board',
+    })
+    expect(
+      withTodoRouteParams({ kind: 'view', view: 'agents' }, { agents: 'models', settings: 'general' }),
+    ).toEqual({ kind: 'view', view: 'agents', params: { agents: 'models', settings: 'general' } })
+  })
+
   it('keeps the shared project tabs aligned with the ui list', () => {
     expect(new Set(TODO_PROJECT_TABS)).toEqual(new Set(PROJECT_TABS))
   })
@@ -237,6 +289,11 @@ describe('router: deriveTodoRoute', () => {
     memoId: null,
     focusedProposalId: null,
     detailOpen: true,
+    searchQuery: '',
+    filter: ALL_TASKS,
+    agentsTab: 'providers',
+    settingsOpen: false,
+    settingsSection: null,
     projects,
     tasks,
   }
@@ -329,6 +386,75 @@ describe('router: deriveTodoRoute', () => {
         projectTabs: { project_gone: 'list' },
       }),
     ).toEqual({ kind: 'project', project: 'project_gone', tab: 'list' })
+  })
+
+  it('attaches URL query params from search, filter, agents tab and settings', () => {
+    const route = deriveTodoRoute({
+      ...base,
+      searchQuery: 'roadmap',
+      filter: {
+        scope: { kind: 'project', id: 'p1' },
+        date: 'today',
+        status: 'open',
+        tagId: 'tag_1',
+      },
+      agentsTab: 'models',
+      settingsOpen: true,
+      settingsSection: 'general',
+    })
+    expect(route.params).toEqual({
+      q: 'roadmap',
+      scope: 'p1',
+      date: 'today',
+      status: 'open',
+      tag: 'tag_1',
+      settings: 'general',
+    })
+    expect(
+      deriveTodoRoute({ ...base, view: { kind: 'agents' }, agentsTab: 'models' }),
+    ).toEqual({ kind: 'view', view: 'agents', params: { agents: 'models' } })
+    expect(
+      deriveTodoRoute({ ...base, settingsOpen: true, settingsSection: null }),
+    ).toEqual({ kind: 'view', view: 'today', params: { settings: 'appearance' } })
+    // Filter params also work with unassigned scope.
+    expect(
+      deriveTodoRoute({
+        ...base,
+        filter: { ...ALL_TASKS, scope: { kind: 'unassigned' }, date: 'overdue' },
+      }).params,
+    ).toEqual({ scope: 'unassigned', date: 'overdue' })
+  })
+
+  it('chooses replace for query-only changes and push for navigation / sub-tabs / opening settings', () => {
+    const today: TodoRoute = { kind: 'view', view: 'today' }
+    expect(routeChangeMode(today, { kind: 'view', view: 'inbox' })).toBe('push')
+    expect(
+      routeChangeMode(today, { kind: 'view', view: 'today', params: { q: 'x' } }),
+    ).toBe('replace')
+    expect(
+      routeChangeMode(
+        { kind: 'view', view: 'today', params: { q: 'x', scope: 'p1' } },
+        { kind: 'view', view: 'today', params: { q: 'y', scope: 'p1' } },
+      ),
+    ).toBe('replace')
+    expect(
+      routeChangeMode(
+        { kind: 'view', view: 'agents' },
+        { kind: 'view', view: 'agents', params: { agents: 'models' } },
+      ),
+    ).toBe('push')
+    expect(routeChangeMode(today, { kind: 'view', view: 'today', params: { settings: 'general' } })).toBe(
+      'push',
+    )
+    expect(
+      routeChangeMode(
+        { kind: 'view', view: 'today', params: { settings: 'appearance' } },
+        { kind: 'view', view: 'today', params: { settings: 'general' } },
+      ),
+    ).toBe('replace')
+    expect(routeChangeMode({ kind: 'view', view: 'today', params: { q: 'x' } }, today)).toBe(
+      'replace',
+    )
   })
 
   it('only derives a task route while detailOpen is true', () => {
@@ -479,6 +605,16 @@ describe('router: guards and overlay fallbacks', () => {
         { ...sources, view: { kind: 'project', id: 'p1' }, projects: [] },
       ),
     ).toEqual({ kind: 'view', view: 'today' })
+    expect(
+      guardFallbackRoute(
+        { kind: 'task', project: 'tinytodo', taskId: 'task_gone' },
+        { ...sources, params: { q: 'kept', scope: 'p1' } },
+      ),
+    ).toEqual({
+      kind: 'view',
+      view: 'today',
+      params: { q: 'kept', scope: 'p1' },
+    })
   })
 })
 
@@ -606,6 +742,24 @@ describe('router: slice history', () => {
     expect(state.index).toBe(0)
   })
 
+  it('syncs the cursor to a browser history entry and records lastNav', () => {
+    let state = routerReducer(fresh(), routerActions.record(view('a')))
+    expect(state.lastNav).toBe('push')
+    state = routerReducer(state, routerActions.record(view('b')))
+    state = routerReducer(state, routerActions.replace(view('b2')))
+    expect(state.lastNav).toBe('replace')
+    state = routerReducer(state, routerActions.sync(0))
+    expect(state.index).toBe(0)
+    expect(state.lastNav).toBe('sync')
+    expect(state.applySeq).toBe(1)
+    const same = routerReducer(state, routerActions.sync(0))
+    expect(same).toBe(state)
+    expect(routerReducer(state, routerActions.sync(99))).toBe(state)
+    state = routerReducer(state, routerActions.sync(1))
+    expect(state.index).toBe(1)
+    expect(state.applySeq).toBe(2)
+  })
+
   it('pops to the previous entry, or applies the fallback on a cold entry', () => {
     let state = routerReducer(fresh(), routerActions.push(view('a')))
     state = routerReducer(state, routerActions.push(view('b')))
@@ -625,5 +779,48 @@ describe('router: slice history', () => {
     expect(cold.history).toEqual([view('a')])
     expect(cold.index).toBe(0)
     expect(cold.applySeq).toBe(1)
+  })
+})
+
+describe('ui: applyRouteQuery', () => {
+  const initial = uiReducer(undefined, { type: '@@init' })
+
+  it('applies query fields and resets to defaults when params are missing', () => {
+    const applied = uiReducer(
+      initial,
+      uiActions.applyRouteQuery({
+        q: 'budget',
+        scope: 'proj_1',
+        date: 'week',
+        status: 'done',
+        tag: 'tag_9',
+        agents: 'mcp',
+        settings: 'general',
+      }),
+    )
+    expect(applied.searchQuery).toBe('budget')
+    expect(applied.filter).toEqual({
+      scope: { kind: 'project', id: 'proj_1' },
+      date: 'week',
+      status: 'done',
+      tagId: 'tag_9',
+    })
+    expect(applied.agentsTab).toBe('mcp')
+    expect(applied.settingsOpen).toBe(true)
+    expect(applied.settingsSection).toBe('general')
+
+    const reset = uiReducer(applied, uiActions.applyRouteQuery(undefined))
+    expect(reset.searchQuery).toBe('')
+    expect(reset.filter).toEqual(ALL_TASKS)
+    expect(reset.agentsTab).toBe('providers')
+    expect(reset.settingsOpen).toBe(false)
+    expect(reset.settingsSection).toBeNull()
+
+    const unassigned = uiReducer(
+      initial,
+      uiActions.applyRouteQuery({ scope: 'unassigned', date: 'overdue' }),
+    )
+    expect(unassigned.filter.scope).toEqual({ kind: 'unassigned' })
+    expect(unassigned.filter.date).toBe('overdue')
   })
 })

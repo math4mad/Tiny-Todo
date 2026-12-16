@@ -113,6 +113,7 @@ export function PromptInputTextarea({
   placeholder,
   className,
   onKeyDown,
+  onPaste,
   onValueChange,
   autoFocus,
   inputRef,
@@ -121,6 +122,7 @@ export function PromptInputTextarea({
   className?: string
   /** runs before the built-in Enter handling; `preventDefault()` wins */
   onKeyDown?: (event: KeyboardEvent<HTMLTextAreaElement>) => void
+  onPaste?: (event: React.ClipboardEvent<HTMLTextAreaElement>) => void
   /** next value plus the caret offset at the time of the edit */
   onValueChange?: (value: string, caret: number) => void
   autoFocus?: boolean
@@ -148,6 +150,7 @@ export function PromptInputTextarea({
       rows={1}
       autoFocus={autoFocus}
       placeholder={placeholder}
+      onPaste={onPaste}
       onChange={(event) => {
         setValue(event.target.value)
         onValueChange?.(event.target.value, event.target.selectionStart)

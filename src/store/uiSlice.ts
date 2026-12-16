@@ -9,8 +9,9 @@ import {
 } from '@/shared/notifications'
 import { normalizeChatModelOverride } from '@/shared/chatModel'
 import { normalizeModelPrefs } from '@/shared/modelPrefs'
-import { TODO_PROJECT_TABS, type TodoProjectTab } from '@/shared/uri'
-import type { ChatModelOverride } from '@/shared/types'
+import { TODO_PROJECT_TABS, type TodoProjectTab, type TodoRouteParams } from '@/shared/uri'
+import type { ChatContextRef, ChatModelOverride } from '@/shared/types'
+import { normalizeChatContextRefs } from '@/shared/chatContext'
 
 export type ViewKind =
   | 'inbox'
@@ -39,6 +40,13 @@ export interface Toast {
   message: string
   taskId?: string
   memoId?: string
+}
+
+/** P0 — a one-shot draft + context references handed to a chat thread. */
+export interface ChatPrelude {
+  key: string
+  text: string
+  contextRefs?: ChatContextRef[]
 }
 
 export type ThemeMode = 'system' | 'light' | 'dark'
@@ -121,8 +129,9 @@ export interface UiState {
   /**
    * Stage 32 — a one-shot draft for a chat thread. A to-do card can hand its URI
    * to the project chat this way; the composer takes it, the field is cleared.
+   * P0 — it can also carry structured context chips to attach.
    */
-  chatPrelude: { key: string; text: string } | null
+  chatPrelude: ChatPrelude | null
   /**
    * P1-3 — 每个聊天线程自己的模型 / effort 覆盖（键见 `chatThreadKey`）。
    * 键不存在 = 跟随默认；删除键就是「恢复默认」。
@@ -354,6 +363,32 @@ const uiSlice = createSlice({
     setSettingsSection(state, action: PayloadAction<string>) {
       state.settingsSection = action.payload
     },
+    /**
+     * Stage 63 (P1-2) — apply URL query state (search / filter / agents tab /
+     * settings section) in one action. Missing params reset to defaults so a
+     * link without a query behaves like a fresh page.
+     */
+    applyRouteQuery(state, action: PayloadAction<TodoRouteParams | undefined>) {
+      const params = action.payload ?? {}
+      state.searchQuery = params.q ?? ''
+      const scope: FilterScope =
+        !params.scope || params.scope === 'all'
+          ? { kind: 'all' }
+          : params.scope === 'unassigned'
+            ? { kind: 'unassigned' }
+            : { kind: 'project', id: params.scope }
+      const date: TaskFilter['date'] =
+        params.date === 'today' || params.date === 'week' || params.date === 'overdue'
+          ? params.date
+          : 'any'
+      const status: TaskFilter['status'] =
+        params.status === 'open' || params.status === 'done' ? params.status : 'any'
+      state.filter = { scope, date, status, tagId: params.tag ?? null }
+      state.agentsTab =
+        params.agents && AGENT_TABS.includes(params.agents) ? params.agents : 'providers'
+      state.settingsOpen = Boolean(params.settings)
+      state.settingsSection = params.settings ?? null
+    },
     /** P1-7 — 聊天室当前房间放在 store，命令面板才能直接跳进某个房间。 */
     selectRoom(state, action: PayloadAction<string | null>) {
       state.roomId = action.payload
@@ -370,17 +405,32 @@ const uiSlice = createSlice({
       row[panel] = open
       state.projectPanels[projectId] = row
     },
-    /** Jump to a project's Chat page with a draft already in the box. */
-    openProjectChat(state, action: PayloadAction<{ projectId: string; text: string }>) {
+    /** Jump to a project's Chat page with a draft / context chips already in the box. */
+    openProjectChat(
+      state,
+      action: PayloadAction<{ projectId: string; text: string; contextRefs?: ChatContextRef[] }>,
+    ) {
       state.view = { kind: 'project', id: action.payload.projectId }
       state.projectTabs[action.payload.projectId] = 'chat'
       state.chatPrelude = {
         key: `project:${action.payload.projectId}`,
         text: action.payload.text,
+        ...(action.payload.contextRefs?.length
+          ? { contextRefs: normalizeChatContextRefs(action.payload.contextRefs) }
+          : {}),
       }
       state.selectedTaskId = null
       state.selectedCommit = null
       state.detailOpen = false
+    },
+    /** P0 — hand a draft / context chips to the chat thread currently open. */
+    queueChatPrelude(state, action: PayloadAction<ChatPrelude>) {
+      const refs = normalizeChatContextRefs(action.payload.contextRefs)
+      state.chatPrelude = {
+        key: action.payload.key,
+        text: action.payload.text,
+        ...(refs ? { contextRefs: refs } : {}),
+      }
     },
     setCreateOpenDetail(state, action: PayloadAction<boolean>) {
       state.createOpenDetail = action.payload

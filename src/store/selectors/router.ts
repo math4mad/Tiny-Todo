@@ -9,6 +9,7 @@ import { createSelector } from '@reduxjs/toolkit'
 import type { RootState } from '../index'
 import { deriveTodoRoute } from '@/lib/router'
 import type { TodoRoute } from '@/shared/uri'
+import type { RouterNavKind } from '../routerSlice'
 import { selectProjects, selectTasks } from './entities'
 import { selectView } from './views'
 
@@ -24,6 +25,8 @@ export const selectRouterApplySeq = (state: RootState): number => state.router.a
 
 export const selectRouterBooted = (state: RootState): boolean => state.router.booted
 
+export const selectRouterLastNav = (state: RootState): RouterNavKind => state.router.lastNav
+
 export const selectCurrentRoute = createSelector(
   [
     selectView,
@@ -35,6 +38,11 @@ export const selectCurrentRoute = createSelector(
     (state: RootState) => state.ui.memoId,
     (state: RootState) => state.ui.focusedProposalId,
     (state: RootState) => state.ui.detailOpen,
+    (state: RootState) => state.ui.searchQuery,
+    (state: RootState) => state.ui.filter,
+    (state: RootState) => state.ui.agentsTab,
+    (state: RootState) => state.ui.settingsOpen,
+    (state: RootState) => state.ui.settingsSection,
   ],
   (
     view,
@@ -46,6 +54,11 @@ export const selectCurrentRoute = createSelector(
     memoId,
     focusedProposalId,
     detailOpen,
+    searchQuery,
+    filter,
+    agentsTab,
+    settingsOpen,
+    settingsSection,
   ): TodoRoute =>
     deriveTodoRoute({
       view,
@@ -55,6 +68,11 @@ export const selectCurrentRoute = createSelector(
       memoId,
       focusedProposalId,
       detailOpen,
+      searchQuery,
+      filter,
+      agentsTab,
+      settingsOpen,
+      settingsSection,
       projects,
       tasks,
     }),

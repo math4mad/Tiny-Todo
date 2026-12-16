@@ -473,6 +473,17 @@ export interface ChatModelOverride {
   effort: ChatEffort | null
 }
 
+/** P0 — entities a chat message can reference as context chips. */
+export type ChatContextKind = 'task' | 'proposal' | 'memo' | 'project'
+
+/** P0 — one structured reference; label/uri are snapshots for display and click-through. */
+export interface ChatContextRef {
+  kind: ChatContextKind
+  id: string
+  label?: string
+  uri?: string
+}
+
 /** Wire-level facts about the run that produced an agent message. */
 export interface ChatMessageMeta {
   runId?: string
@@ -484,6 +495,8 @@ export interface ChatMessageMeta {
   executor?: string
   /** that seat's own session id, so a reader can resume the real thread */
   sessionId?: string
+  /** P0 — task / proposal / memo / project references attached to the message */
+  contextRefs?: ChatContextRef[]
 }
 
 /** 一条任务级或项目级的对话消息（用户或智能体发出）。 */

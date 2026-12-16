@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
 import { useT } from '@/i18n'
 import { Dialog, DialogContent } from './ui/dialog'
+import { useCloseSettings } from '@/hooks/useOverlayRoutes'
 import { SETTINGS_SECTIONS, type SettingsSectionId } from './settings/registry'
 import { SettingsNav } from './settings/SettingsNav'
 import { AppearanceSettings, LanguageSettings } from './settings/AppearanceSettings'
@@ -56,6 +57,7 @@ function SectionPanel({ id }: { id: SettingsSectionId }) {
 export function SettingsDialog() {
   const dispatch = useAppDispatch()
   const { t } = useT()
+  const closeSettings = useCloseSettings()
   const open = useAppSelector((state) => state.ui.settingsOpen)
   // 分区住在 store 里：命令面板「设置 · 快捷键」要能直接落到某一页。
   const requested = useAppSelector((state) => state.ui.settingsSection)
@@ -78,7 +80,13 @@ export function SettingsDialog() {
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => dispatch(uiActions.setSettingsOpen(next))}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) dispatch(uiActions.setSettingsOpen(true))
+        else closeSettings()
+      }}
+    >
       <DialogContent
         title={t('settings.title')}
         description={t('settings.description')}
@@ -88,6 +96,7 @@ export function SettingsDialog() {
           <SettingsNav active={active} onSelect={select} />
 
           <div
+            data-route-scroll="settings"
             className={cn(
               'min-w-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-4 transition-colors duration-500',
               flash === active && 'bg-accent-soft/40',

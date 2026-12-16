@@ -116,6 +116,67 @@ describe('chat messages', () => {
     })
   })
 
+  it('injects structured contextRefs into the agent prompt', async () => {
+    let library = normalizeLibrary({
+      projects: [{ id: 'proj_1', title: 'Tiny Todo', notes: 'Project brief' }],
+      tasks: [
+        { id: 'task_ctx', title: 'Context task', status: 'open', stage: 'doing', projectId: 'proj_1', notes: 'Task brief' },
+        { id: 'task_other', title: 'Proposal task', status: 'open', stage: 'todo', projectId: 'proj_1', proposalId: 'proposal_ctx' },
+      ],
+      proposals: [
+        {
+          id: 'proposal_ctx',
+          projectId: 'proj_1',
+          title: 'Context proposal',
+          goal: 'Make chat know the task',
+          status: 'active',
+        },
+      ],
+    })
+    const store = {
+      read: async () => library,
+      write: async (mutate: (value: typeof library) => typeof library) => {
+        library = normalizeLibrary(mutate(library))
+        return library
+      },
+    }
+    let seenPrompt = ''
+    const result = await sendChatToAgents({
+      store,
+      dispatch: async (params) => {
+        seenPrompt = params.prompt ?? ''
+        return {
+          runs: [
+            {
+              id: 'run_ctx',
+              agentId: 'owly',
+              agentName: 'Owly',
+              status: 'ok',
+              output: '结合上下文回答。',
+              finishedAt: iso(),
+            },
+          ],
+          skipped: [],
+        }
+      },
+      projectId: 'proj_1',
+      text: '这两个东西什么关系？',
+      contextRefs: [
+        { kind: 'task', id: 'task_ctx', label: 'Context task' },
+        { kind: 'proposal', id: 'proposal_ctx', label: 'Context proposal' },
+        { kind: 'task', id: 'task_missing' },
+      ],
+    })
+    expect(seenPrompt).toContain('附带的上下文引用')
+    expect(seenPrompt).toContain('### 待办：Context task')
+    expect(seenPrompt).toContain('Task brief')
+    expect(seenPrompt).toContain('### 提案：Context proposal')
+    expect(seenPrompt).toContain('Make chat know the task')
+    expect(seenPrompt).toContain('Proposal task')
+    expect(seenPrompt).not.toContain('task_missing')
+    expect(result.replies).toHaveLength(1)
+  })
+
   it('separates an action block from the reply text', () => {
     const parsed = splitChatAction(
       '我已完成这条待办。\n```action\n{"type":"complete_task","payload":{}}\n```',

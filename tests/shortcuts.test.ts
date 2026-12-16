@@ -39,6 +39,8 @@ describe('shortcut bindings', () => {
     expect(shortcutFor({ key: ',', shift: false })).toBe('settings')
     expect(shortcutFor({ key: 'r', shift: true })).toBe('sync')
     expect(shortcutFor({ key: 'd', shift: true })).toBe('toggleDetail')
+    expect(shortcutFor({ key: '[', shift: false })).toBe('back')
+    expect(shortcutFor({ key: ']', shift: false })).toBe('forward')
   })
 
   it('maps digits to the sidebar views', () => {
@@ -75,6 +77,11 @@ describe('shortcut labels', () => {
     const close = SHORTCUTS.find((def) => def.id === 'close')!
     expect(formatShortcut(views, 'mac')).toBe('⌘1 … ⌘9')
     expect(formatShortcut(close, 'mac')).toBe('Esc')
+    const back = SHORTCUTS.find((def) => def.id === 'back')!
+    const forward = SHORTCUTS.find((def) => def.id === 'forward')!
+    expect(formatShortcut(back, 'mac')).toBe('⌘[')
+    expect(formatShortcut(forward, 'mac')).toBe('⌘]')
+    expect(formatShortcut(back, 'other')).toBe('Ctrl+[')
   })
 
   it('detects the platform', () => {

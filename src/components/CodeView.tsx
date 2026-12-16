@@ -84,7 +84,7 @@ export function CodeView({ projectId }: { projectId: string }) {
 
   if (!repo) {
     return (
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto" data-route-scroll="main">
         <EmptyState
           icon={FolderOpen}
           title={t('code.noRepoTitle')}

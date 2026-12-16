@@ -23,6 +23,7 @@ import { QuickAdd } from './QuickAdd'
 import { TaskRow } from './TaskRow'
 import { KanbanBoard } from './KanbanBoard'
 import { ProjectView } from './ProjectView'
+import { CHAT_CONTEXT_DRAG_MIME, taskChatContextRef } from '@/shared/chatContext'
 import { EmptyState, type EmptyStateAction } from './ui/EmptyState'
 
 const EMPTY_KEYS: Record<ViewKind, { icon: typeof Inbox; title: MessageKey; body: MessageKey }> = {
@@ -134,7 +135,7 @@ export function TaskListBody({ view }: { view: View }) {
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <div className="min-h-0 flex-1 overflow-y-auto" data-route-scroll="main">
       <div className="mx-auto w-full max-w-[760px] px-7 pb-24 pt-2">
         {view.kind === 'logbook' ? null : <QuickAdd />}
 
@@ -208,13 +209,24 @@ export function TaskListBody({ view }: { view: View }) {
                           layout: { type: 'spring', stiffness: 500, damping: 40 },
                         }}
                       >
-                        <TaskRow
-                          task={task}
-                          showProject={view.kind !== 'project' && view.kind !== 'area' && view.kind !== 'tag'}
-                          projectTitle={project?.title}
-                          projectColor={project?.color}
-                          hideWhen={hideWhen}
-                        />
+                        <div
+                          draggable
+                          onDragStart={(event) => {
+                            event.dataTransfer.setData(
+                              CHAT_CONTEXT_DRAG_MIME,
+                              JSON.stringify(taskChatContextRef(task, project ?? null)),
+                            )
+                            event.dataTransfer.effectAllowed = 'copy'
+                          }}
+                        >
+                          <TaskRow
+                            task={task}
+                            showProject={view.kind !== 'project' && view.kind !== 'area' && view.kind !== 'tag'}
+                            projectTitle={project?.title}
+                            projectColor={project?.color}
+                            hideWhen={hideWhen}
+                          />
+                        </div>
                       </motion.div>
                     )
                   })}

@@ -7,7 +7,8 @@ import {
   selectChatMessagesForTask,
   selectTaskById,
 } from '@/store/selectors'
-import type { AgentProfile, ChatMessage, ChatModelOverride } from '@/shared/types'
+import type { AgentProfile, ChatContextRef, ChatMessage, ChatModelOverride } from '@/shared/types'
+import { normalizeChatContextRefs } from '@/shared/chatContext'
 import { makeChatMessage } from '@/lib/tasks'
 import { sendChat, stopChat } from '@/lib/bridge'
 import { parseSeatMention, seatMentions } from '@/shared/seatChat'
@@ -21,7 +22,11 @@ export function useChatReply(
     enabledAgents: AgentProfile[]
     selectedAgentIds: string[]
     setDraft: (value: string) => void
-    askSeat: (seat: 'pi' | 'opencode', prompt: string) => Promise<void>
+    askSeat: (
+      seat: 'pi' | 'opencode',
+      prompt: string,
+      contextRefs?: ChatContextRef[],
+    ) => Promise<void>
     /** P1-3 — 本线程的模型 / effort 覆盖；空值表示跟随默认。 */
     override: ChatModelOverride
   },
@@ -62,7 +67,7 @@ export function useChatReply(
     return [...ids]
   }
 
-  const ask = async (text: string, agentIds: string[]) => {
+  const ask = async (text: string, agentIds: string[], contextRefs: ChatContextRef[] = []) => {
     setThinking(true)
     try {
       await sendChat({
@@ -72,6 +77,7 @@ export function useChatReply(
         agentIds,
         modelId: override.modelId,
         effort: override.effort,
+        ...(contextRefs.length ? { contextRefs } : {}),
       })
       await refreshFromServer()
     } catch (error) {
@@ -98,15 +104,17 @@ export function useChatReply(
     if (stopped) dispatch(uiActions.showToast({ message: t('chat.stopped') }))
   }
 
-  const send = (content: string) => {
+  const send = (content: string, contextRefs: ChatContextRef[] = []): boolean => {
     const text = content.trim()
-    if (!text) return
+    if (!text) return false
+    const refs = normalizeChatContextRefs(contextRefs) ?? []
     dispatch(
       entitiesActions.chatMessageCreated(
         makeChatMessage({
           taskId: task?.id ?? null,
           projectId: scope.projectId,
           content: text,
+          meta: refs.length ? { contextRefs: refs } : null,
         }),
       ),
     )
@@ -115,8 +123,8 @@ export function useChatReply(
     // Stage 31 (S2) — a leading @pi / @opencode hands the message to a CLI seat.
     const seat = parseSeatMention(text)
     if (seat) {
-      void askSeat(seat.seat, seat.prompt)
-      return
+      void askSeat(seat.seat, seat.prompt, refs)
+      return true
     }
     const mentioned = seatMentions(text)
     if (mentioned.length > 0) {
@@ -125,22 +133,23 @@ export function useChatReply(
           message: t('chat.seatPlacement', { names: mentioned.map((id) => `@${id}`).join(' / ') }),
         }),
       )
-      return
+      return true
     }
 
     if (/@[^\s@]+/.test(text)) {
       if (enabledAgents.length === 0) {
         dispatch(uiActions.showToast({ message: t('chat.noAgent') }))
-        return
+        return true
       }
       const ids = pickAgentIds(text)
-      if (ids.length === 0) return
-      void ask(text, ids)
-      return
+      if (ids.length === 0) return true
+      void ask(text, ids, refs)
+      return true
     }
     // Agent chips only decide who answers when the draft has no @mention.
     const ids = selectedAgentIds.filter((id) => enabledAgents.some((agent) => agent.id === id))
-    if (ids.length > 0) void ask(text, ids)
+    if (ids.length > 0) void ask(text, ids, refs)
+    return true
   }
 
   const retry = (message: ChatMessage) => {
@@ -149,7 +158,7 @@ export function useChatReply(
     if (!previous) return
     const ids = message.agentId ? [message.agentId] : enabledAgents.map((agent) => agent.id)
     if (ids.length === 0) return
-    void ask(previous.content, ids)
+    void ask(previous.content, ids, previous.meta?.contextRefs ?? [])
   }
 
   return { thinking, send, retry, stop }

@@ -1,6 +1,6 @@
 /** tiny API handlers: agent chat, and handing a card to TRAECLI. */
 import { createId } from '../../src/shared/types'
-import type { ChatEffort, ChatMessage } from '../../src/shared/types'
+import type { ChatContextRef, ChatEffort, ChatMessage } from '../../src/shared/types'
 import { chatThreadKey } from '../../src/shared/chatModel'
 import { taskUri } from '../../src/shared/uri'
 import { sendChatToAgents } from '../mcp'
@@ -21,6 +21,7 @@ export const chatApi: Record<string, TinyApiHandler> = {
       agentIds,
       modelId,
       effort,
+      contextRefs,
     }: {
       taskId?: string
       projectId?: string
@@ -28,6 +29,7 @@ export const chatApi: Record<string, TinyApiHandler> = {
       agentIds?: string[]
       modelId?: string | null
       effort?: ChatEffort | null
+      contextRefs?: ChatContextRef[]
     },
     app: TinyApp,
   ) =>
@@ -40,6 +42,7 @@ export const chatApi: Record<string, TinyApiHandler> = {
       agentIds,
       modelId: modelId ?? null,
       effort: effort ?? null,
+      contextRefs,
     }),
 
   /** P1-3 — 停止这个线程正在跑的那一轮；没有在跑的轮次时返回 stopped: false。 */
