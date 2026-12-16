@@ -33,6 +33,19 @@ function sources(): MentionSources {
     taskId: task.id,
     updatedAt: '2026-12-13T00:00:00.000Z',
   })
+  const proposal = {
+    id: 'proposal_chat',
+    projectId: project.id,
+    title: '对话页面增强',
+    goal: '引用与工作流',
+    status: 'active' as const,
+    sourceLinks: [],
+    parentProposalId: null,
+    order: 0,
+    createdAt: '2026-12-15T00:00:00.000Z',
+    updatedAt: '2026-12-15T00:00:00.000Z',
+    deletedAt: null,
+  }
   const agent = makeAgentProfile({
     id: 'agent_seat',
     name: 'Tester',
@@ -41,6 +54,7 @@ function sources(): MentionSources {
   })
   return {
     tasks: [older, task, deleted],
+    proposals: [proposal],
     memos: [memo],
     projects: [project],
     agents: [agent],
@@ -59,9 +73,9 @@ describe('findMentionContext', () => {
 })
 
 describe('buildMentionGroups', () => {
-  it('空查询时四组齐全，按更新时间倒序并带正确的插入内容', () => {
+  it('空查询时五组齐全，按更新时间倒序并带正确的插入内容', () => {
     const groups = buildMentionGroups(sources(), '')
-    expect(groups.map((group) => group.kind)).toEqual(['task', 'memo', 'project', 'agent'])
+    expect(groups.map((group) => group.kind)).toEqual(['task', 'proposal', 'memo', 'project', 'agent'])
 
     const tasks = groups[0].items
     expect(tasks.map((item) => item.key)).toEqual([
@@ -75,10 +89,14 @@ describe('buildMentionGroups', () => {
     )
 
     expect(groups[1].items[0].insert).toBe(
+      '[对话页面增强](tiny-todo://projects/alpha/proposals/proposal_chat)',
+    )
+    expect(groups[1].items[0].subtitle).toBe('Alpha 项目')
+    expect(groups[2].items[0].insert).toBe(
       '[设计备忘](tiny-todo://memos/memo_ebdd9a941507)',
     )
-    expect(groups[2].items[0].insert).toBe('[Alpha 项目](tiny-todo://projects/alpha/tasks)')
-    expect(groups[3].items[0].insert).toBe('@Tester')
+    expect(groups[3].items[0].insert).toBe('[Alpha 项目](tiny-todo://projects/alpha/tasks)')
+    expect(groups[4].items[0].insert).toBe('@Tester')
   })
 
   it('输入内容同时匹配标题与 ID，且排除已删除条目', () => {
@@ -93,6 +111,7 @@ describe('buildMentionGroups', () => {
     expect(byMemoId.map((group) => group.kind)).toEqual(['memo'])
 
     expect(buildMentionGroups(sources(), '已删除')).toEqual([])
+    expect(buildMentionGroups(sources(), 'proposal_chat').map((group) => group.kind)).toEqual(['proposal'])
     expect(buildMentionGroups(sources(), 'tester').map((group) => group.kind)).toEqual(['agent'])
   })
 })

@@ -12,8 +12,10 @@ import {
 } from '../seatPrefs'
 import type { SeatRunEvent } from '../../src/shared/seatChat'
 import type { ProjectPolicies, SeatState } from '../../src/shared/seats'
-import type { ChatContextRef } from '../../src/shared/types'
+import type { ChatAttachment, ChatContextRef, ChatQuoteRef } from '../../src/shared/types'
 import { buildChatContextPromptBlock, normalizeChatContextRefs } from '../../src/shared/chatContext'
+import { buildChatQuotePromptBlock } from '../../src/shared/chatQuote'
+import { buildChatAttachmentsPromptBlock } from '../../src/shared/chatAttachments'
 import { currentLibrary } from '../storage'
 import type { ProjectPolicyMap } from '../../src/shared/projectPolicy'
 
@@ -60,6 +62,9 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       text,
       projectId,
       contextRefs,
+      quotes,
+      attachments,
+      steer,
     }: {
       threadKey?: string
       backend?: string
@@ -67,6 +72,9 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       text?: string
       projectId?: string
       contextRefs?: ChatContextRef[]
+      quotes?: ChatQuoteRef[]
+      attachments?: ChatAttachment[]
+      steer?: boolean
     },
     app: TinyApp,
   ) => {
@@ -81,13 +89,15 @@ export const seatsApi: Record<string, TinyApiHandler> = {
 
     // P0 — a seat receives the same structured context chips as API agents.
     const refs = normalizeChatContextRefs(contextRefs)
+    const contextBlock = refs?.length ? buildChatContextPromptBlock(refs, await currentLibrary()) : ''
+    const quoteBlock = buildChatQuotePromptBlock(quotes)
+    const attachmentBlock = buildChatAttachmentsPromptBlock(attachments)
     let fullPrompt = prompt
-    if (refs?.length) {
-      const block = buildChatContextPromptBlock(refs, await currentLibrary())
-      if (block) {
-        fullPrompt = `${prompt}\n\n附带的上下文引用（用户选择的任务/提案/备忘录/项目，请结合它们回答）：\n${block}`
-      }
+    if (contextBlock) {
+      fullPrompt += `\n\n附带的上下文引用（用户选择的任务/提案/备忘录/项目，请结合它们回答）：\n${contextBlock}`
     }
+    if (quoteBlock) fullPrompt += `\n\n用户引用的对话片段：\n${quoteBlock}`
+    if (attachmentBlock) fullPrompt += `\n\n附件内容：\n${attachmentBlock}`
 
     // Stage 56 — 统一项目策略优先，改一次整个项目生效
     const policy = effectiveSeatPolicy(seat, projectId ?? null)
@@ -100,8 +110,21 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       }
     }
     try {
-      if (seat === 'pi') sendPi({ threadKey: key, cwd: dir, text: fullPrompt, runId, emit, policy })
-      else sendOpencode({ threadKey: key, cwd: dir, text: fullPrompt, runId, emit, policy })
+      if (seat === 'pi') {
+        const outcome = sendPi({
+          threadKey: key,
+          cwd: dir,
+          text: fullPrompt,
+          runId,
+          emit,
+          policy,
+          steer: steer === true,
+        })
+        if (outcome === 'rejected') return { ok: false, error: '该坐席还在回答上一条，稍等' }
+        return outcome === 'steered' ? { ok: true, runId, steered: true } : { ok: true, runId }
+      }
+      if (steer === true) return { ok: false, error: '当前坐席不支持 steer' }
+      sendOpencode({ threadKey: key, cwd: dir, text: fullPrompt, runId, emit, policy })
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }

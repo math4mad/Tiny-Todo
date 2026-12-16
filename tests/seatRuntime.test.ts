@@ -441,3 +441,34 @@ describe('pi seat — hard timeout', () => {
     expect(String((errors[0] as { message?: string }).message)).toContain('没有输出')
   })
 })
+
+describe('pi seat — steer while streaming', () => {
+  it('queues a prompt with streamingBehavior=steer instead of rejecting', async () => {
+    const first = collect()
+    expect(
+      sendPi({ threadKey: 'thread-steer', cwd: '/repo', text: 'first', runId: 'run-s1', emit: first.emit }),
+    ).toBe('started')
+    await flush()
+
+    const second = collect()
+    const outcome = sendPi({
+      threadKey: 'thread-steer',
+      cwd: '/repo',
+      text: 'steer this',
+      runId: 'run-s2',
+      emit: second.emit,
+      steer: true,
+    })
+    await flush()
+
+    expect(outcome).toBe('steered')
+    expect(procs).toHaveLength(1)
+    expect(written(procs[0].proc).at(-1)).toMatchObject({
+      id: 'run-s2',
+      type: 'prompt',
+      message: 'steer this',
+      streamingBehavior: 'steer',
+    })
+    expect(second.events).toEqual([])
+  })
+})

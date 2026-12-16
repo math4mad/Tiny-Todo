@@ -5,9 +5,11 @@
  * development: storage falls back to localStorage and native calls no-op.
  */
 import type {
+  ChatAttachment,
   ChatContextRef,
   ChatEffort,
   ChatMessage,
+  ChatQuoteRef,
   ChatRoomAgentInfo,
   ChatRoomConfig,
   ChatRoomStatus,
@@ -121,6 +123,9 @@ export async function sendChat(params: {
   effort?: ChatEffort | null
   /** P0 — structured context chips attached to this message. */
   contextRefs?: ChatContextRef[]
+  quotes?: ChatQuoteRef[]
+  attachments?: ChatAttachment[]
+  ephemeral?: boolean
 }): Promise<ChatSendResult> {
   if (isDesktop) return (await tiny.api.call('chat:send', params)) as ChatSendResult
 

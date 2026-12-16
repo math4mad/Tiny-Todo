@@ -1,15 +1,15 @@
 /**
  * `@` mention picker, shared by chat, task notes and the memo editor.
  *
- * Pure data layer: turns the library into four provider groups (tasks, memos,
- * projects, agents), filters them by the text typed after `@`, and splices the
+ * Pure data layer: turns the library into five provider groups (tasks, proposals,
+ * memos, projects, agents), filters them by the text typed after `@`, and splices the
  * chosen entity in as `[title](tiny-todo://…)` so the markdown renderer can
  * draw the same chip it draws for pasted IDs.
  */
-import type { AgentProfile, Memo, Project, Task } from '@/shared/types'
-import { memoUri, projectUri, taskUri } from '@/shared/uri'
+import type { AgentProfile, Memo, Project, Proposal, Task } from '@/shared/types'
+import { memoUri, projectUri, proposalUri, taskUri } from '@/shared/uri'
 
-export type MentionKind = 'task' | 'memo' | 'project' | 'agent'
+export type MentionKind = 'task' | 'proposal' | 'memo' | 'project' | 'agent'
 
 export interface MentionItem {
   /** stable list key */
@@ -30,6 +30,7 @@ export interface MentionGroup {
 
 export interface MentionSources {
   tasks: Task[]
+  proposals?: Proposal[]
   memos: Memo[]
   projects: Project[]
   agents: AgentProfile[]
@@ -79,7 +80,7 @@ function newest<T extends { updatedAt?: string; createdAt?: string }>(items: T[]
   })
 }
 
-/** Four provider groups, ordered within each by most recently updated. */
+/** Five provider groups, ordered within each by most recently updated. */
 export function buildMentionGroups(
   sources: MentionSources,
   query: string,
@@ -104,6 +105,26 @@ export function buildMentionGroups(
         subtitle: project?.title,
         insert: linkInsert(task.title || task.id, taskUri(project ?? null, task.id)),
         href: taskUri(project ?? null, task.id),
+      }
+    })
+
+  const proposalItems = newest(
+    (sources.proposals ?? []).filter(
+      (proposal) =>
+        !proposal.deletedAt &&
+        matches(query, { title: proposal.title || proposal.goal, id: proposal.id }),
+    ),
+  )
+    .slice(0, perGroup)
+    .map<MentionItem>((proposal) => {
+      const project = projectById.get(proposal.projectId)
+      return {
+        key: `proposal:${proposal.id}`,
+        kind: 'proposal',
+        title: mentionLabel(proposal.title || proposal.goal) || proposal.id,
+        subtitle: project?.title,
+        insert: linkInsert(proposal.title || proposal.goal || proposal.id, proposalUri(project ?? proposal.projectId, proposal.id)),
+        href: proposalUri(project ?? proposal.projectId, proposal.id),
       }
     })
 
@@ -151,6 +172,7 @@ export function buildMentionGroups(
 
   const groups: MentionGroup[] = [
     { kind: 'task', items: taskItems },
+    { kind: 'proposal', items: proposalItems },
     { kind: 'memo', items: memoItems },
     { kind: 'project', items: projectItems },
     { kind: 'agent', items: agentItems },

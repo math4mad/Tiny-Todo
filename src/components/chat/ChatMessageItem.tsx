@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import Markdown, { type Components } from 'react-markdown'
-import { Copy, Forward, RotateCcw, Sparkles } from 'lucide-react'
+import { Copy, Forward, Quote, RotateCcw, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { selectMemos, selectProjects, selectProposals, selectTasks } from '@/store/selectors'
@@ -10,11 +10,15 @@ import { linkifyTodoUris, projectUri, taskUri } from '@/shared/uri'
 import { markdownWithTodoLinks, navigateTodoLink } from '@/lib/todoLinks'
 import { openExternal } from '@/lib/bridge'
 import type { ForwardSource } from '@/lib/export'
-import type { ChatMessage } from '@/shared/types'
+import type { ChatMessage, ChatQuoteRef } from '@/shared/types'
 import { useT } from '@/i18n'
 import { Button } from '../ui/button'
 import { ForwardMessageDialog } from './ForwardMessageDialog'
+import { ChatAttachmentChips } from './ChatAttachmentChips'
 import { ChatContextChips } from './ChatContextChips'
+import { ChatQuoteChips } from './ChatQuoteChips'
+import { ChatTimeline } from './ChatTimeline'
+import { useQuoteSelection } from './useQuoteSelection'
 
 const InPreContext = createContext(false)
 
@@ -83,6 +87,8 @@ export interface ChatMessageItemProps {
   onRetry: () => void
   onApply: () => void
   onDismiss: () => void
+  /** P1 — cite the selected passage back into the composer. */
+  onQuote?: (quote: ChatQuoteRef) => void
 }
 
 export function ChatMessageItem({
@@ -98,6 +104,7 @@ export function ChatMessageItem({
   onRetry,
   onApply,
   onDismiss,
+  onQuote,
 }: ChatMessageItemProps) {
   const dispatch = useAppDispatch()
   const projects = useAppSelector(selectProjects)
@@ -109,6 +116,11 @@ export function ChatMessageItem({
   const mine = message.sender === 'user'
   const failed = Boolean(message.meta?.errorCode)
   const contextRefs = message.meta?.contextRefs
+  const quoteRefs = message.meta?.quotes
+  const attachmentRefs = message.meta?.attachments
+  const timeline = message.meta?.timeline
+  const canQuote = !mine && !failed && Boolean(onQuote)
+  const quote = useQuoteSelection({ messageId: message.id, enabled: canQuote, onQuote })
   const agentName = message.agentName || t('chat.agent')
   const initial = agentName.trim().charAt(0).toUpperCase() || '?'
   const time = formatDateTime(message.createdAt, lang)
@@ -204,8 +216,9 @@ export function ChatMessageItem({
       ) : null}
 
       <div
+        data-chat-message-id={message.id}
         className={cn(
-          'group flex flex-col',
+          'group flex flex-col rounded-md',
           mine ? 'items-end' : 'items-start',
           grouped ? 'mt-0.5' : 'mt-2',
         )}
@@ -234,6 +247,12 @@ export function ChatMessageItem({
             {contextRefs?.length ? (
               <ChatContextChips refs={contextRefs} align="end" className="mt-1 max-w-[85%]" />
             ) : null}
+            {quoteRefs?.length ? (
+              <ChatQuoteChips quotes={quoteRefs} align="end" className="mt-1 max-w-[85%]" />
+            ) : null}
+            {attachmentRefs?.length ? (
+              <ChatAttachmentChips attachments={attachmentRefs} align="end" className="mt-1 max-w-[85%]" />
+            ) : null}
             {actions('right', !failed)}
           </>
         ) : (
@@ -256,7 +275,7 @@ export function ChatMessageItem({
               ) : null}
               <div
                 className={cn(
-                  'max-w-[85%] rounded-lg border px-2.5 py-1.5 text-[12.5px] leading-[1.55]',
+                  'relative max-w-[85%] rounded-lg border px-2.5 py-1.5 text-[12.5px] leading-[1.55]',
                   failed
                     ? 'border-danger/30 bg-danger/5 text-danger'
                     : 'border-line bg-panel text-fg',
@@ -266,18 +285,41 @@ export function ChatMessageItem({
                   <div className="whitespace-pre-wrap break-words">{message.content}</div>
                 ) : (
                   <div
+                    ref={quote.contentRef}
                     onClick={onLinkClick}
-                    className="min-w-0 break-words [&_a]:text-accent [&_a]:underline [&_li]:my-0.5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_pre]:my-0 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-4"
+                    onMouseDown={quote.clearSelection}
+                    onMouseUp={quote.captureSelection}
+                    onKeyUp={quote.captureSelection}
+                    className="min-w-0 select-text break-words [&_a]:text-accent [&_a]:underline [&_li]:my-0.5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_pre]:my-0 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-4"
                   >
                     <Markdown components={markdownComponents}>
                       {markdownWithTodoLinks(message.content)}
                     </Markdown>
                   </div>
                 )}
+                {canQuote && quote.selection ? (
+                  <button
+                    type="button"
+                    data-chat-quote-action
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={quote.applyQuote}
+                    title={t('chat.quoteSelected')}
+                    className="absolute -top-3 right-1.5 z-10 flex items-center gap-1 rounded-full border border-accent/30 bg-panel px-1.5 py-0.5 text-[10px] font-medium text-accent shadow-sm transition-colors hover:bg-accent-soft"
+                  >
+                    <Quote className="size-2.5" /> {t('chat.quote')}
+                  </button>
+                ) : null}
               </div>
               {contextRefs?.length ? (
                 <ChatContextChips refs={contextRefs} className="mt-1 max-w-[85%]" />
               ) : null}
+              {quoteRefs?.length ? (
+                <ChatQuoteChips quotes={quoteRefs} className="mt-1 max-w-[85%]" />
+              ) : null}
+              {attachmentRefs?.length ? (
+                <ChatAttachmentChips attachments={attachmentRefs} className="mt-1 max-w-[85%]" />
+              ) : null}
+              {timeline?.length ? <ChatTimeline items={timeline} /> : null}
               {failed ? (
                 <div className="mt-1 flex items-center gap-1.5">
                   <span className="text-[10px] text-danger/80">

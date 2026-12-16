@@ -2,15 +2,19 @@
 import {
   createId,
   type ChatAction,
+  type ChatAttachment,
   type ChatContextRef,
   type ChatEffort,
   type ChatMessage,
+  type ChatQuoteRef,
   type Library,
   type Project,
   type Task,
 } from '../../src/shared/types'
 import { chatThreadKey } from '../../src/shared/chatModel'
 import { buildChatContextPromptBlock } from '../../src/shared/chatContext'
+import { buildChatQuotePromptBlock } from '../../src/shared/chatQuote'
+import { buildChatAttachmentsPromptBlock } from '../../src/shared/chatAttachments'
 import { beginChatRun, finishChatRun } from '../chatRuns'
 import { findProject, findTaskRef, nowIso } from './present'
 import type { McpOptions, McpStore } from './types'
@@ -56,8 +60,11 @@ function buildChatPrompt(
   library: Library,
   scope: { task?: Task; project?: Project },
   text: string,
-  contextBlock = '',
+  extras: { contextBlock?: string; quoteBlock?: string; attachmentBlock?: string } = {},
 ): string {
+  const contextBlock = extras.contextBlock ?? ''
+  const quoteBlock = extras.quoteBlock ?? ''
+  const attachmentBlock = extras.attachmentBlock ?? ''
   const task = scope.task
   const project = scope.project
   const memos = task
@@ -106,6 +113,8 @@ function buildChatPrompt(
     contextBlock
       ? `附带的上下文引用（用户选择的任务/提案/备忘录/项目，请结合它们回答）：\n${contextBlock}`
       : '',
+    quoteBlock ? `用户引用的对话片段：\n${quoteBlock}` : '',
+    attachmentBlock ? `附件内容：\n${attachmentBlock}` : '',
     '',
     `用户最新消息：${text}`,
     '',
@@ -129,6 +138,12 @@ export interface ChatSendParams {
   effort?: ChatEffort | null
   /** P0 — structured context chips attached to this message. */
   contextRefs?: ChatContextRef[]
+  /** P1 — quoted snippets cited from earlier replies. */
+  quotes?: ChatQuoteRef[]
+  /** P1 — text/file attachments. */
+  attachments?: ChatAttachment[]
+  /** P1 — side chat: run agents without writing to the main thread library. */
+  ephemeral?: boolean
 }
 
 export interface ChatSendResult {
@@ -153,6 +168,9 @@ export async function sendChatToAgents(input: {
   modelId?: string | null
   effort?: ChatEffort | null
   contextRefs?: ChatContextRef[]
+  quotes?: ChatQuoteRef[]
+  attachments?: ChatAttachment[]
+  ephemeral?: boolean
 }): Promise<ChatSendResult> {
   const library = await input.store.read()
   const task = input.taskId ? findTaskRef(library, input.taskId) : undefined
@@ -167,17 +185,21 @@ export async function sendChatToAgents(input: {
   if (!text) throw new Error('text is required')
 
   // P1-3 — 同一线程只跑一轮：第二次请求直接失败，等待中的那一轮不受影响。
-  const runKey = chatThreadKey({
+  const baseRunKey = chatThreadKey({
     taskId: task?.id ?? input.taskId ?? null,
     projectId: project?.id ?? input.projectId ?? null,
   })
+  const runKey = input.ephemeral ? `side:${baseRunKey}:${createId('side')}` : baseRunKey
   const handle = beginChatRun(runKey)
   if (!handle) throw new Error('ALREADY_RUNNING')
 
   try {
     const agentIds = (input.agentIds ?? []).filter((id) => typeof id === 'string' && id.length > 0)
-    const contextBlock = buildChatContextPromptBlock(input.contextRefs, library)
-    const prompt = buildChatPrompt(library, { task, project }, text, contextBlock)
+    const prompt = buildChatPrompt(library, { task, project }, text, {
+      contextBlock: buildChatContextPromptBlock(input.contextRefs, library),
+      quoteBlock: buildChatQuotePromptBlock(input.quotes),
+      attachmentBlock: buildChatAttachmentsPromptBlock(input.attachments),
+    })
     const result = await input.dispatch({
       agentIds: agentIds.length ? agentIds : undefined,
       prompt,
@@ -220,6 +242,9 @@ export async function sendChatToAgents(input: {
 
     if (!replies.length) {
       return { replies: [], skipped: result.skipped ?? [] }
+    }
+    if (input.ephemeral) {
+      return { replies, skipped: result.skipped ?? [] }
     }
     const next = await input.store.write((current) => ({
       ...current,

@@ -484,6 +484,30 @@ export interface ChatContextRef {
   uri?: string
 }
 
+/** P1 — a quoted passage from an agent reply that the user cited. */
+export interface ChatQuoteRef {
+  /** source message id, for jump-back and provenance */
+  messageId: string
+  /** selected plain text snapshot */
+  text: string
+  comment?: string
+}
+
+/** P1 — a text/file attachment attached to a message. */
+export interface ChatAttachment {
+  id: string
+  name: string
+  kind: 'text' | 'file'
+  size: number
+  /** text snapshot for kind=text (capped by normalize); binaries stay metadata-only */
+  content?: string
+}
+
+/** P1 — persisted tool / approval timeline entry for a seat reply. */
+export type ChatTimelineItem =
+  | { kind: 'tool'; name: string; status: 'start' | 'end' | 'error'; summary: string }
+  | { kind: 'permission'; requestId?: string; title: string; message: string; decision?: 'allow' | 'deny' }
+
 /** Wire-level facts about the run that produced an agent message. */
 export interface ChatMessageMeta {
   runId?: string
@@ -497,6 +521,12 @@ export interface ChatMessageMeta {
   sessionId?: string
   /** P0 — task / proposal / memo / project references attached to the message */
   contextRefs?: ChatContextRef[]
+  /** P1 — quoted snippets from earlier assistant messages */
+  quotes?: ChatQuoteRef[]
+  /** P1 — text/file attachments sent with the message */
+  attachments?: ChatAttachment[]
+  /** P1 — tool calls and permission requests persisted on a seat reply */
+  timeline?: ChatTimelineItem[]
 }
 
 /** 一条任务级或项目级的对话消息（用户或智能体发出）。 */

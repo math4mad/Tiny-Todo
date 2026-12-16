@@ -1,4 +1,4 @@
-import { Bot, FileText, Folder, Plus, Square } from 'lucide-react'
+import { Bot, FileText, Folder, Lightbulb, Plus, Square } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useT } from '@/i18n'
 import type { MentionKind } from '@/lib/mentions'
@@ -7,6 +7,7 @@ import type { MentionGroup } from '@/lib/mentions'
 
 const KIND_ICON: Record<MentionKind, typeof Square> = {
   task: Square,
+  proposal: Lightbulb,
   memo: FileText,
   project: Folder,
   agent: Bot,

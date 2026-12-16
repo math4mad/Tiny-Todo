@@ -260,7 +260,9 @@ export function sendPi(input: {
   emit: (event: SeatRunEvent) => void
   /** S35 — per-project override, applied when the process is spawned */
   policy?: SeatPolicy
-}): void {
+  /** P1 — queue as a pi steering message instead of rejecting a busy session */
+  steer?: boolean
+}): 'started' | 'steered' | 'rejected' {
   const session = ensurePiSession(
     input.threadKey,
     input.cwd,
@@ -268,8 +270,20 @@ export function sendPi(input: {
     input.policy,
   )
   if (session.current) {
+    if (input.steer) {
+      // pi RPC takes a prompt with `streamingBehavior: 'steer'` while the agent
+      // is streaming: delivered after the current turn's tool calls, before the
+      // next LLM call (docs/rpc-commands.md → prompt).
+      writeLine(session, {
+        id: input.runId,
+        type: 'prompt',
+        message: input.text,
+        streamingBehavior: 'steer',
+      })
+      return 'steered'
+    }
     input.emit({ runId: input.runId, kind: 'error', message: '该坐席还在回答上一条，稍等' })
-    return
+    return 'rejected'
   }
   const timer = setTimeout(() => {
     if (session.current?.runId !== input.runId) return
@@ -293,6 +307,7 @@ export function sendPi(input: {
   }, seatTimeoutMs())
   session.current = { runId: input.runId, text: '', tools: [], emit: input.emit, timer }
   writeLine(session, { id: input.runId, type: 'prompt', message: input.text })
+  return 'started'
 }
 
 /** Stage 34 — opencode goes through ACP (long-lived, permissions, cancel). */

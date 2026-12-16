@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useAppSelector } from '@/store/hooks'
-import { selectAgents, selectMemos, selectProjects, selectTasks } from '@/store/selectors'
+import { selectAgents, selectMemos, selectProjects, selectProposals, selectTasks } from '@/store/selectors'
 import {
   applyMention,
   buildMentionGroups,
@@ -56,6 +56,7 @@ export function useMentionMenu({
   const tasks = useAppSelector(selectTasks)
   const memos = useAppSelector(selectMemos)
   const projects = useAppSelector(selectProjects)
+  const proposals = useAppSelector(selectProposals)
   const agents = useAppSelector(selectAgents)
   const [context, setContext] = useState<MentionContext | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -64,9 +65,9 @@ export function useMentionMenu({
   const groups = useMemo(
     () =>
       context
-        ? buildMentionGroups({ tasks, memos, projects, agents }, query)
+        ? buildMentionGroups({ tasks, proposals, memos, projects, agents }, query)
         : [],
-    [context, query, tasks, memos, projects, agents],
+    [context, query, tasks, proposals, memos, projects, agents],
   )
 
   const trimmed = query.trim()

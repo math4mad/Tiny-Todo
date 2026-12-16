@@ -5,13 +5,13 @@ import { uiActions } from '@/store/uiSlice'
 import { selectProjectById } from '@/store/selectors'
 import { makeChatMessage } from '@/lib/tasks'
 import { isDesktop } from '@/lib/bridge'
-import { onSeatEvent, sendSeatMessage } from '@/lib/seatChat'
+import { onSeatEvent, respondSeat, sendSeatMessage } from '@/lib/seatChat'
 import { seatInfo } from '@/lib/seats'
 import { threadKeyFor, threadKeyWithSeat } from '@/shared/seatChat'
 import { seatStatus, type SeatState } from '@/shared/seats'
 import { refreshFromServer } from '@/lib/sync'
 import { useT } from '@/i18n'
-import type { ChatContextRef } from '@/shared/types'
+import type { ChatAttachment, ChatContextRef, ChatQuoteRef, ChatTimelineItem } from '@/shared/types'
 import type { ChatScope } from './ChatThread'
 
 export interface StreamingReplyState {
@@ -20,12 +20,14 @@ export interface StreamingReplyState {
   threadKey: string
   text: string
   tools: { name: string; status: 'start' | 'end' | 'error'; summary: string }[]
+  timeline: ChatTimelineItem[]
   permission: { requestId: string; title: string; message: string } | null
 }
 
 /**
- * Stage 31 (S2) — the seat answer streams into this hook instead of the
- * library: one save per reply instead of one per token.
+ * Stage 31 (S2) / P1 — the seat answer streams into this hook instead of the
+ * library (one save per reply, not per token); P1 also persists the tool and
+ * permission timeline on the finished reply and supports pi steering.
  */
 export function useSeatStream(scope: ChatScope) {
   const dispatch = useAppDispatch()
@@ -36,9 +38,17 @@ export function useSeatStream(scope: ChatScope) {
   // per reply instead of one per token.
   const [, setSeatState] = useState<SeatState | null>(null)
   const [streaming, setStreaming] = useState<StreamingReplyState | null>(null)
-  const streamingRef = useRef<{ runId: string; seat: string; threadKey: string; text: string } | null>(
-    null,
-  )
+  const streamingRef = useRef<StreamingReplyState | null>(null)
+
+  const updateStreaming = (
+    updater: (current: StreamingReplyState) => StreamingReplyState,
+  ): void => {
+    const current = streamingRef.current
+    if (!current) return
+    const next = updater(current)
+    streamingRef.current = next
+    setStreaming(next)
+  }
 
   // Which seats this project has attached (the chip decides that).
   useEffect(() => {
@@ -52,36 +62,45 @@ export function useSeatStream(scope: ChatScope) {
     }
   }, [project?.id])
 
-  // Stage 31 (S2) — the seat streams its answer as events; the finished text is
-  // written once, when the run reports `done`.
+  // Stage 31 (S2) — the seat streams its answer as events; the finished text
+  // and its tool / permission timeline are written once, when `done` arrives.
   useEffect(() => {
     return onSeatEvent((event) => {
       const current = streamingRef.current
       if (!current || current.runId !== event.runId) return
       if (event.kind === 'delta') {
-        streamingRef.current = { ...current, text: current.text + event.text }
-        setStreaming((state) => (state ? { ...state, text: state.text + event.text } : state))
+        updateStreaming((state) => ({ ...state, text: state.text + event.text }))
         return
       }
       if (event.kind === 'permission') {
-        setStreaming((state) =>
-          state
-            ? {
-                ...state,
-                permission: {
-                  requestId: event.requestId,
-                  title: event.title,
-                  message: event.message,
-                },
-              }
-            : state,
-        )
+        updateStreaming((state) => ({
+          ...state,
+          permission: {
+            requestId: event.requestId,
+            title: event.title,
+            message: event.message,
+          },
+          timeline: [
+            ...state.timeline,
+            {
+              kind: 'permission',
+              requestId: event.requestId,
+              title: event.title,
+              message: event.message,
+            },
+          ],
+        }))
         return
       }
       if (event.kind === 'tool') {
-        setStreaming((state) =>
-          state ? { ...state, tools: [...state.tools, { name: event.name, status: event.status, summary: event.summary }] } : state,
-        )
+        updateStreaming((state) => ({
+          ...state,
+          tools: [...state.tools, { name: event.name, status: event.status, summary: event.summary }],
+          timeline: [
+            ...state.timeline,
+            { kind: 'tool', name: event.name, status: event.status, summary: event.summary },
+          ],
+        }))
         return
       }
       if (event.kind === 'error') {
@@ -100,7 +119,11 @@ export function useSeatStream(scope: ChatScope) {
               sender: 'agent',
               content: text,
               agentName: current.seat,
-              meta: { seat: current.seat, sessionId: event.sessionId ?? undefined },
+              meta: {
+                seat: current.seat,
+                sessionId: event.sessionId ?? undefined,
+                ...(current.timeline.length > 0 ? { timeline: current.timeline } : {}),
+              },
             }),
           ),
         )
@@ -110,6 +133,22 @@ export function useSeatStream(scope: ChatScope) {
       }
     })
   }, [dispatch, scope.projectId, scopeTaskId, t])
+
+  /** Answer a permission request and keep the persisted timeline in sync. */
+  const respondPermission = async (requestId: string, allow: boolean): Promise<void> => {
+    const current = streamingRef.current
+    if (!current) return
+    await respondSeat(current.threadKey, requestId, allow)
+    updateStreaming((state) => ({
+      ...state,
+      permission: state.permission?.requestId === requestId ? null : state.permission,
+      timeline: state.timeline.map((item) =>
+        item.kind === 'permission' && item.requestId === requestId
+          ? { ...item, decision: allow ? ('allow' as const) : ('deny' as const) }
+          : item,
+      ),
+    }))
+  }
 
   /**
    * Stage 31 (S2) — hand the prompt to the CLI seat.
@@ -122,6 +161,9 @@ export function useSeatStream(scope: ChatScope) {
     seat: 'pi' | 'opencode',
     prompt: string,
     contextRefs: ChatContextRef[] = [],
+    quotes: ChatQuoteRef[] = [],
+    attachments: ChatAttachment[] = [],
+    steer = false,
   ) => {
     // Always read fresh: the chips next to the title can be toggled while this
     // thread is open, and a stale `seats: []` would silently refuse to send.
@@ -129,13 +171,6 @@ export function useSeatStream(scope: ChatScope) {
     setSeatState(info)
     const probe = info.seats.find((item) => item.id === seat)
     const attached = project?.id ? info.attached[project.id]?.includes(seat) : false
-    console.warn('[seat] ask', {
-      seat,
-      installed: probe?.installed ?? null,
-      attached,
-      folder: project?.repo?.target ?? null,
-      seats: info.seats.length,
-    })
     if (!probe) {
       dispatch(uiActions.showToast({ message: t('chat.seatProbeFailed') }))
       return
@@ -157,6 +192,19 @@ export function useSeatStream(scope: ChatScope) {
       return
     }
     const key = threadKeyWithSeat(threadKeyFor({ taskId: scopeTaskId, projectId: scope.projectId }), seat)
+    if (!steer) {
+      const pending: StreamingReplyState = {
+        runId: '',
+        seat,
+        threadKey: key,
+        text: '',
+        tools: [],
+        timeline: [],
+        permission: null,
+      }
+      streamingRef.current = pending
+      setStreaming(pending)
+    }
     const result = await sendSeatMessage({
       threadKey: key,
       backend: seat,
@@ -164,14 +212,38 @@ export function useSeatStream(scope: ChatScope) {
       text: prompt,
       projectId: project.id,
       ...(contextRefs.length ? { contextRefs } : {}),
+      ...(quotes.length ? { quotes } : {}),
+      ...(attachments.length ? { attachments } : {}),
+      ...(steer ? { steer: true } : {}),
     })
+    if (result.ok && result.steered) {
+      dispatch(uiActions.showToast({ message: t('chat.steered') }))
+      return
+    }
     if (!result.ok || !result.runId) {
+      if (!steer) {
+        streamingRef.current = null
+        setStreaming(null)
+      }
       dispatch(uiActions.showToast({ message: t('chat.seatFailed', { error: result.error ?? '?' }) }))
       return
     }
-    streamingRef.current = { runId: result.runId, seat, threadKey: key, text: '' }
-    setStreaming({ runId: result.runId, seat, threadKey: key, text: '', tools: [], permission: null })
+    const current = streamingRef.current
+    const next: StreamingReplyState =
+      current && current.threadKey === key && current.runId === ''
+        ? { ...current, runId: result.runId }
+        : {
+            runId: result.runId,
+            seat,
+            threadKey: key,
+            text: '',
+            tools: [],
+            timeline: [],
+            permission: null,
+          }
+    streamingRef.current = next
+    setStreaming(next)
   }
 
-  return { streaming, setStreaming, askSeat }
+  return { streaming, setStreaming, askSeat, respondPermission }
 }

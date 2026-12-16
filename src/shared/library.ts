@@ -39,6 +39,9 @@ import {
 } from './types'
 import { slugify } from './uri'
 import { normalizeChatContextRefs } from './chatContext'
+import { normalizeChatQuotes } from './chatQuote'
+import { normalizeChatAttachments } from './chatAttachments'
+import { normalizeChatTimeline } from './chatTimeline'
 import { normalizeSuspendDays } from './suspend'
 import { normalizeRoomPresetState } from '../lib/roomPresets'
 
@@ -282,6 +285,10 @@ function normalizeChatMeta(raw: unknown): ChatMessage['meta'] {
     sessionId: nullableStr(raw.sessionId) ?? undefined,
     // P0 — structured context chips attached to the message
     contextRefs: normalizeChatContextRefs(raw.contextRefs),
+    // P1 — quotes, attachments and persisted seat tool/approval timeline
+    quotes: normalizeChatQuotes(raw.quotes),
+    attachments: normalizeChatAttachments(raw.attachments),
+    timeline: normalizeChatTimeline(raw.timeline),
   }
   return Object.values(meta).some(Boolean) ? meta : null
 }

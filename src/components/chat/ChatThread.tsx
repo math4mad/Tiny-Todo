@@ -1,9 +1,12 @@
-import { ArrowDown, AtSign, Bot } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowDown, AtSign, Bot, MessageSquarePlus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useT } from '@/i18n'
 import { ChatComposer } from './ChatComposer'
 import { ChatMessageList } from './ChatMessageList'
+import { ChatQueue } from './ChatQueue'
+import { ChatSidePane } from './ChatSidePane'
 import { StreamingReply } from './StreamingReply'
 import { useChatThread } from './useChatThread'
 
@@ -20,6 +23,7 @@ export type ChatScope =
 export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: boolean }) {
   const { t } = useT()
   const thread = useChatThread(scope)
+  const [sideOpen, setSideOpen] = useState(false)
 
   return (
     <div>
@@ -45,6 +49,18 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
           >
             {t('chat.context', { n: thread.tokens })}
           </span>
+          <button
+            type="button"
+            onClick={() => setSideOpen((open) => !open)}
+            title={t('chat.sideOpen')}
+            aria-label={t('chat.sideOpen')}
+            className={cn(
+              'flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors',
+              sideOpen ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-fg',
+            )}
+          >
+            <MessageSquarePlus className="size-3" />
+          </button>
           <button
             type="button"
             onClick={thread.copyPrompt}
@@ -74,6 +90,7 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
           onRetry={thread.retry}
           onApply={thread.applyAction}
           onDismiss={thread.dismissAction}
+          onQuote={thread.addQuote}
         />
         {thread.streaming ? (
           <StreamingReply streaming={thread.streaming} setStreaming={thread.setStreaming} />
@@ -89,6 +106,28 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
           </button>
         ) : null}
       </div>
+
+      {sideOpen ? (
+        <div className="mt-2">
+          <ChatSidePane
+            scope={scope}
+            agents={thread.agents}
+            override={thread.override}
+            onAddToChat={thread.appendDraft}
+            onClose={() => setSideOpen(false)}
+          />
+        </div>
+      ) : null}
+
+      {thread.queued.length > 0 ? (
+        <div className="mt-2">
+          <ChatQueue
+            items={thread.queued}
+            onRemove={thread.removeQueued}
+            onEdit={thread.editQueued}
+          />
+        </div>
+      ) : null}
 
       <ChatComposer
         draft={thread.draft}
@@ -106,6 +145,18 @@ export function ChatThread({ scope, tall = false }: { scope: ChatScope; tall?: b
         contextRefs={thread.contextRefs}
         onAddContexts={thread.addContextRefs}
         onRemoveContext={thread.removeContextRef}
+        quotes={thread.quotes}
+        onRemoveQuote={thread.removeQuote}
+        onUpdateQuoteComment={thread.updateQuoteComment}
+        attachments={thread.attachments}
+        onAddAttachments={thread.addAttachments}
+        onRemoveAttachment={thread.removeAttachment}
+        history={thread.history}
+        stashCount={thread.stashCount}
+        onStashOrRestore={thread.stashOrRestore}
+        sendMode={thread.sendMode}
+        onSendModeChange={thread.setSendMode}
+        canSteer={thread.canSteer}
       />
     </div>
   )

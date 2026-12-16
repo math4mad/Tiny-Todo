@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import type { AgentProfile, ChatAction, ChatMessage } from '@/shared/types'
+import type { AgentProfile, ChatAction, ChatMessage, ChatQuoteRef } from '@/shared/types'
 import { useT, type MessageKey } from '@/i18n'
 import { ChatMessageItem } from './ChatMessageItem'
 import type { ChatScope } from './ChatThread'
@@ -29,6 +29,7 @@ export interface ChatMessageListProps {
   onRetry: (message: ChatMessage) => void
   onApply: (message: ChatMessage) => void
   onDismiss: (message: ChatMessage) => void
+  onQuote: (quote: ChatQuoteRef) => void
 }
 
 export function ChatMessageList({
@@ -49,6 +50,7 @@ export function ChatMessageList({
   onRetry,
   onApply,
   onDismiss,
+  onQuote,
 }: ChatMessageListProps) {
   const { t } = useT()
   const suggestions = SUGGESTIONS[kind]
@@ -100,6 +102,7 @@ export function ChatMessageList({
               onRetry={() => onRetry(message)}
               onApply={() => onApply(message)}
               onDismiss={() => onDismiss(message)}
+              onQuote={onQuote}
             />
           )
         })
