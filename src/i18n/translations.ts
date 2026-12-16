@@ -1359,6 +1359,11 @@ const en = {
   'overview.stages': 'Stages · {{n}}',
   'overview.stageHint':
     'No Stage/ notes yet. Convention: one Markdown per stage, named Stage<number>.md — the requirement, the implementation and the verification live there.',
+  'overview.stagesSort': 'Sort stage notes by time',
+  'overview.stagesNewest': 'Time descending',
+  'overview.stagesOldest': 'Time ascending',
+  'overview.stagesShowMore': 'Show remaining {{n}}',
+  'overview.stagesShowLess': 'Show latest {{n}} only',
   'overview.skills': 'Skills · {{n}}',
   'overview.noSkills': 'No skill is linked to this project yet.',
   'overview.mcp': 'MCP servers · {{n}}',
@@ -2965,6 +2970,11 @@ const zh: Record<MessageKey, string> = {
   'overview.stages': '阶段 · {{n}}',
   'overview.stageHint':
     '还没有 Stage/ 笔记。约定：一个阶段一个 Markdown，命名为 Stage<序号>.md —— 需求、实现、验证都写在里面。',
+  'overview.stagesSort': '按时间排序阶段笔记',
+  'overview.stagesNewest': '时间降序',
+  'overview.stagesOldest': '时间升序',
+  'overview.stagesShowMore': '展开其余 {{n}} 项',
+  'overview.stagesShowLess': '只看最新 {{n}} 项',
   'overview.skills': '技能 · {{n}}',
   'overview.noSkills': '这个项目还没有关联任何技能。',
   'overview.mcp': 'MCP 服务 · {{n}}',

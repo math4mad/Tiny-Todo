@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  FileText,
   FolderOpen,
   Image as ImageIcon,
   Loader2,
@@ -89,33 +88,6 @@ export function DocDialog({
         </div>
       </DialogContent>
     </Dialog>
-  )
-}
-
-export function StageRow({ doc, index }: { doc: ProjectDoc; index: number }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <li className="border-t border-line/60 first:border-t-0">
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors hover:bg-hover/50"
-      >
-        <FileText className="size-3.5 shrink-0 text-muted/50" />
-        <span className="w-6 shrink-0 text-right font-mono text-[10.5px] tabular-nums text-muted/50">
-          {index + 1}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-[12.5px] text-fg/90">{doc.heading}</span>
-        <span className="shrink-0 font-mono text-[10.5px] text-muted/60">{doc.name}</span>
-      </button>
-      <DocDialog
-        doc={doc}
-        title={doc.heading || doc.name}
-        open={open}
-        onOpenChange={setOpen}
-        limit={200_000}
-      />
-    </li>
   )
 }
 
@@ -227,27 +199,6 @@ function SuspendedNotice({ projectId, since }: { projectId: string; since: strin
         </div>
       </div>
     </Panel>
-  )
-}
-
-/** Stage notes, newest first? — no: `Stage/` order, one row per file, expandable. */
-export function ProjectStagesPanel({ projectId }: { projectId: string }) {
-  return (
-    <ProjectDocsPage projectId={projectId}>
-      {({ docs }) => (
-        <Panel>
-          {docs.stages.length ? (
-            <ul className="-mx-1.5">
-              {docs.stages.map((doc, index) => (
-                <StageRow key={doc.rel} doc={doc} index={index} />
-              ))}
-            </ul>
-          ) : (
-            <Missing note="overview.stageHint" />
-          )}
-        </Panel>
-      )}
-    </ProjectDocsPage>
   )
 }
 
