@@ -1,11 +1,15 @@
 /**
- * Stage 60 — session router slice.
+ * Stage 60 / Stage 62 — session router slice.
  *
  * Only the session's navigation history lives here: not SQLite, not
  * `todo.json`, not synced. The canonical route itself stays derived from the
  * UI state (`selectCurrentRoute`), so existing `ui/setView`, `selectTask`,
- * `selectProjectTab` … call sites keep working; App records every change here
- * and mirrors it into the window hash.
+ * `selectProjectTab` … call sites keep working.
+ *
+ * Stage 62 adds explicit history semantics for overlays / guards:
+ *   push / replace / redirect / pop
+ * `record` remains the fallback used when ordinary UI actions change the
+ * derived route (sidebar click, tab click, etc.).
  */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { todoRouteKey, type TodoRoute } from '@/shared/uri'
@@ -16,7 +20,7 @@ export interface RouterState {
   /** oldest → newest; `history[index]` is the current route */
   history: TodoRoute[]
   index: number
-  /** bumped only by back/forward so App re-applies history[index] to the UI */
+  /** bumped by back / forward / pop / redirect so App re-applies history[index] */
   applySeq: number
   /** true once App has consumed the initial hash (or decided there is none) */
   booted: boolean
@@ -29,23 +33,99 @@ const initialState: RouterState = {
   booted: false,
 }
 
+function pushRoute(state: RouterState, next: TodoRoute): void {
+  const nextKey = todoRouteKey(next)
+  const current = state.index >= 0 ? state.history[state.index] : undefined
+  if (current && todoRouteKey(current) === nextKey) return
+  const kept = state.history.slice(0, state.index + 1)
+  kept.push(next)
+  if (kept.length > ROUTER_HISTORY_LIMIT) {
+    kept.splice(0, kept.length - ROUTER_HISTORY_LIMIT)
+  }
+  state.history = kept
+  state.index = kept.length - 1
+}
+
+function replaceRoute(state: RouterState, next: TodoRoute): void {
+  if (state.index < 0) {
+    state.history = [next]
+    state.index = 0
+    return
+  }
+  if (todoRouteKey(state.history[state.index]) === todoRouteKey(next)) return
+  state.history[state.index] = next
+}
+
 const routerSlice = createSlice({
   name: 'router',
   initialState,
   reducers: {
-    /** Record the route the UI is showing now (dedupes, truncates forward). */
+    /** Legacy/fallback: record the route the UI is showing now. */
     record(state, action: PayloadAction<TodoRoute>) {
+      pushRoute(state, action.payload)
+    },
+    /** Explicit navigation push (UI is updated by the caller in the same tick). */
+    push(state, action: PayloadAction<TodoRoute>) {
+      pushRoute(state, action.payload)
+    },
+    /** Explicit in-place replacement without moving the cursor. */
+    replace(state, action: PayloadAction<TodoRoute>) {
+      replaceRoute(state, action.payload)
+    },
+    /**
+     * Replace the current history entry with a safe route and apply it to the
+     * UI. If the previous entry already is the same route (e.g. a deleted
+     * detail whose parent was the entry before it), drop the stale entry so
+     * Back does not land on a no-op duplicate.
+     */
+    redirect(state, action: PayloadAction<TodoRoute>) {
       const next = action.payload
       const nextKey = todoRouteKey(next)
-      const current = state.index >= 0 ? state.history[state.index] : undefined
-      if (current && todoRouteKey(current) === nextKey) return
-      const kept = state.history.slice(0, state.index + 1)
-      kept.push(next)
-      if (kept.length > ROUTER_HISTORY_LIMIT) {
-        kept.splice(0, kept.length - ROUTER_HISTORY_LIMIT)
+      if (state.index < 0) {
+        state.history = [next]
+        state.index = 0
+      } else {
+        // A redirect discards the forward branch: those entries were reached
+        // after the stale route and would lead back to invalid history.
+        if (state.index + 1 < state.history.length) {
+          state.history.splice(state.index + 1)
+        }
+        const currentKey = todoRouteKey(state.history[state.index])
+        if (currentKey !== nextKey) {
+          if (state.index > 0 && todoRouteKey(state.history[state.index - 1]) === nextKey) {
+            state.history.splice(state.index, 1)
+            state.index -= 1
+          } else {
+            state.history[state.index] = next
+          }
+        }
       }
-      state.history = kept
-      state.index = kept.length - 1
+      state.applySeq += 1
+    },
+    /** Close an overlay: pop if there is history, else apply the fallback route. */
+    pop(state, action: PayloadAction<TodoRoute | undefined>) {
+      if (state.index > 0) {
+        state.index -= 1
+        state.applySeq += 1
+        return
+      }
+      const fallback = action.payload
+      if (!fallback) return
+      if (state.index < 0) {
+        state.history = [fallback]
+        state.index = 0
+      } else {
+        state.history[state.index] = fallback
+        // If the next forward entry is the same route, drop it so Forward
+        // does not land on a no-op duplicate.
+        if (
+          state.index + 1 < state.history.length &&
+          todoRouteKey(state.history[state.index + 1]) === todoRouteKey(fallback)
+        ) {
+          state.history.splice(state.index + 1, 1)
+        }
+      }
+      state.applySeq += 1
     },
     back(state) {
       if (state.index <= 0) return

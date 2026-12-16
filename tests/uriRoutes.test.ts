@@ -15,7 +15,14 @@ import {
   viewUri,
   type TodoRoute,
 } from '../src/shared/uri'
-import { deriveTodoRoute } from '../src/lib/router'
+import {
+  backgroundRoute,
+  deriveTodoRoute,
+  fallbackMemoRoute,
+  fallbackTaskRoute,
+  guardFallbackRoute,
+  routeStillValid,
+} from '../src/lib/router'
 import { ROUTER_HISTORY_LIMIT, routerActions, routerReducer } from '../src/store/routerSlice'
 import { TODO_PROJECT_TABS } from '../src/shared/uri'
 import { PROJECT_TABS } from '../src/store/uiSlice'
@@ -229,6 +236,7 @@ describe('router: deriveTodoRoute', () => {
     selectedSkillId: null,
     memoId: null,
     focusedProposalId: null,
+    detailOpen: true,
     projects,
     tasks,
   }
@@ -309,6 +317,169 @@ describe('router: deriveTodoRoute', () => {
       raw: 'view:project',
     })
   })
+
+  it('keeps shaped routes for missing entities so the guard can redirect them', () => {
+    expect(
+      deriveTodoRoute({ ...base, selectedTaskId: 'task_gone' }),
+    ).toEqual({ kind: 'task', project: null, taskId: 'task_gone' })
+    expect(
+      deriveTodoRoute({
+        ...base,
+        view: { kind: 'project', id: 'project_gone' },
+        projectTabs: { project_gone: 'list' },
+      }),
+    ).toEqual({ kind: 'project', project: 'project_gone', tab: 'list' })
+  })
+
+  it('only derives a task route while detailOpen is true', () => {
+    expect(
+      deriveTodoRoute({ ...base, selectedTaskId: 'task_1', detailOpen: false }),
+    ).toEqual({ kind: 'view', view: 'today' })
+    expect(
+      deriveTodoRoute({
+        ...base,
+        view: { kind: 'project', id: 'p1' },
+        selectedTaskId: 'task_1',
+        detailOpen: false,
+      }),
+    ).toEqual({ kind: 'project', project: 'tinytodo', tab: 'board' })
+    // A memo still wins over the closed detail flag.
+    expect(
+      deriveTodoRoute({
+        ...base,
+        selectedTaskId: 'task_1',
+        detailOpen: false,
+        memoId: 'memo_1',
+      }),
+    ).toEqual({ kind: 'memo', memoId: 'memo_1', project: null, taskId: null })
+  })
+})
+
+describe('router: guards and overlay fallbacks', () => {
+  const projects = [
+    { id: 'p1', key: 'tinytodo' },
+    { id: 'p2' },
+  ]
+  const tasks = [
+    { id: 'task_1', projectId: 'p1', when: null },
+    { id: 'task_loose', projectId: null, when: null },
+  ]
+  const memos = [{ id: 'memo_1', taskId: 'task_1' }]
+  const proposals = [{ id: 'proposal_1', projectId: 'p1' }]
+  const sources = {
+    view: { kind: 'today' as const },
+    projectTabs: {},
+    projects,
+    tasks,
+    memos,
+    proposals,
+  }
+
+  it('derives the page underneath an overlay and uses today when the page is gone', () => {
+    expect(backgroundRoute({ kind: 'project', id: 'p1' }, projects, { p1: 'list' })).toEqual({
+      kind: 'project',
+      project: 'tinytodo',
+      tab: 'list',
+    })
+    expect(
+      backgroundRoute({ kind: 'project', id: 'gone' }, projects, {}),
+    ).toEqual({ kind: 'view', view: 'today' })
+    expect(backgroundRoute({ kind: 'area', id: 'area_1' }, projects, {})).toEqual({
+      kind: 'area',
+      id: 'area_1',
+    })
+    expect(backgroundRoute(undefined, projects, {})).toEqual({ kind: 'view', view: 'today' })
+  })
+
+  it('falls back from task / memo overlays to their parent route', () => {
+    expect(
+      fallbackTaskRoute({
+        task: { projectId: 'p1' },
+        projects,
+        projectTabs: { p1: 'proposals' },
+        view: { kind: 'today' },
+      }),
+    ).toEqual({ kind: 'project', project: 'tinytodo', tab: 'proposals' })
+    expect(
+      fallbackTaskRoute({
+        task: { projectId: null },
+        projects,
+        projectTabs: {},
+        view: { kind: 'inbox' },
+      }),
+    ).toEqual({ kind: 'view', view: 'inbox' })
+    expect(
+      fallbackMemoRoute({
+        memo: { taskId: 'task_1' },
+        tasks,
+        projects,
+        projectTabs: {},
+        view: { kind: 'today' },
+      }),
+    ).toEqual({ kind: 'task', project: 'tinytodo', taskId: 'task_1' })
+    expect(
+      fallbackMemoRoute({
+        memo: { taskId: 'task_gone' },
+        tasks,
+        projects,
+        projectTabs: {},
+        view: { kind: 'inbox' },
+      }),
+    ).toEqual({ kind: 'view', view: 'inbox' })
+  })
+
+  it('checks whether a route still points at a live entity', () => {
+    expect(routeStillValid({ kind: 'task', project: 'tinytodo', taskId: 'task_1' }, sources)).toBe(true)
+    expect(routeStillValid({ kind: 'memo', memoId: 'memo_1', project: null, taskId: null }, sources)).toBe(true)
+    expect(routeStillValid({ kind: 'project', project: 'tinytodo', tab: 'board' }, sources)).toBe(true)
+    expect(
+      routeStillValid({ kind: 'proposal', project: 'tinytodo', proposalId: 'proposal_1' }, sources),
+    ).toBe(true)
+    expect(routeStillValid({ kind: 'unknown', raw: 'x' }, sources)).toBe(false)
+    expect(
+      routeStillValid(
+        { kind: 'task', project: 'tinytodo', taskId: 'task_1' },
+        {
+          ...sources,
+          tasks: [{ id: 'task_1', projectId: 'p1', deletedAt: 'now' }],
+        },
+      ),
+    ).toBe(false)
+    expect(
+      routeStillValid({ kind: 'memo', memoId: 'memo_1', project: null, taskId: null }, {
+        ...sources,
+        memos: [{ id: 'memo_1', taskId: 'task_1', deletedAt: 'now' }],
+      }),
+    ).toBe(false)
+    expect(
+      routeStillValid({ kind: 'proposal', project: 'p2', proposalId: 'proposal_1' }, sources),
+    ).toBe(false)
+    expect(
+      routeStillValid(
+        { kind: 'project', project: 'tinytodo', tab: 'board' },
+        { ...sources, projects: [{ id: 'p1', key: 'tinytodo', deletedAt: 'now' }] },
+      ),
+    ).toBe(false)
+  })
+
+  it('returns a safe fallback for stale / unknown routes and null when valid', () => {
+    const validRoute: TodoRoute = { kind: 'task', project: 'tinytodo', taskId: 'task_1' }
+    expect(guardFallbackRoute(validRoute, sources)).toBeNull()
+    expect(
+      guardFallbackRoute({ kind: 'task', project: 'tinytodo', taskId: 'task_gone' }, sources),
+    ).toEqual({ kind: 'view', view: 'today' })
+    expect(guardFallbackRoute({ kind: 'unknown', raw: 'nope' }, sources)).toEqual({
+      kind: 'view',
+      view: 'today',
+    })
+    // If the remembered background page was deleted too, land on today.
+    expect(
+      guardFallbackRoute(
+        { kind: 'unknown', raw: 'nope' },
+        { ...sources, view: { kind: 'project', id: 'p1' }, projects: [] },
+      ),
+    ).toEqual({ kind: 'view', view: 'today' })
+  })
 })
 
 describe('router: slice history', () => {
@@ -379,5 +550,80 @@ describe('router: slice history', () => {
     let state = routerReducer(fresh(), routerActions.record({ kind: 'project', project: 'k', tab: 'board' }))
     state = routerReducer(state, routerActions.record({ kind: 'project', project: 'k', tab: 'board' }))
     expect(state.history).toHaveLength(1)
+  })
+
+  it('pushes explicitly and truncates the forward branch', () => {
+    let state = routerReducer(fresh(), routerActions.push(view('a')))
+    state = routerReducer(state, routerActions.push(view('b')))
+    state = routerReducer(state, routerActions.back())
+    expect(state.index).toBe(0)
+    state = routerReducer(state, routerActions.push(view('c')))
+    expect(state.history).toEqual([view('a'), view('c')])
+    expect(state.index).toBe(1)
+    // Pushing the current route is a no-op.
+    const seq = state.applySeq
+    state = routerReducer(state, routerActions.push(view('c')))
+    expect(state.history).toEqual([view('a'), view('c')])
+    expect(state.applySeq).toBe(seq)
+  })
+
+  it('replaces in place without moving the cursor or bumping applySeq', () => {
+    let state = routerReducer(fresh(), routerActions.replace(view('a')))
+    expect(state.history).toEqual([view('a')])
+    expect(state.index).toBe(0)
+    state = routerReducer(state, routerActions.push(view('b')))
+    state = routerReducer(state, routerActions.replace(view('c')))
+    expect(state.history).toEqual([view('a'), view('c')])
+    expect(state.index).toBe(1)
+    expect(state.applySeq).toBe(0)
+  })
+
+  it('redirects to the background route, collapsing a duplicate previous entry', () => {
+    let state = routerReducer(fresh(), routerActions.push(view('a')))
+    state = routerReducer(state, routerActions.push(view('b')))
+    state = routerReducer(state, routerActions.push(view('c')))
+    // Redirecting to the previous entry drops the stale current one.
+    state = routerReducer(state, routerActions.redirect(view('b')))
+    expect(state.history).toEqual([view('a'), view('b')])
+    expect(state.index).toBe(1)
+    expect(state.applySeq).toBe(1)
+    // Otherwise the current entry is replaced.
+    state = routerReducer(state, routerActions.redirect(view('d')))
+    expect(state.history).toEqual([view('a'), view('d')])
+    expect(state.index).toBe(1)
+    expect(state.applySeq).toBe(2)
+  })
+
+  it('discards the forward branch when redirecting', () => {
+    let state = routerReducer(fresh(), routerActions.push(view('a')))
+    state = routerReducer(state, routerActions.push(view('b')))
+    state = routerReducer(state, routerActions.push(view('c')))
+    state = routerReducer(state, routerActions.back())
+    state = routerReducer(state, routerActions.back())
+    expect(state.index).toBe(0)
+    state = routerReducer(state, routerActions.redirect(view('d')))
+    expect(state.history).toEqual([view('d')])
+    expect(state.index).toBe(0)
+  })
+
+  it('pops to the previous entry, or applies the fallback on a cold entry', () => {
+    let state = routerReducer(fresh(), routerActions.push(view('a')))
+    state = routerReducer(state, routerActions.push(view('b')))
+    state = routerReducer(state, routerActions.pop())
+    expect(state.index).toBe(0)
+    expect(state.applySeq).toBe(1)
+    // At the first entry the fallback replaces it in place (forward kept).
+    state = routerReducer(state, routerActions.pop(view('z')))
+    expect(state.history).toEqual([view('z'), view('b')])
+    expect(state.index).toBe(0)
+    expect(state.applySeq).toBe(2)
+    // A duplicate forward entry is dropped so Forward does not no-op.
+    state = routerReducer(state, routerActions.pop(view('b')))
+    expect(state.history).toEqual([view('b')])
+    expect(state.index).toBe(0)
+    let cold = routerReducer(fresh(), routerActions.pop(view('a')))
+    expect(cold.history).toEqual([view('a')])
+    expect(cold.index).toBe(0)
+    expect(cold.applySeq).toBe(1)
   })
 })

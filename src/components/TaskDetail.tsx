@@ -4,7 +4,10 @@ import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
+import { routerActions } from '@/store/routerSlice'
 import { uiActions } from '@/store/uiSlice'
+import { fallbackTaskRoute } from '@/lib/router'
+import { useCloseTaskDetail } from '@/hooks/useOverlayRoutes'
 import { selectMemosForTask, selectProjects, selectTags, selectTaskById } from '@/store/selectors'
 import type { Task } from '@/shared/types'
 import { formatDateTime } from '@/shared/dates'
@@ -43,6 +46,9 @@ export function TaskDetail() {
   const { t, lang } = useT()
   const taskId = useAppSelector((state) => state.ui.selectedTaskId)
   const detailOpen = useAppSelector((state) => state.ui.detailOpen)
+  const projectTabs = useAppSelector((state) => state.ui.projectTabs)
+  const view = useAppSelector((state) => state.ui.view)
+  const closeDetail = useCloseTaskDetail()
   const task = useAppSelector((state) => selectTaskById(state, taskId))
   const memos = useAppSelector((state) => selectMemosForTask(state, taskId))
   const projects = useAppSelector(selectProjects)
@@ -113,7 +119,18 @@ export function TaskDetail() {
     if (!task) return
     dispatch(entitiesActions.taskDeleted(task.id))
     dispatch(uiActions.showToast({ message: t('task.deleted', { title: task.title }), taskId: task.id }))
-    dispatch(uiActions.selectTask(null))
+    // Close the route-backed overlay: back if it came from history, otherwise
+    // replace the task URI with its parent (the task is already deleted).
+    closeDetail()
+  }
+
+  const goProject = () => {
+    if (!task || !currentProject) return
+    dispatch(
+      routerActions.redirect(
+        fallbackTaskRoute({ task, projects, projectTabs, view }),
+      ),
+    )
   }
 
   /**
@@ -140,7 +157,7 @@ export function TaskDetail() {
     <Dialog
       open={detailOpen && Boolean(task)}
       onOpenChange={(next) => {
-        if (!next) dispatch(uiActions.setDetailOpen(false))
+        if (!next) closeDetail()
       }}
     >
       <DialogContent
@@ -156,10 +173,7 @@ export function TaskDetail() {
                     <button
                       type="button"
                       title={currentProject.title}
-                      onClick={() => {
-                        dispatch(uiActions.setView({ kind: 'project', id: currentProject.id }))
-                        dispatch(uiActions.setDetailOpen(false))
-                      }}
+                      onClick={goProject}
                       className="flex min-w-0 shrink-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted transition-colors hover:text-fg"
                     >
                       <span
@@ -222,7 +236,7 @@ export function TaskDetail() {
                   variant="ghost"
                   size="icon-sm"
                   className="text-muted"
-                  onClick={() => dispatch(uiActions.setDetailOpen(false))}
+                  onClick={closeDetail}
                   title={t('detail.closeDetails')}
                 >
                   <X className="size-4" />

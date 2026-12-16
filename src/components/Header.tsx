@@ -21,6 +21,7 @@ import { currentSkillCatalog } from '@/lib/skillCatalog'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { focusQuickAdd } from '@/lib/quickAdd'
+import { useCloseTaskDetail } from '@/hooks/useOverlayRoutes'
 import { SeatBar } from './SeatBar'
 import {
   DropdownMenu,
@@ -46,6 +47,7 @@ export function Header() {
   const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
   const canGoBack = useAppSelector(selectCanGoBack)
   const canGoForward = useAppSelector(selectCanGoForward)
+  const closeDetail = useCloseTaskDetail()
   const focus = useAppSelector(selectFocus)
   // One project scope: its row, the live count and its notes, without filtering tasks here.
   const workspace = useAppSelector((state) => selectProjectWorkspace(state, focus.projectId))
@@ -146,7 +148,10 @@ export function Header() {
           variant="ghost"
           size="icon-sm"
           className="text-muted"
-          onClick={() => dispatch(uiActions.setDetailOpen(!detailOpen))}
+          onClick={() => {
+            if (detailOpen) closeDetail()
+            else dispatch(uiActions.setDetailOpen(true))
+          }}
           title={t('header.toggleDetails')}
           disabled={!selectedId}
         >
@@ -173,7 +178,8 @@ export function Header() {
               className="text-danger"
               disabled={!selectedId}
               onSelect={() => {
-                if (selectedId) dispatch(uiActions.selectTask(null))
+                if (detailOpen) closeDetail()
+                else if (selectedId) dispatch(uiActions.selectTask(null))
               }}
             >
               <Trash2 className="size-3.5" /> {t('header.clearSelection')}

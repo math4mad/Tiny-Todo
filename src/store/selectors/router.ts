@@ -34,6 +34,7 @@ export const selectCurrentRoute = createSelector(
     (state: RootState) => state.ui.selectedSkillId,
     (state: RootState) => state.ui.memoId,
     (state: RootState) => state.ui.focusedProposalId,
+    (state: RootState) => state.ui.detailOpen,
   ],
   (
     view,
@@ -44,6 +45,7 @@ export const selectCurrentRoute = createSelector(
     selectedSkillId,
     memoId,
     focusedProposalId,
+    detailOpen,
   ): TodoRoute =>
     deriveTodoRoute({
       view,
@@ -52,6 +54,7 @@ export const selectCurrentRoute = createSelector(
       selectedSkillId,
       memoId,
       focusedProposalId,
+      detailOpen,
       projects,
       tasks,
     }),

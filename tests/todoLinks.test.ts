@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { markdownWithTodoLinks, navigateTodoLink, routeTodoLink } from '../src/lib/todoLinks'
+import { applyTodoRoute, markdownWithTodoLinks, navigateTodoLink, routeTodoLink } from '../src/lib/todoLinks'
 import { makeMemo, makeProject, makeTask } from '../src/lib/tasks'
 import { linkifyTodoUris, memoUri, projectUri, taskUri } from '../src/shared/uri'
 import type { AppDispatch } from '../src/store'
@@ -160,6 +160,61 @@ describe('todoLinks: routing', () => {
     const byId = recorder()
     navigateTodoLink(projectUri({ id: project.id }), ctx(byId.dispatch))
     expect(byId.actions[0].payload).toEqual({ kind: 'project', id: project.id })
+  })
+
+  it('reports whether a route could be applied', () => {
+    const ok = recorder()
+    expect(
+      applyTodoRoute({ kind: 'view', view: 'today' }, ctx(ok.dispatch)),
+    ).toBe(true)
+
+    const unknown = recorder()
+    expect(
+      applyTodoRoute({ kind: 'unknown', raw: 'tiny-todo://x' }, ctx(unknown.dispatch)),
+    ).toBe(false)
+    expect(unknown.actions.map((action) => action.type)).toEqual(['ui/showToast'])
+
+    const missingTask = recorder()
+    expect(
+      applyTodoRoute(
+        { kind: 'task', project: 'tiny-todo', taskId: 'task_gone' },
+        ctx(missingTask.dispatch),
+      ),
+    ).toBe(false)
+    expect(missingTask.actions.map((action) => action.type)).toEqual(['ui/showToast'])
+
+    const missingProject = recorder()
+    expect(
+      applyTodoRoute({ kind: 'project', project: 'nope', tab: 'board' }, ctx(missingProject.dispatch)),
+    ).toBe(false)
+    expect(missingProject.actions.map((action) => action.type)).toEqual(['ui/showToast'])
+
+    const missingMemo = recorder()
+    expect(
+      applyTodoRoute(
+        { kind: 'memo', memoId: 'memo_gone', project: null, taskId: null },
+        ctx(missingMemo.dispatch),
+      ),
+    ).toBe(false)
+    expect(missingMemo.actions.map((action) => action.type)).toEqual(['ui/showToast'])
+  })
+
+  it('opens a memo whose task context is gone without selecting the dead task', () => {
+    const orphan = makeMemo({ taskId: 'task_gone', title: 'Orphan', body: 'body' }) as Memo
+    const rec = recorder()
+    const result = applyTodoRoute(
+      { kind: 'memo', memoId: orphan.id, project: null, taskId: null },
+      {
+        dispatch: rec.dispatch,
+        projects: [],
+        memos: [orphan],
+        tasks: [],
+        proposals: [],
+      },
+    )
+    expect(result).toBe(true)
+    expect(rec.actions.map((action) => action.type)).toEqual(['ui/openMemo'])
+    expect(rec.actions[0].payload).toBe(orphan.id)
   })
 })
 

@@ -18,6 +18,7 @@ import type { Memo } from '@/shared/types'
 import { formatDateTime } from '@/shared/dates'
 import { memoExcerpt } from '@/shared/library'
 import { memoUri } from '@/shared/uri'
+import { useCloseMemo } from '@/hooks/useOverlayRoutes'
 import { navigateTodoLink } from '@/lib/todoLinks'
 import { useEntityResolver } from '@/lib/entityRefs'
 import { ensureMemoBody } from '@/lib/memoBodies'
@@ -70,6 +71,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   const proposals = useAppSelector(selectProposals)
   const tasks = useAppSelector(selectTasks)
 
+  const closeMemoRoute = useCloseMemo()
   const [title, setTitle] = useState(memo.title)
   const [body, setBody] = useState(memo.bodyLoaded ? memo.body : '')
   // Stage 50 — the library carries a summary; the markdown is fetched on open.
@@ -213,19 +215,12 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
     openExternal(href)
   }
 
-  const goToTask = () => {
-    if (task && !task.deletedAt) {
-      if (task.projectId) dispatch(uiActions.setView({ kind: 'project', id: task.projectId }))
-      dispatch(uiActions.selectTask(task.id))
-      dispatch(uiActions.setDetailOpen(true))
-    }
-    dispatch(uiActions.closeMemo())
-  }
+  const goToTask = closeMemoRoute
 
   const remove = () => {
     dispatch(entitiesActions.memoDeleted(memo.id))
-    dispatch(uiActions.closeMemo())
     dispatch(uiActions.showToast({ message: t('memo.deleted'), memoId: memo.id }))
+    closeMemoRoute()
   }
 
   const copyLink = async () => {

@@ -40,30 +40,30 @@ export function navigateTodoLink(href: string, ctx: TodoLinkContext): boolean {
   return true
 }
 
-/** Apply a parsed route to the UI state. The single dispatcher for routing. */
-export function applyTodoRoute(route: TodoRoute, ctx: TodoLinkContext): void {
+/** Apply a parsed route to the UI state. Returns false when the target is invalid. */
+export function applyTodoRoute(route: TodoRoute, ctx: TodoLinkContext): boolean {
   const { dispatch, projects, memos, tasks, proposals } = ctx
 
   if (route.kind === 'unknown') {
     dispatch(uiActions.showToast({ message: UNKNOWN_LINK(route.raw) }))
-    return
+    return false
   }
   if (route.kind === 'view') {
     dispatch(uiActions.setView({ kind: route.view }))
-    return
+    return true
   }
   if (route.kind === 'area') {
     dispatch(uiActions.setView({ kind: 'area', id: route.id }))
-    return
+    return true
   }
   if (route.kind === 'tag') {
     dispatch(uiActions.setView({ kind: 'tag', id: route.id }))
-    return
+    return true
   }
   if (route.kind === 'skill') {
     dispatch(uiActions.setView({ kind: 'skills' }))
     dispatch(uiActions.selectSkill(route.skillId))
-    return
+    return true
   }
 
   const project = route.project
@@ -71,7 +71,7 @@ export function applyTodoRoute(route: TodoRoute, ctx: TodoLinkContext): void {
     : null
   if (route.project && !project) {
     dispatch(uiActions.showToast({ message: `Unknown project “${route.project}”` }))
-    return
+    return false
   }
 
   if (route.kind === 'project') {
@@ -79,7 +79,7 @@ export function applyTodoRoute(route: TodoRoute, ctx: TodoLinkContext): void {
     const projectId = project!.id
     dispatch(uiActions.setView({ kind: 'project', id: projectId }))
     if (route.tab) dispatch(uiActions.setProjectTab({ projectId, tab: route.tab }))
-    return
+    return true
   }
 
   if (route.kind === 'proposal') {
@@ -89,20 +89,20 @@ export function applyTodoRoute(route: TodoRoute, ctx: TodoLinkContext): void {
     // The path names a project: refuse a proposal that belongs to another one.
     if (!proposal || proposal.projectId !== project!.id) {
       dispatch(uiActions.showToast({ message: `Unknown proposal “${route.proposalId}”` }))
-      return
+      return false
     }
     const projectId = project!.id
     dispatch(uiActions.setView({ kind: 'project', id: projectId }))
     dispatch(uiActions.setProjectTab({ projectId, tab: 'proposals' }))
     dispatch(uiActions.focusProposal(proposal.id))
-    return
+    return true
   }
 
   if (route.kind === 'memo') {
     const memo = memos.find((item) => item.id === route.memoId && !item.deletedAt)
     if (!memo) {
       dispatch(uiActions.showToast({ message: `Unknown memo “${route.memoId}”` }))
-      return
+      return false
     }
     const memoTask = memo.taskId
       ? tasks.find((item) => item.id === memo.taskId && !item.deletedAt)
@@ -110,24 +110,25 @@ export function applyTodoRoute(route: TodoRoute, ctx: TodoLinkContext): void {
     // The task card is the context, the memo is what opens on top of it.
     const targetProject = project?.id ?? memoTask?.projectId
     if (targetProject) dispatch(uiActions.setView({ kind: 'project', id: targetProject }))
-    if (memo.taskId) {
-      dispatch(uiActions.selectTask(memo.taskId))
+    if (memoTask) {
+      dispatch(uiActions.selectTask(memoTask.id))
       dispatch(uiActions.setDetailOpen(true))
     }
     dispatch(uiActions.openMemo(memo.id))
-    return
+    return true
   }
 
   // task
   const task = tasks.find((item) => item.id === route.taskId && !item.deletedAt)
   if (!task) {
     dispatch(uiActions.showToast({ message: `Unknown to-do “${route.taskId}”` }))
-    return
+    return false
   }
   const targetProject = project?.id ?? task.projectId
   if (targetProject) dispatch(uiActions.setView({ kind: 'project', id: targetProject }))
   dispatch(uiActions.selectTask(task.id))
   dispatch(uiActions.setDetailOpen(true))
+  return true
 }
 
 /** Legacy entry for callers that already hold a parsed `TodoLink`. */

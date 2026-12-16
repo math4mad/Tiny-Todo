@@ -24,6 +24,8 @@ import { MainView } from '@/router/viewRegistry'
 import { focusQuickAdd } from '@/lib/quickAdd'
 import { shortcutFor } from '@/shared/shortcuts'
 import { parseRouteHash, routeHash } from '@/shared/uri'
+import { guardFallbackRoute, routeStillValid } from '@/lib/router'
+import { useCloseMemo, useCloseTaskDetail } from '@/hooks/useOverlayRoutes'
 import {
   selectAgentsSeededAt,
   selectCurrentRoute,
@@ -84,6 +86,8 @@ export default function App() {
   const detailOpen = useAppSelector((state) => state.ui.detailOpen)
   const memoId = useAppSelector((state) => state.ui.memoId)
   const viewKind = useAppSelector((state) => state.ui.view.kind)
+  const view = useAppSelector((state) => state.ui.view)
+  const projectTabs = useAppSelector((state) => state.ui.projectTabs)
   const memos = useAppSelector(selectMemos)
   const proposals = useAppSelector(selectProposals)
   const agentsSeeded = useAppSelector(selectAgentsSeededAt)
@@ -100,6 +104,14 @@ export default function App() {
   const routerTarget = useAppSelector(selectRouterRoute)
   const hashSeededRef = useRef(false)
   const appliedSeqRef = useRef(0)
+  const currentRouteRef = useRef(currentRoute)
+  useEffect(() => {
+    currentRouteRef.current = currentRoute
+  }, [currentRoute])
+  // External `open:uri` links that arrive before the library / router is ready.
+  const pendingUriRef = useRef<string[]>([])
+  const closeDetail = useCloseTaskDetail()
+  const closeMemoRoute = useCloseMemo()
 
   useEffect(() => {
     void startSync()
@@ -468,13 +480,30 @@ export default function App() {
   }, [dispatch])
 
   // `tiny-todo://` links (from the dev project, an agent, or a browser).
+  // Before the library + router boot, links are queued so they are not lost.
   useEffect(() => {
     return on('open:uri', (payload) => {
       const url = (payload as { url?: string })?.url
       if (!url) return
+      if (!libraryLoaded || !routerBooted) {
+        pendingUriRef.current.push(url)
+        return
+      }
       navigateTodoLink(url, { dispatch, projects, memos, tasks, proposals })
     })
-  }, [dispatch, projects, memos, tasks, proposals])
+  }, [dispatch, projects, memos, tasks, proposals, libraryLoaded, routerBooted])
+
+  // Drain queued external links after the initial hash has been applied: the
+  // links are applied in arrival order, so the last valid one wins.
+  useEffect(() => {
+    if (!libraryLoaded || !routerBooted) return
+    if (pendingUriRef.current.length === 0) return
+    const pending = pendingUriRef.current
+    pendingUriRef.current = []
+    for (const url of pending) {
+      navigateTodoLink(url, { dispatch, projects, memos, tasks, proposals })
+    }
+  }, [dispatch, libraryLoaded, routerBooted, projects, memos, tasks, proposals])
 
   // Stage 60 — boot the route from the window hash once the library is ready.
   // No hash (or an empty/invalid one) just keeps today's default view.
@@ -488,11 +517,36 @@ export default function App() {
     dispatch(routerActions.markBooted())
   }, [libraryLoaded, routerBooted, dispatch, projects, memos, tasks, proposals])
 
-  // Record every UI-derived route change into the session history.
+  // Record every UI-derived route change into the session history. Routes
+  // pointing at a missing/deleted entity are left to the guard below, so a
+  // stale intermediate route never gets pushed into history.
   useEffect(() => {
     if (!libraryLoaded || !routerBooted) return
+    if (
+      !routeStillValid(currentRoute, {
+        view,
+        projectTabs,
+        projects,
+        tasks,
+        memos,
+        proposals,
+      })
+    ) {
+      return
+    }
     dispatch(routerActions.record(currentRoute))
-  }, [dispatch, libraryLoaded, routerBooted, currentRoute])
+  }, [
+    dispatch,
+    libraryLoaded,
+    routerBooted,
+    currentRoute,
+    view,
+    projectTabs,
+    projects,
+    tasks,
+    memos,
+    proposals,
+  ])
 
   // Mirror the route into the window hash (replaceState, so browser history
   // does not fight the in-app back/forward stack).
@@ -504,18 +558,30 @@ export default function App() {
   }, [routerBooted, currentRoute])
 
   // A hand-edited hash or a link in the same browser window navigates too.
+  // Unknown / stale hashes are rewritten back to the current valid route.
   useEffect(() => {
     if (!routerBooted) return
+    const restoreHash = () => {
+      const fallback = routeHash(currentRouteRef.current)
+      if (fallback && window.location.hash !== fallback) {
+        window.history.replaceState(null, '', fallback)
+      }
+    }
     const onHash = () => {
       const route = parseRouteHash(window.location.hash)
-      if (route) applyTodoRoute(route, { dispatch, projects, memos, tasks, proposals })
+      if (!route) {
+        restoreHash()
+        return
+      }
+      const applied = applyTodoRoute(route, { dispatch, projects, memos, tasks, proposals })
+      if (!applied) restoreHash()
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [routerBooted, dispatch, projects, memos, tasks, proposals])
 
-  // Header back / forward: apply the history cursor only when it was moved by
-  // a back / forward action, not on every route record.
+  // Header back / forward / close / redirect: apply the history cursor only
+  // when it was moved by an explicit action, not on every route record.
   useEffect(() => {
     if (!routerBooted || routerApplySeq === 0 || routerApplySeq === appliedSeqRef.current) return
     appliedSeqRef.current = routerApplySeq
@@ -523,6 +589,33 @@ export default function App() {
       applyTodoRoute(routerTarget, { dispatch, projects, memos, tasks, proposals })
     }
   }, [routerBooted, routerApplySeq, routerTarget, dispatch, projects, memos, tasks, proposals])
+
+  // Guard the derived route: a deleted / missing entity (or unknown route)
+  // is redirected to the background page instead of lingering in the hash.
+  useEffect(() => {
+    if (!libraryLoaded || !routerBooted) return
+    const fallback = guardFallbackRoute(currentRoute, {
+      view,
+      projectTabs,
+      projects,
+      tasks,
+      memos,
+      proposals,
+    })
+    if (!fallback) return
+    dispatch(routerActions.redirect(fallback))
+  }, [
+    libraryLoaded,
+    routerBooted,
+    currentRoute,
+    view,
+    projectTabs,
+    projects,
+    tasks,
+    memos,
+    proposals,
+    dispatch,
+  ])
 
   // Native menu bar / tray actions.
   useEffect(() => {
@@ -546,7 +639,8 @@ export default function App() {
           document.getElementById('todo-search')?.focus()
           break
         case 'toggle-detail':
-          dispatch(uiActions.setDetailOpen(!detailOpen))
+          if (detailOpen) closeDetail()
+          else if (selectedId) dispatch(uiActions.setDetailOpen(true))
           break
         default: {
           const match = /^view:(inbox|today|upcoming|anytime|someday|logbook|kanban|skills|links)$/.exec(id)
@@ -556,7 +650,7 @@ export default function App() {
         }
       }
     })
-  }, [dispatch, detailOpen])
+  }, [dispatch, detailOpen, selectedId, closeDetail])
 
   useEffect(() => {
     const createProject = () => setNewProjectOpen(true)
@@ -577,14 +671,15 @@ export default function App() {
           // otherwise dismissing a date picker would also close the details.
           if (document.querySelector('[data-radix-popper-content-wrapper], [role="dialog"]')) return
           if (memoId) {
-            dispatch(uiActions.closeMemo())
+            closeMemoRoute()
             return
           }
           if (viewKind === 'skills' && selectedSkillId) {
             dispatch(uiActions.selectSkill(null))
             return
           }
-          if (selectedId) dispatch(uiActions.selectTask(null))
+          if (detailOpen && selectedId) closeDetail()
+          else if (selectedId) dispatch(uiActions.selectTask(null))
         }
         return
       }
@@ -617,7 +712,8 @@ export default function App() {
           void syncNow()
           break
         case 'toggleDetail':
-          if (selectedId) dispatch(uiActions.setDetailOpen(!detailOpen))
+          if (detailOpen) closeDetail()
+          else if (selectedId) dispatch(uiActions.setDetailOpen(true))
           break
         case 'views': {
           const index = Number(event.key) - 1
@@ -631,7 +727,16 @@ export default function App() {
     // before Radix's document listener tears them down.
     window.addEventListener('keydown', handler, true)
     return () => window.removeEventListener('keydown', handler, true)
-  }, [dispatch, selectedId, detailOpen, memoId, viewKind, selectedSkillId])
+  }, [
+    dispatch,
+    selectedId,
+    detailOpen,
+    memoId,
+    viewKind,
+    selectedSkillId,
+    closeDetail,
+    closeMemoRoute,
+  ])
 
   return (
     <MotionConfig reducedMotion={motion === 'reduced' ? 'always' : 'user'}>
