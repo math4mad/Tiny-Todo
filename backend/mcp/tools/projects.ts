@@ -4,6 +4,7 @@ import { text, presentProject, findProject, parseRepoArg, findArea } from '../pr
 import { RpcToolError, type Json, type ToolCallContext } from '../types'
 import { PROJECT_FILE } from '../../../src/shared/projectFile'
 import { type ProjectFile } from '../../../src/shared/projectFile'
+import { applyProjectBoard, type ProjectBoardFile } from '../../../src/shared/projectBoard'
 import { planScan } from '../../../src/shared/projectScan'
 import { normalizeSuspendDays } from '../../../src/shared/suspend'
 import { slugify } from '../../../src/shared/uri'
@@ -283,6 +284,17 @@ export async function handleProjects(ctx: ToolCallContext): Promise<Json | null>
       const result = await options.projectScan(roots)
       const plan = planScan(library, result.folders)
       const dryRun = args.dryRun === true
+      // Stage 67 — a newly adopted folder's board.json seeds the new project.
+      // Existing projects are never re-imported: their own library is authoritative.
+      const boards = new Map<string, ProjectBoardFile>()
+      if (!dryRun) {
+        for (const project of plan.creates) {
+          if (project.repo?.kind !== 'local' || !options.readProjectBoard) continue
+          const board = await options.readProjectBoard(project.repo.target)
+          if (board) boards.set(project.id, board)
+        }
+      }
+      const imported = { tasks: 0, memos: 0, proposals: 0, tags: 0 }
       if (!dryRun && (plan.creates.length || plan.updates.length)) {
         await store.write((lib) => {
           const patches = new Map(plan.updates.map((update) => [update.id, update.patch]))
@@ -290,7 +302,18 @@ export async function handleProjects(ctx: ToolCallContext): Promise<Json | null>
             const patch = patches.get(item.id)
             return patch ? { ...item, ...patch } : item
           })
-          return { ...lib, projects: [...projects, ...plan.creates] }
+          let next = { ...lib, projects: [...projects, ...plan.creates] }
+          for (const project of plan.creates) {
+            const board = boards.get(project.id)
+            if (!board) continue
+            const applied = applyProjectBoard(next, board, project.id, { now: stamp })
+            next = applied.library
+            imported.tasks += applied.imported.tasks
+            imported.memos += applied.imported.memos
+            imported.proposals += applied.imported.proposals
+            imported.tags += applied.imported.tags
+          }
+          return next
         })
       }
       options.onActivity?.({ tool: name, at: stamp })
@@ -301,6 +324,7 @@ export async function handleProjects(ctx: ToolCallContext): Promise<Json | null>
         visited: result.visited,
         created: plan.creates.map((project) => ({ key: project.key, path: project.repo?.target ?? '' })),
         updated: plan.updates.map((update) => update.patch.key ?? update.id),
+        imported,
         conflicts: plan.conflicts,
         candidates: result.folders
           .filter((folder) => !folder.hasFile && folder.hasGit)

@@ -1,6 +1,7 @@
 /** tiny API handlers: git graphs, project docs and the project folder scan. */
 import type { RepoRef } from '../../src/shared/types'
 import { inspectFolder, scanProjectFolders, writeProjectFile } from '../projectScan'
+import { readProjectBoard } from '../projectBoard'
 import { planScan } from '../../src/shared/projectScan'
 import type { ScanResult } from '../../src/shared/projectScan'
 import { PROJECT_FILE, projectFileFrom } from '../../src/shared/projectFile'
@@ -159,6 +160,17 @@ export const projectsApi: Record<string, TinyApiHandler> = {
     const paths = await app.paths()
     const wanted = Array.isArray(roots) && roots.length ? roots : currentScanRoots()
     return scanProjectFolders(wanted, paths.home)
+  },
+
+  /**
+   * Stage 67 — read a folder's `.ProjectTask/board.json` for first-time adoption.
+   * Missing/malformed files answer `null`; the caller decides whether to import.
+   */
+  'project:board': async ({ path }: { path?: string } = {}, app: TinyApp) => {
+    const dir = String(path ?? '').trim()
+    if (!dir) return null
+    const paths = await app.paths()
+    return readProjectBoard(dir, paths.home)
   },
 
   /** Stage 26 — write `.ProjectTask/project.json` into one folder. */

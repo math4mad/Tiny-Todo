@@ -31,6 +31,7 @@ read. (For any other project, use Cora Atlas — see the note above.)
 ```
 my-project/
 ├── .ProjectTask/  project.json — the project's own identity (you write this)
+│                  board.json   — portable work history (the app writes this)
 ├── README.md      what it is + how to run it          (the agent writes this)
 ├── AGENTS.MD      the rules an agent must follow here (the agent writes this)
 ├── Stage/         one Markdown per stage, see below
@@ -74,6 +75,16 @@ Rules that matter:
   Write project files**. Hand-writing it is fine too; a scan picks it up.
 - Do not put machine-local paths in it. The folder *is* the location; the app
   records the absolute path in its own index.
+
+`.ProjectTask/board.json` is a portable snapshot of the project's work history:
+tasks (including completed ones), their memos, proposals and the tags those
+tasks reference. The app refreshes it after saves and on launch for local
+folders that already carry `.ProjectTask/`. Chat threads and agent runs are
+intentionally **not** included. Commit it with the code when handing a project
+to someone else (or keep the repo private/public according to the content);
+a new owner's app imports it once when it first adopts the project, then that
+owner's own `todo.db` / `todo.json` is authoritative. Do not hand-edit
+`board.json` — the app overwrites it.
 
 `Stage/` is the project's own history of decisions: one file per stage, named
 `Stage<number>.md`, holding the **requirement, the implementation and the
@@ -169,6 +180,10 @@ Overview tab says so — that is the same checklist as section 1, just in the UI
 - **The folder is the registration.** `.ProjectTask/project.json` + a configured
   scan root is all it takes; there is no central list to append to. Two folders
   claiming the same key is reported as a conflict and neither is adopted.
+- **`board.json` travels with git; the local library does not.** A fresh clone
+  imports `board.json` once when the project is adopted, but an existing
+  project in the library is never overwritten by the folder snapshot. Change
+  tasks through MCP/UI; `board.json` is regenerated from the app's own data.
 - **Writes go through MCP, not through the files.** Do not edit `todo.json` or
   `todo.db` by hand while the app is running: the app owns them and will
   overwrite you on the next save. `todo.json` is the portable export, not an
@@ -187,6 +202,7 @@ Overview tab says so — that is the same checklist as section 1, just in the UI
 ```
 [ ] folder exists, git repo with a remote
 [ ] .ProjectTask/project.json — key (+ title, color, area, commands)
+[ ] .ProjectTask/board.json — history snapshot (app-written; commit for handoff)
 [ ] README.md   — what it is, how to run it
 [ ] AGENTS.MD   — rules for agents working here
 [ ] Stage/      — Stage1.md … one per stage, requirement + implementation + verification

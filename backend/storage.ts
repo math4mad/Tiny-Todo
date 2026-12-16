@@ -22,6 +22,7 @@ import {
 } from './backup'
 import { DB_SCHEMA_VERSION, openDb, storedSchema, type AuditInput, type TodoDb } from './db'
 import { decode, exists } from './fsutil'
+import { syncProjectBoards } from './projectBoard'
 import { updateTray, type SyncMode } from './tray'
 
 const FILE_NAME = 'todo.json'
@@ -33,6 +34,8 @@ const RETENTION_KEY = 'backup.retentionDays'
 let syncDir: string | null = null
 let syncFile: string | null = null
 let syncMode: SyncMode = 'local'
+/** `~` expansion for project board exports; set by resolveStorage(). */
+let homeDir = ''
 /** the SQLite file lives beside the export, in the same synced folder */
 let dbFile: string | null = null
 let db: TodoDb | null = null
@@ -59,6 +62,7 @@ export function pendingWriteCount(): number {
 
 export async function resolveStorage(app: TinyApp): Promise<void> {
   const paths = await app.paths()
+  homeDir = paths.home
   // Stage 27 — no iCloud Drive: the library is local to this machine and the
   // devices talk directly over the tailnet (backend/peerSync.ts).
   syncMode = 'local'
@@ -264,6 +268,13 @@ export async function writeToStore(library: Library): Promise<void> {
   }
   await writeExport(complete)
   lastKnown = complete
+  // Stage 67 — refresh each project's portable `.ProjectTask/board.json`.
+  // Best effort: the local database and export are already saved.
+  try {
+    await syncProjectBoards(complete, homeDir)
+  } catch (error) {
+    console.error('todo board: export failed', error)
+  }
 }
 
 /** Write, then tell the page (used when the *agent* changed something). */

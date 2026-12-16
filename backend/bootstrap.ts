@@ -13,6 +13,7 @@ import { resolveScanRoots } from './projectRoots'
 import { resolveSeatRuntime, resolveSeats } from './seatPrefs'
 import { ensureChatRoom, shutdownChatRoom } from './chatroomService'
 import { initMcpSettings, mcpEnabledNow, mcpStatus, startMcp } from './mcpService'
+import { syncProjectBoards } from './projectBoard'
 import { PROTOCOL_VERSIONS } from './mcp'
 import { runtimeHealth } from './runtime'
 import { logRuntime } from './runtimeLog'
@@ -32,6 +33,13 @@ export async function init(app: TinyApp): Promise<void> {
 
   await resolveStorage(app)
   await openDatabase()
+  // Stage 67 — make sure local project folders have a current board snapshot on launch.
+  try {
+    const paths = await app.paths()
+    await syncProjectBoards(await currentLibrary(), paths.home)
+  } catch (error) {
+    console.error('todo board: startup export failed', error)
+  }
   // P0-2 — 每天第一次打开时留一份 todo.db 快照，再按保留天数清理旧快照。
   await ensureDailySnapshot(app)
   logRuntime('boot', 'storage and database ready')

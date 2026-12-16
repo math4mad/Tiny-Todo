@@ -136,6 +136,7 @@ export function ProjectSettings() {
             created: summary.created,
             updated: summary.updated,
           })}
+          {summary.imported > 0 ? ` · ${t('settings.projectFoldersImported', { count: summary.imported })}` : ''}
         </p>
       ) : null}
 

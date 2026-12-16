@@ -15,6 +15,7 @@ import { listRepoFiles, readRepoFile } from './codeView'
 import { gitCommitDetail, gitFileDiff, gitGraph } from './git'
 import { projectFileFrom } from '../src/shared/projectFile'
 import { scanProjectFolders, writeProjectFile } from './projectScan'
+import { readProjectBoard } from './projectBoard'
 import { respondPermission, seatPolicy, sendPi, sendOpencode } from './seatRuntime'
 import { saveSeatThreads } from './seatPrefs'
 import { runtimeHealth } from './runtime'
@@ -205,6 +206,10 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         scanRoots: () => currentScanRoots(),
         writeProjectFile: async (dir, file) => writeProjectFile(dir, file),
         projectFileFor: (project) => projectFileFrom(project),
+        readProjectBoard: async (dir) => {
+          const paths = await app.paths()
+          return readProjectBoard(dir, paths.home)
+        },
         // Stage 20：网页端/本机触发同一段 ChatRoom 黑板导入。
         importRooms: () => importRoomBoardFromDisk(app),
         // Stage 25：写黑板时同步到运行中的 ChatRoom（读也走同一个 /board）。

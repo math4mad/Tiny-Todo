@@ -7,6 +7,7 @@ import { store } from '@/store'
 import { entitiesActions } from '@/store/librarySlice'
 import { selectLibrary } from '@/store/selectors'
 import { planScan, type ScanResult } from '@/shared/projectScan'
+import { applyProjectBoard, type ProjectBoardFile } from '@/shared/projectBoard'
 import { call, isDesktop } from './bridge'
 
 export interface ScanSummary {
@@ -16,6 +17,8 @@ export interface ScanSummary {
   conflicts: number
   /** folders with `.git` but no `.ProjectTask/project.json` */
   candidates: number
+  /** Stage 67 — history tasks imported from newly adopted `.ProjectTask/board.json` */
+  imported: number
   error: string | null
 }
 
@@ -25,6 +28,7 @@ const EMPTY: ScanSummary = {
   updated: 0,
   conflicts: 0,
   candidates: 0,
+  imported: 0,
   error: null,
 }
 
@@ -61,12 +65,34 @@ export async function scanAndAdopt(roots?: string[]): Promise<ScanSummary> {
     for (const update of plan.updates) {
       store.dispatch(entitiesActions.projectUpdated({ id: update.id, patch: update.patch }))
     }
+    // Stage 67 — only a just-created project gets seeded from its folder's
+    // board.json. An existing project (already open in this library) is never
+    // overwritten by the file, so later local work stays authoritative.
+    let imported = 0
+    for (const project of plan.creates) {
+      if (project.repo?.kind !== 'local') continue
+      let board: ProjectBoardFile | null = null
+      try {
+        board = await call<ProjectBoardFile | null>('project:board', { path: project.repo.target })
+      } catch {
+        board = null
+      }
+      if (!board) continue
+      const resultBoard = applyProjectBoard(selectLibrary(store.getState()), board, project.id)
+      const added = resultBoard.imported.tasks
+      if (added === 0 && resultBoard.imported.memos === 0 && resultBoard.imported.proposals === 0) {
+        continue
+      }
+      store.dispatch(entitiesActions.remoteMerged(resultBoard.library))
+      imported += added
+    }
     return {
       result,
       created: plan.creates.length,
       updated: plan.updates.length,
       conflicts: plan.conflicts.length,
       candidates: (result?.folders ?? []).filter((folder) => !folder.hasFile && folder.hasGit).length,
+      imported,
       error: null,
     }
   } catch (error) {

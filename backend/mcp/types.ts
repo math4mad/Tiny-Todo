@@ -6,6 +6,7 @@ import type { GitCommitDetail, GitGraph } from '../../src/shared/git'
 import type { CodeDiff, CodeFile, CodeTree } from '../../src/shared/code'
 import type { RepoRef, ChatRoomConfig, ChatRoomStatus } from '../../src/shared/types'
 import type { ProjectFile } from '../../src/shared/projectFile'
+import type { ProjectBoardFile } from '../../src/shared/projectBoard'
 import type { ScanResult } from '../../src/shared/projectScan'
 import type { ChatRoomService } from '../chatRoomBridge'
 import type { AuditSource } from '../audit'
@@ -106,6 +107,8 @@ export interface McpOptions {
   scanRoots?: () => string[]
   writeProjectFile?: (dir: string, file: ProjectFile) => Promise<string | null>
   projectFileFor?: (project: import('../../src/shared/types').Project) => ProjectFile
+  /** Stage 67: read a newly adopted folder's `.ProjectTask/board.json`. */
+  readProjectBoard?: (dir: string) => Promise<ProjectBoardFile | null>
 }
 
 /** Everything a tool-domain handler needs for one call. */

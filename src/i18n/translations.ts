@@ -1120,6 +1120,7 @@ const en = {
   'settings.projectFoldersScan': 'Scan now',
   'settings.projectFoldersAdopt': 'Write project files',
   'settings.projectFoldersResult': 'Looked at {{visited}} folders · {{created}} new · {{updated}} updated',
+  'settings.projectFoldersImported': '{{count}} history tasks imported',
   'settings.projectFoldersCandidates': 'Git repositories without .ProjectTask/project.json — write one to make them portable:',
   'settings.projectFoldersWrite': 'Write',
 
@@ -2730,6 +2731,7 @@ const zh: Record<MessageKey, string> = {
   'settings.projectFoldersScan': '立即扫描',
   'settings.projectFoldersAdopt': '写入项目文件',
   'settings.projectFoldersResult': '检查 {{visited}} 个目录 · 新建 {{created}} · 更新 {{updated}}',
+  'settings.projectFoldersImported': '导入 {{count}} 条历史任务',
   'settings.projectFoldersCandidates': '这些 git 仓库还没有 .ProjectTask/project.json，写一个就能随身携带：',
   'settings.projectFoldersWrite': '写入',
 
