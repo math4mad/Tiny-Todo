@@ -14,6 +14,8 @@ import {
   type DispatchAgentInput,
 } from './dispatch'
 import { currentLibrary, mutateLibrary } from './storage'
+import { resolveModelDefaults } from './modelDefaults'
+import { resolveDefaultModel } from '../src/shared/modelSelection'
 
 /**
  * Stage 11 — run one or more agents on a prompt.
@@ -45,7 +47,14 @@ export async function dispatchAgents(
 
   const paths = await app.paths()
   const library = await currentLibrary()
-  const { values } = await loadEnv(paths.data, paths.home)
+  const { values } = await loadEnv(paths.data, paths.home, app)
+  const modelDefaults = await resolveModelDefaults(app)
+  const projectId = params.projectId ?? null
+  const projectDefaultId = resolveDefaultModel({
+    projectOverride: projectId ? (modelDefaults.projects[projectId] ?? null) : null,
+    hostDefault: modelDefaults.host,
+    builtIn: null,
+  }).modelId
   const models = new Map(library.agentModels.filter((m) => !m.deletedAt).map((m) => [m.id, m]))
   const providers = new Map(library.agentProviders.filter((p) => !p.deletedAt).map((p) => [p.id, p]))
 
@@ -74,7 +83,12 @@ export async function dispatchAgents(
   }
 
   // 覆盖是「这一轮」的：只替换本次的模型，不写回 agent.modelId。
-  const override = params.modelId ? (models.get(params.modelId) ?? null) : null
+  // Stage 61 — 显式线程覆盖优先；否则项目覆盖 / 主机默认（若显式设了）生效。
+  const override = params.modelId
+    ? (models.get(params.modelId) ?? null)
+    : projectDefaultId
+      ? (models.get(projectDefaultId) ?? null)
+      : null
 
   const inputs: DispatchAgentInput[] = []
   const skipped: { agentId: string; errorCode: string }[] = []

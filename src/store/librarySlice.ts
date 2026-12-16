@@ -1,3 +1,4 @@
+import { mergeModelManifest } from '@/lib/modelManifest'
 import { createEntityAdapter, createSlice, type EntityState, type PayloadAction } from '@reduxjs/toolkit'
 import {
   createId,
@@ -499,6 +500,14 @@ const librarySlice = createSlice({
       })
       touch(state)
     },
+    /** P0-6 — 手动收尾提案：status 改 done / archived。 */
+    proposalUpdated(state, action: PayloadAction<{ id: string; patch: Partial<Proposal> }>) {
+      proposalsAdapter.updateOne(state.proposals, {
+        id: action.payload.id,
+        changes: { ...action.payload.patch, updatedAt: nowIso() },
+      })
+      touch(state)
+    },
     projectDeleted(state, action: PayloadAction<string>) {
       const stamp = nowIso()
       projectsAdapter.updateOne(state.projects, {
@@ -717,6 +726,16 @@ const librarySlice = createSlice({
 
     modelCreated(state, action: PayloadAction<AgentModel>) {
       agentModelsAdapter.upsertOne(state.agentModels, action.payload)
+      touch(state)
+    },
+    /** Stage 61 — merge the offline model manifest without touching user edits. */
+    modelsManifestMerged(state, action: PayloadAction<AgentModel[]>) {
+      const current = Object.values(state.agentModels.entities).filter(
+        (model): model is AgentModel => Boolean(model),
+      )
+      const merged = mergeModelManifest(current, action.payload)
+      if (merged.added === 0 && merged.patched === 0) return
+      agentModelsAdapter.setAll(state.agentModels, merged.models)
       touch(state)
     },
     modelUpdated(state, action: PayloadAction<{ id: string; patch: Partial<AgentModel> }>) {

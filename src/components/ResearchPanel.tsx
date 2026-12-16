@@ -14,6 +14,7 @@ import { Button } from './ui/button'
 import { ResearchFilterBar } from './research/ResearchFilterBar'
 import { useResearchFilters } from './research/useResearchFilters'
 import { PageShell, Panel } from './ProjectDocPanels'
+import { StagePill } from './taskRow/RowPills'
 
 /**
  * Stage 30 — research, listed apart from the build work.
@@ -189,7 +190,7 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
                 : t('research.noMemo')}
             </span>
             <span>·</span>
-            <span className="font-mono">{item.task.stage}</span>
+            <StagePill task={item.task} />
             {done ? (
               <>
                 <span>·</span>

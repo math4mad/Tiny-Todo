@@ -158,6 +158,10 @@ export interface AgentProvider {
   /** environment variable that may hold the key; the key itself is local-only */
   apiKeyEnv: string
   apiKeyRequired: boolean
+  /** optional instance label when one vendor has several accounts / endpoints */
+  displayName?: string
+  /** optional #rrggbb accent overriding the hash-derived avatar colour */
+  accentColor?: string
   /** shipped with the app (still editable / removable) */
   builtin: boolean
   order: number
@@ -175,6 +179,10 @@ export interface AgentModel {
   label: string
   billing: Billing
   contextWindow?: number
+  /** Stage 61 — efforts this model accepts; absent = no declared limit */
+  efforts?: ChatEffort[]
+  /** Stage 61 — false disables the effort selector for this model */
+  supportsReasoning?: boolean
   enabled: boolean
   builtin: boolean
   order: number

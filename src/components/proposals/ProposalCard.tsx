@@ -1,11 +1,26 @@
 import { useMemo } from 'react'
-import { Circle, CircleCheck, Link2 } from 'lucide-react'
+import { ChevronDown, Circle, CircleCheck, Copy, Link2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch } from '@/store/hooks'
+import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
-import { proposalProgress, proposalReadyToClose, proposalTasks, implementTask } from '@/shared/proposals'
+import {
+  effectiveProposalStatus,
+  implementTask,
+  proposalProgress,
+  proposalReadyToClose,
+  proposalTasks,
+} from '@/shared/proposals'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu'
+import { Button } from '../ui/button'
 import type { Library, Proposal, ProposalStatus, Task } from '@/shared/types'
+import { proposalUri } from '@/shared/uri'
 import { navigateTodoLink } from '@/lib/todoLinks'
 import { openExternal } from '@/lib/bridge'
 import { useT } from '@/i18n'
@@ -54,6 +69,7 @@ export function ProposalCard({
   const { t } = useT()
   const progress = proposalProgress(library, proposal.id)
   const tasks = useMemo(() => proposalTasks(library, proposal.id), [library, proposal.id])
+  const status = effectiveProposalStatus(proposal, progress)
   const ready = proposalReadyToClose(proposal, progress)
   const ordered = useMemo(
     () => [
@@ -70,6 +86,7 @@ export function ProposalCard({
         projects: library.projects,
         memos: library.memos,
         tasks: library.tasks,
+        proposals: library.proposals,
       })
     )
       return
@@ -79,6 +96,34 @@ export function ProposalCard({
   const selectTask = (taskId: string) => {
     dispatch(uiActions.selectTask(taskId))
     dispatch(uiActions.setDetailOpen(true))
+  }
+
+  /** 卡片菜单收尾：可收尾的提案手动标记完成或归档。 */
+  const closeProposal = (status: ProposalStatus) => {
+    dispatch(entitiesActions.proposalUpdated({ id: proposal.id, patch: { status } }))
+  }
+
+  const project = library.projects.find(
+    (item) => item.id === proposal.projectId && !item.deletedAt,
+  )
+
+  /**
+   * Stage 60 — the proposal as a pasteable deep link, same two shapes as a
+   * to-do / memo: markdown `[title](tiny-todo://projects/<key>/proposals/<id>)`
+   * for chat and docs, bare URI for agents.
+   */
+  const copyLink = async (asMarkdown: boolean) => {
+    const uri = proposalUri(project ?? proposal.projectId, proposal.id)
+    const label = (proposal.title.trim() || proposal.id).replace(/\]/g, '\\]')
+    const text = asMarkdown ? `[${label}](${uri})` : uri
+    try {
+      await navigator.clipboard.writeText(text)
+      dispatch(uiActions.showToast({ message: t('proposal.linkCopied', { uri: text }) }))
+    } catch {
+      // No clipboard (or the window refused it): show the text so it can still
+      // be selected by hand instead of claiming a copy that did not happen.
+      dispatch(uiActions.showToast({ message: text }))
+    }
   }
 
   // 子提案的归属：父卡在同一页里，点击就滚回去（窄屏折叠成单列时同样成立）。
@@ -124,15 +169,37 @@ export function ProposalCard({
             <span
               className={cn(
                 'rounded px-1.5 py-px text-[9.5px] font-medium uppercase tracking-wide',
-                STATUS_CLASS[proposal.status],
+                STATUS_CLASS[status],
               )}
             >
-              {t(STATUS_KEY[proposal.status])}
+              {t(STATUS_KEY[status])}
             </span>
             {ready ? (
               <span className="rounded bg-[#30d158]/15 px-1.5 py-px text-[9.5px] text-[#2aa84a]">
                 {t('proposal.readyToClose')}
               </span>
+            ) : null}
+            {ready ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    title={t('proposal.closeHint')}
+                    className="flex items-center gap-0.5 rounded-md border border-line px-1.5 py-px text-[10px] text-muted transition-colors hover:border-line-strong hover:text-fg"
+                  >
+                    {t('proposal.close')}
+                    <ChevronDown className="size-2.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem onSelect={() => closeProposal('done')}>
+                    {t('proposal.markDone')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => closeProposal('archived')}>
+                    {t('proposal.archive')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : null}
           </div>
           {parent ? (
@@ -153,12 +220,35 @@ export function ProposalCard({
             <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{proposal.goal}</p>
           ) : null}
         </div>
-        <div className="shrink-0 text-right">
-          <div className="text-[15px] font-semibold tabular-nums leading-tight">
-            {progress.percent}%
-          </div>
-          <div className="text-[10px] text-muted">
-            {t('proposal.progress', { done: progress.done, total: progress.total })}
+        <div className="flex shrink-0 items-start gap-1">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted"
+                title={t('proposal.copyLink')}
+                aria-label={t('proposal.copyLink')}
+              >
+                <Link2 className="size-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => void copyLink(true)}>
+                <Link2 className="size-3.5" /> {t('proposal.copyLinkMarkdown')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void copyLink(false)}>
+                <Copy className="size-3.5" /> {t('proposal.copyLink')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <div className="min-w-[54px] text-right">
+            <div className="text-[15px] font-semibold tabular-nums leading-tight">
+              {progress.percent}%
+            </div>
+            <div className="text-[10px] text-muted">
+              {t('proposal.progress', { done: progress.done, total: progress.total })}
+            </div>
           </div>
         </div>
       </div>

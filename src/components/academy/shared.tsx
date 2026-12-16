@@ -10,7 +10,11 @@ export interface KeyStatus {
   apiKeyEnv: string
   present: boolean
   matchedEnv: string | null
+  /** a file path, or null for the keychain / the process environment */
   source: string | null
+  sourceKind: 'keychain' | 'file' | 'process' | null
+  /** the app can remove this key (keychain or its own data-dir `.env`) */
+  managed: boolean
 }
 
 export function Stat({
@@ -140,16 +144,5 @@ export function FormDialog({
         </div>
       </DialogContent>
     </Dialog>
-  )
-}
-
-export function SelectGroupBlock({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="mt-1 first:mt-0">
-      <div className="px-1.5 py-1 text-[10px] font-semibold uppercase tracking-[0.07em] text-muted/70">
-        {label}
-      </div>
-      {children}
-    </div>
   )
 }

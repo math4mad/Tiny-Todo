@@ -1,67 +1,115 @@
 /**
- * Stage 48 — one navigator for `tiny-todo://` links.
+ * Stage 48 / Stage 60 — one navigator for `tiny-todo://` links.
  *
- * The same link can arrive from outside the app (the OS handing it over, an
- * agent pasting it in chat) or from inside it (a memo, a task's notes). Both
- * must land on the same screen, so the routing lives here instead of in the
- * `open:uri` effect only.
+ * Every entry point (OS `open:uri`, notes / memos / chat anchors, proposal
+ * source links, command palette, hash restore) goes through `parseTodoRoute`
+ * → `applyTodoRoute`, so a link lands on the same screen regardless of where
+ * it came from. `parseTodoUri` + `routeTodoLink` stay as legacy aliases.
  */
 import type { AppDispatch } from '@/store'
 import { uiActions } from '@/store/uiSlice'
-import { linkifyTodoUris, parseTodoUri, type TodoLink } from '@/shared/uri'
-import type { Memo, Project, Task } from '@/shared/types'
+import {
+  linkifyTodoUris,
+  parseTodoRoute,
+  parseTodoUri,
+  type TodoLink,
+  type TodoRoute,
+} from '@/shared/uri'
+import type { Memo, Project, Proposal, Task } from '@/shared/types'
 
 export interface TodoLinkContext {
   dispatch: AppDispatch
   projects: Project[]
   memos: Memo[]
   tasks: Task[]
+  proposals: Proposal[]
 }
+
+const UNKNOWN_LINK = (raw: string) => `Unknown link “${raw}”`
 
 /**
  * Route a link. Returns false when the href is not a todo link at all (the
  * caller then treats it as a plain URL); true when it was handled, including
- * the "link is stale" case, which shows a toast instead of opening a browser.
+ * the "link is stale" / "unknown route" case, which shows a toast instead of
+ * opening a browser.
  */
 export function navigateTodoLink(href: string, ctx: TodoLinkContext): boolean {
-  const link = parseTodoUri(href)
-  if (!link) return false
-  routeTodoLink(link, ctx)
+  const route = parseTodoRoute(href)
+  if (!route) return false
+  applyTodoRoute(route, ctx)
   return true
 }
 
-/** The routing itself, for callers that already parsed the link. */
-export function routeTodoLink(link: TodoLink, ctx: TodoLinkContext): void {
-  const { dispatch, projects, memos, tasks } = ctx
-  if (link.skillId) {
+/** Apply a parsed route to the UI state. The single dispatcher for routing. */
+export function applyTodoRoute(route: TodoRoute, ctx: TodoLinkContext): void {
+  const { dispatch, projects, memos, tasks, proposals } = ctx
+
+  if (route.kind === 'unknown') {
+    dispatch(uiActions.showToast({ message: UNKNOWN_LINK(route.raw) }))
+    return
+  }
+  if (route.kind === 'view') {
+    dispatch(uiActions.setView({ kind: route.view }))
+    return
+  }
+  if (route.kind === 'area') {
+    dispatch(uiActions.setView({ kind: 'area', id: route.id }))
+    return
+  }
+  if (route.kind === 'tag') {
+    dispatch(uiActions.setView({ kind: 'tag', id: route.id }))
+    return
+  }
+  if (route.kind === 'skill') {
     dispatch(uiActions.setView({ kind: 'skills' }))
-    dispatch(uiActions.selectSkill(link.skillId))
+    dispatch(uiActions.selectSkill(route.skillId))
     return
   }
 
-  const project = link.project
-    ? (projects.find((item) => item.key === link.project || item.id === link.project) ?? null)
+  const project = route.project
+    ? (projects.find((item) => item.key === route.project || item.id === route.project) ?? null)
     : null
-  if (link.project && !project) {
-    dispatch(uiActions.showToast({ message: `Unknown project “${link.project}”` }))
+  if (route.project && !project) {
+    dispatch(uiActions.showToast({ message: `Unknown project “${route.project}”` }))
     return
   }
-  /** Show the project once, whichever part of the link named it. */
-  const showProject = (projectId: string | null | undefined): void => {
-    if (projectId) dispatch(uiActions.setView({ kind: 'project', id: projectId }))
+
+  if (route.kind === 'project') {
+    // The URI builder only emits a tab when one was explicitly requested.
+    const projectId = project!.id
+    dispatch(uiActions.setView({ kind: 'project', id: projectId }))
+    if (route.tab) dispatch(uiActions.setProjectTab({ projectId, tab: route.tab }))
+    return
   }
 
-  if (link.memoId) {
-    const memo = memos.find((item) => item.id === link.memoId && !item.deletedAt)
+  if (route.kind === 'proposal') {
+    const proposal = proposals.find(
+      (item) => item.id === route.proposalId && !item.deletedAt,
+    )
+    // The path names a project: refuse a proposal that belongs to another one.
+    if (!proposal || proposal.projectId !== project!.id) {
+      dispatch(uiActions.showToast({ message: `Unknown proposal “${route.proposalId}”` }))
+      return
+    }
+    const projectId = project!.id
+    dispatch(uiActions.setView({ kind: 'project', id: projectId }))
+    dispatch(uiActions.setProjectTab({ projectId, tab: 'proposals' }))
+    dispatch(uiActions.focusProposal(proposal.id))
+    return
+  }
+
+  if (route.kind === 'memo') {
+    const memo = memos.find((item) => item.id === route.memoId && !item.deletedAt)
     if (!memo) {
-      dispatch(uiActions.showToast({ message: `Unknown memo “${link.memoId}”` }))
+      dispatch(uiActions.showToast({ message: `Unknown memo “${route.memoId}”` }))
       return
     }
     const memoTask = memo.taskId
       ? tasks.find((item) => item.id === memo.taskId && !item.deletedAt)
       : null
     // The task card is the context, the memo is what opens on top of it.
-    showProject(project?.id ?? memoTask?.projectId)
+    const targetProject = project?.id ?? memoTask?.projectId
+    if (targetProject) dispatch(uiActions.setView({ kind: 'project', id: targetProject }))
     if (memo.taskId) {
       dispatch(uiActions.selectTask(memo.taskId))
       dispatch(uiActions.setDetailOpen(true))
@@ -70,19 +118,38 @@ export function routeTodoLink(link: TodoLink, ctx: TodoLinkContext): void {
     return
   }
 
-  if (link.taskId) {
-    const task = tasks.find((item) => item.id === link.taskId && !item.deletedAt)
-    if (!task) {
-      dispatch(uiActions.showToast({ message: `Unknown to-do “${link.taskId}”` }))
-      return
-    }
-    showProject(project?.id ?? task.projectId)
-    dispatch(uiActions.selectTask(task.id))
-    dispatch(uiActions.setDetailOpen(true))
+  // task
+  const task = tasks.find((item) => item.id === route.taskId && !item.deletedAt)
+  if (!task) {
+    dispatch(uiActions.showToast({ message: `Unknown to-do “${route.taskId}”` }))
     return
   }
+  const targetProject = project?.id ?? task.projectId
+  if (targetProject) dispatch(uiActions.setView({ kind: 'project', id: targetProject }))
+  dispatch(uiActions.selectTask(task.id))
+  dispatch(uiActions.setDetailOpen(true))
+}
 
-  if (project) showProject(project.id)
+/** Legacy entry for callers that already hold a parsed `TodoLink`. */
+export function routeTodoLink(link: TodoLink, ctx: TodoLinkContext): void {
+  if (link.skillId) {
+    applyTodoRoute({ kind: 'skill', skillId: link.skillId }, ctx)
+    return
+  }
+  if (link.memoId) {
+    applyTodoRoute(
+      { kind: 'memo', memoId: link.memoId, project: link.project, taskId: link.taskId },
+      ctx,
+    )
+    return
+  }
+  if (link.taskId) {
+    applyTodoRoute({ kind: 'task', project: link.project, taskId: link.taskId }, ctx)
+    return
+  }
+  if (link.project) {
+    applyTodoRoute({ kind: 'project', project: link.project }, ctx)
+  }
 }
 
 /** Fenced blocks and inline code: todo URIs inside them stay literal. */
@@ -109,3 +176,6 @@ export function markdownWithTodoLinks(content: string): string {
     )
     .join('')
 }
+
+/** Re-exported for callers that only need to resolve a legacy todo link. */
+export { parseTodoUri }

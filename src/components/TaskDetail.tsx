@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, Copy, CopyPlus, Link2, Pin, PinOff, Trash2, X } from 'lucide-react'
+import { ChevronRight, Copy, CopyPlus, GitCompare, Link2, Pin, PinOff, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -178,6 +178,19 @@ export function TaskDetail() {
                 <span className="min-w-0 truncate text-[12px] font-medium text-fg/90">{task.title}</span>
               </div>
               <div className="ml-auto flex shrink-0 items-center gap-1">
+                {/* 有 commit 的卡片，无论停留态 / 待验收 / 已完成都保留查看改动入口 */}
+                {task.commit.trim() ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-muted"
+                    onClick={() => setDiffOpen(true)}
+                    title={t('diff.open')}
+                    aria-label={t('diff.open')}
+                  >
+                    <GitCompare className="size-3.5" />
+                  </Button>
+                ) : null}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button

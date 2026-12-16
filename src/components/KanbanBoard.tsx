@@ -9,25 +9,12 @@ import { selectKanbanColumns, selectProjectKanbanColumns, selectProjectMap } fro
 import type { KanbanStage, Task } from '@/shared/types'
 import { splitDoing } from '@/shared/review'
 import type { KanbanColumn } from '@/store/selectors'
-import { useT, type MessageKey } from '@/i18n'
+import { useT } from '@/i18n'
 import { useCreateTask } from '@/hooks/useCreateTask'
 import { maybeStartAutopilot } from '@/lib/autopilot'
 import { FilterBar } from './FilterBar'
 import { TaskRow } from './TaskRow'
-
-const STAGE_LABEL: Record<KanbanStage, MessageKey> = {
-  inbox: 'kanban.inbox',
-  todo: 'kanban.todo',
-  doing: 'kanban.doing',
-  done: 'kanban.done',
-}
-
-const STAGE_DOT: Record<KanbanStage, string> = {
-  inbox: 'var(--muted)',
-  todo: 'var(--info)',
-  doing: 'var(--warning)',
-  done: 'var(--success)',
-}
+import { STAGE_DOT, STAGE_LABEL } from '@/lib/stages'
 
 /** Stable identity for the project-scoped selector while no project is passed. */
 const EMPTY_COLUMNS: KanbanColumn[] = []

@@ -1,6 +1,7 @@
 import { configureStore, type Middleware } from '@reduxjs/toolkit'
 import { createLogger } from 'redux-logger'
 import { entitiesReducer } from './librarySlice'
+import { routerReducer } from './routerSlice'
 import { syncReducer } from './syncSlice'
 import { uiReducer } from './uiSlice'
 import { projectView } from './projectView'
@@ -73,6 +74,7 @@ export const store = configureStore({
     entities: entitiesReducer,
     ui: uiReducer,
     sync: syncReducer,
+    router: routerReducer,
   },
   middleware: (getDefaultMiddleware) => {
     // The project-view snapshot rides alongside the logger: it is what makes the

@@ -3,7 +3,7 @@ import Markdown, { type Components } from 'react-markdown'
 import { Copy, Forward, RotateCcw, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { selectMemos, selectProjects, selectTasks } from '@/store/selectors'
+import { selectMemos, selectProjects, selectProposals, selectTasks } from '@/store/selectors'
 import { uiActions } from '@/store/uiSlice'
 import { formatDateTime } from '@/shared/dates'
 import { linkifyTodoUris, projectUri, taskUri } from '@/shared/uri'
@@ -101,6 +101,7 @@ export function ChatMessageItem({
   const dispatch = useAppDispatch()
   const projects = useAppSelector(selectProjects)
   const memos = useAppSelector(selectMemos)
+  const proposals = useAppSelector(selectProposals)
   const tasks = useAppSelector(selectTasks)
   const { t, lang } = useT()
   const [forwardOpen, setForwardOpen] = useState(false)
@@ -141,7 +142,7 @@ export function ChatMessageItem({
     event.preventDefault()
     const href = anchor.getAttribute('href')
     if (!href) return
-    if (navigateTodoLink(href, { dispatch, projects, memos, tasks })) return
+    if (navigateTodoLink(href, { dispatch, projects, memos, tasks, proposals })) return
     openExternal(href)
   }
 

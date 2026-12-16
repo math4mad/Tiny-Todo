@@ -91,8 +91,26 @@ export interface HeadingInfo {
   span: Span
 }
 
+/** What a `tiny-todo://` link points at, once resolved against the library. */
+export type EntityRefKind = 'task' | 'memo' | 'project' | 'skill'
+export type EntityRefStatus = 'todo' | 'doing' | 'done'
+
+export interface EntityRef {
+  kind: EntityRefKind
+  title: string
+  /** Only tasks carry this: drives the status dot in front of the chip. */
+  status?: EntityRefStatus
+}
+
+/** `href` → entity; null when the target no longer exists. */
+export type EntityResolver = (href: string) => EntityRef | null
+
 export interface RenderOptions {
   features?: Partial<MarkdownFeatures>
   /** Document headings, for `::: toc`; derived from the blocks when absent. */
   headings?: HeadingInfo[]
+  /** Resolves todo links to a title chip; absent = links keep their literal text. */
+  resolveRef?: EntityResolver
+  /** Shown for a bare ID / URI that resolves to nothing. */
+  missingRefLabel?: string
 }

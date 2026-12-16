@@ -27,6 +27,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { Textarea } from './ui/input'
 import { Button } from './ui/button'
 import { useT } from '@/i18n'
+import { SeatDefaultModelChip } from './SeatDefaultModelChip'
 
 const STATUS_DOT: Record<ReturnType<typeof seatStatus>, string> = {
   ready: 'bg-success',
@@ -80,6 +81,7 @@ export function SeatBar({
       live = false
     }
   }, [])
+
 
   const runningTaskId = useAppSelector((state) =>
     projectId ? state.ui.autopilotRunning[projectId] : undefined,
@@ -229,6 +231,8 @@ export function SeatBar({
         ? (() => {
             const policy = projectPolicyFor(state.projectPolicy, projectId)
             return (
+              <>
+              <SeatDefaultModelChip projectId={projectId} models={models} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -267,6 +271,7 @@ export function SeatBar({
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
+              </>
             )
           })()
         : null}

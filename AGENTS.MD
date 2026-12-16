@@ -42,3 +42,13 @@ Agents read and write tasks through the app's MCP server
 project by key (`tinytodo`), by its `tiny-todo://` link, or by title in
 `todo` tool calls. When work is planned or finished, add/complete the matching
 task in that project instead of keeping a parallel list.
+
+## Proposal 嵌套渲染约定
+
+- 仅 `nests: true` 的阶段（当前为 ③ /to-tickets）可向右发横箭头，指向
+  `parentProposalId` 对应的子 Proposal；锚点在行节点，标签为 artifact key。
+- 子 Proposal 标题下固定显示 `↳ Part of <父层>`，可跳回；窄屏折行不丢。
+- 父层 ④ /implement 行右侧显示 `↳ child n/m` 聚合徽标，点击定位右列；
+  完成态走 needs_review 门禁。
+- 非嵌套 Proposal 单列渲染，不画扇形线、不显示空右列。
+- 术语统一：`Part of` / `child n/m`。

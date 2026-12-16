@@ -10,7 +10,19 @@ import type { Inline, Span, TextRange } from './types'
 
 const ESCAPABLE = '\\`*_{}[]()#+-.!|~<>'
 
-const BARE_LINK = /(?:https?:\/\/|tiny-todo:\/\/)[^\s<>"'`]+/g
+/**
+ * Bare URLs, plus bare entity IDs (`task_7e4e2f0177b4`, `memo_ebdd9a941507`)
+ * pasted into notes — Notion renders those as mention chips, so the inline
+ * parser turns them into links to the same place the URI would go.
+ */
+const BARE_LINK = /(?:https?:\/\/|tiny-todo:\/\/)[^\s<>"'`]+|\b(?:task|memo)_[0-9a-f]{4,}\b/g
+
+const BARE_ENTITY_ID = /^(task|memo)_[0-9a-f]{4,}$/
+
+function bareEntityHref(id: string): string {
+  const kind = id.startsWith('task_') ? 'tasks' : 'memos'
+  return `tiny-todo://${kind}/${id}`
+}
 
 /** Trailing punctuation that belongs to the sentence, not the URL. */
 function trimUrl(url: string): string {
@@ -38,17 +50,19 @@ function pushText(out: Inline[], source: string, from: number, to: number): void
   let match: RegExpExecArray | null
   while ((match = BARE_LINK.exec(chunk)) !== null) {
     const raw = match[0]
-    const url = trimUrl(raw)
+    const entityId = BARE_ENTITY_ID.test(raw) ? raw : null
+    const text = entityId ?? trimUrl(raw)
+    const href = entityId ? bareEntityHref(entityId) : text
     if (match.index > cursor) {
       out.push(textNode(chunk.slice(cursor, match.index), { start: from + cursor, end: from + match.index }))
     }
     out.push({
       kind: 'link',
-      text: url,
-      href: url,
-      span: { start: from + match.index, end: from + match.index + url.length },
+      text,
+      href,
+      span: { start: from + match.index, end: from + match.index + text.length },
     })
-    cursor = match.index + url.length
+    cursor = match.index + text.length
   }
   if (cursor < chunk.length) out.push(textNode(chunk.slice(cursor), { start: from + cursor, end: to }))
 }
@@ -223,6 +237,25 @@ export function parseInline(source: string, start: number, end: number): Inline[
       }
       i += 1
       continue
+    }
+
+    if ((ch === 't' || ch === 'm') && (i === start || !/[A-Za-z0-9_]/.test(source[i - 1]))) {
+      // Bare entity IDs are atomic: the `_` in `task_…` is not emphasis.
+      const id = /^(?:task|memo)_[0-9a-f]{4,}(?![0-9a-fA-Za-z])/.exec(
+        source.slice(i, Math.min(end, i + 64)),
+      )
+      if (id) {
+        flush(i)
+        out.push({
+          kind: 'link',
+          text: id[0],
+          href: bareEntityHref(id[0]),
+          span: { start: i, end: i + id[0].length },
+        })
+        i += id[0].length
+        textStart = i
+        continue
+      }
     }
 
     if (ch === '<') {

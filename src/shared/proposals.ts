@@ -4,7 +4,7 @@
  * 提案本身只存目标与来源；完成度、当前在做什么都由名下任务实时推导，所以
  * 页面、MCP 和测试看到的是同一个数，不需要在写路径上维护冗余计数。
  */
-import type { Library, Proposal, Task } from './types'
+import type { Library, Proposal, ProposalStatus, Task } from './types'
 
 export interface ProposalProgress {
   /** 名下未删除的任务数 */
@@ -42,12 +42,63 @@ export function proposalProgress(library: Library, proposalId: string): Proposal
 }
 
 /**
- * 状态提示：名下任务全部完成时，`active` 提案可以归档为 `done`。
+ * 展示 / 判定用的有效状态：草稿一旦挂上卡片，就已经在推进了。
+ *
+ * MCP 或手工把提案留成 `drafting` 但名下已有卡片时，页面仍按 `active`
+ * 展示并参与收尾判定，避免「任务都做完了却既没有进行中标记也不折叠」。
+ */
+export function effectiveProposalStatus(
+  proposal: Proposal,
+  progress: ProposalProgress,
+): ProposalStatus {
+  return proposal.status === 'drafting' && progress.total > 0 ? 'active' : proposal.status
+}
+
+/**
+ * 状态提示：名下任务全部完成时，进行中的提案可以归档为 `done`。
  *
  * 只在 UI 上提示，不自动改状态——`done` 是给人确认的，`archived` 才是手动归档。
  */
 export function proposalReadyToClose(proposal: Proposal, progress: ProposalProgress): boolean {
-  return proposal.status === 'active' && progress.total > 0 && progress.done === progress.total
+  return (
+    effectiveProposalStatus(proposal, progress) === 'active' &&
+    progress.total > 0 &&
+    progress.done === progress.total
+  )
+}
+
+/**
+ * 单张提案是否已经处于收尾态：可收尾（任务全完成），或已手工标记 done /
+ * archived。这类提案在列表页折叠收纳，不再占主区。
+ */
+function closableProposal(library: Library, proposal: Proposal): boolean {
+  if (proposal.status === 'done' || proposal.status === 'archived') return true
+  return proposalReadyToClose(proposal, proposalProgress(library, proposal.id))
+}
+
+/** 一行（父 + 子提案）是否整体可收尾：行内每张提案都已处于收尾态。 */
+export function proposalRowClosable(library: Library, row: ProposalRowView): boolean {
+  return (
+    closableProposal(library, row.proposal) &&
+    row.children.every((child) => closableProposal(library, child))
+  )
+}
+
+/**
+ * 列表页的两区拆分：进行中的排前面，可收尾 / 已收尾的收进折叠区。
+ * 父子行一起进出，不会出现父卡留在主区、子提案被折叠拆散的情况。
+ */
+export function splitProposalRows(
+  library: Library,
+  projectId: string,
+): { active: ProposalRowView[]; closing: ProposalRowView[] } {
+  const active: ProposalRowView[] = []
+  const closing: ProposalRowView[] = []
+  for (const row of proposalRows(library, projectId)) {
+    if (proposalRowClosable(library, row)) closing.push(row)
+    else active.push(row)
+  }
+  return { active, closing }
 }
 
 /** 一个项目的提案，按手动顺序。 */

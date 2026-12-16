@@ -3,7 +3,7 @@ import { Plug } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
-import { selectAgentProviders, selectMcpServers, taskTypesForRole } from '@/store/selectors'
+import { selectMcpServers, taskTypesForRole } from '@/store/selectors'
 import {
   AGENT_ROLES,
   AGENT_TASK_TYPES,
@@ -15,7 +15,8 @@ import { makeAgentProfile } from '@/lib/agents'
 import { useT } from '@/i18n'
 import { Input, Textarea } from '../ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
-import { Field, FormDialog, SelectGroupBlock } from './shared'
+import { ModelPicker } from '../modelPicker/ModelPicker'
+import { Field, FormDialog } from './shared'
 
 export function AgentDialog({
   agent,
@@ -28,7 +29,6 @@ export function AgentDialog({
 }) {
   const dispatch = useAppDispatch()
   const { t } = useT()
-  const providers = useAppSelector(selectAgentProviders)
   const servers = useAppSelector(selectMcpServers)
   const [name, setName] = useState(agent?.name ?? '')
   const [role, setRole] = useState<AgentProfile['role']>(agent?.role ?? 'worker')
@@ -113,25 +113,15 @@ export function AgentDialog({
           </Select>
         </Field>
         <Field label={t('agents.form.model')}>
-          <Select value={modelId || 'none'} onValueChange={(value) => setModelId(value === 'none' ? '' : value)}>
-            <SelectTrigger className="h-7 text-[12px]">
-              <SelectValue placeholder={t('agents.agents.noModel')} />
-            </SelectTrigger>
-            <SelectContent className="max-h-72">
-              <SelectItem value="none">{t('agents.agents.noModel')}</SelectItem>
-              {providers.map((provider) => (
-                <SelectGroupBlock key={provider.id} label={provider.name}>
-                  {[...modelMap.values()]
-                    .filter((model) => model.providerId === provider.id)
-                    .map((model) => (
-                      <SelectItem key={model.id} value={model.id}>
-                        {model.label} · {t(model.billing === 'free' ? 'agents.free' : 'agents.paid')}
-                      </SelectItem>
-                    ))}
-                </SelectGroupBlock>
-              ))}
-            </SelectContent>
-          </Select>
+          <ModelPicker
+            models={[...modelMap.values()]}
+            value={modelId || null}
+            onChange={(next) => setModelId(next ?? '')}
+            allowDefault
+            defaultLabel={t('agents.agents.noModel')}
+            placeholder={t('agents.agents.noModel')}
+            triggerClassName="h-7 w-full text-[12px]"
+          />
         </Field>
       </div>
 

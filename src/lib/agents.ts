@@ -24,6 +24,19 @@ function slugifyName(name: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
+/**
+ * Stage 61 — one vendor can be added several times (home / work / local).
+ * Keep ids unique so the second "DeepSeek" never upserts over the first.
+ */
+export function uniqueProviderId(name: string, existingIds: Iterable<string>): string {
+  const base = slugifyName(name) || 'provider'
+  const taken = new Set(existingIds)
+  if (!taken.has(base)) return base
+  let index = 2
+  while (taken.has(`${base}-${index}`)) index += 1
+  return `${base}-${index}`
+}
+
 export function makeAgentProvider(fields: Partial<AgentProvider> & Pick<AgentProvider, 'name'>): AgentProvider {
   const stamp = nowIso()
   const name = fields.name.trim() || 'Provider'

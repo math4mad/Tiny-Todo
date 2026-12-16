@@ -15,7 +15,8 @@ import { failureForCard, formatElapsed, queuePosition } from '@/lib/autopilotUi'
 import { useT } from '@/i18n'
 import { call, isDesktop } from '@/lib/bridge'
 import { dayKey, daysFromToday, formatDay } from '@/shared/dates'
-import { TodoCheckbox, PriorityFlag, TagChip, ProgressRing } from './bits'
+import { TodoCheckbox, PriorityFlag, ProgressRing } from './bits'
+import { StagePill, TagMenuPill } from './taskRow/RowPills'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -423,32 +424,26 @@ export const TaskRow = memo(function TaskRow({
               {task.repeat ? <Repeat2 className="size-3 shrink-0 text-muted" /> : null}
             </div>
 
-            {(showProject && projectTitle) ||
-            (task.when && task.when !== 'someday' && !hideWhen) ||
-            task.deadline ||
-            tags.length > 0 ||
-            task.notes ||
-            task.checklist.length > 0 ? (
-              <div className="mt-[2px] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted/90">
-                {showProject && projectTitle ? (
-                  <span className="inline-flex items-center gap-1">
-                    <span className="size-[6px] rounded-full" style={{ backgroundColor: projectColor ?? '#8e8e93' }} />
-                    {projectTitle}
-                  </span>
-                ) : null}
-                {task.when && task.when !== 'someday' && !hideWhen ? <WhenChip when={task.when} lang={lang} /> : null}
-                {task.when === 'someday' ? <span className="text-[11px] text-muted">{t('task.someday')}</span> : null}
-                {task.deadline ? <DeadlineChip date={task.deadline} lang={lang} /> : null}
-                {task.notes ? <AlignLeft className="size-3" /> : null}
-                {task.checklist.length > 0 ? (
-                  <span className="inline-flex items-center gap-1 tabular-nums">
-                    <ProgressRing done={checklistDone} total={task.checklist.length} />
-                    {checklistDone}/{task.checklist.length}
-                  </span>
-                ) : null}
-                {tags.map((tag) => (tag ? <TagChip key={tag.id} tag={tag} /> : null))}
-              </div>
-            ) : null}
+            <div className="mt-[2px] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted/90">
+              <StagePill task={task} />
+              {showProject && projectTitle ? (
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-[6px] rounded-full" style={{ backgroundColor: projectColor ?? '#8e8e93' }} />
+                  {projectTitle}
+                </span>
+              ) : null}
+              {task.when && task.when !== 'someday' && !hideWhen ? <WhenChip when={task.when} lang={lang} /> : null}
+              {task.when === 'someday' ? <span className="text-[11px] text-muted">{t('task.someday')}</span> : null}
+              {task.deadline ? <DeadlineChip date={task.deadline} lang={lang} /> : null}
+              {task.notes ? <AlignLeft className="size-3" /> : null}
+              {task.checklist.length > 0 ? (
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <ProgressRing done={checklistDone} total={task.checklist.length} />
+                  {checklistDone}/{task.checklist.length}
+                </span>
+              ) : null}
+              {tags.map((tag) => (tag ? <TagMenuPill key={tag.id} task={task} tag={tag} /> : null))}
+            </div>
 
             {running ? (
               <AutopilotStrip

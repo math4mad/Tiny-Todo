@@ -1,4 +1,3 @@
-import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Bot, Cpu, Plug, Server, Zap } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -6,10 +5,10 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { AGENT_TABS, uiActions } from '@/store/uiSlice'
 import { selectAgentConfigSummary, selectAgentProviders } from '@/store/selectors'
-import { call, isDesktop } from '@/lib/bridge'
 import { useT } from '@/i18n'
-import { Stat, type KeyStatus } from './academy/shared'
+import { Stat } from './academy/shared'
 import { ProvidersPanel } from './academy/ProvidersPanel'
+import { useProviderKeys } from './academy/useProviderKeys'
 import { ModelsPanel } from './academy/ModelsPanel'
 import { AgentsPanel } from './academy/AgentsPanel'
 import { McpPanel } from './academy/McpPanel'
@@ -18,11 +17,11 @@ import { RunsPanel } from './academy/RunsPanel'
 /**
  * Agent Academy (Stage 10) — the configuration half of Agent-Academy.
  *
- * Four sections: the providers (OpenAI-compatible endpoints, key by env name),
+ * Five sections: the providers (OpenAI-compatible endpoints, key by env name),
  * the models they offer (free / paid), the agent roster (role + task type +
- * model + MCP servers) and the global MCP servers themselves. Nothing here
- * stores a secret: keys are read from `.env` by the backend and reported as
- * present / missing.
+ * model + MCP servers), the global MCP servers and recent runs. The page never
+ * holds a secret: a key is posted once, the backend keeps it in the OS keychain
+ * (or its own `.env`) and only reports whether it exists and where it came from.
  */
 export function AgentAcademy() {
   const dispatch = useAppDispatch()
@@ -31,32 +30,9 @@ export function AgentAcademy() {
   const summary = useAppSelector(selectAgentConfigSummary)
   const policy = useAppSelector((state) => state.entities.billingPolicy)
   const providers = useAppSelector(selectAgentProviders)
-  const [keys, setKeys] = useState<KeyStatus[]>([])
-  const [loadingKeys, setLoadingKeys] = useState(false)
-
-  // Which providers actually have a key is probed once per provider list; the
-  // probe lives inside the effect so it never writes state during the render
-  // pass that scheduled it.
-  useEffect(() => {
-    if (!isDesktop || providers.length === 0) return
-    let live = true
-    void (async () => {
-      setLoadingKeys(true)
-      try {
-        const next = await call<KeyStatus[]>('agents:env', { providers })
-        if (live) setKeys(next)
-      } catch {
-        if (live) setKeys([])
-      } finally {
-        if (live) setLoadingKeys(false)
-      }
-    })()
-    return () => {
-      live = false
-    }
-  }, [providers])
-
-  const keyMap = useMemo(() => new Map(keys.map((status) => [status.id, status])), [keys])
+  // Which providers actually have a key, and where it came from (keychain /
+  // .env / process env). Saving a key reloads this instead of guessing.
+  const { keyMap, loading: loadingKeys, reload: reloadKeys } = useProviderKeys(providers)
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -110,7 +86,13 @@ export function AgentAcademy() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.14 }}
           >
-            {tab === 'providers' ? <ProvidersPanel keyMap={keyMap} loading={loadingKeys} /> : null}
+            {tab === 'providers' ? (
+              <ProvidersPanel
+                keyMap={keyMap}
+                loading={loadingKeys}
+                onKeysChanged={() => void reloadKeys()}
+              />
+            ) : null}
             {tab === 'models' ? <ModelsPanel /> : null}
             {tab === 'agents' ? <AgentsPanel /> : null}
             {tab === 'mcp' ? <McpPanel /> : null}

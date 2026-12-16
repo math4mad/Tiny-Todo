@@ -1,9 +1,12 @@
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { useRef } from 'react'
 import { Bot, Square } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { CHAT_EFFORTS } from '@/shared/chatModel'
 import type { AgentModel, AgentProfile, ChatEffort, ChatModelOverride } from '@/shared/types'
 import { useT } from '@/i18n'
+import { useMentionMenu } from '@/hooks/useMentionMenu'
+import { useCreateTask } from '@/hooks/useCreateTask'
+import { MentionMenu } from '../mention/MentionMenu'
+import { ModelPicker } from '../modelPicker/ModelPicker'
 import { Button } from '../ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
 import {
@@ -66,98 +69,42 @@ export function ChatComposer({
     high: t('chat.effort.high'),
   }
   const overridden = Boolean(override.modelId || override.effort)
-  const [mention, setMention] = useState<{ query: string; start: number; end: number } | null>(null)
-  const [activeIndex, setActiveIndex] = useState(0)
-
-  const mentionOptions = useMemo(() => {
-    if (!mention) return []
-    const query = mention.query.toLowerCase()
-    return agents
-      .filter(
-        (agent) =>
-          agent.name.toLowerCase().includes(query) || agent.id.toLowerCase().includes(query),
-      )
-      .slice(0, 6)
-  }, [agents, mention])
-
-  const applyMention = (name: string) => {
-    if (!mention) return
-    const next = `${draft.slice(0, mention.start)}@${name} ${draft.slice(mention.end)}`
-    onDraftChange(next)
-    setMention(null)
-    setActiveIndex(0)
-  }
+  // Stage 61 — manifest capabilities: a model may limit efforts or not reason.
+  const activeModel = override.modelId ? (models.find((model) => model.id === override.modelId) ?? null) : null
+  const effortDisabled = activeModel?.supportsReasoning === false
+  const allowedEfforts = activeModel?.efforts?.length ? activeModel.efforts : CHAT_EFFORTS
+  const inputRef = useRef<HTMLTextAreaElement | null>(null)
+  const createTask = useCreateTask()
+  const { menu, track, close, handleKeyDown, pick, setActiveIndex } = useMentionMenu({
+    value: draft,
+    onChange: onDraftChange,
+    textareaRef: inputRef,
+    onCreateTask: (query) => createTask(query),
+  })
 
   const submit = ({ text }: PromptInputMessage) => {
     if (!text.trim() || thinking) return
     onSend()
-    setMention(null)
-  }
-
-  /** `@` menu keys run first; `preventDefault()` keeps PromptInput from sending. */
-  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!mention) return
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      setMention(null)
-      return
-    }
-    if (mentionOptions.length === 0) return
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      setActiveIndex((previous) => (previous + 1) % mentionOptions.length)
-      return
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      setActiveIndex((previous) => (previous - 1 + mentionOptions.length) % mentionOptions.length)
-      return
-    }
-    if ((event.key === 'Enter' || event.key === 'Tab') && mentionOptions[activeIndex]) {
-      event.preventDefault()
-      applyMention(mentionOptions[activeIndex].name)
-    }
-  }
-
-  const trackMention = (value: string, caret: number) => {
-    const match = /(?:^|\s)@([^\s@]*)$/.exec(value.slice(0, caret))
-    setMention(match ? { query: match[1], start: caret - match[1].length - 1, end: caret } : null)
-    setActiveIndex(0)
+    close()
   }
 
   return (
     <PromptInput
       className="mt-2"
       value={draft}
-      onValueChange={(value) => {
-        onDraftChange(value)
-        trackMention(value, value.length)
-      }}
+      onValueChange={onDraftChange}
       onSubmit={submit}
       status={thinking ? 'streaming' : 'ready'}
     >
-      {mention && mentionOptions.length > 0 ? (
+      {menu ? (
         <PromptInputHeader className="relative">
-          <div className="absolute bottom-1 left-0 z-20 max-h-56 w-56 overflow-y-auto rounded-lg border border-line bg-panel py-1 shadow-[0_10px_30px_hsl(var(--shadow-color)/0.18)]">
-            {mentionOptions.map((agent, index) => (
-              <button
-                key={agent.id}
-                type="button"
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                  applyMention(agent.name)
-                }}
-                className={cn(
-                  'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px] transition-colors',
-                  index === activeIndex ? 'bg-hover text-fg' : 'text-soft hover:bg-hover',
-                )}
-              >
-                <Bot className="size-3.5 text-muted" />
-                <span className="min-w-0 flex-1 truncate">{agent.name}</span>
-                <span className="text-[10px] text-muted">{agent.role}</span>
-              </button>
-            ))}
-          </div>
+          <MentionMenu
+            groups={menu.groups}
+            create={menu.create}
+            activeIndex={menu.activeIndex}
+            onPick={pick}
+            onHover={setActiveIndex}
+          />
         </PromptInputHeader>
       ) : null}
 
@@ -165,6 +112,8 @@ export function ChatComposer({
         <PromptInputTextarea
           placeholder={t('chat.placeholder')}
           onKeyDown={handleKeyDown}
+          onValueChange={track}
+          inputRef={inputRef}
         />
         <PromptInputSubmit
           className="absolute bottom-1 right-1"
@@ -192,32 +141,27 @@ export function ChatComposer({
           ))}
         </PromptInputTools>
         <div className="mt-1.5 flex items-center gap-1.5 px-1">
-          <Select
-            value={override.modelId ?? DEFAULT_CHOICE}
-            onValueChange={(value) =>
-              onOverrideChange({
-                ...override,
-                modelId: value === DEFAULT_CHOICE ? null : value,
-              })
-            }
-          >
-            <SelectTrigger
-              className="h-6 w-[148px] border-line/70 px-2 text-[11px]"
-              title={t('chat.modelOverride')}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={DEFAULT_CHOICE}>{t('chat.modelDefault')}</SelectItem>
-              {models.map((model) => (
-                <SelectItem key={model.id} value={model.id}>
-                  {model.label || model.providerModelId}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <ModelPicker
+            models={models}
+            value={override.modelId ?? null}
+            onChange={(modelId) => {
+              const nextModel = modelId ? (models.find((model) => model.id === modelId) ?? null) : null
+              const nextEffort =
+                nextModel?.supportsReasoning === false
+                  ? null
+                  : nextModel?.efforts && override.effort && !nextModel.efforts.includes(override.effort)
+                    ? null
+                    : override.effort
+              onOverrideChange({ ...override, modelId, effort: nextEffort })
+            }}
+            allowDefault
+            defaultLabel={t('chat.modelDefault')}
+            triggerTitle={t('chat.modelOverride')}
+            triggerClassName="h-6 w-[148px] border-line/70 px-2 text-[11px]"
+          />
           <Select
             value={override.effort ?? DEFAULT_CHOICE}
+            disabled={effortDisabled}
             onValueChange={(value) =>
               onOverrideChange({
                 ...override,
@@ -226,15 +170,19 @@ export function ChatComposer({
             }
           >
             <SelectTrigger
-              className="h-6 w-[112px] border-line/70 px-2 text-[11px]"
-              title={t('chat.effortOverride')}
+              className="h-6 w-[112px] border-line/70 px-2 text-[11px] disabled:opacity-45"
+              title={effortDisabled ? t('chat.effortUnsupported') : t('chat.effortOverride')}
             >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={DEFAULT_CHOICE}>{t('chat.effort.default')}</SelectItem>
               {CHAT_EFFORTS.map((effort) => (
-                <SelectItem key={effort} value={effort}>
+                <SelectItem
+                  key={effort}
+                  value={effort}
+                  disabled={!allowedEfforts.includes(effort)}
+                >
                   {effortLabel[effort]}
                 </SelectItem>
               ))}

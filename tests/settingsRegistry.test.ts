@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SETTINGS_SECTIONS, getSettingsSection, type SettingScope } from '../src/components/settings/registry'
+import { SCOPE_EXPLAIN_MESSAGES, SETTINGS_SECTIONS, getSettingsSection, type SettingScope } from '../src/components/settings/registry'
 import { translate } from '../src/i18n/translations'
 
 const SCOPES: SettingScope[] = ['device', 'sync', 'host', 'mixed', 'none']
@@ -23,11 +23,16 @@ describe('settings registry', () => {
     }
   })
 
-  it('resolves every scope label', () => {
+  it('resolves every scope label and explanation', () => {
     for (const scope of SCOPES) {
       const key = `settings.scope.${scope}` as const
       expect(translate('en', key)).not.toBe(key)
       expect(translate('zh', key)).not.toBe(key)
+      const messages = SCOPE_EXPLAIN_MESSAGES[scope]
+      for (const explainKey of [messages.where, messages.sync, messages.source]) {
+        expect(translate('en', explainKey), `en:${explainKey}`).not.toBe(explainKey)
+        expect(translate('zh', explainKey), `zh:${explainKey}`).not.toBe(explainKey)
+      }
     }
   })
 

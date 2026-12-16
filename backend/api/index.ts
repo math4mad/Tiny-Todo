@@ -8,6 +8,7 @@ import { agentsApi } from './agents'
 import { blackboardApi } from './blackboard'
 import { chatApi } from './chat'
 import { libraryApi } from './library'
+import { modelDefaultsApi } from './modelDefaults'
 import { projectsApi } from './projects'
 import { roomsApi } from './rooms'
 import { runtimeApi } from './runtime'
@@ -17,6 +18,7 @@ import { syncApi } from './sync'
 
 export const api: Record<string, TinyApiHandler> = {
   ...libraryApi,
+  ...modelDefaultsApi,
   ...chatApi,
   ...roomsApi,
   ...seatsApi,

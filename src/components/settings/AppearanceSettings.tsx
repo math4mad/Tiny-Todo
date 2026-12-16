@@ -9,7 +9,9 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import {
   PALETTES,
   uiActions,
+  type AccentIntensity,
   type LanguageMode,
+  type MotionMode,
   type PaletteId,
   type ThemeMode,
 } from '@/store/uiSlice'
@@ -35,32 +37,79 @@ function PalettePicker({
             key={id}
             type="button"
             onClick={() => onChange(id)}
+            aria-pressed={active}
             className={cn(
               'group flex items-center gap-2 rounded-lg border p-1.5 text-left transition-colors',
               active ? 'border-accent/60 bg-accent-soft' : 'border-line hover:bg-hover',
             )}
           >
-            <span className="flex h-7 w-9 shrink-0 overflow-hidden rounded-[5px] border border-line">
-              <span className="flex-1" style={{ background: preview.light.bg }} aria-hidden>
+            {/* Stage 61 — paired preview: light on the left, dark on the right. */}
+            <span className="flex h-9 w-14 shrink-0 overflow-hidden rounded-md border border-line">
+              {(['light', 'dark'] as const).map((tone) => (
                 <span
-                  className="m-auto mt-1.5 block size-1.5 rounded-full"
-                  style={{ background: preview.light.accent }}
-                />
-              </span>
-              <span className="flex-1" style={{ background: preview.dark.bg }} aria-hidden>
-                <span
-                  className="m-auto mt-1.5 block size-1.5 rounded-full"
-                  style={{ background: preview.dark.accent }}
-                />
-              </span>
+                  key={tone}
+                  className="flex flex-1 flex-col items-center justify-center gap-0.5"
+                  style={{ background: preview[tone].bg }}
+                  aria-hidden
+                >
+                  <span
+                    className="text-[9px] font-semibold leading-none"
+                    style={{ color: preview[tone].fg }}
+                  >
+                    Aa
+                  </span>
+                  <span
+                    className="size-2 rounded-full"
+                    style={{ background: preview[tone].accent }}
+                  />
+                </span>
+              ))}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[12px] font-medium">{t(preview.labelKey)}</span>
+              <span className="block text-[9.5px] text-muted/65">
+                {t('settings.paletteLightDark')}
+              </span>
             </span>
-            {active ? <Check className="size-3.5 shrink-0 text-accent" /> : null}
+            {active ? (
+              <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg">
+                <Check className="size-2.5" />
+              </span>
+            ) : (
+              <span className="size-4 shrink-0 rounded-full border border-line" aria-hidden />
+            )}
           </button>
         )
       })}
+    </div>
+  )
+}
+
+function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T
+  options: { value: T; label: string }[]
+  onChange: (value: T) => void
+}) {
+  return (
+    <div className="flex rounded-lg bg-hover p-0.5 dark:bg-black/25">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          onClick={() => onChange(option.value)}
+          className={cn(
+            'flex flex-1 items-center justify-center gap-1.5 rounded-[7px] px-2 py-1 text-[11.5px] font-medium transition-colors',
+            value === option.value ? 'bg-panel text-fg shadow-sm' : 'text-muted hover:text-fg',
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
     </div>
   )
 }
@@ -135,8 +184,11 @@ function LanguageSegment({
 
 export function AppearanceSettings() {
   const dispatch = useAppDispatch()
+  const { t } = useT()
   const theme = useAppSelector((state) => state.ui.theme)
   const palette = useAppSelector((state) => state.ui.palette)
+  const motion = useAppSelector((state) => state.ui.motion)
+  const accentIntensity = useAppSelector((state) => state.ui.accentIntensity)
 
   return (
     <div className="space-y-5">
@@ -154,6 +206,37 @@ export function AppearanceSettings() {
         scope="device"
       >
         <PalettePicker value={palette} onChange={(value) => dispatch(uiActions.setPalette(value))} />
+      </SettingsSection>
+
+      <SettingsSection
+        titleKey="settings.motion"
+        hintKey="settings.motionHint"
+        scope="device"
+      >
+        <Segmented<MotionMode>
+          value={motion}
+          onChange={(value) => dispatch(uiActions.setMotion(value))}
+          options={[
+            { value: 'full', label: t('settings.motionFull') },
+            { value: 'reduced', label: t('settings.motionReduced') },
+          ]}
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        titleKey="settings.accentIntensity"
+        hintKey="settings.accentIntensityHint"
+        scope="device"
+      >
+        <Segmented<AccentIntensity>
+          value={accentIntensity}
+          onChange={(value) => dispatch(uiActions.setAccentIntensity(value))}
+          options={[
+            { value: 'soft', label: t('settings.accentSoft') },
+            { value: 'standard', label: t('settings.accentStandard') },
+            { value: 'strong', label: t('settings.accentStrong') },
+          ]}
+        />
       </SettingsSection>
     </div>
   )

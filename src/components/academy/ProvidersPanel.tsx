@@ -1,44 +1,91 @@
 import { useState } from 'react'
-import { KeyRound } from 'lucide-react'
+import { KeyRound, ListTree } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { selectProviderRows } from '@/store/selectors'
-import { makeAgentProvider } from '@/lib/agents'
+import { providerVisual } from '@/lib/providerVisual'
 import { useT } from '@/i18n'
-import { Input } from '../ui/input'
-import {
-  Empty,
-  Field,
-  FormDialog,
-  RowActions,
-  SectionAdd,
-  Toggle,
-  type KeyStatus,
-} from './shared'
+import type { AgentProvider } from '@/shared/types'
+import { KeyStorageDialog } from './KeyStorageDialog'
+import { ProviderKeyDialog } from './ProviderKeyDialog'
+import { ProviderWizard } from './ProviderWizard'
+import { Empty, RowActions, SectionAdd, type KeyStatus } from './shared'
 
-export function ProvidersPanel({ keyMap, loading }: { keyMap: Map<string, KeyStatus>; loading: boolean }) {
+export function ProvidersPanel({
+  keyMap,
+  loading,
+  onKeysChanged,
+}: {
+  keyMap: Map<string, KeyStatus>
+  loading: boolean
+  onKeysChanged: () => void
+}) {
   const dispatch = useAppDispatch()
   const { t } = useT()
   const rows = useAppSelector(selectProviderRows)
   const [editing, setEditing] = useState<string | null>(null)
+  const [keyFor, setKeyFor] = useState<AgentProvider | null>(null)
+  const [storageOpen, setStorageOpen] = useState(false)
   const editingProvider = rows.find((row) => row.provider.id === editing)?.provider ?? null
 
   return (
     <div className="space-y-1.5">
-      <SectionAdd label={t('agents.providers.add')} onClick={() => setEditing('new')} />
+      <div className="flex items-center justify-between gap-2">
+        <SectionAdd label={t('agents.providers.add')} onClick={() => setEditing('new')} />
+        <button
+          type="button"
+          onClick={() => setStorageOpen(true)}
+          className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg"
+        >
+          <ListTree className="size-3.5" />
+          {t('agents.keys.locations')}
+        </button>
+      </div>
       {rows.length === 0 ? <Empty text={t('agents.providers.empty')} /> : null}
       {rows.map(({ provider, models, free, paid }) => {
         const status = keyMap.get(provider.id)
-        const present = status?.present ?? false
+        const needsKey = provider.apiKeyRequired !== false
+        const present = needsKey && Boolean(status?.present)
+        const instanceName = provider.displayName?.trim() ?? ''
+        const visual = providerVisual({ ...provider, name: instanceName || provider.name })
+        const keyState = !needsKey ? 'notNeeded' : present ? 'set' : 'missing'
+        const sameEndpoint = rows.filter((row) => row.provider.baseURL === provider.baseURL)
+        const instanceBadge =
+          instanceName ||
+          (sameEndpoint.length > 1
+            ? `#${sameEndpoint.findIndex((row) => row.provider.id === provider.id) + 1}`
+            : null)
         return (
           <div
             key={provider.id}
-            className="group flex items-center gap-2 rounded-xl border border-line bg-panel/60 px-2.5 py-2"
+            className="group flex items-center gap-2.5 rounded-xl border border-line bg-panel/60 px-2.5 py-1.5"
           >
-            <div className="min-w-0 flex-1">
+            <span
+              aria-hidden
+              className="flex size-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-semibold text-white shadow-sm"
+              style={{ backgroundColor: visual.color }}
+            >
+              {visual.initial}
+            </span>
+            <div className="min-w-0 flex-1 leading-tight">
               <div className="flex items-center gap-1.5">
-                <span className="truncate text-[12.5px] font-medium">{provider.name}</span>
+                <span className="truncate text-[12.5px] font-medium" title={provider.name}>
+                  {provider.name}
+                </span>
+                {instanceBadge ? (
+                  <span
+                    title={t('agents.providers.instanceHint')}
+                    className={cn(
+                      'max-w-[120px] shrink-0 truncate rounded-full px-1.5 text-[10px] leading-[15px]',
+                      instanceName
+                        ? 'bg-accent-soft text-accent'
+                        : 'border border-line text-muted',
+                    )}
+                  >
+                    {instanceBadge}
+                  </span>
+                ) : null}
                 {provider.builtin ? (
                   <span className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-[15px] text-muted">
                     {t('agents.builtin')}
@@ -49,30 +96,44 @@ export function ProvidersPanel({ keyMap, loading }: { keyMap: Map<string, KeySta
                   {t('agents.paid')}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 truncate font-mono text-[10.5px] text-muted/80">
+              <div className="truncate font-mono text-[10.5px] text-muted/80" title={provider.baseURL}>
                 {provider.baseURL}
               </div>
             </div>
 
-            <span
-              title={status?.matchedEnv ?? provider.apiKeyEnv}
+            <button
+              type="button"
+              onClick={() => setKeyFor(provider)}
+              title={
+                !needsKey
+                  ? t('agents.providers.noKeyNeeded')
+                  : status?.matchedEnv
+                    ? `${status.matchedEnv} · ${status.sourceKind === 'keychain' ? t('agents.keys.keychain') : status.sourceKind === 'process' ? t('agents.keys.processEnv') : (status.source ?? t('agents.keys.file'))}`
+                    : t('agents.keys.missing')
+              }
               className={cn(
-                'inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[10.5px]',
-                present
-                  ? 'bg-[#30d158]/12 text-[#1f9d47] dark:text-[#4ade80]'
-                  : 'bg-danger/10 text-danger',
+                'inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[10.5px] transition-colors',
+                keyState === 'set'
+                  ? 'bg-[#30d158]/12 text-[#1f9d47] hover:bg-[#30d158]/20 dark:text-[#4ade80]'
+                  : keyState === 'missing'
+                    ? 'bg-danger/10 text-danger hover:bg-danger/15'
+                    : 'bg-hover text-muted hover:bg-hover/80 hover:text-fg',
               )}
             >
               <KeyRound className="size-3" />
               {loading && !status
                 ? '…'
-                : present
+                : keyState === 'set'
                   ? t('agents.providers.keySet')
-                  : t('agents.providers.keyMissing')}
-            </span>
-            <span className="hidden shrink-0 font-mono text-[10px] text-muted/60 sm:inline">
-              {status?.matchedEnv ?? provider.apiKeyEnv}
-            </span>
+                  : keyState === 'missing'
+                    ? t('agents.providers.keyMissing')
+                    : t('agents.providers.noKeyNeeded')}
+            </button>
+            {needsKey ? (
+              <span className="hidden shrink-0 font-mono text-[10px] text-muted/60 sm:inline">
+                {status?.matchedEnv ?? provider.apiKeyEnv}
+              </span>
+            ) : null}
 
             <RowActions
               onEdit={() => setEditing(provider.id)}
@@ -83,91 +144,24 @@ export function ProvidersPanel({ keyMap, loading }: { keyMap: Map<string, KeySta
       })}
 
       {editing ? (
-        <ProviderDialog
+        <ProviderWizard
           key={editing}
           provider={editingProvider}
           onClose={() => setEditing(null)}
         />
       ) : null}
+
+      {keyFor ? (
+        <ProviderKeyDialog
+          key={keyFor.id}
+          provider={keyFor}
+          status={keyMap.get(keyFor.id) ?? null}
+          onClose={() => setKeyFor(null)}
+          onChanged={onKeysChanged}
+        />
+      ) : null}
+
+      {storageOpen ? <KeyStorageDialog onClose={() => setStorageOpen(false)} /> : null}
     </div>
-  )
-}
-
-function ProviderDialog({
-  provider,
-  onClose,
-}: {
-  provider: ReturnType<typeof selectProviderRows>[number]['provider'] | null
-  onClose: () => void
-}) {
-  const dispatch = useAppDispatch()
-  const { t } = useT()
-  const [name, setName] = useState(provider?.name ?? '')
-  const [baseURL, setBaseURL] = useState(provider?.baseURL ?? 'https://api.example.com/v1')
-  const [apiKeyEnv, setApiKeyEnv] = useState(provider?.apiKeyEnv ?? '')
-  const [apiKeyRequired, setApiKeyRequired] = useState(provider?.apiKeyRequired ?? true)
-
-  const save = () => {
-    if (!name.trim()) return
-    if (provider) {
-      dispatch(
-        entitiesActions.providerUpdated({
-          id: provider.id,
-          patch: {
-            name: name.trim(),
-            baseURL: baseURL.trim(),
-            apiKeyEnv: apiKeyEnv.trim() || undefined,
-            apiKeyRequired,
-          },
-        }),
-      )
-    } else {
-      dispatch(
-        entitiesActions.providerCreated(
-          makeAgentProvider({
-            name: name.trim(),
-            baseURL: baseURL.trim(),
-            apiKeyEnv: apiKeyEnv.trim(),
-            apiKeyRequired,
-          }),
-        ),
-      )
-    }
-    onClose()
-  }
-
-  return (
-    <FormDialog
-      title={t(provider ? 'agents.providers.edit' : 'agents.providers.add')}
-      onClose={onClose}
-      onSave={save}
-      canSave={Boolean(name.trim())}
-    >
-      <Field label={t('agents.form.name')}>
-        <Input value={name} onChange={(event) => setName(event.target.value)} autoFocus className="h-7" />
-      </Field>
-      <Field label={t('agents.form.baseUrl')}>
-        <Input
-          value={baseURL}
-          onChange={(event) => setBaseURL(event.target.value)}
-          spellCheck={false}
-          className="h-7 font-mono text-[12px]"
-        />
-      </Field>
-      <Field label={t('agents.form.keyEnv')} hint={t('agents.form.keyEnvHint')}>
-        <Input
-          value={apiKeyEnv}
-          onChange={(event) => setApiKeyEnv(event.target.value)}
-          placeholder={`${name.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}_API_KEY`}
-          spellCheck={false}
-          className="h-7 font-mono text-[12px]"
-        />
-      </Field>
-      <Toggle
-        checked={apiKeyRequired}
-        onChange={setApiKeyRequired}
-        label={t('agents.form.keyRequired')}
-      />
-    </FormDialog>
   )
 }

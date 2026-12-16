@@ -1,7 +1,9 @@
-import { Plus, MoreHorizontal, PanelRight, Search, RefreshCw, Settings2, Trash2, Columns3, List } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Plus, MoreHorizontal, PanelRight, Search, RefreshCw, Settings2, Trash2, Columns3, List } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
 import {
+  selectCanGoBack,
+  selectCanGoForward,
   selectCounts,
   selectFilterActive,
   selectFilteredCounts,
@@ -11,6 +13,7 @@ import {
   selectView,
   selectViewTitle,
 } from '@/store/selectors'
+import { routerActions } from '@/store/routerSlice'
 import { syncNow } from '@/lib/sync'
 import { formatFullDate } from '@/shared/dates'
 import { useT } from '@/i18n'
@@ -41,6 +44,8 @@ export function Header() {
   const query = useAppSelector(selectSearchQuery)
   const detailOpen = useAppSelector((state) => state.ui.detailOpen)
   const selectedId = useAppSelector((state) => state.ui.selectedTaskId)
+  const canGoBack = useAppSelector(selectCanGoBack)
+  const canGoForward = useAppSelector(selectCanGoForward)
   const focus = useAppSelector(selectFocus)
   // One project scope: its row, the live count and its notes, without filtering tasks here.
   const workspace = useAppSelector((state) => selectProjectWorkspace(state, focus.projectId))
@@ -88,6 +93,28 @@ export function Header() {
       </div>
 
       <div className="no-drag flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="size-8 rounded-lg text-muted disabled:opacity-30"
+          disabled={!canGoBack}
+          onClick={() => dispatch(routerActions.back())}
+          title={t('header.back')}
+          aria-label={t('header.back')}
+        >
+          <ArrowLeft className="size-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="size-8 rounded-lg text-muted disabled:opacity-30"
+          disabled={!canGoForward}
+          onClick={() => dispatch(routerActions.forward())}
+          title={t('header.forward')}
+          aria-label={t('header.forward')}
+        >
+          <ArrowRight className="size-4" />
+        </Button>
         <div className="relative mr-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-[15px] -translate-y-1/2 text-muted/65" />
           <Input

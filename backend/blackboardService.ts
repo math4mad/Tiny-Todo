@@ -22,7 +22,7 @@ export async function ensureBlackboard(app: TinyApp): Promise<BlackboardHandler>
   if (blackboardStarting) return blackboardStarting
   blackboardStarting = (async () => {
     const paths = await app.paths()
-    const { values } = await loadEnv(paths.data, paths.home)
+    const { values } = await loadEnv(paths.data, paths.home, app)
     const envRecord = values as unknown as Record<string, string>
     const env = values as unknown as GatewayEnv
     const MB = 1024 * 1024

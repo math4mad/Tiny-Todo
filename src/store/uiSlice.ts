@@ -8,6 +8,8 @@ import {
   type NotificationPrefs,
 } from '@/shared/notifications'
 import { normalizeChatModelOverride } from '@/shared/chatModel'
+import { normalizeModelPrefs } from '@/shared/modelPrefs'
+import { TODO_PROJECT_TABS, type TodoProjectTab } from '@/shared/uri'
 import type { ChatModelOverride } from '@/shared/types'
 
 export type ViewKind =
@@ -46,9 +48,15 @@ export type ThemeMode = 'system' | 'light' | 'dark'
  * tokens, so “system / light / dark” and the palette stay independent choices:
  * two palettes × two tones = two light themes and two dark themes.
  */
-export type PaletteId = 'violet' | 'sand'
+export type PaletteId = 'violet' | 'sand' | 'ocean' | 'ember'
 
-export const PALETTES: PaletteId[] = ['violet', 'sand']
+export const PALETTES: PaletteId[] = ['violet', 'sand', 'ocean', 'ember']
+
+/** Stage 61 — interface motion preference and accent-tint strength. */
+export type MotionMode = 'full' | 'reduced'
+export const MOTION_MODES: MotionMode[] = ['full', 'reduced']
+export type AccentIntensity = 'soft' | 'standard' | 'strong'
+export const ACCENT_INTENSITIES: AccentIntensity[] = ['soft', 'standard', 'strong']
 export type LanguageMode = 'system' | Lang
 
 /** Panels on a project's page, remembered *per project* (Stage 9). */
@@ -60,32 +68,9 @@ export type ProjectPanel = 'git'
  * new page is one row here plus one branch in `ProjectView` — the layout does
  * not need to change.
  */
-export type ProjectTab =
-  | 'home'
-  | 'list'
-  | 'board'
-  | 'research'
-  | 'proposals'
-  | 'chat'
-  | 'git'
-  | 'stages'
-  | 'skills'
-  | 'mcp'
-  | 'snapshots'
-  | 'code'
-export const PROJECT_TABS: ProjectTab[] = [
-  'board',
-  'home',
-  'list',
-  'research',
-  'proposals',
-  'git',
-  'stages',
-  'skills',
-  'mcp',
-  'snapshots',
-  'code',
-]
+/** Shared with `src/shared/uri.ts` so route parsing and the UI agree on tabs. */
+export type ProjectTab = TodoProjectTab
+export const PROJECT_TABS: ProjectTab[] = [...TODO_PROJECT_TABS]
 
 /** Agent Academy sections: configuration first, then what agents may call. */
 export type AgentTab = 'providers' | 'models' | 'agents' | 'mcp' | 'runs'
@@ -104,6 +89,8 @@ export interface UiState {
   selectedSkillId: string | null
   /** memo open in the markdown editor; null shows the list/detail layout */
   memoId: string | null
+  /** Stage 60 — proposal deep link: scroll to this card in the Proposals tab */
+  focusedProposalId: string | null
   /** which Agent Academy section is open (Stage 10) */
   agentsTab: AgentTab
   searchQuery: string
@@ -115,6 +102,8 @@ export interface UiState {
   roomId: string | null
   theme: ThemeMode
   palette: PaletteId
+  motion: MotionMode
+  accentIntensity: AccentIntensity
   isDark: boolean
   language: LanguageMode
   systemLanguage: Lang
@@ -139,6 +128,12 @@ export interface UiState {
    * 键不存在 = 跟随默认；删除键就是「恢复默认」。
    */
   chatModelOverrides: Record<string, ChatModelOverride>
+  /**
+   * T3Code P0-2 — starred and hidden model ids for the model picker. Machine
+   * taste, stored in the app store next to the theme (never synced).
+   */
+  favoriteModelIds: string[]
+  hiddenModelIds: string[]
   /**
    * Stage 32 — creating a to-do either drops it in place or opens its detail
    * pane straight away, so the title/notes/checklist can be filled in. Persisted
@@ -238,6 +233,7 @@ const initialState: UiState = {
   selectedCommit: null,
   selectedSkillId: null,
   memoId: null,
+  focusedProposalId: null,
   agentsTab: 'providers',
   searchQuery: '',
   paletteOpen: false,
@@ -246,6 +242,8 @@ const initialState: UiState = {
   roomId: null,
   theme: 'system',
   palette: 'violet',
+  motion: 'full',
+  accentIntensity: 'standard',
   isDark: false,
   language: 'system',
   systemLanguage: typeof navigator === 'undefined' ? 'en' : detectLang(navigator.language),
@@ -255,6 +253,8 @@ const initialState: UiState = {
   projectTabs: {},
   chatPrelude: null,
   chatModelOverrides: {},
+  favoriteModelIds: [],
+  hiddenModelIds: [],
   createOpenDetail: true,
   selectTitleFor: null,
   filter: ALL_TASKS,
@@ -285,6 +285,7 @@ const uiSlice = createSlice({
       state.selectedSkillId = null
       state.selectedCommit = null
       state.memoId = null
+      state.focusedProposalId = null
       // Leaving the page must also dismiss the to-do detail: it used to stay
       // open (detailOpen) after switching sidebar sections.
       state.detailOpen = false
@@ -412,14 +413,40 @@ const uiSlice = createSlice({
       state.chatModelOverrides = next
     },
 
+    /** T3Code P0-2 — star / unstar a model in the picker (device-level). */
+    toggleFavoriteModel(state, action: PayloadAction<string>) {
+      const id = action.payload
+      state.favoriteModelIds = state.favoriteModelIds.includes(id)
+        ? state.favoriteModelIds.filter((entry) => entry !== id)
+        : [...state.favoriteModelIds, id]
+    },
+    /** T3Code P0-2 — hide / show a model in the picker only. */
+    toggleHiddenModel(state, action: PayloadAction<string>) {
+      const id = action.payload
+      state.hiddenModelIds = state.hiddenModelIds.includes(id)
+        ? state.hiddenModelIds.filter((entry) => entry !== id)
+        : [...state.hiddenModelIds, id]
+    },
+    /** Restore both lists from the device store; dirty values are cleaned here. */
+    hydrateModelPrefs(state, action: PayloadAction<unknown>) {
+      const prefs = normalizeModelPrefs(action.payload)
+      state.favoriteModelIds = prefs.favoriteModelIds
+      state.hiddenModelIds = prefs.hiddenModelIds
+    },
+
     setProjectTab(state, action: PayloadAction<{ projectId: string; tab: ProjectTab }>) {
       state.projectTabs[action.payload.projectId] = action.payload.tab
+      if (action.payload.tab !== 'proposals') state.focusedProposalId = null
       // A project page's tabs are pages too: leaving one dismisses the to-do
       // detail and the commit pane, exactly like `setView` does for the
       // sidebar. Otherwise a to-do opened on Board leaked onto the Git tab.
       state.selectedTaskId = null
       state.selectedCommit = null
       state.detailOpen = false
+    },
+    /** Stage 60 — one proposal card to scroll to / highlight from a deep link. */
+    focusProposal(state, action: PayloadAction<string | null>) {
+      state.focusedProposalId = action.payload
     },
     /** P1-6 — 三类通知的独立开关；关掉的类别不再弹桌面通知。 */
     setNotificationKind(state, action: PayloadAction<{ kind: NotificationKind; on: boolean }>) {
@@ -443,6 +470,12 @@ const uiSlice = createSlice({
     },
     setPalette(state, action: PayloadAction<PaletteId>) {
       state.palette = action.payload
+    },
+    setMotion(state, action: PayloadAction<MotionMode>) {
+      state.motion = action.payload
+    },
+    setAccentIntensity(state, action: PayloadAction<AccentIntensity>) {
+      state.accentIntensity = action.payload
     },
     setLanguage(state, action: PayloadAction<LanguageMode>) {
       state.language = action.payload

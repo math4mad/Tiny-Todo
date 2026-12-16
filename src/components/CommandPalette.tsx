@@ -15,15 +15,25 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { uiActions, type View } from '@/store/uiSlice'
-import { selectProjects, selectRooms, selectTags, selectTasks } from '@/store/selectors'
+import { uiActions } from '@/store/uiSlice'
+import {
+  selectMemos,
+  selectProjects,
+  selectProposals,
+  selectRooms,
+  selectTags,
+  selectTasks,
+} from '@/store/selectors'
 import { useCreateTask } from '@/hooks/useCreateTask'
 import { focusQuickAdd } from '@/lib/quickAdd'
+import { navigateTodoLink } from '@/lib/todoLinks'
+import { buildTodoRouteUri, projectRef, tagUri, taskUri, viewUri } from '@/shared/uri'
 import { useT } from '@/i18n'
 import { formatDay } from '@/shared/dates'
 import { shortcutLabel, shortcutOs } from '@/shared/shortcuts'
 import { currentSkillCatalog } from '@/lib/skillCatalog'
 import { SETTINGS_SECTIONS } from './settings/registry'
+import { searchSettings } from './settings/settingsSearch'
 import { Dialog, DialogContent } from './ui/dialog'
 import { Kbd } from './bits'
 
@@ -47,6 +57,8 @@ export function CommandPalette() {
   const rooms = useAppSelector(selectRooms)
   const tags = useAppSelector(selectTags)
   const tasks = useAppSelector(selectTasks)
+  const memos = useAppSelector(selectMemos)
+  const proposals = useAppSelector(selectProposals)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
@@ -58,12 +70,14 @@ export function CommandPalette() {
     setIndex(0)
   }, [dispatch])
 
+  // Stage 60 — every palette jump builds a canonical URI and goes through the
+  // same applyTodoRoute entry as external links and the hash.
   const go = useCallback(
-    (view: View) => {
-      dispatch(uiActions.setView(view))
+    (uri: string) => {
+      navigateTodoLink(uri, { dispatch, projects, memos, tasks, proposals })
       close()
     },
-    [dispatch, close],
+    [dispatch, projects, memos, tasks, proposals, close],
   )
 
   const items = useMemo<Item[]>(() => {
@@ -71,13 +85,13 @@ export function CommandPalette() {
     const match = (text: string) => !needle || text.toLowerCase().includes(needle)
 
     const lists: Item[] = [
-      { id: 'inbox', label: t('view.inbox'), icon: Inbox, section: t('palette.lists'), run: () => go({ kind: 'inbox' }) },
-      { id: 'today', label: t('view.today'), icon: Star, section: t('palette.lists'), run: () => go({ kind: 'today' }) },
-      { id: 'upcoming', label: t('view.upcoming'), icon: CalendarDays, section: t('palette.lists'), run: () => go({ kind: 'upcoming' }) },
-      { id: 'anytime', label: t('view.anytime'), icon: Layers, section: t('palette.lists'), run: () => go({ kind: 'anytime' }) },
-      { id: 'someday', label: t('view.someday'), icon: Archive, section: t('palette.lists'), run: () => go({ kind: 'someday' }) },
-      { id: 'logbook', label: t('view.logbook'), icon: BookOpen, section: t('palette.lists'), run: () => go({ kind: 'logbook' }) },
-      { id: 'skills', label: t('view.skills'), icon: Sparkles, section: t('palette.lists'), run: () => go({ kind: 'skills' }) },
+      { id: 'inbox', label: t('view.inbox'), icon: Inbox, section: t('palette.lists'), run: () => go(viewUri('inbox')) },
+      { id: 'today', label: t('view.today'), icon: Star, section: t('palette.lists'), run: () => go(viewUri('today')) },
+      { id: 'upcoming', label: t('view.upcoming'), icon: CalendarDays, section: t('palette.lists'), run: () => go(viewUri('upcoming')) },
+      { id: 'anytime', label: t('view.anytime'), icon: Layers, section: t('palette.lists'), run: () => go(viewUri('anytime')) },
+      { id: 'someday', label: t('view.someday'), icon: Archive, section: t('palette.lists'), run: () => go(viewUri('someday')) },
+      { id: 'logbook', label: t('view.logbook'), icon: BookOpen, section: t('palette.lists'), run: () => go(viewUri('logbook')) },
+      { id: 'skills', label: t('view.skills'), icon: Sparkles, section: t('palette.lists'), run: () => go(viewUri('skills')) },
     ].filter((item) => match(item.label))
 
     const projectItems: Item[] = projects
@@ -89,7 +103,7 @@ export function CommandPalette() {
         hint: t('palette.projectHint'),
         icon: Layers,
         section: t('palette.projects'),
-        run: () => go({ kind: 'project', id: project.id }),
+        run: () => go(buildTodoRouteUri({ kind: 'project', project: projectRef(project) })),
       }))
 
     const taskItems: Item[] = needle
@@ -104,13 +118,13 @@ export function CommandPalette() {
             section: t('palette.todos'),
             run: () => {
               const project = projects.find((item) => item.id === task.projectId)
-              if (project) dispatch(uiActions.setView({ kind: 'project', id: project.id }))
-              else if (task.when === 'someday') dispatch(uiActions.setView({ kind: 'someday' }))
-              else if (task.when) dispatch(uiActions.setView({ kind: 'today' }))
-              else dispatch(uiActions.setView({ kind: 'inbox' }))
-              dispatch(uiActions.selectTask(task.id))
-              dispatch(uiActions.setDetailOpen(true))
-              close()
+              if (!project) {
+                // A loose to-do needs its smart list as the background first.
+                if (task.when === 'someday') dispatch(uiActions.setView({ kind: 'someday' }))
+                else if (task.when) dispatch(uiActions.setView({ kind: 'today' }))
+                else dispatch(uiActions.setView({ kind: 'inbox' }))
+              }
+              go(taskUri(project ?? null, task.id))
             },
           }))
       : []
@@ -125,7 +139,7 @@ export function CommandPalette() {
             hint: t('palette.tagHint'),
             icon: Layers,
             section: t('palette.tags'),
-            run: () => go({ kind: 'tag', id: tag.id }),
+            run: () => go(tagUri(tag.id)),
           }))
       : []
 
@@ -159,14 +173,14 @@ export function CommandPalette() {
             section: t('palette.rooms'),
             run: () => {
               dispatch(uiActions.selectRoom(room.id))
-              go({ kind: 'rooms' })
+              go(viewUri('rooms'))
             },
           }))
       : []
 
     // 设置分区也进面板：⌘K →「通知 / 快捷键」比在设置里翻侧栏快。
     const settingsItems: Item[] = needle
-      ? SETTINGS_SECTIONS.filter((section) => match(t(section.labelKey)))
+      ? searchSettings(query, SETTINGS_SECTIONS, t)
           .slice(0, 5)
           .map((section) => ({
             id: `settings-${section.id}`,

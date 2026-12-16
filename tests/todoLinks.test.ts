@@ -3,7 +3,7 @@ import { markdownWithTodoLinks, navigateTodoLink, routeTodoLink } from '../src/l
 import { makeMemo, makeProject, makeTask } from '../src/lib/tasks'
 import { linkifyTodoUris, memoUri, projectUri, taskUri } from '../src/shared/uri'
 import type { AppDispatch } from '../src/store'
-import type { Memo, Project, Task } from '../src/shared/types'
+import type { Memo, Project, Proposal, Task } from '../src/shared/types'
 
 /** Collects the actions the navigator would dispatch, in order. */
 function recorder() {
@@ -20,19 +20,83 @@ const otherProject = makeProject({ title: 'Other' }) as Project
 const task = makeTask({ title: 'Wire the dock', projectId: project.id, stage: 'todo' }) as Task
 const memo = makeMemo({ taskId: task.id, title: 'Notes', body: '# hi' }) as Memo
 const looseMemo = makeMemo({ taskId: null, title: 'Loose', body: 'no task' }) as Memo
+const proposal = {
+  id: 'proposal_1',
+  projectId: project.id,
+  title: 'Route everything',
+  goal: 'One URI contract',
+  status: 'active',
+  sourceLinks: [],
+  parentProposalId: null,
+  order: 0,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+  deletedAt: null,
+} as Proposal
 
 const ctx = (dispatch: AppDispatch) => ({
   dispatch,
   projects: [project, otherProject],
   memos: [memo, looseMemo],
   tasks: [task],
+  proposals: [proposal],
 })
 
 describe('todoLinks: routing', () => {
-  it('ignores anything that is not a todo link', () => {
-    const { dispatch } = recorder()
-    expect(navigateTodoLink('https://example.com', ctx(dispatch))).toBe(false)
-    expect(navigateTodoLink('tiny-todo://nonsense', ctx(dispatch))).toBe(true)
+  it('ignores anything that is not a todo link and toasts unknown todo routes', () => {
+    const plain = recorder()
+    expect(navigateTodoLink('https://example.com', ctx(plain.dispatch))).toBe(false)
+    expect(plain.actions).toHaveLength(0)
+
+    const broken = recorder()
+    expect(navigateTodoLink('tiny-todo://nonsense', ctx(broken.dispatch))).toBe(true)
+    expect(broken.actions).toHaveLength(1)
+    expect(broken.actions[0].type).toBe('ui/showToast')
+    expect(String((broken.actions[0].payload as { message: string }).message)).toContain('nonsense')
+  })
+
+  it('routes a static view and area / tag links', () => {
+    const today = recorder()
+    navigateTodoLink('tiny-todo://today', ctx(today.dispatch))
+    expect(today.actions).toEqual([{ type: 'ui/setView', payload: { kind: 'today' } }])
+
+    const area = recorder()
+    navigateTodoLink('tiny-todo://areas/area_9', ctx(area.dispatch))
+    expect(area.actions).toEqual([{ type: 'ui/setView', payload: { kind: 'area', id: 'area_9' } }])
+
+    const tag = recorder()
+    navigateTodoLink('tiny-todo://tags/tag_7', ctx(tag.dispatch))
+    expect(tag.actions).toEqual([{ type: 'ui/setView', payload: { kind: 'tag', id: 'tag_7' } }])
+  })
+
+  it('opens a project tab and a proposal deep link', () => {
+    const tab = recorder()
+    navigateTodoLink('tiny-todo://projects/tiny-todo/board', ctx(tab.dispatch))
+    expect(tab.actions.map((action) => action.type)).toEqual(['ui/setView', 'ui/setProjectTab'])
+    expect(tab.actions[0].payload).toEqual({ kind: 'project', id: project.id })
+    expect(tab.actions[1].payload).toEqual({ projectId: project.id, tab: 'board' })
+
+    const deep = recorder()
+    navigateTodoLink('tiny-todo://projects/tiny-todo/proposals/proposal_1', ctx(deep.dispatch))
+    expect(deep.actions.map((action) => action.type)).toEqual([
+      'ui/setView',
+      'ui/setProjectTab',
+      'ui/focusProposal',
+    ])
+    expect(deep.actions[1].payload).toEqual({ projectId: project.id, tab: 'proposals' })
+    expect(deep.actions[2].payload).toBe('proposal_1')
+
+    const missing = recorder()
+    navigateTodoLink('tiny-todo://projects/tiny-todo/proposals/proposal_gone', ctx(missing.dispatch))
+    expect(missing.actions).toHaveLength(1)
+    expect(missing.actions[0].type).toBe('ui/showToast')
+    expect(String((missing.actions[0].payload as { message: string }).message)).toContain('proposal_gone')
+
+    // The path names a project; a proposal from another project is rejected.
+    const wrongProject = recorder()
+    navigateTodoLink('tiny-todo://projects/other/proposals/proposal_1', ctx(wrongProject.dispatch))
+    expect(wrongProject.actions).toHaveLength(1)
+    expect(wrongProject.actions[0].type).toBe('ui/showToast')
   })
 
   it('opens a task inside its project', () => {

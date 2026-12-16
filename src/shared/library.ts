@@ -446,6 +446,9 @@ function slug(raw: unknown, fallback: string): string {
 
 export function normalizeAgentProvider(raw: AnyRecord, index = 0): AgentProvider {
   const id = slug(raw.id, `provider-${index + 1}`)
+  const displayName = str(raw.displayName).trim()
+  const rawAccent = str(raw.accentColor).trim()
+  const accentColor = /^#[0-9a-f]{6}$/i.test(rawAccent) ? rawAccent.toLowerCase() : undefined
   return {
     id,
     name: str(raw.name, id),
@@ -453,6 +456,8 @@ export function normalizeAgentProvider(raw: AnyRecord, index = 0): AgentProvider
     baseURL: str(raw.baseURL, 'https://api.example.com/v1'),
     apiKeyEnv: str(raw.apiKeyEnv, `${id.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}_API_KEY`),
     apiKeyRequired: boolean(raw.apiKeyRequired, true),
+    ...(displayName ? { displayName } : {}),
+    ...(accentColor ? { accentColor } : {}),
     builtin: boolean(raw.builtin),
     order: num(raw.order, index),
     createdAt: isoOrNow(raw.createdAt),
@@ -461,9 +466,17 @@ export function normalizeAgentProvider(raw: AnyRecord, index = 0): AgentProvider
   }
 }
 
+const EFFORT_VALUES = new Set(['low', 'medium', 'high'])
+
 export function normalizeAgentModel(raw: AnyRecord, index = 0): AgentModel {
   const providerId = slug(raw.providerId, 'unknown')
   const providerModelId = str(raw.providerModelId) || str(raw.id).replace(/^[^/]+\//, '')
+  const efforts: AgentModel['efforts'] = Array.isArray(raw.efforts)
+    ? raw.efforts.filter(
+        (value): value is 'low' | 'medium' | 'high' =>
+          typeof value === 'string' && EFFORT_VALUES.has(value),
+      )
+    : undefined
   return {
     // the invariant that keeps call logs reconcilable with agent signatures
     id: `${providerId}/${providerModelId}`,
@@ -472,6 +485,8 @@ export function normalizeAgentModel(raw: AnyRecord, index = 0): AgentModel {
     label: str(raw.label, providerModelId || `model-${index + 1}`),
     billing: raw.billing === 'paid' ? 'paid' : 'free',
     contextWindow: Number(raw.contextWindow) > 0 ? Number(raw.contextWindow) : undefined,
+    ...(efforts && efforts.length > 0 ? { efforts } : {}),
+    ...(typeof raw.supportsReasoning === 'boolean' ? { supportsReasoning: raw.supportsReasoning } : {}),
     enabled: raw.enabled === undefined ? true : boolean(raw.enabled),
     builtin: boolean(raw.builtin),
     order: num(raw.order, index),

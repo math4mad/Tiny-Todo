@@ -21,7 +21,7 @@ import {
 } from '../../src/shared/types'
 import { tagKey } from '../../src/shared/tags'
 import { proposalProgress } from '../../src/shared/proposals'
-import { memoUri, parseTodoUri, projectRef, projectUri, taskUri } from '../../src/shared/uri'
+import { memoUri, parseTodoUri, projectRef, projectUri, proposalUri, taskUri } from '../../src/shared/uri'
 import { skillUri, type SkillCatalog, type SkillEntry } from '../../src/shared/skills'
 
 export const nowIso = () => new Date().toISOString()
@@ -146,6 +146,7 @@ export function presentProposal(library: Library, proposal: Proposal) {
     status: proposal.status,
     project: project ? project.title : null,
     projectId: proposal.projectId,
+    uri: project ? proposalUri(project, proposal.id) : null,
     sourceLinks: proposal.sourceLinks,
     // 提案层级 — 父提案：③ /to-tickets 拆出来的子提案挂在这里
     parentProposalId: proposal.parentProposalId,

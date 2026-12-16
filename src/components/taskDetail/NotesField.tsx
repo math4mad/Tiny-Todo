@@ -6,14 +6,19 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import {
   selectMemos,
   selectProjects,
+  selectProposals,
   selectTasks,
 } from '@/store/selectors'
 import type { Task } from '@/shared/types'
 import { markdown } from '@/lib/markdown'
 import { useMarkdownSettings } from '@/lib/markdown/features'
 import { navigateTodoLink } from '@/lib/todoLinks'
+import { useEntityResolver } from '@/lib/entityRefs'
+import { useMentionMenu } from '@/hooks/useMentionMenu'
+import { useCreateTask } from '@/hooks/useCreateTask'
 import { openExternal } from '@/lib/bridge'
 import { useT } from '@/i18n'
+import { MentionMenu } from '../mention/MentionMenu'
 import { Textarea } from '../ui/input'
 
 type Mode = 'write' | 'preview'
@@ -45,10 +50,13 @@ export function NotesField({
   const { t } = useT()
   const projects = useAppSelector(selectProjects)
   const memos = useAppSelector(selectMemos)
+  const proposals = useAppSelector(selectProposals)
   const tasks = useAppSelector(selectTasks)
   const [mode, setMode] = useState<Mode>(readMode)
   const [draft, setDraft] = useState(task.notes)
   const dirty = useRef(false)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const createTask = useCreateTask()
   // The timer and the unmount flush run after the render that scheduled them,
   // so they read the latest draft/onChange from here instead of closing over
   // stale props (the parent passes a fresh onChange on every render).
@@ -90,8 +98,26 @@ export function NotesField({
     [],
   )
 
+  const applyDraft = (next: string) => {
+    latest.current.draft = next
+    dirty.current = true
+    setDraft(next)
+  }
+
+  const { menu, track, handleKeyDown, pick, setActiveIndex } = useMentionMenu({
+    value: draft,
+    onChange: applyDraft,
+    textareaRef,
+    onCreateTask: (query) =>
+      createTask(query, task.projectId ? { projectId: task.projectId } : {}),
+  })
+
   const { features } = useMarkdownSettings()
-  const previewHtml = useMemo(() => markdown.render(draft, { features }), [draft, features])
+  const resolveRef = useEntityResolver()
+  const previewHtml = useMemo(
+    () => markdown.render(draft, { features, resolveRef, missingRefLabel: t('ref.missing') }),
+    [draft, features, resolveRef, t],
+  )
 
   const onPreviewClick = (event: React.MouseEvent<HTMLDivElement>) => {
     const anchor = (event.target as HTMLElement).closest('a')
@@ -100,7 +126,7 @@ export function NotesField({
     const href = anchor.getAttribute('href')
     if (!href) return
     // Stage 48 — a todo link opens inside the app; only real URLs leave it.
-    if (navigateTodoLink(href, { dispatch, projects, memos, tasks })) return
+    if (navigateTodoLink(href, { dispatch, projects, memos, tasks, proposals })) return
     openExternal(href)
   }
 
@@ -139,17 +165,30 @@ export function NotesField({
       </div>
 
       {mode === 'write' ? (
-        <Textarea
-          value={draft}
-          onChange={(event) => {
-            latest.current.draft = event.target.value
-            dirty.current = true
-            setDraft(event.target.value)
-          }}
-          placeholder={t('detail.notesPlaceholder')}
-          rows={4}
-          className="rounded-md border-transparent bg-hover/45 px-3 py-2.5 text-[13px] leading-[1.65] shadow-none focus:border-accent/25 focus:bg-panel focus:ring-[3px] focus:ring-accent/[0.08]"
-        />
+        <div className="relative">
+          {menu ? (
+            <MentionMenu
+              groups={menu.groups}
+              create={menu.create}
+              activeIndex={menu.activeIndex}
+              onPick={pick}
+              onHover={setActiveIndex}
+              className="bottom-full left-0 mb-1.5"
+            />
+          ) : null}
+          <Textarea
+            ref={textareaRef}
+            value={draft}
+            onChange={(event) => {
+              applyDraft(event.target.value)
+              track(event.target.value, event.target.selectionStart)
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder={t('detail.notesPlaceholder')}
+            rows={4}
+            className="rounded-md border-transparent bg-hover/45 px-3 py-2.5 text-[13px] leading-[1.65] shadow-none focus:border-accent/25 focus:bg-panel focus:ring-[3px] focus:ring-accent/[0.08]"
+          />
+        </div>
       ) : (
         draft.trim() ? (
           <div

@@ -1,12 +1,14 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Waypoints } from 'lucide-react'
-import { useAppSelector } from '@/store/hooks'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChevronRight, Waypoints } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { selectLibrary } from '@/store/selectors'
+import { uiActions } from '@/store/uiSlice'
 import {
   handoffTask,
   proposalProgress,
-  proposalRows,
   proposalTasks,
+  splitProposalRows,
   type ProposalRowView,
 } from '@/shared/proposals'
 import { useT } from '@/i18n'
@@ -36,10 +38,35 @@ interface Connector {
  */
 export function ProposalsPanel({ projectId }: { projectId: string }) {
   const { t } = useT()
+  const dispatch = useAppDispatch()
   const library = useAppSelector(selectLibrary)
-  const rows = useMemo(() => proposalRows(library, projectId), [library, projectId])
+  const focused = useAppSelector((state) => state.ui.focusedProposalId)
+  const { active, closing } = useMemo(
+    () => splitProposalRows(library, projectId),
+    [library, projectId],
+  )
+  const [closingOpen, setClosingOpen] = useState(false)
+  const focusInClosing = Boolean(focused && closing.some((row) => row.proposal.id === focused))
+  const showClosing = closingOpen || focusInClosing
+  const rootRef = useRef<HTMLDivElement>(null)
 
-  if (rows.length === 0) {
+  // Stage 60 — deep link: scroll the target proposal into view. The id stays
+  // in the route/hash while on the Proposals tab, so a reload restores it.
+  // rAF lets an auto-expanded closing section measure before scrolling.
+  useEffect(() => {
+    if (!focused) return
+    const root = rootRef.current
+    if (!root) return
+    const frame = requestAnimationFrame(() => {
+      const target = Array.from(root.querySelectorAll<HTMLElement>('[data-proposal-id]')).find(
+        (element) => element.dataset.proposalId === focused,
+      )
+      target?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focused, showClosing])
+
+  if (active.length === 0 && closing.length === 0) {
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center p-8">
         <div className="max-w-[420px] text-center">
@@ -60,18 +87,70 @@ export function ProposalsPanel({ projectId }: { projectId: string }) {
     )
   }
 
+  const highlight = (id: string) =>
+    focused === id ? 'rounded-2xl ring-2 ring-accent/35 ring-offset-4 ring-offset-bg' : undefined
+
+  const renderRow = (row: ProposalRowView) =>
+    row.children.length > 0 ? (
+      <NestedRow key={row.proposal.id} row={row} focused={focused} />
+    ) : (
+      <div
+        key={row.proposal.id}
+        data-proposal-id={row.proposal.id}
+        className={cn('max-w-[760px] transition-shadow duration-300', highlight(row.proposal.id))}
+      >
+        <ProposalCard proposal={row.proposal} library={library} />
+      </div>
+    )
+
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <div ref={rootRef} className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-[1120px] space-y-4 px-7 pb-24 pt-5">
-        {rows.map((row) =>
-          row.children.length > 0 ? (
-            <NestedRow key={row.proposal.id} row={row} />
-          ) : (
-            <div key={row.proposal.id} className="max-w-[760px]">
-              <ProposalCard proposal={row.proposal} library={library} />
+        {active.map(renderRow)}
+        {closing.length > 0 ? (
+          <div className={cn(active.length > 0 && 'pt-1')}>
+            <button
+              type="button"
+              onClick={() => {
+                if (focusInClosing) dispatch(uiActions.focusProposal(null))
+                setClosingOpen(!showClosing)
+              }}
+              aria-expanded={showClosing}
+              className="flex items-center gap-1.5 rounded-lg px-1 py-1 text-left transition-colors hover:bg-hover"
+            >
+              <ChevronRight
+                className={cn(
+                  'size-3.5 text-muted transition-transform duration-200 ease-out',
+                  showClosing && 'rotate-90',
+                )}
+              />
+              <span className="text-[12px] font-medium">
+                {t('proposal.closing', { n: closing.length })}
+              </span>
+              <span className="text-[10.5px] text-muted/70">
+                {t('proposal.closingHint')}
+              </span>
+            </button>
+            {/* 展开/收起动画：grid 行高 0fr ↔ 1fr，内容始终挂载以便收起时也能过渡 */}
+            <div
+              className={cn(
+                'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
+                showClosing ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+              )}
+              aria-hidden={!showClosing}
+            >
+              <div
+                className={cn(
+                  'min-h-0 overflow-hidden transition-opacity duration-200 ease-out motion-reduce:transition-none',
+                  showClosing ? 'opacity-100' : 'pointer-events-none opacity-0',
+                )}
+                inert={!showClosing}
+              >
+                <div className="space-y-4 pt-3">{closing.map(renderRow)}</div>
+              </div>
             </div>
-          ),
-        )}
+          </div>
+        ) : null}
       </div>
     </div>
   )
@@ -83,7 +162,7 @@ export function ProposalsPanel({ projectId }: { projectId: string }) {
  * 连接线不是父卡对子卡的扇出：起点固定在父卡 ③ /to-tickets 那一行，终点是右侧
  * 子提案卡的标题区。父卡没有 ③（或没有子提案）时就不画线。
  */
-function NestedRow({ row }: { row: ProposalRowView }) {
+function NestedRow({ row, focused }: { row: ProposalRowView; focused: string | null }) {
   const library = useAppSelector(selectLibrary)
   const tasks = useMemo(
     () => proposalTasks(library, row.proposal.id),
@@ -170,10 +249,17 @@ function NestedRow({ row }: { row: ProposalRowView }) {
   const firstLink = links.find((link) => link.id === row.children[0]?.id)
   const labelY = originY !== null && firstLink ? (originY + firstLink.y) / 2 : null
 
+  const highlight = (id: string) =>
+    focused === id ? 'rounded-2xl ring-2 ring-accent/35 ring-offset-4 ring-offset-bg' : undefined
+
   return (
     <div
       ref={rowRef}
-      className="grid grid-cols-[minmax(320px,420px)_56px_minmax(0,1fr)] max-lg:grid-cols-1"
+      data-proposal-id={row.proposal.id}
+      className={cn(
+        'grid grid-cols-[minmax(320px,420px)_56px_minmax(0,1fr)] transition-shadow duration-300 max-lg:grid-cols-1',
+        highlight(row.proposal.id),
+      )}
     >
       <ProposalCard
         proposal={row.proposal}
@@ -226,15 +312,20 @@ function NestedRow({ row }: { row: ProposalRowView }) {
 
       <div className="min-w-0 space-y-3 max-lg:mt-3">
         {row.children.map((child) => (
-          <ProposalCard
+          <div
             key={child.id}
-            proposal={child}
-            library={library}
-            sectionRef={(element) => {
-              if (element) childRefs.current.set(child.id, element)
-              else childRefs.current.delete(child.id)
-            }}
-          />
+            data-proposal-id={child.id}
+            className={cn('transition-shadow duration-300', highlight(child.id))}
+          >
+            <ProposalCard
+              proposal={child}
+              library={library}
+              sectionRef={(element) => {
+                if (element) childRefs.current.set(child.id, element)
+                else childRefs.current.delete(child.id)
+              }}
+            />
+          </div>
         ))}
       </div>
     </div>

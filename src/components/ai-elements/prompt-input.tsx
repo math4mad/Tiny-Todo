@@ -27,6 +27,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { ArrowUp, Loader2, Square } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -112,13 +113,19 @@ export function PromptInputTextarea({
   placeholder,
   className,
   onKeyDown,
+  onValueChange,
   autoFocus,
+  inputRef,
 }: {
   placeholder?: string
   className?: string
   /** runs before the built-in Enter handling; `preventDefault()` wins */
   onKeyDown?: (event: KeyboardEvent<HTMLTextAreaElement>) => void
+  /** next value plus the caret offset at the time of the edit */
+  onValueChange?: (value: string, caret: number) => void
   autoFocus?: boolean
+  /** mirrors the internal textarea node, e.g. to restore the caret after a mention insert */
+  inputRef?: RefObject<HTMLTextAreaElement | null>
 }) {
   const { value, setValue, submit, status, textareaRef } = usePromptInput()
 
@@ -133,12 +140,18 @@ export function PromptInputTextarea({
 
   return (
     <textarea
-      ref={textareaRef}
+      ref={(element) => {
+        textareaRef.current = element
+        if (inputRef) inputRef.current = element
+      }}
       value={value}
       rows={1}
       autoFocus={autoFocus}
       placeholder={placeholder}
-      onChange={(event) => setValue(event.target.value)}
+      onChange={(event) => {
+        setValue(event.target.value)
+        onValueChange?.(event.target.value, event.target.selectionStart)
+      }}
       onKeyDown={(event) => {
         onKeyDown?.(event)
         if (event.defaultPrevented) return

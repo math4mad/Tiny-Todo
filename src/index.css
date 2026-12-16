@@ -100,6 +100,113 @@
   --shadow-color: 28 40% 2%;
 }
 
+/* Ocean — light: cool paper, blue accent */
+:root[data-palette='ocean'] {
+  --bg: oklch(0.985 0.006 225);
+  --panel: oklch(0.998 0.003 220);
+  --sidebar: oklch(0.958 0.012 228);
+  --fg: oklch(0.225 0.018 245);
+  --fg-soft: oklch(0.43 0.022 240);
+  --muted: oklch(0.6 0.022 238);
+  --line: oklch(0.28 0.04 235 / 0.075);
+  --line-strong: oklch(0.28 0.04 235 / 0.13);
+  --accent: oklch(0.59 0.155 232);
+  --accent-strong: oklch(0.52 0.17 234);
+  --accent-soft: oklch(0.59 0.155 232 / 0.12);
+  --accent-fg: oklch(1 0 0);
+  --danger: oklch(0.63 0.21 25);
+  --warning: oklch(0.65 0.145 75);
+  --success: oklch(0.61 0.15 155);
+  --info: oklch(0.6 0.17 245);
+  --hover: oklch(0.28 0.04 235 / 0.045);
+  --active: oklch(0.28 0.04 235 / 0.075);
+  --row: oklch(0.998 0.003 220);
+  --shadow-color: 215 30% 30%;
+}
+
+/* Ocean — dark: deep navy, bright blue */
+:root.dark[data-palette='ocean'] {
+  --bg: oklch(0.19 0.012 240);
+  --panel: oklch(0.225 0.014 240);
+  --sidebar: oklch(0.205 0.013 240);
+  --fg: oklch(0.955 0.008 230);
+  --fg-soft: oklch(0.81 0.012 232);
+  --muted: oklch(0.64 0.018 235);
+  --line: oklch(1 0 0 / 0.08);
+  --line-strong: oklch(1 0 0 / 0.135);
+  --accent: oklch(0.72 0.13 228);
+  --accent-strong: oklch(0.78 0.105 226);
+  --accent-soft: oklch(0.72 0.13 228 / 0.17);
+  --accent-fg: oklch(0.16 0.012 240);
+  --danger: oklch(0.7 0.18 22);
+  --warning: oklch(0.8 0.145 78);
+  --success: oklch(0.76 0.16 155);
+  --info: oklch(0.75 0.13 232);
+  --hover: oklch(1 0 0 / 0.052);
+  --active: oklch(1 0 0 / 0.082);
+  --row: oklch(0.225 0.014 240);
+  --shadow-color: 220 40% 2%;
+}
+
+/* Ember — light: warm paper, rust accent */
+:root[data-palette='ember'] {
+  --bg: oklch(0.982 0.01 70);
+  --panel: oklch(0.997 0.005 80);
+  --sidebar: oklch(0.955 0.016 68);
+  --fg: oklch(0.245 0.014 55);
+  --fg-soft: oklch(0.44 0.02 55);
+  --muted: oklch(0.6 0.026 55);
+  --line: oklch(0.3 0.05 55 / 0.08);
+  --line-strong: oklch(0.3 0.05 55 / 0.14);
+  --accent: oklch(0.6 0.18 38);
+  --accent-strong: oklch(0.53 0.19 36);
+  --accent-soft: oklch(0.6 0.18 38 / 0.12);
+  --accent-fg: oklch(1 0 0);
+  --danger: oklch(0.57 0.21 27);
+  --warning: oklch(0.66 0.145 70);
+  --success: oklch(0.6 0.13 150);
+  --info: oklch(0.59 0.12 240);
+  --hover: oklch(0.3 0.05 55 / 0.045);
+  --active: oklch(0.3 0.05 55 / 0.075);
+  --row: oklch(0.997 0.005 80);
+  --shadow-color: 30 30% 35%;
+}
+
+/* Ember — dark: warm charcoal, amber accent */
+:root.dark[data-palette='ember'] {
+  --bg: oklch(0.195 0.012 42);
+  --panel: oklch(0.235 0.015 45);
+  --sidebar: oklch(0.213 0.013 42);
+  --fg: oklch(0.955 0.012 75);
+  --fg-soft: oklch(0.815 0.018 70);
+  --muted: oklch(0.67 0.025 60);
+  --line: oklch(1 0 0 / 0.085);
+  --line-strong: oklch(1 0 0 / 0.14);
+  --accent: oklch(0.74 0.16 50);
+  --accent-strong: oklch(0.8 0.135 52);
+  --accent-soft: oklch(0.74 0.16 50 / 0.17);
+  --accent-fg: oklch(0.2 0.012 42);
+  --danger: oklch(0.71 0.19 25);
+  --warning: oklch(0.81 0.15 78);
+  --success: oklch(0.75 0.14 152);
+  --info: oklch(0.73 0.12 235);
+  --hover: oklch(1 0 0 / 0.055);
+  --active: oklch(1 0 0 / 0.085);
+  --row: oklch(0.235 0.015 45);
+  --shadow-color: 25 40% 2%;
+}
+
+/* Stage 61 — accent-tint strength overrides the palette's default --accent-soft. */
+:root[data-accent-intensity='soft'],
+:root.dark[data-accent-intensity='soft'] {
+  --accent-soft: color-mix(in oklab, var(--accent) 8%, transparent);
+}
+
+:root[data-accent-intensity='strong'],
+:root.dark[data-accent-intensity='strong'] {
+  --accent-soft: color-mix(in oklab, var(--accent) 23%, transparent);
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-panel: var(--panel);
@@ -269,6 +376,15 @@
   }
 }
 
+:root[data-reduce-motion='true'] *,
+:root[data-reduce-motion='true'] *::before,
+:root[data-reduce-motion='true'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
 /* Markdown memos — rendered preview + editor typography */
 .memo-prose-title {
   margin: 0 0 14px;
@@ -345,6 +461,57 @@
   text-decoration: underline;
   text-underline-offset: 2px;
   text-decoration-thickness: 1px;
+}
+
+/* Entity references render as Notion-style mention chips, not raw IDs/URIs. */
+.memo-prose a.md-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  max-width: 100%;
+  padding: 0.06em 0.42em;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--hover);
+  color: var(--fg);
+  text-decoration: none;
+  font-size: 0.94em;
+  line-height: 1.45;
+  vertical-align: -0.1em;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.memo-prose a.md-ref:hover {
+  background: color-mix(in oklab, var(--accent) 10%, var(--hover));
+  border-color: color-mix(in oklab, var(--accent) 28%, var(--line));
+}
+.memo-prose a.md-ref:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.memo-prose a.md-ref .md-ref-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.memo-prose a.md-ref .md-ref-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.memo-prose a.md-ref .md-ref-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.memo-prose a.md-ref .md-ref-dot[data-status='todo'] { background: var(--info); }
+.memo-prose a.md-ref .md-ref-dot[data-status='doing'] { background: var(--warning); }
+.memo-prose a.md-ref .md-ref-dot[data-status='done'] { background: var(--success); }
+.memo-prose a.md-ref.md-ref-dead {
+  color: var(--muted);
+  border-style: dashed;
 }
 
 .memo-prose strong { font-weight: 650; }

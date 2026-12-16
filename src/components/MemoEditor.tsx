@@ -10,6 +10,7 @@ import {
   selectMemos,
   selectProjectById,
   selectProjects,
+  selectProposals,
   selectTaskById,
   selectTasks,
 } from '@/store/selectors'
@@ -18,6 +19,7 @@ import { formatDateTime } from '@/shared/dates'
 import { memoExcerpt } from '@/shared/library'
 import { memoUri } from '@/shared/uri'
 import { navigateTodoLink } from '@/lib/todoLinks'
+import { useEntityResolver } from '@/lib/entityRefs'
 import { ensureMemoBody } from '@/lib/memoBodies'
 import { memoToHtml } from '@/lib/export'
 import { openExternal } from '@/lib/bridge'
@@ -26,6 +28,7 @@ import { useT } from '@/i18n'
 import { Button } from './ui/button'
 import { MemoToolbar, type Mode } from './memo/MemoToolbar'
 import { MemoPreview } from './memo/MemoPreview'
+import { MemoSourcePane } from './memo/MemoSourcePane'
 import { useMemoSelection } from './memo/useMemoSelection'
 import { useScrollAnchor } from './memo/useScrollAnchor'
 import { useMemoTools } from './memo/useMemoTools'
@@ -64,6 +67,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   // Stage 48 — a todo link inside the preview navigates here, not in a browser.
   const projects = useAppSelector(selectProjects)
   const memos = useAppSelector(selectMemos)
+  const proposals = useAppSelector(selectProposals)
   const tasks = useAppSelector(selectTasks)
 
   const [title, setTitle] = useState(memo.title)
@@ -184,7 +188,11 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
   // One renderer for preview and export (Nib-1): `memoToHtml` is what a
   // downloaded .html contains, title included.
   const { features } = useMarkdownSettings()
-  const preview = useMemo(() => memoToHtml({ title, body }, { features }), [title, body, features])
+  const resolveRef = useEntityResolver()
+  const preview = useMemo(
+    () => memoToHtml({ title, body }, { features, resolveRef, missingRefLabel: t('ref.missing') }),
+    [title, body, features, resolveRef, t],
+  )
   const selection = useMemoSelection({ body, textareaRef })
   useScrollAnchor({
     enabled: syncScroll && mode === 'split',
@@ -201,7 +209,7 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
     event.preventDefault()
     const href = anchor.getAttribute('href')
     if (!href) return
-    if (navigateTodoLink(href, { dispatch, projects, memos, tasks })) return
+    if (navigateTodoLink(href, { dispatch, projects, memos, tasks, proposals })) return
     openExternal(href)
   }
 
@@ -327,30 +335,22 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
         {loaded ? (
           <div className={cn('grid h-full min-h-0', shown === 'split' ? 'grid-cols-2' : 'grid-cols-1')}>
             {shown !== 'preview' ? (
-              <div className="flex min-h-0 min-w-0 flex-col border-r border-line">
-                <input
-                  value={title}
-                  onChange={(event) => {
-                    dirty.current = true
-                    setTitle(event.target.value)
-                  }}
-                  placeholder={t('memo.titlePlaceholder')}
-                  className="shrink-0 border-b border-line/60 bg-transparent px-6 pb-2 pt-5 text-[19px] font-semibold tracking-[-0.01em] outline-none placeholder:text-muted/50"
-                />
-                <textarea
-                  ref={textareaRef}
-                  value={body}
-                  onChange={(event) => {
-                    dirty.current = true
-                    setBody(event.target.value)
-                  }}
-                  onKeyDown={tools.onKeyDown}
-                  onSelect={selection.onSourceSelect}
-                  placeholder={t('memo.placeholder')}
-                  spellCheck
-                  className="min-h-0 flex-1 resize-none bg-transparent px-6 py-4 text-[13.5px] leading-[1.85] text-fg outline-none placeholder:text-muted/50"
-                />
-              </div>
+              <MemoSourcePane
+                title={title}
+                body={body}
+                projectId={task?.projectId ?? null}
+                textareaRef={textareaRef}
+                onTitleChange={(next) => {
+                  dirty.current = true
+                  setTitle(next)
+                }}
+                onBodyChange={(next) => {
+                  dirty.current = true
+                  setBody(next)
+                }}
+                onToolKeyDown={tools.onKeyDown}
+                onSourceSelect={selection.onSourceSelect}
+              />
             ) : null}
 
             {shown !== 'write' ? (

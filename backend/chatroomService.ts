@@ -33,9 +33,10 @@ export async function ensureChatRoom(app: TinyApp): Promise<void> {
     config,
     probe: (url) => probeChatRoom(url),
     launch: async () => {
-      const env = await loadEnv(paths.data, paths.home).catch(() => ({
+      const env = await loadEnv(paths.data, paths.home, app).catch(() => ({
         values: {} as Record<string, string>,
-        sources: [],
+        sources: [] as string[],
+        origins: {},
       }))
       const library = await currentLibrary()
       return resolveLaunchTarget({

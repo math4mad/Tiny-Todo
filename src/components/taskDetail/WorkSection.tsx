@@ -3,13 +3,14 @@ import { Cpu, GitBranch, Monitor, Waypoints } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { selectProposalById, selectProposals, selectProjects } from '@/store/selectors'
+import { selectProposalById, selectProposals, selectProjectById, selectProjects } from '@/store/selectors'
 import { uiActions } from '@/store/uiSlice'
 import { type Task } from '@/shared/types'
 import { currentMachine } from '@/lib/env'
 import { useT } from '@/i18n'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
+import { CommitPicker } from './CommitPicker'
 
 /**
  * Stage 12 — where the work landed. Three free-text fields, not pickers: the
@@ -29,6 +30,7 @@ export function WorkSection({
   const dispatch = useAppDispatch()
   const { t } = useT()
   const proposal = useAppSelector((state) => selectProposalById(state, task.proposalId))
+  const project = useAppSelector((state) => selectProjectById(state, task.projectId))
   const proposals = useAppSelector(selectProposals)
   const projects = useAppSelector(selectProjects)
   // P0-6 — “添加到提案”选择器：同项目的提案优先；任务还没有项目时放开全部。
@@ -62,6 +64,9 @@ export function WorkSection({
             spellCheck={false}
             className={cn(field, 'font-mono')}
           />
+          {project?.repo ? (
+            <CommitPicker repo={project.repo} onPick={(hash) => patch({ commit: hash })} />
+          ) : null}
           {task.commit.trim() && onViewDiff ? (
             <Button variant="secondary" size="sm" onClick={onViewDiff}>
               {t('diff.open')}

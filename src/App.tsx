@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { MotionConfig } from 'motion/react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { uiActions } from '@/store/uiSlice'
+import {
+  ACCENT_INTENSITIES,
+  MOTION_MODES,
+  PALETTES,
+  uiActions,
+  type AccentIntensity,
+  type MotionMode,
+  type PaletteId,
+} from '@/store/uiSlice'
 import { Sidebar } from '@/components/Sidebar'
 import { Header } from '@/components/Header'
-import { TaskList } from '@/components/TaskList'
-import { SkillBrowser } from '@/components/SkillBrowser'
-import { LinkBoard } from '@/components/LinkBoard'
-import { AgentAcademy } from '@/components/AgentAcademy'
-import { BlackboardView } from '@/components/BlackboardView'
-import { RoomsView } from '@/components/RoomsView'
 import { Dock } from '@/components/Dock'
 import { TaskDetail } from '@/components/TaskDetail'
 import { CommitDetail } from '@/components/CommitDetail'
@@ -18,23 +20,32 @@ import { CommandPalette } from '@/components/CommandPalette'
 import { SettingsDialog } from '@/components/SettingsDialog'
 import { Toast } from '@/components/Toast'
 import { LibraryItemDialog } from '@/components/LibraryItemDialog'
+import { MainView } from '@/router/viewRegistry'
 import { focusQuickAdd } from '@/lib/quickAdd'
 import { shortcutFor } from '@/shared/shortcuts'
+import { parseRouteHash, routeHash } from '@/shared/uri'
 import {
   selectAgentsSeededAt,
+  selectCurrentRoute,
   selectLibraryLoaded,
+  selectRouterApplySeq,
+  selectRouterBooted,
+  selectRouterRoute,
   selectTags,
   selectTagsSeededAt,
   selectMemos,
   selectProjects,
+  selectProposals,
   selectTasks,
 } from '@/store/selectors'
+import { routerActions } from '@/store/routerSlice'
 import { entitiesActions } from '@/store/librarySlice'
 import { starterAgentConfig } from '@/lib/agents'
 import { makeStarterTags, presetTagAdoptions, presetTagRelabels } from '@/lib/tagPresets'
 import { loadAutopilot, markInterruptedRuns, markStaleRuns } from '@/lib/autopilot'
 import { useT } from '@/i18n'
-import { navigateTodoLink } from '@/lib/todoLinks'
+import { applyTodoRoute, navigateTodoLink } from '@/lib/todoLinks'
+import { manifestModels } from '@/lib/modelManifest'
 import { startSync, syncNow } from '@/lib/sync'
 import { scanAndAdopt } from '@/lib/projectScan'
 import { evaluateSuspend } from '@/lib/projectSuspend'
@@ -58,8 +69,12 @@ export default function App() {
   const dispatch = useAppDispatch()
   const theme = useAppSelector((state) => state.ui.theme)
   const palette = useAppSelector((state) => state.ui.palette)
+  const motion = useAppSelector((state) => state.ui.motion)
+  const accentIntensity = useAppSelector((state) => state.ui.accentIntensity)
   const [themeReady, setThemeReady] = useState(false)
   const [paletteReady, setPaletteReady] = useState(false)
+  const [motionReady, setMotionReady] = useState(false)
+  const [intensityReady, setIntensityReady] = useState(false)
   const language = useAppSelector((state) => state.ui.language)
   const systemLanguage = useAppSelector((state) => state.ui.systemLanguage)
   const [languageReady, setLanguageReady] = useState(false)
@@ -70,6 +85,7 @@ export default function App() {
   const memoId = useAppSelector((state) => state.ui.memoId)
   const viewKind = useAppSelector((state) => state.ui.view.kind)
   const memos = useAppSelector(selectMemos)
+  const proposals = useAppSelector(selectProposals)
   const agentsSeeded = useAppSelector(selectAgentsSeededAt)
   const tagsSeeded = useAppSelector(selectTagsSeededAt)
   const { t: translate, lang: uiLanguage } = useT()
@@ -78,6 +94,12 @@ export default function App() {
   const tasks = useAppSelector(selectTasks)
   const projects = useAppSelector(selectProjects)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
+  const currentRoute = useAppSelector(selectCurrentRoute)
+  const routerBooted = useAppSelector(selectRouterBooted)
+  const routerApplySeq = useAppSelector(selectRouterApplySeq)
+  const routerTarget = useAppSelector(selectRouterRoute)
+  const hashSeededRef = useRef(false)
+  const appliedSeqRef = useRef(0)
 
   useEffect(() => {
     void startSync()
@@ -109,6 +131,13 @@ export default function App() {
     if (agentsSeeded || !libraryLoaded) return
     dispatch(entitiesActions.agentsSeeded(starterAgentConfig()))
   }, [agentsSeeded, libraryLoaded, dispatch])
+
+  // Stage 61 — merge the offline model catalog: fill missing built-ins and
+  // capability fields without overwriting labels / order the user edited.
+  useEffect(() => {
+    if (!libraryLoaded) return
+    dispatch(entitiesActions.modelsManifestMerged(manifestModels()))
+  }, [libraryLoaded, dispatch])
 
   // Stage 39 — which projects run a seat when a card lands in Doing.
   useEffect(() => {
@@ -200,6 +229,32 @@ export default function App() {
     else localStorage.setItem('todo.chatModelOverrides', JSON.stringify(chatModelOverrides))
   }, [chatModelOverrides, overridesReady])
 
+  // T3Code P0-2 — 模型选择器的收藏 / 隐藏是这台机器的口味，存设备级偏好。
+  const favoriteModelIds = useAppSelector((state) => state.ui.favoriteModelIds)
+  const hiddenModelIds = useAppSelector((state) => state.ui.hiddenModelIds)
+  const [modelPrefsReady, setModelPrefsReady] = useState(false)
+  useEffect(() => {
+    const apply = (value: unknown) => {
+      dispatch(uiActions.hydrateModelPrefs(value))
+      setModelPrefsReady(true)
+    }
+    if (isDesktop) {
+      void tiny.store.get('models.prefs').then(apply, () => apply(null))
+    } else {
+      try {
+        apply(JSON.parse(localStorage.getItem('todo.modelPrefs') ?? 'null'))
+      } catch {
+        apply(null)
+      }
+    }
+  }, [dispatch])
+  useEffect(() => {
+    if (!modelPrefsReady) return
+    const prefs = { favoriteModelIds, hiddenModelIds }
+    if (isDesktop) void tiny.store.set('models.prefs', prefs)
+    else localStorage.setItem('todo.modelPrefs', JSON.stringify(prefs))
+  }, [favoriteModelIds, hiddenModelIds, modelPrefsReady])
+
   // P1-6 — 通知偏好同样是机器级设置（锁屏属于这台机器），不进共享 Library。
   const notificationPrefs = useAppSelector((state) => state.ui.notifications)
   const [notifyReady, setNotifyReady] = useState(false)
@@ -242,7 +297,9 @@ export default function App() {
   // Restore the saved palette once (it is independent of light / dark).
   useEffect(() => {
     const apply = (value: unknown) => {
-      if (value === 'violet' || value === 'sand') dispatch(uiActions.setPalette(value))
+      if (typeof value === 'string' && PALETTES.includes(value as PaletteId)) {
+        dispatch(uiActions.setPalette(value as PaletteId))
+      }
       setPaletteReady(true)
     }
     if (isDesktop) {
@@ -265,6 +322,51 @@ export default function App() {
     if (isDesktop) void tiny.store.set('palette', palette)
     else localStorage.setItem('todo.palette', palette)
   }, [palette, paletteReady])
+
+  // Stage 61 — motion preference + accent-tint strength (device-level).
+  useEffect(() => {
+    const apply = (value: unknown) => {
+      if (typeof value === 'string' && MOTION_MODES.includes(value as MotionMode)) {
+        dispatch(uiActions.setMotion(value as MotionMode))
+      }
+      setMotionReady(true)
+    }
+    if (isDesktop) void tiny.store.get('motion').then(apply, () => apply(null))
+    else apply(localStorage.getItem('todo.motion'))
+  }, [dispatch])
+
+  useEffect(() => {
+    if (!motionReady) return
+    if (isDesktop) void tiny.store.set('motion', motion)
+    else localStorage.setItem('todo.motion', motion)
+  }, [motion, motionReady])
+
+  useEffect(() => {
+    const root = document.documentElement
+    if (motion === 'reduced') root.dataset.reduceMotion = 'true'
+    else delete root.dataset.reduceMotion
+  }, [motion])
+
+  useEffect(() => {
+    const apply = (value: unknown) => {
+      if (typeof value === 'string' && ACCENT_INTENSITIES.includes(value as AccentIntensity)) {
+        dispatch(uiActions.setAccentIntensity(value as AccentIntensity))
+      }
+      setIntensityReady(true)
+    }
+    if (isDesktop) void tiny.store.get('accentIntensity').then(apply, () => apply(null))
+    else apply(localStorage.getItem('todo.accentIntensity'))
+  }, [dispatch])
+
+  useEffect(() => {
+    if (!intensityReady) return
+    if (isDesktop) void tiny.store.set('accentIntensity', accentIntensity)
+    else localStorage.setItem('todo.accentIntensity', accentIntensity)
+  }, [accentIntensity, intensityReady])
+
+  useEffect(() => {
+    document.documentElement.dataset.accentIntensity = accentIntensity
+  }, [accentIntensity])
 
   // Apply light / dark / system — no persistence here.
   useEffect(() => {
@@ -370,9 +472,57 @@ export default function App() {
     return on('open:uri', (payload) => {
       const url = (payload as { url?: string })?.url
       if (!url) return
-      navigateTodoLink(url, { dispatch, projects, memos, tasks })
+      navigateTodoLink(url, { dispatch, projects, memos, tasks, proposals })
     })
-  }, [dispatch, projects, memos, tasks])
+  }, [dispatch, projects, memos, tasks, proposals])
+
+  // Stage 60 — boot the route from the window hash once the library is ready.
+  // No hash (or an empty/invalid one) just keeps today's default view.
+  useEffect(() => {
+    if (!libraryLoaded || routerBooted) return
+    if (!hashSeededRef.current) {
+      hashSeededRef.current = true
+      const initial = parseRouteHash(window.location.hash)
+      if (initial) applyTodoRoute(initial, { dispatch, projects, memos, tasks, proposals })
+    }
+    dispatch(routerActions.markBooted())
+  }, [libraryLoaded, routerBooted, dispatch, projects, memos, tasks, proposals])
+
+  // Record every UI-derived route change into the session history.
+  useEffect(() => {
+    if (!libraryLoaded || !routerBooted) return
+    dispatch(routerActions.record(currentRoute))
+  }, [dispatch, libraryLoaded, routerBooted, currentRoute])
+
+  // Mirror the route into the window hash (replaceState, so browser history
+  // does not fight the in-app back/forward stack).
+  useEffect(() => {
+    if (!routerBooted) return
+    const next = routeHash(currentRoute)
+    if (!next) return
+    if (window.location.hash !== next) window.history.replaceState(null, '', next)
+  }, [routerBooted, currentRoute])
+
+  // A hand-edited hash or a link in the same browser window navigates too.
+  useEffect(() => {
+    if (!routerBooted) return
+    const onHash = () => {
+      const route = parseRouteHash(window.location.hash)
+      if (route) applyTodoRoute(route, { dispatch, projects, memos, tasks, proposals })
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [routerBooted, dispatch, projects, memos, tasks, proposals])
+
+  // Header back / forward: apply the history cursor only when it was moved by
+  // a back / forward action, not on every route record.
+  useEffect(() => {
+    if (!routerBooted || routerApplySeq === 0 || routerApplySeq === appliedSeqRef.current) return
+    appliedSeqRef.current = routerApplySeq
+    if (routerTarget) {
+      applyTodoRoute(routerTarget, { dispatch, projects, memos, tasks, proposals })
+    }
+  }, [routerBooted, routerApplySeq, routerTarget, dispatch, projects, memos, tasks, proposals])
 
   // Native menu bar / tray actions.
   useEffect(() => {
@@ -484,7 +634,7 @@ export default function App() {
   }, [dispatch, selectedId, detailOpen, memoId, viewKind, selectedSkillId])
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={motion === 'reduced' ? 'always' : 'user'}>
       <div className="relative flex h-full w-full overflow-hidden bg-bg text-fg">
         <Sidebar />
         <main className="relative flex min-w-0 flex-1 flex-col bg-bg">
@@ -492,24 +642,16 @@ export default function App() {
           <div className="flex min-h-0 flex-1">
             {memoId ? (
               <MemoEditor />
-            ) : viewKind === 'skills' ? (
-              <SkillBrowser />
-            ) : viewKind === 'links' ? (
-              <LinkBoard />
-            ) : viewKind === 'agents' ? (
-              <AgentAcademy />
-            ) : viewKind === 'blackboard' ? (
-              <BlackboardView />
-            ) : viewKind === 'rooms' ? (
-              <RoomsView />
             ) : (
-              <>
-                <TaskList />
-                {/* A picked commit keeps the right-hand pane; the to-do detail
-                    is now a dialog overlay (see below) so it no longer eats
-                    horizontal space on smaller MacBook screens. */}
-                {selectedCommit ? <CommitDetail /> : null}
-              </>
+              <MainView
+                kind={viewKind}
+                overlay={
+                  /* A picked commit keeps the right-hand pane; the to-do detail
+                     is now a dialog overlay (see below) so it no longer eats
+                     horizontal space on smaller MacBook screens. */
+                  selectedCommit ? <CommitDetail /> : null
+                }
+              />
             )}
           </div>
           <Dock />

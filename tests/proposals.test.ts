@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeLibrary } from '../src/shared/library'
 import {
+  effectiveProposalStatus,
   handoffTask,
   implementTask,
   proposalProgress,
   proposalReadyToClose,
+  proposalRowClosable,
   proposalRows,
   proposalTasks,
   proposalsForProject,
   proposalsForTask,
+  splitProposalRows,
 } from '../src/shared/proposals'
+import { entitiesActions, entitiesReducer } from '../src/store/librarySlice'
 import { handleProposals } from '../backend/mcp/tools/proposals'
 import { RpcToolError, type Json, type McpOptions, type McpStore, type ToolCallContext } from '../backend/mcp/types'
 import type { Library } from '../src/shared/types'
@@ -369,5 +373,110 @@ describe('parentProposalId write path (MCP)', () => {
     expect(
       removed.read().proposals.find((item) => item.id === 'child')?.parentProposalId,
     ).toBeNull()
+  })
+})
+
+describe('splitProposalRows — 可收尾折叠分区', () => {
+  const task = (id: string, proposalId: string, status: 'open' | 'completed' = 'open') => ({
+    id,
+    title: id,
+    projectId: 'p1',
+    proposalId,
+    status,
+    stage: status === 'completed' ? 'done' : 'doing',
+    createdAt: '2026-12-13T02:00:00.000Z',
+    updatedAt: '2026-12-13T02:00:00.000Z',
+  })
+
+  it('可收尾 / done / archived 进折叠区，进行中留主区', () => {
+    const lib = normalizeLibrary({
+      projects: [{ id: 'p1', title: 'P', order: 1 }],
+      proposals: [
+        { id: 'active', projectId: 'p1', title: '进行中', status: 'active', order: 1 },
+        { id: 'ready', projectId: 'p1', title: '可收尾', status: 'active', order: 2 },
+        { id: 'done', projectId: 'p1', title: '已完成', status: 'done', order: 3 },
+        { id: 'archived', projectId: 'p1', title: '已归档', status: 'archived', order: 4 },
+        { id: 'drafting', projectId: 'p1', title: '草稿', status: 'drafting', order: 5 },
+      ],
+      tasks: [
+        task('t1', 'active', 'open'),
+        task('t2', 'active', 'open'),
+        task('t3', 'ready', 'completed'),
+        task('t4', 'drafting', 'open'),
+      ],
+    })
+    const { active, closing } = splitProposalRows(lib, 'p1')
+    expect(active.map((row) => row.proposal.id)).toEqual(['active', 'drafting'])
+    expect(closing.map((row) => row.proposal.id)).toEqual(['ready', 'done', 'archived'])
+  })
+
+  it('留成 drafting 但任务都完成的提案按 active 展示并进入折叠区', () => {
+    const lib = normalizeLibrary({
+      projects: [{ id: 'p1', title: 'P', order: 1 }],
+      proposals: [
+        { id: 'draft-done', projectId: 'p1', title: '草稿但已完成', status: 'drafting', order: 1 },
+        { id: 'draft-open', projectId: 'p1', title: '草稿进行中', status: 'drafting', order: 2 },
+      ],
+      tasks: [task('t1', 'draft-done', 'completed'), task('t2', 'draft-open', 'open')],
+    })
+    const doneProposal = lib.proposals.find((item) => item.id === 'draft-done')!
+    const openProposal = lib.proposals.find((item) => item.id === 'draft-open')!
+    expect(effectiveProposalStatus(doneProposal, proposalProgress(lib, 'draft-done'))).toBe('active')
+    expect(effectiveProposalStatus(openProposal, proposalProgress(lib, 'draft-open'))).toBe('active')
+    expect(proposalReadyToClose(doneProposal, proposalProgress(lib, 'draft-done'))).toBe(true)
+    expect(proposalReadyToClose(openProposal, proposalProgress(lib, 'draft-open'))).toBe(false)
+    const { active, closing } = splitProposalRows(lib, 'p1')
+    expect(active.map((row) => row.proposal.id)).toEqual(['draft-open'])
+    expect(closing.map((row) => row.proposal.id)).toEqual(['draft-done'])
+  })
+
+  it('父子行整行进折叠区，父可收尾但子未完成时留在主区', () => {
+    const lib = normalizeLibrary({
+      projects: [{ id: 'p1', title: 'P', order: 1 }],
+      proposals: [
+        { id: 'root', projectId: 'p1', title: '父', status: 'active', order: 1 },
+        { id: 'child_a', projectId: 'p1', title: '子 A', status: 'active', order: 2, parentProposalId: 'root' },
+        { id: 'child_b', projectId: 'p1', title: '子 B', status: 'archived', order: 3, parentProposalId: 'root' },
+        { id: 'root2', projectId: 'p1', title: '父 2', status: 'active', order: 4 },
+        { id: 'child2', projectId: 'p1', title: '子 2', status: 'active', order: 5, parentProposalId: 'root2' },
+      ],
+      tasks: [
+        task('t1', 'root', 'completed'),
+        task('t2', 'child_a', 'completed'),
+        task('t3', 'root2', 'completed'),
+        task('t4', 'child2', 'open'),
+      ],
+    })
+    const rows = proposalRows(lib, 'p1')
+    const root = rows.find((row) => row.proposal.id === 'root')
+    const root2 = rows.find((row) => row.proposal.id === 'root2')
+    expect(root && proposalRowClosable(lib, root)).toBe(true)
+    expect(root2 && proposalRowClosable(lib, root2)).toBe(false)
+    const { active, closing } = splitProposalRows(lib, 'p1')
+    expect(active.map((row) => row.proposal.id)).toEqual(['root2'])
+    expect(closing.map((row) => row.proposal.id)).toEqual(['root'])
+  })
+})
+
+describe('proposalUpdated — 卡片菜单收尾', () => {
+  it('标记完成 / 归档会更新 status 并移入折叠区', () => {
+    const lib = normalizeLibrary({
+      projects: [{ id: 'p1', title: 'P', order: 1 }],
+      proposals: [
+        { id: 'ready', projectId: 'p1', title: '可收尾', status: 'active', order: 1 },
+      ],
+      tasks: [{ id: 't1', title: 't1', projectId: 'p1', proposalId: 'ready', status: 'completed', stage: 'done' }],
+    })
+    const hydrated = entitiesReducer(undefined, entitiesActions.hydrate(lib))
+    const done = entitiesReducer(
+      hydrated,
+      entitiesActions.proposalUpdated({ id: 'ready', patch: { status: 'done' } }),
+    )
+    expect(done.proposals.entities.ready?.status).toBe('done')
+    const archived = entitiesReducer(
+      done,
+      entitiesActions.proposalUpdated({ id: 'ready', patch: { status: 'archived' } }),
+    )
+    expect(archived.proposals.entities.ready?.status).toBe('archived')
   })
 })
