@@ -2,7 +2,7 @@
   "kind": "tiny-todo-project-board",
   "version": 1,
   "projectKey": "tinytodo",
-  "exportedAt": "2026-12-17T01:50:31.631Z",
+  "exportedAt": "2026-12-17T02:11:24.952Z",
   "libraryVersion": 15,
   "tasks": [
     {
@@ -6331,8 +6331,8 @@
       "id": "task_fa3965b282a2",
       "title": "P2-1 系统级全局热键唤起（tiny.hotkey + assistant:open）",
       "notes": "目标：app 未聚焦时也能一键呼出全局助手。\n\n范围：\n- 在 backend 使用 `tiny.hotkey.register(id, combo)` 注册系统级热键（默认避开 `⌘Space`，例如 `⌥Space` / `⌘⇧Space`，可在设置配置）；注册失败/冲突时记录并优雅降级回页面快捷键。\n- 触发时唤醒主窗口（`app.window('main').show()`）并 `app.push('assistant:open')`；页面监听事件聚焦面板（参考 open:uri 模式）。\n- unregister/退出清理；不破坏现有 `⌘J` / `⌘K` / `⌘N` 页面快捷键。\n- 单测/验证：mock hotkey 注册回调、冲突降级、窗口唤醒事件、退出清理。\n\n验收：\n- 在后台其他 app 聚焦时按热键能唤起窗口并聚焦输入；单测/build 通过。",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [
         "preset:feature"
@@ -6349,20 +6349,20 @@
       "sourceMemoId": null,
       "proposalId": "proposal_abd41f71a28c",
       "order": 1797469463667,
-      "commit": "",
-      "machine": "",
-      "model": "",
+      "commit": "ea4a51b",
+      "machine": "M1Pro-32-576",
+      "model": "deepseek-v4.1-flash",
       "createdAt": "2026-12-17T01:04:23.609Z",
-      "updatedAt": "2026-12-17T01:04:23.609Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T02:11:23.120Z",
+      "completedAt": "2026-12-17T02:11:23.120Z",
       "deletedAt": null
     },
     {
       "id": "task_db820ca43558",
       "title": "P2-2 语音输出 TTS（tiny.say）与语音输入 STT 方案验证 / 接入",
       "notes": "目标：提供可选的 Siri 式语音交互，同时不阻塞文本主链路。\n\n范围：\n- TTS：使用 `tiny.say(text, { voice, rate })` 与 `voices()` 做可选朗读开关、停止朗读；语言跟随 UI/当前 locale；默认关闭。\n- STT：先探测 TinyJS 是否有语音识别能力（当前 tiny.d.ts 只有 say/voices，无 STT API）；评估系统听写 / Web Speech API / 轻量外部 STT 的可行性与权限（microphone），形成结论后再接 P2 实现；失败必须回退到文本输入。\n- 隐私：语音内容不写日志/不默认保存；权限请求显式触发。\n- 单测/mock：朗读开关与停止、语音失败降级、权限拒绝提示。\n\n验收：\n- TTS 可开关并停止；STT 有明确可行性结论；任一语音失败不影响文本助手；验收记录更新到 Stage 文档。",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [
         "preset:feature"
@@ -6379,20 +6379,20 @@
       "sourceMemoId": null,
       "proposalId": "proposal_abd41f71a28c",
       "order": 1797469463941,
-      "commit": "",
-      "machine": "",
-      "model": "",
+      "commit": "ea4a51b",
+      "machine": "M1Pro-32-576",
+      "model": "deepseek-v4.1-flash",
       "createdAt": "2026-12-17T01:04:23.885Z",
-      "updatedAt": "2026-12-17T01:04:23.885Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T02:11:23.580Z",
+      "completedAt": "2026-12-17T02:11:23.580Z",
       "deletedAt": null
     },
     {
       "id": "task_d94074e5ccf9",
       "title": "P2-3 主动事件气泡（到期 / 过期、autopilot 完成 / 失败，opt-in）",
       "notes": "目标：让全局助手在合适时机主动给出一条可执行建议，而不是变成打扰源。\n\n范围：\n- 复用 `/notifications` 偏好（kinds、quiet hours、hideDetails），默认 opt-in；接入事件：任务到期/过期建议“排到明天？”、autopilot 完成/失败建议“查看/重试？”。\n- 气泡样式复用 DockAgent bubble / assistant 面板，点击展开为带动作卡的建议；遵守静默时段、隐藏详情、去重与冷却，不刷屏。\n- 不自动执行写操作，仍走确认；事件生成纯函数可测。\n\n验收：\n- 开启后到期/完成事件出现建议气泡且遵守静默与隐藏详情；关闭后完全静默；单测通过。",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [
         "preset:feature"
@@ -6409,20 +6409,20 @@
       "sourceMemoId": null,
       "proposalId": "proposal_abd41f71a28c",
       "order": 1797469464210,
-      "commit": "",
-      "machine": "",
-      "model": "",
+      "commit": "ea4a51b",
+      "machine": "M1Pro-32-576",
+      "model": "deepseek-v4.1-flash",
       "createdAt": "2026-12-17T01:04:24.152Z",
-      "updatedAt": "2026-12-17T01:04:24.152Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T02:11:24.041Z",
+      "completedAt": "2026-12-17T02:11:24.041Z",
       "deletedAt": null
     },
     {
       "id": "task_bc6015a7ec6a",
       "title": "P2-4 可选独立 HUD 小窗（app.openWindow / tiny.win）",
       "notes": "目标：评估并（如有必要）提供不依赖主窗口布局的悬浮助手窗口。\n\n范围：\n- 先评估主窗口内 overlay 是否已满足体验；若需要，使用 TinyJS 多窗口（`app.openWindow` / `tiny.win.open`）创建紧凑 HUD（宽度/位置/activate/chrome 按类型定义）。\n- 与主窗口共享状态/同步（store 或 backend 推送）；关闭/失焦/再次热键行为明确；避免多窗口重复渲染与状态分叉。\n- 单测/验证：窗口打开/关闭/位置尺寸、主窗口无响应时的降级（回退 overlay）。\n\n验收：\n- 若实现：系统热键可呼出 HUD 且与主窗口数据一致；若不实现：在 Stage 文档写明评估结论与不做的原因。",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [
         "preset:feature"
@@ -6439,20 +6439,20 @@
       "sourceMemoId": null,
       "proposalId": "proposal_abd41f71a28c",
       "order": 1797469464481,
-      "commit": "",
-      "machine": "",
-      "model": "",
+      "commit": "ea4a51b",
+      "machine": "M1Pro-32-576",
+      "model": "deepseek-v4.1-flash",
       "createdAt": "2026-12-17T01:04:24.424Z",
-      "updatedAt": "2026-12-17T01:04:24.424Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T02:11:24.496Z",
+      "completedAt": "2026-12-17T02:11:24.496Z",
       "deletedAt": null
     },
     {
       "id": "task_55a3dfd271cb",
       "title": "P2-5 P2 联调与验收：系统级 / 语音 / 主动事件",
       "notes": "目标：验证 P2 各项与 P0/P1 的整合及权限/隐私边界。\n\n范围：\n- 走查：后台热键唤起、TTS 开关、语音失败降级、主动事件气泡与静默设置、HUD（若实现）、退出清理与权限提示。\n- 补 Stage 文档与必要测试；更新 `docs/for-agents` 或用户说明（若新增外部契约）。\n\n验收：\n- `npm test`、`npm run build`、`npm run lint` 通过；真实 app 验收通过；Stage 文档提交。",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [
         "preset:feature"
@@ -6469,12 +6469,12 @@
       "sourceMemoId": null,
       "proposalId": "proposal_abd41f71a28c",
       "order": 1797469464757,
-      "commit": "",
-      "machine": "",
-      "model": "",
+      "commit": "ea4a51b",
+      "machine": "M1Pro-32-576",
+      "model": "deepseek-v4.1-flash",
       "createdAt": "2026-12-17T01:04:24.699Z",
-      "updatedAt": "2026-12-17T01:04:24.699Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T02:11:24.952Z",
+      "completedAt": "2026-12-17T02:11:24.952Z",
       "deletedAt": null
     }
   ],
@@ -7494,7 +7494,7 @@
       "projectId": "tinytodo",
       "title": "P0 — 全局文本助手（入口 / 上下文 / 单轮动作卡）",
       "goal": "升级 DockAgent 为应用内全局面板：上下文条、本地确定性命令、assistant:ask 单轮结构化问答与动作确认卡；模型不可用时本地捕获 / 导航仍可用。",
-      "status": "active",
+      "status": "archived",
       "sourceLinks": [
         "Research/Siri式全局Agent调研报告.md",
         "tiny-todo://projects/tinytodo/tasks/task_10f9642f5d1b",
@@ -7503,7 +7503,7 @@
       "parentProposalId": "proposal_c9fc6e9cbbd3",
       "order": 1797469459880,
       "createdAt": "2026-12-17T01:04:19.824Z",
-      "updatedAt": "2026-12-17T01:04:19.824Z",
+      "updatedAt": "2026-12-17T01:58:45.273Z",
       "deletedAt": null
     },
     {
