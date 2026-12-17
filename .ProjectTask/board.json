@@ -2,7 +2,7 @@
   "kind": "tiny-todo-project-board",
   "version": 1,
   "projectKey": "tinytodo",
-  "exportedAt": "2026-12-17T07:42:10.287Z",
+  "exportedAt": "2026-12-17T07:45:47.759Z",
   "libraryVersion": 15,
   "tasks": [
     {
@@ -6765,8 +6765,8 @@
       "id": "task_008197a64265",
       "title": "Merge feat/modern-ui-refresh into main after user approval",
       "notes": "Wait for the user to review and approve the modern UI refresh on branch feat/modern-ui-refresh. After approval, merge the branch into main, mark this card and the proposal done, and remove the branch if appropriate.",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [],
       "when": null,
@@ -6781,12 +6781,12 @@
       "sourceMemoId": null,
       "proposalId": "proposal_7c706770ee15",
       "order": 1797493330332,
-      "commit": "",
-      "machine": "",
-      "model": "",
+      "commit": "4877d10",
+      "machine": "Mac",
+      "model": "deepseek-v4.1-flash",
       "createdAt": "2026-12-17T07:42:10.287Z",
-      "updatedAt": "2026-12-17T07:42:10.287Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T07:45:47.545Z",
+      "completedAt": "2026-12-17T07:45:47.545Z",
       "deletedAt": null
     }
   ],
@@ -7857,14 +7857,14 @@
       "projectId": "tinytodo",
       "title": "Modern UI Refresh：可读字号、高对比度与现代视觉",
       "goal": "把 Tiny-Todo 升级为更现代、更易读的界面：更大且可调的字号、高对比度模式、醒目的新建/前进后退操作，并在 feat/modern-ui-refresh 分支完成整体视觉刷新后经确认合入 main。",
-      "status": "active",
+      "status": "done",
       "sourceLinks": [
         "docs/superpowers/specs/2026-12-17-modern-ui-refresh-design.md"
       ],
       "parentProposalId": null,
       "order": 1797492479829,
       "createdAt": "2026-12-17T07:27:59.785Z",
-      "updatedAt": "2026-12-17T07:27:59.785Z",
+      "updatedAt": "2026-12-17T07:45:47.759Z",
       "deletedAt": null
     }
   ],
