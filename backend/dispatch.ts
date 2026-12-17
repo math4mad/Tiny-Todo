@@ -34,26 +34,167 @@ export interface CompletionResult {
   text: string
   error: string
   errorCode: AgentErrorCode | null
+  toolCalls?: ToolCall[]
 }
 
-export interface Message {
-  role: 'system' | 'user'
-  content: string
+export interface ToolCall {
+  id: string
+  type: 'function'
+  function: { name: string; arguments: string }
 }
 
-/** One chat completion against an OpenAI-compatible endpoint. */
+export type Message =
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] }
+  | { role: 'tool'; tool_call_id: string; content: string }
+
+export interface ChatCompletionOptions {
+  effort?: ChatEffort
+  signal?: AbortSignal
+  /** OpenAI-compatible function/tool definitions. */
+  tools?: unknown[]
+  /** Stream text deltas through `onDelta` (SSE). */
+  stream?: boolean
+  onDelta?: (delta: string) => void
+}
+
+function mapStatus(status: number): AgentErrorCode {
+  return status === 401 || status === 403
+    ? 'MISSING_API_KEY'
+    : status === 429 || status >= 500
+      ? 'PROVIDER_UNAVAILABLE'
+      : 'MODEL_CALL_FAILED'
+}
+
+function parseCompletionBody(raw: string): { text: string; toolCalls: ToolCall[] } {
+  try {
+    const parsed = JSON.parse(raw) as {
+      choices?: {
+        message?: { content?: string | null; tool_calls?: ToolCall[] }
+      }[]
+    }
+    const message = parsed.choices?.[0]?.message
+    return {
+      text: typeof message?.content === 'string' ? message.content : raw,
+      toolCalls: Array.isArray(message?.tool_calls) ? message.tool_calls : [],
+    }
+  } catch {
+    return { text: raw, toolCalls: [] }
+  }
+}
+
+/** Parse an OpenAI-compatible SSE stream; returns accumulated text and tool calls. */
+async function readCompletionStream(
+  response: Response,
+  onDelta?: (delta: string) => void,
+): Promise<{ text: string; toolCalls: ToolCall[] }> {
+  const body = response.body
+  if (!body || typeof body.getReader !== 'function') {
+    const raw = await response.text()
+    const parsed = parseCompletionBody(raw)
+    if (parsed.text && onDelta) onDelta(parsed.text)
+    return parsed
+  }
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let rawAll = ''
+  let rawBuffer = ''
+  let text = ''
+  const calls = new Map<number, { id: string; name: string; arguments: string }>()
+  const consume = (line: string) => {
+    const trimmed = line.trim()
+    if (!trimmed.startsWith('data:')) return
+    const data = trimmed.slice(5).trim()
+    if (!data || data === '[DONE]') return
+    rawAll += data
+    try {
+      const chunk = JSON.parse(data) as {
+        choices?: {
+          delta?: {
+            content?: string | null
+            tool_calls?: {
+              index?: number
+              id?: string
+              function?: { name?: string; arguments?: string }
+            }[]
+          }
+        }[]
+      }
+      const delta = chunk.choices?.[0]?.delta
+      if (!delta) return
+      if (typeof delta.content === 'string' && delta.content) {
+        text += delta.content
+        onDelta?.(delta.content)
+      }
+      for (const call of delta.tool_calls ?? []) {
+        const index = call.index ?? 0
+        const current = calls.get(index) ?? {
+          id: call.id ?? `call_${index}`,
+          name: '',
+          arguments: '',
+        }
+        if (call.id) current.id = call.id
+        if (typeof call.function?.name === 'string') current.name += call.function.name
+        if (typeof call.function?.arguments === 'string') current.arguments += call.function.arguments
+        calls.set(index, current)
+      }
+    } catch {
+      // ignore a torn/non-JSON SSE line
+    }
+  }
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      const chunkText = decoder.decode(value, { stream: true })
+      rawBuffer += chunkText
+      buffer += chunkText
+      let newline = buffer.indexOf('\n')
+      while (newline >= 0) {
+        const line = buffer.slice(0, newline)
+        buffer = buffer.slice(newline + 1)
+        consume(line)
+        newline = buffer.indexOf('\n')
+      }
+    }
+    if (buffer.trim()) consume(buffer)
+  } finally {
+    try {
+      await reader.cancel()
+    } catch {
+      // stream already closed
+    }
+  }
+  const toolCalls: ToolCall[] = [...calls.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([, call]) => ({
+      id: call.id,
+      type: 'function' as const,
+      function: { name: call.name, arguments: call.arguments },
+    }))
+    .filter((call) => call.function.name.length > 0)
+  if (!text && !toolCalls.length) {
+    const fallback = parseCompletionBody(rawBuffer.trim() || rawAll)
+    if (fallback.text && onDelta) onDelta(fallback.text)
+    return fallback
+  }
+  return { text, toolCalls }
+}
+
+/** One chat completion against an OpenAI-compatible endpoint (optional tools/stream). */
 export async function chatCompletion(
   provider: AgentProvider,
   model: AgentModel,
   key: string | null,
   messages: Message[],
   timeoutMs = TIMEOUT_MS,
-  options: { effort?: ChatEffort; signal?: AbortSignal } = {},
+  options: ChatCompletionOptions = {},
 ): Promise<CompletionResult> {
   const started = Date.now()
   const headers: Record<string, string> = {
     'content-type': 'application/json',
-    accept: 'application/json',
+    accept: options.stream ? 'text/event-stream, application/json' : 'application/json',
   }
   if (key) headers.authorization = `Bearer ${key}`
   if (provider.id === 'openrouter') {
@@ -70,6 +211,7 @@ export async function chatCompletion(
     else options.signal.addEventListener('abort', relay, { once: true })
   }
 
+  const wantsStream = Boolean(options.stream && options.onDelta)
   try {
     const response = await fetch(`${provider.baseURL.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
@@ -77,31 +219,48 @@ export async function chatCompletion(
       body: JSON.stringify({
         model: model.providerModelId,
         messages,
-        stream: false,
+        stream: wantsStream,
+        ...(options.tools && options.tools.length > 0
+          ? { tools: options.tools, tool_choice: 'auto' }
+          : {}),
         // 只有显式覆盖时才带；默认请求体保持原样。
         ...(options.effort ? { reasoning_effort: options.effort } : {}),
       }),
       signal: controller.signal,
     })
-    const body = await response.text()
     const ms = Date.now() - started
     if (!response.ok) {
-      const code: AgentErrorCode =
-        response.status === 401 || response.status === 403
-          ? 'MISSING_API_KEY'
-          : response.status === 429 || response.status >= 500
-            ? 'PROVIDER_UNAVAILABLE'
-            : 'MODEL_CALL_FAILED'
-      return { ok: false, status: response.status, ms, text: '', error: body.slice(0, 400), errorCode: code }
+      const body = await response.text().catch(() => '')
+      return {
+        ok: false,
+        status: response.status,
+        ms,
+        text: '',
+        error: body.slice(0, 400),
+        errorCode: mapStatus(response.status),
+      }
     }
-    let text = body
-    try {
-      const parsed = JSON.parse(body) as { choices?: { message?: { content?: string } }[] }
-      text = parsed.choices?.[0]?.message?.content ?? body
-    } catch {
-      // providers that stream JSON-ish bodies: keep the raw text
+    let text = ''
+    let toolCalls: ToolCall[] = []
+    if (wantsStream) {
+      const streamed = await readCompletionStream(response, options.onDelta)
+      text = streamed.text
+      toolCalls = streamed.toolCalls
+    } else {
+      const body = await response.text()
+      const parsed = parseCompletionBody(body)
+      text = parsed.text
+      toolCalls = parsed.toolCalls
     }
-    return { ok: true, status: response.status, ms, text: text.slice(0, OUTPUT_MAX_CHARS), error: '', errorCode: null }
+    return {
+      ok: true,
+      status: response.status,
+      ms,
+      text: text.slice(0, OUTPUT_MAX_CHARS),
+      toolCalls,
+      error: '',
+      errorCode: null,
+    }
   } catch (error) {
     const ms = Date.now() - started
     const message = error instanceof Error ? error.message : String(error)

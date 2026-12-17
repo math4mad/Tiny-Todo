@@ -1,12 +1,28 @@
-/** P0 — global Assistant tiny API handlers. */
-import { applyAssistantPending, askAssistant, undoAssistant } from '../assistant'
+/** P1 — global Assistant tiny API handlers (ask / stop / apply / undo / settings). */
+import {
+  applyAssistantPending,
+  askAssistant,
+  getAssistantSettings,
+  setAssistantSettings,
+  stopAssistant,
+  undoAssistant,
+} from '../assistant'
+import type { AssistantAskParams } from '../assistant'
+import type { AssistantSettingsPatch } from '../../src/shared/assistantSettings'
 
 export const assistantApi: Record<string, TinyApiHandler> = {
-  'assistant:ask': async (params: { text?: string; context?: unknown } = {}, app: TinyApp) =>
+  'assistant:ask': async (params: AssistantAskParams = {}, app: TinyApp) =>
     askAssistant(app, params ?? {}),
+
+  'assistant:stop': async (params: { requestId?: string } = {}) => stopAssistant(params?.requestId),
 
   'assistant:apply': async (params: { actions?: unknown } = {}, app: TinyApp) =>
     applyAssistantPending(app, params ?? {}),
 
   'assistant:undo': async (_params: unknown, app: TinyApp) => undoAssistant(app),
+
+  'assistant:settings': async (_params: unknown, app: TinyApp) => getAssistantSettings(app),
+
+  'assistant:setSettings': async (patch: AssistantSettingsPatch = {}, app: TinyApp) =>
+    setAssistantSettings(app, patch ?? {}),
 }

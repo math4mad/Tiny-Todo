@@ -1,29 +1,36 @@
-// P0 — the page-side global assistant coordinator.
+// P1 — the page-side global assistant coordinator.
 //
 // Local deterministic commands (capture / navigate / quick prompt) run without
-// a model call. Everything else goes through `assistant:ask` on the backend,
-// then `assistant:apply` / `assistant:undo` when the user confirms an action.
+// a model call. Everything else streams through `assistant:ask` (tool loop on
+// the backend), keeps a short device-local history and applies confirmed
+// actions through `assistant:apply` / `assistant:undo`.
 import { store } from '@/store'
 import type { RootState } from '@/store'
 import { uiActions } from '@/store/uiSlice'
 import { entitiesActions } from '@/store/librarySlice'
 import { selectLanguage, selectTags } from '@/store/selectors'
-import { call, isDesktop } from '@/lib/bridge'
+import { call, isDesktop, on } from '@/lib/bridge'
 import { runDockCommand } from '@/lib/dockCommands'
 import { navigateTodoLink } from '@/lib/todoLinks'
 import { dayKey } from '@/shared/dates'
 import { translate, type MessageKey, type Vars } from '@/i18n/translations'
 import {
+  appendAssistantHistory,
   buildAssistantContext,
+  normalizeAssistantHistory,
   parseAssistantLocalCommand,
+  visibleAssistantReply,
   type AssistantAction,
   type AssistantContext,
+  type AssistantHistoryTurn,
+  type AssistantStreamEvent,
 } from '@/shared/assistant'
-import { makeTag, makeTask, parseQuickAdd } from '@/lib/tasks'
-import type { Memo, Project, Proposal, Tag, Task, When } from '@/shared/types'
+import { makeMemo, makeTag, makeTask, parseQuickAdd } from '@/lib/tasks'
+import { createId, type Memo, type Project, type Proposal, type Tag, type Task, type When } from '@/shared/types'
 
 export interface AssistantAskResult {
   ok: boolean
+  requestId?: string
   reply?: string
   actions?: AssistantAction[]
   needsConfirm?: boolean
@@ -31,14 +38,20 @@ export interface AssistantAskResult {
   error?: string
   code?: string
   model?: string
+  steps?: number
+  toolRuns?: number
 }
 
 export interface AssistantApplyResult {
   ok: boolean
   results?: { kind: string; ok: boolean; taskId?: string; memoId?: string; uri?: string }[]
   canUndo?: boolean
+  undoCount?: number
   error?: string
 }
+
+const HISTORY_KEY = 'todo.assistant.history'
+let activeRequestId: string | null = null
 
 function state(): RootState {
   return store.getState() as RootState
@@ -86,6 +99,30 @@ export function currentAssistantContext(current: RootState = state()): Assistant
     memos: liveMemos(current),
     proposals: liveProposals(current),
   })
+}
+
+function persistHistory(history: AssistantHistoryTurn[]): void {
+  const bounded = normalizeAssistantHistory(history)
+  store.dispatch(uiActions.setAssistantHistory(bounded))
+  try {
+    if (bounded.length > 0) localStorage.setItem(HISTORY_KEY, JSON.stringify(bounded))
+    else localStorage.removeItem(HISTORY_KEY)
+  } catch {
+    // storage refusal keeps the in-memory history for this session
+  }
+}
+
+export function loadAssistantHistory(): void {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? 'null')
+    store.dispatch(uiActions.setAssistantHistory(normalizeAssistantHistory(raw)))
+  } catch {
+    store.dispatch(uiActions.setAssistantHistory([]))
+  }
+}
+
+export function clearAssistantHistory(): void {
+  persistHistory([])
 }
 
 function defaultCaptureContext(current: RootState): {
@@ -145,6 +182,7 @@ function runLocalCommand(text: string): boolean {
         error: '',
         applied: false,
         canUndo: false,
+        activity: '',
       }),
     )
     return true
@@ -184,6 +222,7 @@ function runLocalCommand(text: string): boolean {
       error: '',
       applied: false,
       canUndo: false,
+      activity: '',
     }),
   )
   store.dispatch(uiActions.showToast({ message: reply }))
@@ -193,12 +232,22 @@ function runLocalCommand(text: string): boolean {
 function friendlyError(code: string | undefined): string {
   if (!code) return tr('assistant.errorUnavailable')
   if (code === 'NO_READY_MODEL') return tr('assistant.errorNoModel')
+  if (code === 'DISABLED') return tr('assistant.errorDisabled')
+  if (code === 'WRITE_DISABLED') return tr('assistant.errorWriteDisabled')
+  if (code === 'EMPTY_PROMPT') return tr('assistant.errorEmpty')
   return code
+}
+
+/** Stop the in-flight assistant request, keeping any streamed partial reply. */
+export function stopAssistant(): void {
+  if (!activeRequestId || !isDesktop) return
+  void call('assistant:stop', { requestId: activeRequestId }).catch(() => undefined)
 }
 
 /**
  * Ask the global assistant. Local commands win first; otherwise one bounded
- * backend round-trip returns a reply and optional pending actions.
+ * backend request streams deltas, may run read-only tools, and returns pending
+ * actions for confirmation.
  */
 export async function askAssistant(input: string): Promise<void> {
   const text = input.trim()
@@ -216,6 +265,7 @@ export async function askAssistant(input: string): Promise<void> {
         error: tr('assistant.errorUnavailable'),
         applied: false,
         canUndo: false,
+        activity: '',
       }),
     )
     return
@@ -231,56 +281,122 @@ export async function askAssistant(input: string): Promise<void> {
       error: '',
       applied: false,
       canUndo: false,
+      activity: '',
     }),
   )
 
+  const requestId = createId('ast')
+  activeRequestId = requestId
+  let streamBuffer = ''
+  const off = on('assistant:event', (payload) => {
+    const event = payload as AssistantStreamEvent
+    if (!event || event.requestId !== requestId) return
+    if (event.kind === 'delta') {
+      streamBuffer += event.text
+      store.dispatch(
+        uiActions.patchAssistant({
+          status: 'thinking',
+          reply: visibleAssistantReply(streamBuffer),
+          activity: '',
+        }),
+      )
+      return
+    }
+    if (event.kind === 'status') {
+      store.dispatch(uiActions.patchAssistant({ activity: event.status }))
+      return
+    }
+    if (event.kind === 'tool') {
+      store.dispatch(
+        uiActions.patchAssistant({
+          activity:
+            event.tool.status === 'start' ? tr('assistant.toolRunning', { name: event.tool.name }) : '',
+        }),
+      )
+    }
+  })
+
+  const history = state().ui.assistantHistory
   try {
     const result = await call<AssistantAskResult>('assistant:ask', {
       text,
       context: currentAssistantContext(),
+      history,
+      requestId,
     })
     if (!result?.ok) {
+      if (result?.code === 'CANCELED') {
+        const partial = visibleAssistantReply(streamBuffer)
+        if (partial.trim()) {
+          persistHistory(appendAssistantHistory(history, text, partial))
+        }
+        store.dispatch(
+          uiActions.patchAssistant({
+            status: partial ? 'ok' : 'idle',
+            reply: partial,
+            actions: [],
+            needsConfirm: false,
+            rejected: [],
+            error: '',
+            applied: false,
+            canUndo: false,
+            activity: '',
+          }),
+        )
+        store.dispatch(uiActions.showToast({ message: tr('assistant.stopped') }))
+        return
+      }
       store.dispatch(
         uiActions.patchAssistant({
           status: 'error',
-          reply: '',
+          reply: visibleAssistantReply(streamBuffer),
           actions: [],
           needsConfirm: false,
           rejected: [],
           error: friendlyError(result?.code ?? result?.error),
           applied: false,
           canUndo: false,
+          activity: '',
         }),
       )
       return
     }
     const actions = Array.isArray(result.actions) ? result.actions : []
     const needsConfirm = Boolean(result.needsConfirm ?? actions.length > 0)
+    const reply = result.reply ?? visibleAssistantReply(streamBuffer)
     store.dispatch(
       uiActions.patchAssistant({
         status: 'ok',
-        reply: result.reply ?? '',
+        reply,
         actions,
         needsConfirm,
         rejected: Array.isArray(result.rejected) ? result.rejected : [],
         error: '',
         applied: false,
         canUndo: false,
+        activity: '',
       }),
     )
+    if (reply.trim()) {
+      persistHistory(appendAssistantHistory(history, text, reply))
+    }
   } catch (error) {
     store.dispatch(
       uiActions.patchAssistant({
         status: 'error',
-        reply: '',
+        reply: visibleAssistantReply(streamBuffer),
         actions: [],
         needsConfirm: false,
         rejected: [],
         error: error instanceof Error ? error.message : tr('assistant.errorUnavailable'),
         applied: false,
         canUndo: false,
+        activity: '',
       }),
     )
+  } finally {
+    off()
+    if (activeRequestId === requestId) activeRequestId = null
   }
 }
 
@@ -337,16 +453,21 @@ export function dismissAssistantActions(): void {
   store.dispatch(uiActions.patchAssistant({ actions: [], needsConfirm: false }))
 }
 
-/** Undo the last applied assistant action batch. */
+/** Undo the last applied assistant action batch (the backend keeps a bounded stack). */
 export async function undoAssistantActions(): Promise<void> {
   if (!isDesktop) return
   try {
-    const result = await call<{ ok?: boolean; error?: string }>('assistant:undo')
+    const result = await call<{ ok?: boolean; error?: string; canUndo?: boolean }>('assistant:undo')
     if (!result?.ok) {
       store.dispatch(uiActions.showToast({ message: result?.error ?? tr('assistant.undoFailed') }))
       return
     }
-    store.dispatch(uiActions.patchAssistant({ canUndo: false, applied: false }))
+    store.dispatch(
+      uiActions.patchAssistant({
+        canUndo: Boolean(result.canUndo),
+        applied: Boolean(result.canUndo),
+      }),
+    )
     store.dispatch(uiActions.showToast({ message: tr('assistant.undone') }))
   } catch (error) {
     store.dispatch(
@@ -355,4 +476,27 @@ export async function undoAssistantActions(): Promise<void> {
       }),
     )
   }
+}
+
+/** Explicit action: save the current reply as a memo on a chosen task. */
+export function saveAssistantReplyAsMemo(taskId: string): boolean {
+  const current = state()
+  const reply = current.ui.assistant.reply.trim()
+  if (!reply || !taskId) return false
+  const task = current.entities.tasks.entities[taskId]
+  if (!task || task.deletedAt) return false
+  const firstLine =
+    reply
+      .split('\n')
+      .map((line) => line.replace(/^#+\s*/, '').trim())
+      .find(Boolean) ?? 'Assistant note'
+  const memo = makeMemo({
+    taskId,
+    title: firstLine.slice(0, 80),
+    body: reply,
+    pinned: false,
+  })
+  store.dispatch(entitiesActions.memoCreated(memo))
+  store.dispatch(uiActions.showToast({ message: tr('assistant.memoSaved') }))
+  return true
 }

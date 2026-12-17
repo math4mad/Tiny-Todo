@@ -3,6 +3,7 @@ import {
   FileCode2,
   Bell,
   Bot,
+  Sparkles,
   FolderKanban,
   HardDrive,
   Keyboard,
@@ -52,6 +53,7 @@ export type SettingsSectionId =
   | 'sync'
   | 'agent'
   | 'defaultModel'
+  | 'assistant'
   | 'projects'
   | 'markdown'
   | 'shortcuts'
@@ -159,6 +161,15 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     group: 'agents',
     scope: 'host',
     icon: Layers,
+  },
+  {
+    id: 'assistant',
+    labelKey: 'settings.navAssistant',
+    hintKey: 'settings.hintAssistant',
+    keywords: ['settings.keywordsAssistant'],
+    group: 'agents',
+    scope: 'host',
+    icon: Sparkles,
   },
   {
     id: 'projects',

@@ -12,7 +12,7 @@
 import type { AgentRun, Library, RunVerification } from '../src/shared/types'
 
 /** 谁发起的动作：本机页面、MCP 客户端、对端设备同步或后端自身。 */
-export type AuditSource = 'ui' | 'mcp' | 'peer' | 'system'
+export type AuditSource = 'ui' | 'mcp' | 'peer' | 'system' | 'assistant'
 
 /** 审计结果：成功落地的动作，或尝试过但失败的动作（如快照不可用）。 */
 export type AuditResult = 'ok' | 'failed'

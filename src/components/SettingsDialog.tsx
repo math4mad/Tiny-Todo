@@ -18,6 +18,7 @@ import { ShortcutSettings } from './settings/ShortcutSettings'
 import { MarkdownSettings } from './settings/MarkdownSettings'
 import { AgentSettings } from './settings/AgentSettings'
 import { DefaultModelSettings } from './settings/DefaultModelSettings'
+import { AssistantSettings } from './settings/AssistantSettings'
 import { ProjectSettings } from './settings/ProjectSettings'
 import { AboutSettings } from './settings/AboutSettings'
 
@@ -43,6 +44,8 @@ function SectionPanel({ id }: { id: SettingsSectionId }) {
       return <AgentSettings />
     case 'defaultModel':
       return <DefaultModelSettings />
+    case 'assistant':
+      return <AssistantSettings />
     case 'projects':
       return <ProjectSettings />
     case 'markdown':

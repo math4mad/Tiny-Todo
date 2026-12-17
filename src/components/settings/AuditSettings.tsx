@@ -37,6 +37,12 @@ const ACTION_LABELS: Record<string, MessageKey> = {
   'task.reject': 'settings.auditActionTaskReject',
   'task.reopen': 'settings.auditActionTaskReopen',
   'task.restore': 'settings.auditActionTaskRestore',
+  'assistant.create_task': 'settings.auditActionAssistantCreateTask',
+  'assistant.update_task': 'settings.auditActionAssistantUpdateTask',
+  'assistant.complete_task': 'settings.auditActionAssistantCompleteTask',
+  'assistant.create_memo': 'settings.auditActionAssistantCreateMemo',
+  'assistant.open_uri': 'settings.auditActionAssistantOpenUri',
+  'assistant.undo': 'settings.auditActionAssistantUndo',
 }
 
 const SOURCE_LABELS: Record<string, MessageKey> = {
@@ -44,6 +50,7 @@ const SOURCE_LABELS: Record<string, MessageKey> = {
   mcp: 'settings.auditSource.mcp',
   peer: 'settings.auditSource.peer',
   system: 'settings.auditSource.system',
+  assistant: 'settings.auditSource.assistant',
 }
 
 function formatAt(value: string, locale: string): string {

@@ -12,8 +12,15 @@ import {
   parseAssistantContext,
   parseAssistantLocalCommand,
   validateAssistantAction,
+  appendAssistantHistory,
+  normalizeAssistantHistory,
+  visibleAssistantReply,
   type AssistantAction,
 } from '../src/shared/assistant'
+import {
+  applyAssistantSettingsPatch,
+  normalizeAssistantSettings,
+} from '../src/shared/assistantSettings'
 
 const T1 = '2026-12-10T01:00:00.000Z'
 const T2 = '2026-12-11T02:00:00.000Z'
@@ -203,7 +210,7 @@ describe('buildAssistantContext / prompt', () => {
     expect(prompt).not.toContain('private chat message')
     expect(prompt).not.toContain('secret run prompt')
     expect(prompt).not.toContain('Secret memo body')
-    expect(prompt).toContain('Return ONLY valid JSON')
+    expect(prompt).toContain('assistant-actions')
   })
 
   it('caps the visible task list at 30', () => {
@@ -442,5 +449,56 @@ describe('local deterministic commands', () => {
     expect(parsed.when).toBe(dayKey(new Date(Date.now() + 86_400_000)))
     expect(parsed.priority).toBe(2)
     expect(parsed.newTags).toEqual(['planning'])
+  })
+})
+
+
+describe('P1 streaming answer / history / settings helpers', () => {
+  it('parses a natural reply with an assistant-actions fence and hides the fence while streaming', () => {
+    const library = makeLibrary()
+    const raw = `今天有 2 条未完成，其中 1 条过期。\n\n\`\`\`assistant-actions\n[{"kind":"update_task","id":"task_today","patch":{"priority":3}}]\n\`\`\``
+    expect(visibleAssistantReply(raw)).toBe('今天有 2 条未完成，其中 1 条过期。')
+    const answer = parseAssistantAnswer(raw, library)
+    expect(answer.reply).toBe('今天有 2 条未完成，其中 1 条过期。')
+    expect(answer.actions).toEqual([
+      { kind: 'update_task', id: 'task_today', patch: { priority: 3 } },
+    ])
+    expect(answer.needsConfirm).toBe(true)
+    expect(answer.rejected).toEqual([])
+  })
+
+  it('keeps recent history bounded and appends exchanges', () => {
+    const history = Array.from({ length: 8 }, (_, index) => ({
+      role: index % 2 === 0 ? ('user' as const) : ('assistant' as const),
+      text: `turn ${index}`,
+    }))
+    expect(normalizeAssistantHistory(history).map((turn) => turn.text)).toEqual([
+      'turn 2',
+      'turn 3',
+      'turn 4',
+      'turn 5',
+      'turn 6',
+      'turn 7',
+    ])
+    const next = appendAssistantHistory([], ' 你好 ', ' 嗨 ')
+    expect(next).toEqual([
+      { role: 'user', text: '你好' },
+      { role: 'assistant', text: '嗨' },
+    ])
+  })
+
+  it('normalizes assistant settings and clamps steps', () => {
+    expect(normalizeAssistantSettings({ enabled: false, allowWrites: false, maxSteps: 99 })).toEqual({
+      enabled: false,
+      modelId: null,
+      allowWrites: false,
+      maxSteps: 8,
+      readAloud: false,
+    })
+    const patched = applyAssistantSettingsPatch(normalizeAssistantSettings(null), {
+      modelId: 'provider/model',
+      maxSteps: 0,
+    })
+    expect(patched).toMatchObject({ modelId: 'provider/model', maxSteps: 4 })
   })
 })

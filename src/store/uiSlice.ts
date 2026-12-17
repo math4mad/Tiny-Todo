@@ -11,7 +11,7 @@ import { normalizeChatModelOverride } from '@/shared/chatModel'
 import { normalizeModelPrefs } from '@/shared/modelPrefs'
 import { TODO_PROJECT_TABS, type TodoProjectTab, type TodoRouteParams } from '@/shared/uri'
 import type { ChatContextRef, ChatModelOverride } from '@/shared/types'
-import type { AssistantAction } from '@/shared/assistant'
+import type { AssistantAction, AssistantHistoryTurn } from '@/shared/assistant'
 import { normalizeChatContextRefs } from '@/shared/chatContext'
 
 export type ViewKind =
@@ -94,6 +94,8 @@ export interface AssistantRuntimeState {
   error: string
   applied: boolean
   canUndo: boolean
+  /** short status while tools run / streaming */
+  activity: string
 }
 
 export const EMPTY_ASSISTANT_STATE: AssistantRuntimeState = {
@@ -105,6 +107,7 @@ export const EMPTY_ASSISTANT_STATE: AssistantRuntimeState = {
   error: '',
   applied: false,
   canUndo: false,
+  activity: '',
 }
 
 export interface UiState {
@@ -225,6 +228,8 @@ export interface UiState {
   quickCommand: { id: 'overdue' | 'tomorrow'; status: 'running' | 'ok' | 'error'; text: string; error: string } | null
   /** P0 — the global assistant's last answer, pending action cards and undo flag. */
   assistant: AssistantRuntimeState
+  /** P1 — bounded local conversation turns (device-local, not in the library). */
+  assistantHistory: AssistantHistoryTurn[]
 }
 
 /** Which executor starts when a card lands in Doing (`seat:pi` / `agent:<id>`). */
@@ -303,6 +308,7 @@ const initialState: UiState = {
   autopilotInputOpen: false,
   quickCommand: null,
   assistant: EMPTY_ASSISTANT_STATE,
+  assistantHistory: [],
 }
 
 const uiSlice = createSlice({
@@ -615,6 +621,12 @@ const uiSlice = createSlice({
     },
     resetAssistant(state) {
       state.assistant = { ...EMPTY_ASSISTANT_STATE }
+    },
+    setAssistantHistory(state, action: PayloadAction<AssistantHistoryTurn[]>) {
+      state.assistantHistory = action.payload
+    },
+    clearAssistantHistory(state) {
+      state.assistantHistory = []
     },
     setAutopilotBubble(
       state,

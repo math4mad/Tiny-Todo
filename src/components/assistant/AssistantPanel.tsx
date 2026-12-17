@@ -1,22 +1,21 @@
 import { useEffect, useMemo, useRef } from 'react'
-import {
-  Copy,
-  Loader2,
-  Send,
-  Sparkles,
-  Square,
-  X,
-} from 'lucide-react'
+import { Loader2, Send, Sparkles, Square, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
 import { selectMemos, selectProjects, selectProposals, selectTasks } from '@/store/selectors'
 import { useT } from '@/i18n'
 import { buildAssistantContext } from '@/shared/assistant'
-import { askAssistant } from '@/lib/assistant'
+import {
+  askAssistant,
+  clearAssistantHistory,
+  stopAssistant,
+} from '@/lib/assistant'
 import type { AutopilotLive } from '@/store/uiSlice'
 import type { Project, Task } from '@/shared/types'
 import { AssistantActionList } from './AssistantActionList'
+import { AssistantMemoSave } from './AssistantMemoSave'
+import { AssistantQuickCommand } from './AssistantQuickCommand'
 
 export interface AssistantPanelProps {
   draft: string
@@ -56,7 +55,7 @@ export function AssistantPanel({
   const { t, lang } = useT()
   const inputRef = useRef<HTMLInputElement | null>(null)
   const assistant = useAppSelector((state) => state.ui.assistant)
-  const quick = useAppSelector((state) => state.ui.quickCommand)
+  const assistantHistory = useAppSelector((state) => state.ui.assistantHistory)
   const view = useAppSelector((state) => state.ui.view)
   const selectedTaskId = useAppSelector((state) => state.ui.selectedTaskId)
   const memoId = useAppSelector((state) => state.ui.memoId)
@@ -104,12 +103,6 @@ export function AssistantPanel({
     else if (context.selection?.kind === 'proposal') dispatch(uiActions.focusProposal(null))
   }
 
-  const copyAnswer = () => {
-    if (!quick?.text) return
-    void navigator.clipboard.writeText(quick.text)
-    dispatch(uiActions.showToast({ message: t('dockAgent.cmdCopied') }))
-  }
-
   const quickPrompts = [
     { key: 'assistant.quick.today' as const, text: lang === 'zh' ? '今天有什么？' : 'What do I have today?' },
     { key: 'assistant.quick.overdue' as const, text: t('assistant.quick.overdue') },
@@ -132,14 +125,24 @@ export function AssistantPanel({
         <span className="text-[10.5px] text-muted">
           {live ? t('dockAgent.working') : t('dockAgent.idle')}
         </span>
-        {live ? <span className="ml-auto text-[10.5px] text-muted">·</span> : null}
+        {assistant.status === 'thinking' ? (
+          <button
+            type="button"
+            onClick={stopAssistant}
+            title={t('assistant.stopped')}
+            aria-label={t('assistant.stopped')}
+            className="ml-auto grid size-5 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-danger"
+          >
+            <Square className="size-2.5" />
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onDismiss}
           aria-label={t('common.dismiss')}
           className={cn(
             'grid size-4 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-fg',
-            !live && 'ml-auto',
+            assistant.status !== 'thinking' && !live && 'ml-auto',
           )}
         >
           <X className="size-3" />
@@ -249,7 +252,10 @@ export function AssistantPanel({
       {/* assistant answer */}
       {assistant.status === 'thinking' ? (
         <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted">
-          <Loader2 className="size-3 animate-spin" /> {t('assistant.thinking')}
+          <Loader2 className="size-3 animate-spin" />
+          <span className="min-w-0 truncate">
+            {assistant.activity || t('assistant.thinking')}
+          </span>
         </div>
       ) : null}
       {assistant.error ? (
@@ -269,51 +275,32 @@ export function AssistantPanel({
       ) : null}
       <AssistantActionList />
 
-      {/* one-shot quick command (legacy dock command path) */}
-      {quick ? (
-        <div className="mt-2 border-t border-line/70 pt-2">
-          <div className="flex items-center gap-1 text-[10.5px] text-muted">
-            {quick.status === 'running' ? <Loader2 className="size-2.5 shrink-0 animate-spin" /> : null}
-            <span className="truncate">{t(`dockAgent.cmd.${quick.id}`)}</span>
-            {quick.status === 'running' ? (
-              <span className="truncate text-muted/70">{t('dockAgent.cmdRunning')}</span>
-            ) : null}
-            {quick.text ? (
-              <button
-                type="button"
-                onClick={copyAnswer}
-                title={t('dockAgent.cmdCopy')}
-                aria-label={t('dockAgent.cmdCopy')}
-                className="ml-auto grid size-4 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-fg"
-              >
-                <Copy className="size-2.5" />
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => void askAssistant(t(`dockAgent.cmd.${quick.id}`))}
-              title={t('dockAgent.cmdAgain')}
-              aria-label={t('dockAgent.cmdAgain')}
-              className={cn(
-                'grid size-4 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-fg',
-                !quick.text && 'ml-auto',
-              )}
-            >
-              <Sparkles className="size-2.5" />
-            </button>
-          </div>
-          {quick.error ? (
-            <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-[10.5px] leading-[15px] text-danger">
-              {quick.error}
-            </div>
-          ) : null}
-          {quick.text ? (
-            <div className="mt-1 max-h-44 overflow-y-auto whitespace-pre-wrap text-[11px] leading-[16px]">
-              {quick.text}
-            </div>
-          ) : null}
+      {assistant.reply && assistant.status === 'ok' ? (
+        <AssistantMemoSave
+          selectedTaskId={context.selection?.kind === 'task' ? context.selection.id : null}
+          tasks={tasks}
+        />
+      ) : null}
+
+      {assistantHistory.length > 0 ? (
+        <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted/80">
+          <span className="min-w-0 flex-1 truncate">
+            {t('assistant.historyCount', { n: assistantHistory.length })}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              clearAssistantHistory()
+              dispatch(uiActions.showToast({ message: t('assistant.historyCleared') }))
+            }}
+            className="shrink-0 rounded px-1 py-px text-[10px] text-muted transition-colors hover:bg-hover hover:text-fg"
+          >
+            {t('assistant.clearHistory')}
+          </button>
         </div>
       ) : null}
+
+      <AssistantQuickCommand />
 
       {/* input */}
       <div className="mt-2 flex items-center gap-1 border-t border-line/70 pt-2">

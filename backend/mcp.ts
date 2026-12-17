@@ -31,7 +31,6 @@ import {
 } from './chatRoomBridge'
 import { parseTodoUri, projectRef } from '../src/shared/uri'
 import { isKnownRepo } from './projectAccess'
-import { blackboardTools } from './blackboardApi'
 import { apiTokenMatches, isLoopbackHost } from './apiAuth'
 import {
   findMemo,
@@ -41,20 +40,10 @@ import {
   presentMemo,
   presentProject,
   presentTask,
-  text,
 } from './mcp/present'
 import { sendChatToAgents } from './mcp/chat'
-import { RpcToolError, type Json, type McpOptions, type ToolCallContext } from './mcp/types'
-import { linksTools, handleLinks } from './mcp/tools/links'
-import { tasksTools, handleTasks } from './mcp/tools/tasks'
-import { projectsTools, handleProjects } from './mcp/tools/projects'
-import { proposalsTools, handleProposals } from './mcp/tools/proposals'
-import { memosTools, handleMemos } from './mcp/tools/memos'
-import { skillsTools, handleSkills } from './mcp/tools/skills'
-import { roomsTools, handleRooms } from './mcp/tools/rooms'
-import { seatsTools, handleSeats } from './mcp/tools/seats'
-import { agentsTools, handleAgents } from './mcp/tools/agents'
-import { chatTools, handleChat } from './mcp/tools/chat'
+import { TODO_TOOL_DEFINITIONS, createTodoToolDispatcher } from './mcp/dispatch'
+import { RpcToolError, type Json, type McpOptions } from './mcp/types'
 
 export type { McpOptions, McpStore } from './mcp/types'
 export { RpcToolError } from './mcp/types'
@@ -70,39 +59,12 @@ interface RpcRequest {
   params?: Json
 }
 
-const TOOLS = [
-  ...blackboardTools(),
-  ...tasksTools,
-  ...projectsTools,
-  ...proposalsTools,
-  ...memosTools,
-  ...skillsTools,
-  ...linksTools,
-  ...roomsTools,
-  ...seatsTools,
-  ...agentsTools,
-  ...chatTools,
-]
-
 export interface McpServerHandle {
   port: number
   url: string
   sseUrl: string
   close(): Promise<void>
 }
-
-const HANDLERS = [
-  handleRooms,
-  handleTasks,
-  handleProjects,
-  handleProposals,
-  handleMemos,
-  handleSkills,
-  handleLinks,
-  handleAgents,
-  handleSeats,
-  handleChat,
-]
 
 export function createMcpServer(options: McpOptions): { start(): Promise<McpServerHandle> } {
   const { store, token, apiToken, version } = options
@@ -132,35 +94,8 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
     }
   }
 
-  async function callTool(name: string, args: Json): Promise<Json> {
-    // Stage 18：黑板与模型能力不读写 library，交给独立 handler。
-    if (
-      name.startsWith('blackboard_') ||
-      name.startsWith('model_') ||
-      name.startsWith('sync_')
-    ) {
-      if (!options.blackboard) throw new RpcToolError('Blackboard is not available')
-      const result = await options.blackboard(name, args)
-      options.onActivity?.({ tool: name, at: nowIso() })
-      return text(result)
-    }
-
-    const ctx: ToolCallContext = {
-      name,
-      args,
-      library: await store.read(),
-      stamp: nowIso(),
-      store,
-      options,
-      broadcastChat,
-      log,
-    }
-    for (const handler of HANDLERS) {
-      const result = await handler(ctx)
-      if (result !== null) return result
-    }
-    throw new RpcToolError(`Unknown tool: ${name}`)
-  }
+  const dispatcher = createTodoToolDispatcher({ store, options, broadcastChat, log })
+  const callTool = (name: string, args: Json): Promise<Json> => dispatcher.callTool(name, args)
 
   async function handleRpc(message: RpcRequest): Promise<Json | null> {
     const id = message.id ?? null
@@ -188,7 +123,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       case 'ping':
         return respond({})
       case 'tools/list':
-        return respond({ tools: TOOLS })
+        return respond({ tools: TODO_TOOL_DEFINITIONS })
       case 'tools/call': {
         const name = String(message.params?.name ?? '')
         const args = (message.params?.arguments ?? {}) as Json

@@ -71,6 +71,7 @@ import { scanAndAdopt } from '@/lib/projectScan'
 import { evaluateSuspend } from '@/lib/projectSuspend'
 import { call, isDesktop, on } from '@/lib/bridge'
 import { detectLang } from '@/i18n/translations'
+import { normalizeAssistantHistory } from '@/shared/assistant'
 
 const VIEW_KEYS = [
   'inbox',
@@ -265,6 +266,16 @@ export default function App() {
     if (isDesktop) void tiny.store.set('chat.modelOverrides', chatModelOverrides)
     else localStorage.setItem('todo.chatModelOverrides', JSON.stringify(chatModelOverrides))
   }, [chatModelOverrides, overridesReady])
+
+  // P1 — bounded local assistant conversation (device-local, not in library).
+  useEffect(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('todo.assistant.history') ?? 'null')
+      dispatch(uiActions.setAssistantHistory(normalizeAssistantHistory(raw)))
+    } catch {
+      // no history yet
+    }
+  }, [dispatch])
 
   // T3Code P0-2 — 模型选择器的收藏 / 隐藏是这台机器的口味，存设备级偏好。
   const favoriteModelIds = useAppSelector((state) => state.ui.favoriteModelIds)

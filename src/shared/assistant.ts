@@ -259,6 +259,65 @@ export interface AssistantAnswer {
   rejected: string[]
 }
 
+export const ASSISTANT_HISTORY_LIMIT = 6
+
+export interface AssistantHistoryTurn {
+  role: 'user' | 'assistant'
+  text: string
+}
+
+export type AssistantStreamEvent =
+  | { requestId: string; kind: 'delta'; text: string }
+  | { requestId: string; kind: 'status'; status: string }
+  | {
+      requestId: string
+      kind: 'tool'
+      tool: { name: string; status: 'start' | 'end' | 'error'; detail?: string }
+    }
+
+/** Keep the recent conversation bounded and drop malformed entries. */
+export function normalizeAssistantHistory(raw: unknown): AssistantHistoryTurn[] {
+  if (!Array.isArray(raw)) return []
+  const out: AssistantHistoryTurn[] = []
+  for (const item of raw) {
+    const source = record(item)
+    if (!source) continue
+    const role = source.role === 'assistant' ? 'assistant' : source.role === 'user' ? 'user' : null
+    const text = clip(typeof source.text === 'string' ? source.text.trim() : '', 2000)
+    if (!role || !text) continue
+    out.push({ role, text })
+  }
+  return out.slice(-ASSISTANT_HISTORY_LIMIT)
+}
+
+export function appendAssistantHistory(
+  history: readonly AssistantHistoryTurn[],
+  user: string,
+  assistant: string,
+): AssistantHistoryTurn[] {
+  const next = normalizeAssistantHistory(history)
+  const userText = clip(user.trim(), 1000)
+  const assistantText = clip(assistant.trim(), 2000)
+  if (userText) next.push({ role: 'user', text: userText })
+  if (assistantText) next.push({ role: 'assistant', text: assistantText })
+  return next.slice(-ASSISTANT_HISTORY_LIMIT)
+}
+
+/**
+ * Text shown while a reply is streaming: once the model starts an action
+ * fence, hide the machine block from the visible answer.
+ */
+export function visibleAssistantReply(raw: string): string {
+  const text = String(raw ?? '')
+  const markers = ['```assistant-actions', '```actions']
+  let cut = text.length
+  for (const marker of markers) {
+    const index = text.indexOf(marker)
+    if (index >= 0 && index < cut) cut = index
+  }
+  return text.slice(0, cut).trimEnd()
+}
+
 export type AssistantValidation =
   | { ok: true; action: AssistantAction }
   | { ok: false; reason: string }
@@ -453,6 +512,42 @@ export function parseAssistantAnswer(
   const fallbackReply = clip(trimmed, ASSISTANT_REPLY_LIMIT)
   if (!trimmed) return { reply: '', actions: [], needsConfirm: false, rejected: [] }
 
+  const validateActions = (list: unknown[]): { actions: AssistantAction[]; rejected: string[] } => {
+    const actions: AssistantAction[] = []
+    const rejected: string[] = []
+    for (const raw of list.slice(0, ASSISTANT_ACTION_LIMIT)) {
+      const result = validateAssistantAction(raw, library, options)
+      if (result.ok) actions.push(result.action)
+      else rejected.push(result.reason)
+    }
+    return { actions, rejected }
+  }
+
+  // P1 streaming format: natural reply + fenced assistant-actions array.
+  const actionBlock = /```(?:assistant-actions|actions)\s*([\s\S]*?)```/i.exec(trimmed)
+  if (actionBlock) {
+    let list: unknown[] = []
+    try {
+      const parsed = JSON.parse(actionBlock[1].trim())
+      const maybe = record(parsed)
+      list = Array.isArray(parsed) ? parsed : Array.isArray(maybe?.actions) ? (maybe!.actions as unknown[]) : []
+    } catch {
+      list = []
+    }
+    const { actions, rejected } = validateActions(list)
+    const reply = clip(
+      trimmed.replace(actionBlock[0], '').trim() || fallbackReply,
+      ASSISTANT_REPLY_LIMIT,
+    )
+    return {
+      reply,
+      actions,
+      needsConfirm: actions.some(isWriteAssistantAction),
+      rejected: rejected.length > 0 ? rejected : actionBlock ? [] : ['INVALID_ACTIONS_JSON'],
+    }
+  }
+
+  // P0 structured JSON format: {"reply": "...", "actions": [...], "needsConfirm": true}
   const unfenced = trimmed
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/i, '')
@@ -474,13 +569,7 @@ export function parseAssistantAnswer(
     ASSISTANT_REPLY_LIMIT,
   )
   const rawActions = Array.isArray(source.actions) ? source.actions.slice(0, ASSISTANT_ACTION_LIMIT) : []
-  const actions: AssistantAction[] = []
-  const rejected: string[] = []
-  for (const raw of rawActions) {
-    const result = validateAssistantAction(raw, library, options)
-    if (result.ok) actions.push(result.action)
-    else rejected.push(result.reason)
-  }
+  const { actions, rejected } = validateActions(rawActions)
   const needsConfirm =
     actions.some(isWriteAssistantAction) || (source.needsConfirm === true && actions.length > 0)
   return { reply, actions, needsConfirm, rejected }
@@ -562,6 +651,7 @@ function scopedTasks(library: AssistantLibraryView, context: AssistantContext): 
 export function buildAssistantPrompt(input: {
   context: AssistantContext
   library: AssistantLibraryView
+  history?: readonly AssistantHistoryTurn[]
   /** optional user request, kept here when tests/debug want a single string */
   text?: string
 }): string {
@@ -571,8 +661,12 @@ export function buildAssistantPrompt(input: {
     'You do NOT edit repository files or run shell commands; coding work is delegated to project agents.',
     'Use only the IDs and facts present in the context or task summary below. Never invent task/project/tag IDs.',
     'For mutations return whitelisted actions; write actions need user confirmation. Prefer proposing a small number of precise actions.',
-    'Answer in the same language as the user. Return ONLY valid JSON with this shape (no markdown fences):',
-    '{"reply":"string","actions":[...],"needsConfirm":boolean}',
+    'Answer in the same language as the user as natural, concise text (it may be streamed to the user).',
+    'If you need the app to change something, append at the very end ONE fenced block:',
+    '```assistant-actions',
+    '[{"kind":"create_task","title":"..."}]',
+    '```',
+    'Do not wrap the whole reply in JSON unless you have no actions and prefer it; write normal prose.',
     'Allowed actions:',
     '- {"kind":"create_task","title":"...","notes":"","projectId":"proj_…"|null,"when":"YYYY-MM-DD"|"someday"|null,"deadline":"YYYY-MM-DD"|null,"priority":0-3,"tagIds":["tag_…"]}',
     '- {"kind":"update_task","id":"task_…","patch":{"title":"...","notes":"...","when":"YYYY-MM-DD"|null,"deadline":"YYYY-MM-DD"|null,"priority":0-3,"stage":"inbox|todo|doing|done","projectId":"proj_…"|null}}',
@@ -591,6 +685,14 @@ export function buildAssistantPrompt(input: {
   }
   if (context.permissions.canWrite === false) {
     lines.push('Permissions: read-only (do not return write actions).')
+  }
+
+  if (input.history && input.history.length > 0) {
+    lines.push('')
+    lines.push('Recent conversation (oldest first):')
+    for (const turn of normalizeAssistantHistory(input.history)) {
+      lines.push(`- ${turn.role}: ${clip(turn.text, 500)}`)
+    }
   }
 
   if (context.selection) {
