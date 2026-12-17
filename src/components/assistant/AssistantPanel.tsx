@@ -1,0 +1,362 @@
+import { useEffect, useMemo, useRef } from 'react'
+import {
+  Copy,
+  Loader2,
+  Send,
+  Sparkles,
+  Square,
+  X,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { uiActions } from '@/store/uiSlice'
+import { selectMemos, selectProjects, selectProposals, selectTasks } from '@/store/selectors'
+import { useT } from '@/i18n'
+import { buildAssistantContext } from '@/shared/assistant'
+import { askAssistant } from '@/lib/assistant'
+import type { AutopilotLive } from '@/store/uiSlice'
+import type { Project, Task } from '@/shared/types'
+import { AssistantActionList } from './AssistantActionList'
+
+export interface AssistantPanelProps {
+  draft: string
+  onDraftChange: (value: string) => void
+  onHandOver: () => void
+  onDismiss: () => void
+  inputOpen: boolean
+  live: AutopilotLive | null
+  task: Task | null
+  project: Project | null
+  queued: number
+  bound: number
+  model: string | null
+  onOpenTask: () => void
+  onStopRun: () => void
+  onOpenAgents: () => void
+}
+
+/** The global assistant panel (context bar + answer + action cards + input). */
+export function AssistantPanel({
+  draft,
+  onDraftChange,
+  onHandOver,
+  onDismiss,
+  inputOpen,
+  live,
+  task,
+  project,
+  queued,
+  bound,
+  model,
+  onOpenTask,
+  onStopRun,
+  onOpenAgents,
+}: AssistantPanelProps) {
+  const dispatch = useAppDispatch()
+  const { t, lang } = useT()
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const assistant = useAppSelector((state) => state.ui.assistant)
+  const quick = useAppSelector((state) => state.ui.quickCommand)
+  const view = useAppSelector((state) => state.ui.view)
+  const selectedTaskId = useAppSelector((state) => state.ui.selectedTaskId)
+  const memoId = useAppSelector((state) => state.ui.memoId)
+  const focusedProposalId = useAppSelector((state) => state.ui.focusedProposalId)
+  const projects = useAppSelector(selectProjects)
+  const tasks = useAppSelector(selectTasks)
+  const memos = useAppSelector(selectMemos)
+  const proposals = useAppSelector(selectProposals)
+
+  const context = useMemo(
+    () =>
+      buildAssistantContext({
+        lang,
+        view,
+        selectedTaskId,
+        memoId,
+        focusedProposalId,
+        projects,
+        tasks,
+        memos,
+        proposals,
+      }),
+    [lang, view, selectedTaskId, memoId, focusedProposalId, projects, tasks, memos, proposals],
+  )
+  const contextProject = context.projectId
+    ? projects.find((item) => item.id === context.projectId) ?? null
+    : null
+
+  useEffect(() => {
+    if (!inputOpen) return
+    const timer = setTimeout(() => inputRef.current?.focus(), 30)
+    return () => clearTimeout(timer)
+  }, [inputOpen])
+
+  const submit = () => {
+    const text = draft.trim()
+    if (!text) return
+    onDraftChange('')
+    void askAssistant(text)
+  }
+
+  const clearSelection = () => {
+    if (context.selection?.kind === 'task') dispatch(uiActions.selectTask(null))
+    else if (context.selection?.kind === 'memo') dispatch(uiActions.closeMemo())
+    else if (context.selection?.kind === 'proposal') dispatch(uiActions.focusProposal(null))
+  }
+
+  const copyAnswer = () => {
+    if (!quick?.text) return
+    void navigator.clipboard.writeText(quick.text)
+    dispatch(uiActions.showToast({ message: t('dockAgent.cmdCopied') }))
+  }
+
+  const quickPrompts = [
+    { key: 'assistant.quick.today' as const, text: lang === 'zh' ? '今天有什么？' : 'What do I have today?' },
+    { key: 'assistant.quick.overdue' as const, text: t('assistant.quick.overdue') },
+    { key: 'assistant.quick.tomorrow' as const, text: t('assistant.quick.tomorrow') },
+  ]
+
+  return (
+    <div
+      role="dialog"
+      aria-label={t('assistant.title')}
+      className="absolute bottom-full left-1/2 z-50 mb-2 w-[min(92vw,23rem)] -translate-x-1/2 rounded-xl border border-line bg-panel/95 p-2.5 text-fg shadow-xl backdrop-blur-xl"
+    >
+      <div className="flex items-center gap-1.5">
+        {live ? (
+          <Loader2 className="size-3 shrink-0 animate-spin text-accent" />
+        ) : (
+          <span className="size-1.5 rounded-full bg-success" />
+        )}
+        <span className="font-mono text-[11px] font-medium">{t('assistant.title')}</span>
+        <span className="text-[10.5px] text-muted">
+          {live ? t('dockAgent.working') : t('dockAgent.idle')}
+        </span>
+        {live ? <span className="ml-auto text-[10.5px] text-muted">·</span> : null}
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label={t('common.dismiss')}
+          className={cn(
+            'grid size-4 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-fg',
+            !live && 'ml-auto',
+          )}
+        >
+          <X className="size-3" />
+        </button>
+      </div>
+
+      {/* autopilot status stays visible here: one dock agent, two jobs */}
+      {live && task ? (
+        <div className="mt-1.5 rounded-lg border border-line/70 bg-hover/35 px-2 py-1.5">
+          <div className="line-clamp-1 text-[11px] font-medium" title={task.title}>
+            {task.title}
+          </div>
+          <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted">
+            {project ? (
+              <span className="flex min-w-0 items-center gap-1">
+                <span
+                  className="size-[6px] shrink-0 rounded-full"
+                  style={{ backgroundColor: project.color ?? '#8e8e93' }}
+                />
+                <span className="truncate">{project.title}</span>
+              </span>
+            ) : null}
+            {queued > 0 ? <span className="ml-auto shrink-0">{t('dockAgent.queue', { n: queued })}</span> : null}
+          </div>
+          <div className="mt-1 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenTask}
+              className="rounded-md bg-hover px-2 py-[2px] text-[10.5px] text-fg transition-colors hover:bg-active"
+            >
+              {t('dockAgent.openTask')}
+            </button>
+            <button
+              type="button"
+              onClick={onStopRun}
+              aria-label={t('autopilot.stopCard')}
+              title={t('autopilot.stopCard')}
+              className="grid size-5 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-fg"
+            >
+              <Square className="size-2.5" />
+            </button>
+            {model ? (
+              <span className="truncate text-[10px] text-muted" title={model}>
+                {t('dockAgent.model', { model })}
+              </span>
+            ) : null}
+          </div>
+        </div>
+      ) : (
+        <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted">
+          <span className="min-w-0 flex-1 truncate">
+            {bound > 0 ? t('dockAgent.bound', { n: bound }) : t('dockAgent.noBinding')}
+            {queued > 0 ? ` · ${t('dockAgent.queue', { n: queued })}` : ''}
+          </span>
+          <button
+            type="button"
+            onClick={onOpenAgents}
+            className="shrink-0 rounded-md bg-hover px-2 py-[2px] text-[10.5px] text-fg transition-colors hover:bg-active"
+          >
+            {t('dockAgent.openAgents')}
+          </button>
+        </div>
+      )}
+
+      {/* context bar */}
+      <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-line/70 pt-2">
+        <span className="rounded-full border border-line bg-hover/50 px-1.5 py-[1px] text-[10px] text-muted">
+          {t('assistant.contextView')}: {view.kind}
+        </span>
+        {contextProject ? (
+          <span className="max-w-[9rem] truncate rounded-full border border-line bg-hover/50 px-1.5 py-[1px] text-[10px] text-muted">
+            {t('assistant.contextProject')}: {contextProject.title}
+          </span>
+        ) : null}
+        {context.selection ? (
+          <span className="flex max-w-[13rem] items-center gap-1 rounded-full border border-accent/25 bg-accent-soft px-1.5 py-[1px] text-[10px] text-accent">
+            <span className="truncate">
+              {t('assistant.contextSelection')}: {context.selection.label ?? context.selection.id}
+            </span>
+            <button
+              type="button"
+              onClick={clearSelection}
+              aria-label={t('assistant.dismiss')}
+              className="shrink-0 rounded-full p-[1px] hover:bg-accent/15"
+            >
+              <X className="size-2.5" />
+            </button>
+          </span>
+        ) : null}
+      </div>
+
+      {/* quick prompts */}
+      <div className="mt-1.5 flex flex-wrap gap-1">
+        {quickPrompts.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            disabled={assistant.status === 'thinking'}
+            onClick={() => void askAssistant(item.text)}
+            className="rounded-full border border-line bg-hover/40 px-2 py-[2px] text-[10px] text-soft transition-colors hover:bg-hover disabled:opacity-50"
+          >
+            {t(item.key)}
+          </button>
+        ))}
+      </div>
+
+      {/* assistant answer */}
+      {assistant.status === 'thinking' ? (
+        <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted">
+          <Loader2 className="size-3 animate-spin" /> {t('assistant.thinking')}
+        </div>
+      ) : null}
+      {assistant.error ? (
+        <div className="mt-2 whitespace-pre-wrap text-[11px] leading-[16px] text-danger">
+          {assistant.error}
+        </div>
+      ) : null}
+      {assistant.reply ? (
+        <div className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap text-[11px] leading-[16px]">
+          {assistant.reply}
+        </div>
+      ) : null}
+      {assistant.rejected.length > 0 ? (
+        <div className="mt-1 text-[10px] text-warning">
+          {t('assistant.rejected')} ({assistant.rejected.length})
+        </div>
+      ) : null}
+      <AssistantActionList />
+
+      {/* one-shot quick command (legacy dock command path) */}
+      {quick ? (
+        <div className="mt-2 border-t border-line/70 pt-2">
+          <div className="flex items-center gap-1 text-[10.5px] text-muted">
+            {quick.status === 'running' ? <Loader2 className="size-2.5 shrink-0 animate-spin" /> : null}
+            <span className="truncate">{t(`dockAgent.cmd.${quick.id}`)}</span>
+            {quick.status === 'running' ? (
+              <span className="truncate text-muted/70">{t('dockAgent.cmdRunning')}</span>
+            ) : null}
+            {quick.text ? (
+              <button
+                type="button"
+                onClick={copyAnswer}
+                title={t('dockAgent.cmdCopy')}
+                aria-label={t('dockAgent.cmdCopy')}
+                className="ml-auto grid size-4 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-fg"
+              >
+                <Copy className="size-2.5" />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void askAssistant(t(`dockAgent.cmd.${quick.id}`))}
+              title={t('dockAgent.cmdAgain')}
+              aria-label={t('dockAgent.cmdAgain')}
+              className={cn(
+                'grid size-4 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-fg',
+                !quick.text && 'ml-auto',
+              )}
+            >
+              <Sparkles className="size-2.5" />
+            </button>
+          </div>
+          {quick.error ? (
+            <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-[10.5px] leading-[15px] text-danger">
+              {quick.error}
+            </div>
+          ) : null}
+          {quick.text ? (
+            <div className="mt-1 max-h-44 overflow-y-auto whitespace-pre-wrap text-[11px] leading-[16px]">
+              {quick.text}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* input */}
+      <div className="mt-2 flex items-center gap-1 border-t border-line/70 pt-2">
+        <input
+          ref={inputRef}
+          value={draft}
+          onChange={(event) => onDraftChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault()
+              submit()
+            }
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              onDismiss()
+            }
+          }}
+          placeholder={t('assistant.inputPlaceholder')}
+          aria-label={t('assistant.title')}
+          className="h-7 min-w-0 flex-1 rounded-md border border-line bg-panel px-2 text-[11px] text-fg outline-none placeholder:text-muted/70 focus:border-accent/50"
+        />
+        {bound > 0 ? (
+          <button
+            type="button"
+            onClick={onHandOver}
+            disabled={!draft.trim()}
+            title={t('assistant.handOver')}
+            aria-label={t('assistant.handOver')}
+            className="grid size-6 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-fg disabled:opacity-40"
+          >
+            <Send className="size-3" />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={submit}
+          disabled={!draft.trim() || assistant.status === 'thinking'}
+          aria-label={t('assistant.title')}
+          className="grid size-6 shrink-0 place-items-center rounded-md bg-accent text-accent-fg transition-colors hover:opacity-90 disabled:opacity-40"
+        >
+          <Sparkles className="size-3" />
+        </button>
+      </div>
+    </div>
+  )
+}

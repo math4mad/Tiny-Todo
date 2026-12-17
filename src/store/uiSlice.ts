@@ -11,6 +11,7 @@ import { normalizeChatModelOverride } from '@/shared/chatModel'
 import { normalizeModelPrefs } from '@/shared/modelPrefs'
 import { TODO_PROJECT_TABS, type TodoProjectTab, type TodoRouteParams } from '@/shared/uri'
 import type { ChatContextRef, ChatModelOverride } from '@/shared/types'
+import type { AssistantAction } from '@/shared/assistant'
 import { normalizeChatContextRefs } from '@/shared/chatContext'
 
 export type ViewKind =
@@ -83,6 +84,28 @@ export const PROJECT_TABS: ProjectTab[] = [...TODO_PROJECT_TABS]
 /** Agent Academy sections: configuration first, then what agents may call. */
 export type AgentTab = 'providers' | 'models' | 'agents' | 'mcp' | 'runs'
 export const AGENT_TABS: AgentTab[] = ['providers', 'models', 'agents', 'mcp', 'runs']
+
+export interface AssistantRuntimeState {
+  status: 'idle' | 'thinking' | 'ok' | 'error'
+  reply: string
+  actions: AssistantAction[]
+  needsConfirm: boolean
+  rejected: string[]
+  error: string
+  applied: boolean
+  canUndo: boolean
+}
+
+export const EMPTY_ASSISTANT_STATE: AssistantRuntimeState = {
+  status: 'idle',
+  reply: '',
+  actions: [],
+  needsConfirm: false,
+  rejected: [],
+  error: '',
+  applied: false,
+  canUndo: false,
+}
 
 export interface UiState {
   view: View
@@ -200,6 +223,8 @@ export interface UiState {
    * Runtime only: the answer is for reading, not for keeping.
    */
   quickCommand: { id: 'overdue' | 'tomorrow'; status: 'running' | 'ok' | 'error'; text: string; error: string } | null
+  /** P0 — the global assistant's last answer, pending action cards and undo flag. */
+  assistant: AssistantRuntimeState
 }
 
 /** Which executor starts when a card lands in Doing (`seat:pi` / `agent:<id>`). */
@@ -277,6 +302,7 @@ const initialState: UiState = {
   autopilotBubble: null,
   autopilotInputOpen: false,
   quickCommand: null,
+  assistant: EMPTY_ASSISTANT_STATE,
 }
 
 const uiSlice = createSlice({
@@ -583,6 +609,12 @@ const uiSlice = createSlice({
     },
     setAutopilotInputOpen(state, action: PayloadAction<boolean>) {
       state.autopilotInputOpen = action.payload
+    },
+    patchAssistant(state, action: PayloadAction<Partial<AssistantRuntimeState>>) {
+      state.assistant = { ...state.assistant, ...action.payload }
+    },
+    resetAssistant(state) {
+      state.assistant = { ...EMPTY_ASSISTANT_STATE }
     },
     setAutopilotBubble(
       state,

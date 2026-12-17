@@ -27,7 +27,6 @@ const BUDGET = 400
 const LEGACY = new Map([
   ['src/components/TaskRow.tsx', 550],
   ['src/components/GitTree.tsx', 514],
-  ['src/components/DockAgent.tsx', 514],
   ['src/components/LinkBoard.tsx', 471],
   ['src/components/BlackboardView.tsx', 413],
 ])

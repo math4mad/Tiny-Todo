@@ -5,6 +5,7 @@
  * `tiny.api['name']` bridge) sees exactly the same methods as before.
  */
 import { agentsApi } from './agents'
+import { assistantApi } from './assistant'
 import { blackboardApi } from './blackboard'
 import { chatApi } from './chat'
 import { libraryApi } from './library'
@@ -17,6 +18,7 @@ import { skillsApi } from './skills'
 import { syncApi } from './sync'
 
 export const api: Record<string, TinyApiHandler> = {
+  ...assistantApi,
   ...libraryApi,
   ...modelDefaultsApi,
   ...chatApi,

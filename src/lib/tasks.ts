@@ -204,17 +204,34 @@ export function parseQuickAdd(
       priority = PRIORITY[lower]
       continue
     }
-    if (lower === 'today' || lower === 'tod' || token === '今天' || token === '今日') {
+    const day = /^(今天|今日|today|tod|明天|明日|tomorrow|tmr|后天)(?:上午|下午|晚上|早上|中午)?$/i.exec(
+      token,
+    )
+    const dayWord = day ? day[1].toLowerCase() : null
+    if (
+      lower === 'today' ||
+      lower === 'tod' ||
+      dayWord === 'today' ||
+      dayWord === 'tod' ||
+      dayWord === '今天' ||
+      dayWord === '今日'
+    ) {
       when = dayKey()
       continue
     }
     if (
       lower === 'tomorrow' ||
       lower === 'tmr' ||
-      token === '明天' ||
-      token === '明日'
+      dayWord === 'tomorrow' ||
+      dayWord === 'tmr' ||
+      dayWord === '明天' ||
+      dayWord === '明日'
     ) {
       when = dayKey(new Date(Date.now() + 86_400_000))
+      continue
+    }
+    if (dayWord === '后天') {
+      when = dayKey(new Date(Date.now() + 2 * 86_400_000))
       continue
     }
     if (lower === 'someday' || token === '某天' || token === '以后') {

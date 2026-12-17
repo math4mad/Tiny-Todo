@@ -213,6 +213,23 @@ export function CommandPalette() {
         ]
       : []
 
+    const assistantItems: Item[] = match(`${t('assistant.title')} ask assistant agent`)
+      ? [
+          {
+            id: 'ask-assistant',
+            label: t('assistant.title'),
+            hint: t('assistant.inputPlaceholder'),
+            keys: shortcutLabel('dockAgent', os) ?? undefined,
+            icon: Sparkles,
+            section: t('palette.actions'),
+            run: () => {
+              close()
+              dispatch(uiActions.setAutopilotInputOpen(true))
+            },
+          },
+        ]
+      : []
+
     const skillItems: Item[] = needle
       ? currentSkillCatalog()
           .skills.filter((skill) => match(skill.name) || match(skill.description))
@@ -234,6 +251,7 @@ export function CommandPalette() {
     return [
       ...createItems,
       ...actionItems,
+      ...assistantItems,
       ...lists,
       ...projectItems,
       ...roomItems,
