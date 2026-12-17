@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeLibrary } from '../src/shared/library'
 import {
+  canTransitionProposalStatus,
   effectiveProposalStatus,
   handoffTask,
   implementTask,
+  proposalAllTasksDone,
   proposalProgress,
   proposalReadyToClose,
   proposalRowClosable,
@@ -478,5 +480,154 @@ describe('proposalUpdated — 卡片菜单收尾', () => {
       entitiesActions.proposalUpdated({ id: 'ready', patch: { status: 'archived' } }),
     )
     expect(archived.proposals.entities.ready?.status).toBe('archived')
+  })
+
+  it('归档后可恢复 active / drafting，或直接补记 done', () => {
+    const lib = normalizeLibrary({
+      projects: [{ id: 'p1', title: 'P', order: 1 }],
+      proposals: [
+        { id: 'ready', projectId: 'p1', title: '可收尾', status: 'archived', order: 1 },
+      ],
+      tasks: [{ id: 't1', title: 't1', projectId: 'p1', proposalId: 'ready', status: 'completed', stage: 'done' }],
+    })
+    const archived = entitiesReducer(undefined, entitiesActions.hydrate(lib))
+    const restored = entitiesReducer(
+      archived,
+      entitiesActions.proposalUpdated({ id: 'ready', patch: { status: 'active' } }),
+    )
+    expect(restored.proposals.entities.ready?.status).toBe('active')
+    const draft = entitiesReducer(
+      archived,
+      entitiesActions.proposalUpdated({ id: 'ready', patch: { status: 'drafting' } }),
+    )
+    expect(draft.proposals.entities.ready?.status).toBe('drafting')
+    const done = entitiesReducer(
+      archived,
+      entitiesActions.proposalUpdated({ id: 'ready', patch: { status: 'done' } }),
+    )
+    expect(done.proposals.entities.ready?.status).toBe('done')
+    expect(done.tasks.entities.t1?.status).toBe('completed')
+    expect(
+      proposalProgress(
+        { ...lib, proposals: Object.values(done.proposals.entities) as Library['proposals'] },
+        'ready',
+      ),
+    ).toMatchObject({ total: 1, done: 1, percent: 100 })
+  })
+
+  it('ignores invalid transitions such as archived -> done while cards are open', () => {
+    const lib = normalizeLibrary({
+      projects: [{ id: 'p1', title: 'P', order: 1 }],
+      proposals: [
+        { id: 'archived', projectId: 'p1', title: '已归档', status: 'archived', order: 1 },
+      ],
+      tasks: [{ id: 't1', title: 't1', projectId: 'p1', proposalId: 'archived', status: 'open', stage: 'doing' }],
+    })
+    const hydrated = entitiesReducer(undefined, entitiesActions.hydrate(lib))
+    const rejected = entitiesReducer(
+      hydrated,
+      entitiesActions.proposalUpdated({ id: 'archived', patch: { status: 'done' } }),
+    )
+    expect(rejected.proposals.entities.archived?.status).toBe('archived')
+    expect(rejected.tasks.entities.t1?.status).toBe('open')
+  })
+})
+
+describe('proposal status state machine', () => {
+  const progress = (total: number, done: number) => ({ total, done, open: total - done, doing: 0, percent: total ? Math.floor((done / total) * 100) : 0 })
+
+  it('allows archived to restore to active/drafting and mark done only when every card is done', () => {
+    expect(proposalAllTasksDone(progress(5, 5))).toBe(true)
+    expect(proposalAllTasksDone(progress(0, 0))).toBe(false)
+    for (const to of ['active', 'drafting', 'done'] as const) {
+      expect(canTransitionProposalStatus('archived', to, progress(5, 5))).toBe(true)
+    }
+    expect(canTransitionProposalStatus('archived', 'done', progress(5, 4))).toBe(false)
+    expect(canTransitionProposalStatus('archived', 'done', progress(0, 0))).toBe(false)
+    expect(canTransitionProposalStatus('archived', 'active', progress(5, 4))).toBe(true)
+    expect(canTransitionProposalStatus('archived', 'drafting', progress(5, 4))).toBe(true)
+  })
+
+  it('keeps done reopenable/archivable, gates active -> done, and rejects no-op-invalid moves', () => {
+    expect(canTransitionProposalStatus('done', 'active', progress(5, 5))).toBe(true)
+    expect(canTransitionProposalStatus('done', 'archived', progress(5, 5))).toBe(true)
+    expect(canTransitionProposalStatus('done', 'drafting', progress(5, 5))).toBe(false)
+    expect(canTransitionProposalStatus('active', 'done', progress(5, 5))).toBe(true)
+    expect(canTransitionProposalStatus('active', 'done', progress(5, 4))).toBe(false)
+    expect(canTransitionProposalStatus('active', 'archived', progress(5, 4))).toBe(true)
+    expect(canTransitionProposalStatus('active', 'drafting', progress(5, 4))).toBe(false)
+    expect(canTransitionProposalStatus('drafting', 'active', progress(0, 0))).toBe(true)
+    expect(canTransitionProposalStatus('drafting', 'done', progress(2, 2))).toBe(true)
+    expect(canTransitionProposalStatus('active', 'active', progress(2, 1))).toBe(true)
+  })
+})
+
+describe('proposal status transitions (MCP)', () => {
+  const makeContext = (library: Library, name: string, args: Json) => {
+    let current = library
+    const store: McpStore = {
+      read: async () => current,
+      write: async (mutate) => {
+        current = mutate(current)
+        return current
+      },
+    }
+    const options: McpOptions = { store, token: 't', apiToken: 'a', port: 0, version: 'test' }
+    const ctx: ToolCallContext = {
+      name,
+      args,
+      library: current,
+      stamp: '2026-12-17T02:30:00.000Z',
+      store,
+      options,
+      broadcastChat: () => {},
+      log: () => {},
+    }
+    return { ctx, read: () => current }
+  }
+
+  const lib = (status: 'archived' | 'active' | 'done', cardStatus: 'completed' | 'open') =>
+    normalizeLibrary({
+      projects: [{ id: 'p1', key: 'p1', title: 'P1' }],
+      proposals: [proposal('p', { status })],
+      tasks: [
+        { id: 't1', title: 't1', projectId: 'p1', proposalId: 'p', status: cardStatus, stage: cardStatus === 'completed' ? 'done' : 'doing' },
+        { id: 't2', title: 't2', projectId: 'p1', proposalId: 'p', status: cardStatus, stage: cardStatus === 'completed' ? 'done' : 'doing' },
+      ],
+    })
+
+  const parsed = (result: unknown) =>
+    JSON.parse((result as { content: [{ text: string }] }).content[0].text) as {
+      proposal: { status: string; progress: { done: number; total: number; percent: number } }
+    }
+
+  it('archived -> done / active / drafting succeeds and keeps derived progress', async () => {
+    const done = makeContext(lib('archived', 'completed'), 'update_proposal', { id: 'p', status: 'done' })
+    const result = parsed(await handleProposals(done.ctx))
+    expect(result.proposal.status).toBe('done')
+    expect(result.proposal.progress).toMatchObject({ done: 2, total: 2, percent: 100 })
+    expect(done.read().tasks.every((task) => task.status === 'completed')).toBe(true)
+
+    const active = makeContext(done.read(), 'update_proposal', { id: 'p', status: 'archived' })
+    await handleProposals(active.ctx)
+    const restored = makeContext(active.read(), 'update_proposal', { id: 'p', status: 'active' })
+    const restoredResult = parsed(await handleProposals(restored.ctx))
+    expect(restoredResult.proposal.status).toBe('active')
+    expect(restoredResult.proposal.progress).toMatchObject({ done: 2, total: 2 })
+
+    const archivedAgain = makeContext(restored.read(), 'update_proposal', { id: 'p', status: 'archived' })
+    await handleProposals(archivedAgain.ctx)
+    const draft = makeContext(archivedAgain.read(), 'update_proposal', { id: 'p', status: 'drafting' })
+    expect(parsed(await handleProposals(draft.ctx)).proposal.status).toBe('drafting')
+  })
+
+  it('rejects archived -> done and active -> done while cards are still open', async () => {
+    const archived = makeContext(lib('archived', 'open'), 'update_proposal', { id: 'p', status: 'done' })
+    await expect(handleProposals(archived.ctx)).rejects.toBeInstanceOf(RpcToolError)
+    expect(archived.read().proposals.find((item) => item.id === 'p')?.status).toBe('archived')
+
+    const active = makeContext(lib('active', 'open'), 'update_proposal', { id: 'p', status: 'done' })
+    await expect(handleProposals(active.ctx)).rejects.toBeInstanceOf(RpcToolError)
+    expect(active.read().proposals.find((item) => item.id === 'p')?.status).toBe('active')
   })
 })

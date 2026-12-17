@@ -29,8 +29,7 @@ export function proposalTasks(library: Library, proposalId: string): Task[] {
     )
 }
 
-export function proposalProgress(library: Library, proposalId: string): ProposalProgress {
-  const tasks = proposalTasks(library, proposalId)
+export function proposalProgressFromTasks(tasks: Task[]): ProposalProgress {
   const done = tasks.filter((task) => task.status === 'completed').length
   return {
     total: tasks.length,
@@ -39,6 +38,42 @@ export function proposalProgress(library: Library, proposalId: string): Proposal
     doing: tasks.filter((task) => task.status === 'open' && task.stage === 'doing').length,
     percent: tasks.length === 0 ? 0 : Math.floor((done / tasks.length) * 100),
   }
+}
+
+export function proposalProgress(library: Library, proposalId: string): ProposalProgress {
+  return proposalProgressFromTasks(proposalTasks(library, proposalId))
+}
+
+/** Every attached card is done — done/archived transitions need at least one card. */
+export function proposalAllTasksDone(progress: ProposalProgress): boolean {
+  return progress.total > 0 && progress.done === progress.total
+}
+
+/**
+ * Proposal status state machine.
+ *
+ * `archived` is reversible: restore to active / drafting at any time, or mark
+ * done directly once every card is done. `done` can be reopened or archived;
+ * status changes never touch cards, so derived progress stays exactly as-is.
+ */
+export function canTransitionProposalStatus(
+  from: ProposalStatus,
+  to: ProposalStatus,
+  progress: ProposalProgress,
+): boolean {
+  if (from === to) return true
+  const allDone = proposalAllTasksDone(progress)
+  if (from === 'archived') {
+    if (to === 'active' || to === 'drafting') return true
+    return to === 'done' && allDone
+  }
+  if (from === 'done') return to === 'active' || to === 'archived'
+  if (from === 'drafting' || from === 'active') {
+    if (to === 'archived') return true
+    if (to === 'done') return allDone
+    return from === 'drafting' && to === 'active'
+  }
+  return false
 }
 
 /**

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { ChevronDown, Circle, CircleCheck, Copy, Link2, MessageSquare } from 'lucide-react'
+import { Circle, CircleCheck, Copy, Link2, MessageSquare } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch } from '@/store/hooks'
@@ -27,6 +27,7 @@ import { navigateTodoLink } from '@/lib/todoLinks'
 import { openExternal } from '@/lib/bridge'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
+import { ProposalStatusMenu } from './ProposalStatusMenu'
 
 /** 状态徽标的颜色，和看板的语气一致：草稿灰、进行中蓝、完成绿、归档淡。 */
 const STATUS_CLASS: Record<ProposalStatus, string> = {
@@ -101,8 +102,8 @@ export function ProposalCard({
     dispatch(uiActions.setDetailOpen(true))
   }
 
-  /** 卡片菜单收尾：可收尾的提案手动标记完成或归档。 */
-  const closeProposal = (status: ProposalStatus) => {
+  /** Status switch: close, archive, restore, reopen or mark done. */
+  const changeStatus = (status: ProposalStatus) => {
     dispatch(entitiesActions.proposalUpdated({ id: proposal.id, patch: { status } }))
   }
 
@@ -190,28 +191,11 @@ export function ProposalCard({
                 {t('proposal.readyToClose')}
               </span>
             ) : null}
-            {ready ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    title={t('proposal.closeHint')}
-                    className="flex items-center gap-0.5 rounded-md border border-line px-1.5 py-px text-[10px] text-muted transition-colors hover:border-line-strong hover:text-fg"
-                  >
-                    {t('proposal.close')}
-                    <ChevronDown className="size-2.5" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuItem onSelect={() => closeProposal('done')}>
-                    {t('proposal.markDone')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => closeProposal('archived')}>
-                    {t('proposal.archive')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
+            <ProposalStatusMenu
+              proposal={proposal}
+              progress={progress}
+              onChange={changeStatus}
+            />
           </div>
           {parent ? (
             <div className="mt-1 text-[10.5px] leading-relaxed text-muted/75">

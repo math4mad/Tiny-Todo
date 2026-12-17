@@ -6,6 +6,7 @@
  * 从名下任务实时推导——不在提案行里存计数，避免两边不一致。
  */
 import { createId, PROPOSAL_STATUSES, type Library, type Proposal, type ProposalStatus } from '../../../src/shared/types'
+import { canTransitionProposalStatus, proposalProgress } from '../../../src/shared/proposals'
 import { findProject, findProposal, presentProposal, text } from '../present'
 import { RpcToolError, type Json, type ToolCallContext } from '../types'
 
@@ -107,7 +108,7 @@ export const proposalsTools = [
     name: 'update_proposal',
     title: 'Update a proposal',
     description:
-      'Update a proposal. `status: done` is the human confirmation; `archived` hides it from the active list. Detach a card with update_task { proposalId: null }.',
+      'Update a proposal. `status: done` is the human confirmation (requires every card done); `archived` hides it from the active list but can be restored to active/drafting or marked done directly once all cards are done. Detach a card with update_task { proposalId: null }.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -225,6 +226,14 @@ export async function handleProposals(ctx: ToolCallContext): Promise<Json | null
         if ('status' in args) {
           const status = resolveStatus(args.status)
           if (!status) throw new RpcToolError('status must be drafting, active, done or archived')
+          if (
+            status !== proposal.status &&
+            !canTransitionProposalStatus(proposal.status, status, proposalProgress(lib, proposal.id))
+          ) {
+            throw new RpcToolError(
+              `cannot change proposal status from ${proposal.status} to ${status}`,
+            )
+          }
           patch.status = status
         }
         const links = resolveLinks(args.sourceLinks)

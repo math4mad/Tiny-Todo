@@ -27,6 +27,7 @@ import {
 } from '@/shared/types'
 import { addDays, addMonths, addYears, dayKey } from '@/shared/dates'
 import { gradeTask, latestRunForTask } from '@/shared/rubric'
+import { canTransitionProposalStatus, proposalProgressFromTasks } from '@/shared/proposals'
 import {
   byLinkOrder,
   byRoomCreated,
@@ -500,8 +501,20 @@ const librarySlice = createSlice({
       })
       touch(state)
     },
-    /** P0-6 — 手动收尾提案：status 改 done / archived。 */
+    /** P0-6 — 手动切换提案状态（含归档恢复 / 补记完成）；非法流转直接忽略。 */
     proposalUpdated(state, action: PayloadAction<{ id: string; patch: Partial<Proposal> }>) {
+      const current = state.proposals.entities[action.payload.id]
+      if (!current) return
+      const nextStatus = action.payload.patch.status
+      if (nextStatus && nextStatus !== current.status) {
+        const tasks = Object.values(state.tasks.entities).filter(
+          (task): task is Task =>
+            Boolean(task && !task.deletedAt && task.proposalId === current.id),
+        )
+        if (!canTransitionProposalStatus(current.status, nextStatus, proposalProgressFromTasks(tasks))) {
+          return
+        }
+      }
       proposalsAdapter.updateOne(state.proposals, {
         id: action.payload.id,
         changes: { ...action.payload.patch, updatedAt: nowIso() },
