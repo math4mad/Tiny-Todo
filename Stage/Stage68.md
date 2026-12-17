@@ -30,6 +30,8 @@ Proposal：`tiny-todo://projects/tinytodo/proposals/proposal_869032bc8ba4`（P0 
   `needsConfirm`。
 - `applyAssistantActions()` / `applyAssistantUndo()`：纯函数执行库变更并返回结果与
   before 快照（撤销条目），不触碰全局配置。
+- 自带轻量 `dayKey/addDays/isDayKey` 帮助函数，不引入 `src/shared/dates.ts`（其顶层
+  `Intl.DateTimeFormat` 在 txiki.js backend 初始化为 `Intl is not defined`）。
 - `parseAssistantLocalCommand()`：识别中英文快捷 prompt、`打开/去/open/go to` 导航、
   捕获前缀（`记一下 / 提醒我 / /add / add task / todo` 等）以及 `#项目 @标签 !!` 快速输入；
   问题句不会被误判为捕获。
