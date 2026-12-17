@@ -19,7 +19,9 @@
 >   `commit` / `machine` / `model`, exactly as below.
 >
 > The Tiny-Todo instructions below remain accurate **for this repository only**
-> (its own MCP server, `~/Library/Application Support/com.todo.desktop/mcp.json`).
+> (its own MCP server, `~/Library/Application Support/com.todo.desktop/mcp.json`,
+> and its own `.ProjectTask/` project initialiser). Do not add both `.ProjectTask/`
+> and `.cora/` markers to one folder unless you are deliberately migrating.
 
 For an agent that is dropped into a folder and told “start a project”. The
 Tiny-Todo app is the project manager *for Tiny-Todo itself*: it owns the board,
@@ -58,6 +60,7 @@ a folder without it is only a checkout, and the app will not adopt it by itself.
   "area": "TinyJS",               // area title or key, linked on adoption
   "order": 1,
   "hidden": false,                // tracked, but not listed as a card
+  "suspendAfterDays": null,       // Stage 28: auto-suspend after N idle days (null = never)
   "stack": ["typescript", "tinyjs"],
   "commands": { "dev": "npm run dev", "test": "npx vitest run" },
   "skills": ["tinyjs"]            // skill names linked to the project
@@ -75,6 +78,11 @@ Rules that matter:
   Write project files**. Hand-writing it is fine too; a scan picks it up.
 - Do not put machine-local paths in it. The folder *is* the location; the app
   records the absolute path in its own index.
+- `+ Add` in the app (`project:initPlan` / `project:init`) creates the default
+  files described below — `.ProjectTask/project.json`, `README.md`, `AGENTS.MD`,
+  `Stage/init.md`, `Snapshot/.gitkeep` — in a **dedicated new project folder**.
+  It only creates missing files; existing files are skipped, and a non-empty
+  folder is only a warning. See “Creating a new project safely” in section 2.
 
 `.ProjectTask/board.json` is a portable snapshot of the project's work history:
 tasks (including completed ones), their memos, proposals and the tags those
@@ -88,9 +96,11 @@ owner's own `todo.db` / `todo.json` is authoritative. Do not hand-edit
 
 `Stage/` is the project's own history of decisions: one file per stage, named
 `Stage<number>.md`, holding the **requirement, the implementation and the
-verification** of that stage. The app lists them in numeric order (`Stage2.md`
-before `Stage10.md`) and renders each one inline, so do not add a second index —
-the folder *is* the index.
+verification** of that stage. `project:init` writes `Stage/init.md` as stage
+zero. The app lists them in numeric order (`Stage2.md` before `Stage10.md`) and
+renders each one inline, so do not add a second index — the folder *is* the
+index. `README.md` and `AGENTS.md` / `AGENTS.MD` are read case-insensitively
+(the initialiser writes `AGENTS.MD`).
 
 `Snapshot/` is optional. Drop `png` / `jpg` / `webp` / `gif` files in; the app
 shows them as thumbnails. Keep them under 8 MB each.
@@ -104,7 +114,47 @@ Copy config). Nothing else needs to be configured.
 `ensure_project` is the call for this: it is idempotent, so running it again
 (by hand, or in CI) never creates a second project. Pass the **local folder** as
 the repo so the Git tab and the project page have something to read — and the
-app writes that folder's `.ProjectTask/project.json` for you.
+app writes that folder's `.ProjectTask/project.json` for you. The folder must
+already exist (`mkdir -p` first) for that file write to succeed. `create_project`
+only adds a row to the library; it does not write the folder contract.
+
+### Creating a new project safely (conflict rules)
+
+Use a **fresh sibling folder** such as `~/Programming/my-project`, never an
+existing project folder, a scan root (`~/Programming` / `~/Programming/TinyJS`),
+or a subfolder inside another project. The scanner walks non-hidden folders up
+to depth 3 and does not stop at project boundaries, so nested projects get
+adopted separately and confuse git / `Stage/` / `Snapshot/` ownership.
+
+Before initialising a folder, check all of these (the app currently blocks only
+some of them — see the [init conflict assessment](../Research/项目初始化冲突评估与改进建议.md)):
+
+- the target folder has **no `.ProjectTask/`** (`.ProjectTask` marker is owned by
+  exactly one project);
+- the target path is **not already the `repo.target` of another project** in the
+  library, even if that project has no `.ProjectTask/project.json` on disk yet;
+- the target is **not inside** another project's folder and does **not contain**
+  other project folders;
+- the target is **not a configured scan root** or a shared aggregate directory;
+- the derived or explicit `key` is not used by another active **or deleted**
+  project (`key` is the identity in `tiny-todo://` links);
+- default names `README.md`, `AGENTS.md` / `AGENTS.MD`, `Stage/`, `Snapshot/` do
+  not already belong to another purpose. `project:init` warns on a non-empty
+  folder and skips existing files instead of overwriting them; if a folder is an
+  existing repository to adopt, prefer `ensure_project` / `write_project_file`
+  over `project:init`, or review every skipped file first.
+
+Current `project:init` conflict matrix:
+
+| check | level | notes |
+|---|---|---|
+| relative path | block | path must start with `/` or `~/` |
+| target is a file | block | not a directory |
+| folder already has `.ProjectTask/` | block | already a project |
+| key already taken in the library | block | active projects only |
+| folder does not exist | warn | created with parents |
+| folder is non-empty | warn | only missing files are written; existing files skipped |
+| path equals / nests with another project, or is a scan root | **not checked yet** | verify manually as above |
 
 ```sh
 TODO_TOKEN=$(python3 -c "import json;print(json.load(open('$HOME/Library/Application Support/com.todo.desktop/mcp.json'))['token'])")
@@ -163,8 +213,9 @@ before the field existed simply show an empty list — no backfill.
 The project page's **Overview** tab reads the folder directly (nothing to
 upload, refresh is one button):
 
-- `README.md` and `AGENTS.md`, rendered
-- every `Stage/*.md`, in numeric order, expandable inline
+- `README.md` and `AGENTS.md` / `AGENTS.MD` (case-insensitive), rendered
+- every `Stage/*.md`, in numeric order, expandable inline (including
+  `Stage/init.md` created by the initialiser)
 - the skills linked to the project (ProjectSkills) and the MCP servers agents
   may call
 - `Snapshot/*` as a thumbnail grid
@@ -180,6 +231,24 @@ Overview tab says so — that is the same checklist as section 1, just in the UI
 - **The folder is the registration.** `.ProjectTask/project.json` + a configured
   scan root is all it takes; there is no central list to append to. Two folders
   claiming the same key is reported as a conflict and neither is adopted.
+- **Never initialise a project on top of another project or an aggregate root.**
+  `.ProjectTask/` already present is blocked; a folder already linked to another
+  library project *without* `.ProjectTask/` is not checked by `project:init` yet
+  and can silently rename that project's key on adoption. `project:init` on a
+  parent folder writes `README.md` / `AGENTS.MD` / `Stage/` / `Snapshot/` at the
+  parent and makes the parent itself a project; the scanner then walks into its
+  children. Pick a dedicated child folder and verify the path against the
+  library first.
+- **Default file names can collide in a non-empty folder.** `folder-not-empty`
+  is only a warning; existing `README.md` / `AGENTS.MD` / `Stage/` / `Snapshot/`
+  content is kept but skipped files are still reported, and `Stage/init.md` /
+  `Snapshot/.gitkeep` are added alongside existing conventional folders. Use a
+  fresh folder for new projects; adopt existing repos through
+  `ensure_project` / `write_project_file` and check their existing docs first.
+- **Case-insensitive file names.** The app reads `README.md` / `AGENTS.md`
+  case-insensitively and initialises `AGENTS.MD`; on Linux a pre-existing
+  `AGENTS.md` is a different filename from `AGENTS.MD`, so pick one spelling
+  and keep it.
 - **`board.json` travels with git; the local library does not.** A fresh clone
   imports `board.json` once when the project is adopted, but an existing
   project in the library is never overwritten by the folder snapshot. Change
@@ -200,12 +269,13 @@ Overview tab says so — that is the same checklist as section 1, just in the UI
 ## 5. Checklist
 
 ```
-[ ] folder exists, git repo with a remote
+[ ] folder exists (dedicated sibling folder, not inside / parent of another project), git repo with a remote
+[ ] path is not another project's repo.target, not a scan root, has no existing .ProjectTask/
 [ ] .ProjectTask/project.json — key (+ title, color, area, commands)
 [ ] .ProjectTask/board.json — history snapshot (app-written; commit for handoff)
 [ ] README.md   — what it is, how to run it
 [ ] AGENTS.MD   — rules for agents working here
-[ ] Stage/      — Stage1.md … one per stage, requirement + implementation + verification
+[ ] Stage/      — Stage1.md … one per stage, requirement + implementation + verification (Stage/init.md from init)
 [ ] Snapshot/   — screenshots (optional)
 [ ] folder is under a Settings → Project folders root (or run scan_projects)
 [ ] ensure_project {key, title, repo:{kind:"local", target:<abs path>}}
