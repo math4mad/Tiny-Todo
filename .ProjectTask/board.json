@@ -2,7 +2,7 @@
   "kind": "tiny-todo-project-board",
   "version": 1,
   "projectKey": "tinytodo",
-  "exportedAt": "2026-12-17T05:02:41.914Z",
+  "exportedAt": "2026-12-17T05:51:14.890Z",
   "libraryVersion": 15,
   "tasks": [
     {
@@ -3308,7 +3308,7 @@
       "id": "task_a9621f1e4d43",
       "title": "新建待办",
       "notes": "",
-      "status": "open",
+      "status": "completed",
       "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [],
@@ -3328,8 +3328,8 @@
       "machine": "",
       "model": "",
       "createdAt": "2026-12-13T06:12:26.144Z",
-      "updatedAt": "2026-12-13T06:12:26.144Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T05:07:02.593Z",
+      "completedAt": "2026-12-17T05:07:02.593Z",
       "deletedAt": null
     },
     {
@@ -5737,8 +5737,8 @@
       "id": "task_5687eb0f4c4f",
       "title": "New to-do",
       "notes": "",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [],
       "when": null,
@@ -5757,8 +5757,8 @@
       "machine": "",
       "model": "",
       "createdAt": "2026-12-16T09:06:09.705Z",
-      "updatedAt": "2026-12-16T09:06:09.705Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T05:07:04.833Z",
+      "completedAt": "2026-12-17T05:07:04.833Z",
       "deletedAt": null
     },
     {
@@ -5913,8 +5913,8 @@
       "id": "task_708b8da0c9b0",
       "title": "Book flights #Travel",
       "notes": "测试用\n",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [
         "title:errand"
@@ -5935,8 +5935,8 @@
       "machine": "",
       "model": "",
       "createdAt": "2026-12-17T00:24:11.679Z",
-      "updatedAt": "2026-12-17T00:24:36.240Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T05:05:20.832Z",
+      "completedAt": "2026-12-17T05:05:20.832Z",
       "deletedAt": null
     },
     {
@@ -6589,6 +6589,36 @@
       "createdAt": "2026-12-17T04:09:29.556Z",
       "updatedAt": "2026-12-17T05:02:41.914Z",
       "completedAt": "2026-12-17T05:02:41.914Z",
+      "deletedAt": null
+    },
+    {
+      "id": "task_4ff89fe63ab3",
+      "title": "有子卡的task，所有task完成， 变为折叠状态",
+      "notes": "[Siri 式全局 Agent：应用内 Concierge（Global Assistant）](tiny-todo://projects/tinytodo/proposals/proposal_c9fc6e9cbbd3)\n\n---\n完成备注 (commit 12c8156):\n- 修复 proposalRowClosable：父提案没有直属任务卡（progress.total === 0）时，只要全部子提案处于可收尾态（子提案任务全部完成或已 done/archived），整行即进入「可收尾」折叠区；父层有未完成任务时仍留主区。\n- 实际数据 proposal_c9fc6e9cbbd3（Siri 式全局 Agent）P0 已完成、P1/P2 任务 100% 完成，修复后随子提案整行折叠。\n- 新增 tests/proposals.test.ts 2 个用例覆盖无直属任务父卡折叠与未全完成不折叠；npm test（64 文件 / 619 passed）、npm run build、npm run lint（仅 2 条既有 warning）、npm run check:size 均通过。详见 Stage/Stage74.md。",
+      "status": "completed",
+      "stage": "done",
+      "projectId": "tinytodo",
+      "tagIds": [
+        "preset:fixbug"
+      ],
+      "when": null,
+      "deadline": "2026-12-18",
+      "priority": 0,
+      "checklist": [],
+      "repeat": null,
+      "pinned": false,
+      "reviewAt": null,
+      "reviewNote": "",
+      "sourceTaskId": null,
+      "sourceMemoId": null,
+      "proposalId": null,
+      "order": 1797486450757,
+      "commit": "12c8156",
+      "machine": "M1Pro-32-576.local",
+      "model": "deepseek-v4.1-flash",
+      "createdAt": "2026-12-17T05:47:30.756Z",
+      "updatedAt": "2026-12-17T05:51:14.890Z",
+      "completedAt": "2026-12-17T05:51:14.890Z",
       "deletedAt": null
     }
   ],
