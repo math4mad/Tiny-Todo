@@ -2,7 +2,7 @@
   "kind": "tiny-todo-project-board",
   "version": 1,
   "projectKey": "tinytodo",
-  "exportedAt": "2026-12-17T02:11:24.952Z",
+  "exportedAt": "2026-12-17T02:26:07.535Z",
   "libraryVersion": 15,
   "tasks": [
     {
@@ -6476,6 +6476,34 @@
       "updatedAt": "2026-12-17T02:11:24.952Z",
       "completedAt": "2026-12-17T02:11:24.952Z",
       "deletedAt": null
+    },
+    {
+      "id": "task_c520d38f4af7",
+      "title": "提案状态机修复：archived 后无法再改为 done（需支持恢复/归档可逆）",
+      "notes": "现象：proposal_869032bc8ba4（P0 — 全局文本助手）改为 archived 后，UI 无法再修改为 done，也回不到 active；归档变成单向终点。\n期望：\n1) 已归档提案应可恢复为 active（或 drafting），并可从归档态直接补记为 done（当子卡全 done 时）。\n2) 归档不应修改 derived progress / 子卡状态；当前 5/5 done 仍保留。\n3) 提供状态切换 UI 与校验（archived -> active/done），并写测试覆盖。\n复现路径：项目 TinyTodo → 提案 proposal_869032bc8ba4 → 状态改为 archived → 尝试改为 done。",
+      "status": "completed",
+      "stage": "done",
+      "projectId": "tinytodo",
+      "tagIds": [],
+      "when": null,
+      "deadline": null,
+      "priority": 2,
+      "checklist": [],
+      "repeat": null,
+      "pinned": false,
+      "reviewAt": null,
+      "reviewNote": "",
+      "sourceTaskId": null,
+      "sourceMemoId": null,
+      "proposalId": null,
+      "order": 1797474036148,
+      "commit": "1b252d5",
+      "machine": "M1Pro-32-576",
+      "model": "deepseek-v4.1-flash",
+      "createdAt": "2026-12-17T02:20:35.806Z",
+      "updatedAt": "2026-12-17T02:26:07.535Z",
+      "completedAt": "2026-12-17T02:26:07.535Z",
+      "deletedAt": null
     }
   ],
   "memos": [
@@ -7511,7 +7539,7 @@
       "projectId": "tinytodo",
       "title": "P1 — 工具循环、会话与权限",
       "goal": "把全局助手升级为可多步调用 app 工具循环：抽离 dispatchTodoTool 复用 MCP handler，只读自动 / 写确认，独立设置、本地短会话、流式停止、保存 memo、撤销与审计。",
-      "status": "active",
+      "status": "done",
       "sourceLinks": [
         "Research/Siri式全局Agent调研报告.md",
         "tiny-todo://projects/tinytodo/tasks/task_10f9642f5d1b",
@@ -7520,7 +7548,7 @@
       "parentProposalId": "proposal_c9fc6e9cbbd3",
       "order": 1797469461487,
       "createdAt": "2026-12-17T01:04:21.431Z",
-      "updatedAt": "2026-12-17T01:04:21.431Z",
+      "updatedAt": "2026-12-17T02:17:04.051Z",
       "deletedAt": null
     },
     {
@@ -7528,7 +7556,7 @@
       "projectId": "tinytodo",
       "title": "P2 — 系统级唤起、HUD、语音与主动事件",
       "goal": "在 P0/P1 稳定后补齐 Siri 感：系统级热键、可选 HUD 小窗、TTS/STT 语音输入、到期与 autopilot 主动事件气泡，遵守静默与隐私边界。",
-      "status": "active",
+      "status": "done",
       "sourceLinks": [
         "Research/Siri式全局Agent调研报告.md",
         "tiny-todo://projects/tinytodo/tasks/task_10f9642f5d1b",
@@ -7537,7 +7565,7 @@
       "parentProposalId": "proposal_c9fc6e9cbbd3",
       "order": 1797469463397,
       "createdAt": "2026-12-17T01:04:23.341Z",
-      "updatedAt": "2026-12-17T01:04:23.341Z",
+      "updatedAt": "2026-12-17T02:17:12.400Z",
       "deletedAt": null
     }
   ],
