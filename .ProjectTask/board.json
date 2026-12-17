@@ -2,7 +2,7 @@
   "kind": "tiny-todo-project-board",
   "version": 1,
   "projectKey": "tinytodo",
-  "exportedAt": "2026-12-17T02:26:07.535Z",
+  "exportedAt": "2026-12-17T02:49:31.477Z",
   "libraryVersion": 15,
   "tasks": [
     {
@@ -6504,6 +6504,34 @@
       "updatedAt": "2026-12-17T02:26:07.535Z",
       "completedAt": "2026-12-17T02:26:07.535Z",
       "deletedAt": null
+    },
+    {
+      "id": "task_14258d04ede4",
+      "title": "追加一条任务",
+      "notes": "[P1 — 工具循环、会话与权限](tiny-todo://projects/tinytodo/proposals/proposal_9b37673cc1a7) \n\n下面是一版**短小、可直接贴进 `P1-1` 卡片 description / 派发给 coding agent 的 micro-prompt**。只做第一步：T3 MCP 封装 + thread 解析 + 只读发现，不碰 UI、不碰写派发、不碰流式订阅，方便单独验收。\n\n```markdown\n# P1-1 Micro-Prompt：抽离 dispatchTodoTool 服务 + T3 MCP 只读封装\n\n## 目标\n为 TinyTodo 全局 Assistant 提供 T3 Code 的只读发现能力：列出项目/线程、按上下文解析候选 thread。复用 MCP tool handlers，不引入 Computer Use。\n\n## 范围（只做这些）\n1. 新增/抽离 `dispatchTodoTool` 服务层，内部封装 T3 Code MCP client。\n2. 实现只读方法：\n   - `listThreads({ projectId?, allProjects? })`\n   - `resolveTargetThread({ todoProject, taskIds, hint })` → 返回候选列表，不自动猜唯一目标。\n3. 凭证与 endpoint 走配置读取（MCP endpoint + token），不硬编码。\n4. 失败时返回结构化错误（unreachable / auth / no_match），不抛裸异常。\n5. 单测：mock MCP 响应，覆盖唯一匹配、多候选、无匹配、鉴权失败。\n\n## 明确不做\n- 不调用 launch/send 等写操作。\n- 不接 WebSocket / events stream。\n- 不改 P0 动作卡 UI。\n- 不使用 Computer Use / 模拟键鼠 / 剪贴板。\n\n## 验收\n- 给定项目名和任务上下文，能返回候选 thread 列表（含 projectId/threadId/标题/状态）。\n- 多候选时不猜，返回 candidates 供上层确认卡选择。\n- 无匹配/不可达/鉴权失败有明确错误码。\n- 单测通过，P1-1 可勾选 done。\n```\n\n后续 `P1-2` 再基于这个服务加“确认卡 + `t3_thread_launch/send` 写派发”，`P1-4` 再接 native WebSocket / `events/stream` 做流式展示。这样每张卡边界清楚，不容易一次改爆。",
+      "status": "completed",
+      "stage": "done",
+      "projectId": "tinytodo",
+      "tagIds": [],
+      "when": null,
+      "deadline": null,
+      "priority": 0,
+      "checklist": [],
+      "repeat": null,
+      "pinned": false,
+      "reviewAt": null,
+      "reviewNote": "",
+      "sourceTaskId": null,
+      "sourceMemoId": null,
+      "proposalId": "proposal_9b37673cc1a7",
+      "order": 1797474540099,
+      "commit": "5b0d15b",
+      "machine": "M1Pro-32-576",
+      "model": "deepseek-v4.1-flash",
+      "createdAt": "2026-12-17T02:29:00.099Z",
+      "updatedAt": "2026-12-17T02:49:31.477Z",
+      "completedAt": "2026-12-17T02:49:31.477Z",
+      "deletedAt": null
     }
   ],
   "memos": [
@@ -7522,7 +7550,7 @@
       "projectId": "tinytodo",
       "title": "P0 — 全局文本助手（入口 / 上下文 / 单轮动作卡）",
       "goal": "升级 DockAgent 为应用内全局面板：上下文条、本地确定性命令、assistant:ask 单轮结构化问答与动作确认卡；模型不可用时本地捕获 / 导航仍可用。",
-      "status": "archived",
+      "status": "done",
       "sourceLinks": [
         "Research/Siri式全局Agent调研报告.md",
         "tiny-todo://projects/tinytodo/tasks/task_10f9642f5d1b",
@@ -7531,7 +7559,7 @@
       "parentProposalId": "proposal_c9fc6e9cbbd3",
       "order": 1797469459880,
       "createdAt": "2026-12-17T01:04:19.824Z",
-      "updatedAt": "2026-12-17T01:58:45.273Z",
+      "updatedAt": "2026-12-17T02:27:58.938Z",
       "deletedAt": null
     },
     {
@@ -7539,7 +7567,7 @@
       "projectId": "tinytodo",
       "title": "P1 — 工具循环、会话与权限",
       "goal": "把全局助手升级为可多步调用 app 工具循环：抽离 dispatchTodoTool 复用 MCP handler，只读自动 / 写确认，独立设置、本地短会话、流式停止、保存 memo、撤销与审计。",
-      "status": "done",
+      "status": "active",
       "sourceLinks": [
         "Research/Siri式全局Agent调研报告.md",
         "tiny-todo://projects/tinytodo/tasks/task_10f9642f5d1b",
@@ -7548,7 +7576,7 @@
       "parentProposalId": "proposal_c9fc6e9cbbd3",
       "order": 1797469461487,
       "createdAt": "2026-12-17T01:04:21.431Z",
-      "updatedAt": "2026-12-17T02:17:04.051Z",
+      "updatedAt": "2026-12-17T02:28:22.775Z",
       "deletedAt": null
     },
     {
@@ -7556,7 +7584,7 @@
       "projectId": "tinytodo",
       "title": "P2 — 系统级唤起、HUD、语音与主动事件",
       "goal": "在 P0/P1 稳定后补齐 Siri 感：系统级热键、可选 HUD 小窗、TTS/STT 语音输入、到期与 autopilot 主动事件气泡，遵守静默与隐私边界。",
-      "status": "done",
+      "status": "active",
       "sourceLinks": [
         "Research/Siri式全局Agent调研报告.md",
         "tiny-todo://projects/tinytodo/tasks/task_10f9642f5d1b",
@@ -7565,7 +7593,7 @@
       "parentProposalId": "proposal_c9fc6e9cbbd3",
       "order": 1797469463397,
       "createdAt": "2026-12-17T01:04:23.341Z",
-      "updatedAt": "2026-12-17T02:17:12.400Z",
+      "updatedAt": "2026-12-17T02:28:28.990Z",
       "deletedAt": null
     }
   ],
