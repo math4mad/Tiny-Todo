@@ -8,7 +8,7 @@
 
 | 目标 | 规范 URI | 应用动作 |
 | --- | --- | --- |
-| 静态视图 | `tiny-todo://inbox`、`today`、`upcoming`、`anytime`、`someday`、`logbook`、`kanban`、`blackboard`、`rooms`、`skills`、`links`、`agents` | `setView({ kind })` |
+| 静态视图 | `tiny-todo://decisions`、`inbox`、`today`、`upcoming`、`anytime`、`someday`、`logbook`、`kanban`、`blackboard`、`skills`、`links` | `setView({ kind })` |
 | 区域 / 标签 | `tiny-todo://areas/<area-id>`、`tiny-todo://tags/<tag-id>` | `setView({ kind: 'area'/'tag', id })` |
 | 项目 | `tiny-todo://projects/<key>` | `setView({ kind: 'project', id })`（保留该项目上次 tab） |
 | 项目指定 tab | `tiny-todo://projects/<key>/<tab>`，tab ∈ `board/home/list/research/proposals/chat/git/stages/skills/mcp/snapshots/code` | 项目视图 + `setProjectTab` |

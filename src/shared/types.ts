@@ -7,7 +7,7 @@
  */
 
 /** 当前库文件格式版本；迁移逻辑按它判断是否需要升级。 */
-export const LIBRARY_VERSION = 15
+export const LIBRARY_VERSION = 16
 
 /** 实体主键：带前缀的短随机串（如 `task_…`）。 */
 export type Id = string
@@ -415,11 +415,17 @@ export interface LinkCategory {
  * 就是那个中心节点：任务通过 `proposalId` 一对一归属，状态与完成度由聚合推导。
  */
 
-/** 提案状态：草稿、进行中、已完成、已归档。 */
-export type ProposalStatus = 'drafting' | 'active' | 'done' | 'archived'
+/** 提案状态：中长期计划、草稿、进行中、已完成、已归档。 */
+export type ProposalStatus = 'backlog' | 'drafting' | 'active' | 'done' | 'archived'
 
 /** 全部提案状态，按生命周期顺序排列。 */
-export const PROPOSAL_STATUSES: ProposalStatus[] = ['drafting', 'active', 'done', 'archived']
+export const PROPOSAL_STATUSES: ProposalStatus[] = [
+  'backlog',
+  'drafting',
+  'active',
+  'done',
+  'archived',
+]
 
 /** 同源任务聚合节点：一个中心目标 + 归属它的任务卡。 */
 export interface Proposal {
@@ -444,6 +450,42 @@ export interface Proposal {
   deletedAt: string | null
 }
 
+/* ─────────────────────────── Resolution records (Stage 77) ────────────────
+ *
+ * 人类信箱 P1 — 每次验收通过/退回、提案收尾留下的可同步决议记录。
+ * 只保存决定、原因与当时证据的元数据快照（不复制命令输出正文 / memo 正文）。
+ */
+
+/** 决议来源类型：验收通过 / 验收退回 / 提案收尾。 */
+export type ResolutionKind = 'review-accept' | 'review-return' | 'proposal-close'
+
+/** 决议结果。 */
+export type ResolutionDecision = 'accepted' | 'returned' | 'closed'
+
+/** 与 rubric.DoneGrade 同形，避免 types ↔ rubric 的运行时循环依赖。 */
+export type ResolutionGrade = 'complete' | 'mostly-complete' | 'needs-rework' | 'needs-human'
+
+/** 一条可同步的决议记录：决定、理由与当时证据的元数据快照。 */
+export interface ResolutionRecord {
+  id: Id
+  kind: ResolutionKind
+  projectId: Id | null
+  taskId: Id | null
+  proposalId: Id | null
+  runId: Id | null
+  grade: ResolutionGrade | null
+  /** 决定当时的运行证据摘要（元数据），没有证据为 null */
+  evidence: RunVerification | null
+  decision: ResolutionDecision
+  /** 退回原因 / 提案收尾状态等简短说明；不是正文 */
+  note: string
+  decidedBy: 'human'
+  decidedAt: string
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 /** 整个本地库的可序列化快照；单文件同步与合并都以它为单位。 */
 export interface Library {
   version: number
@@ -458,6 +500,8 @@ export interface Library {
   linkCategories: LinkCategory[]
   links: WebLink[]
   agentRuns: AgentRun[]
+  /** Stage 77 — 人类信箱 P1 决议记录 */
+  resolutions: ResolutionRecord[]
   /** set once the starter catalog has been laid down; null = never seeded */
   linksSeededAt: string | null
   /** Stage 29 — set once the starter tags have been laid down */
@@ -508,6 +552,7 @@ export function emptyLibrary(): Library {
     links: [],
     agentRuns: [],
     proposals: [],
+    resolutions: [],
     linksSeededAt: null,
     tagsSeededAt: null,
     updatedAt: new Date().toISOString(),

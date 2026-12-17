@@ -70,6 +70,7 @@ export function memoUri(memoId: string): string {
 /* ── Stage 60 — typed route contract ─────────────────────────────────────── */
 
 export const TODO_VIEW_KINDS = [
+  'decisions',
   'inbox',
   'today',
   'upcoming',

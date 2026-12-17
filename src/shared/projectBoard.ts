@@ -13,10 +13,12 @@ import {
   byMemoOrder,
   byOrderThenCreated,
   byOrderThenTitle,
+  byResolutionThenCreated,
   memoExcerpt,
   normalizeLibrary,
   normalizeMemo,
   normalizeProposal,
+  normalizeResolution,
   normalizeTag,
   normalizeTask,
 } from './library'
@@ -28,6 +30,7 @@ import {
   type Library,
   type Memo,
   type Proposal,
+  type ResolutionRecord,
   type Tag,
   type Task,
 } from './types'
@@ -57,6 +60,7 @@ export interface ProjectBoardFile {
   tasks: Task[]
   memos: Memo[]
   proposals: Proposal[]
+  resolutions: ResolutionRecord[]
   tags: Tag[]
 }
 
@@ -66,6 +70,7 @@ export interface ProjectBoardImportResult {
     tasks: number
     memos: number
     proposals: number
+    resolutions: number
     tags: number
   }
 }
@@ -104,10 +109,11 @@ function latestStamp(
   tasks: Task[],
   memos: Memo[],
   proposals: Proposal[],
+  resolutions: ResolutionRecord[],
   fallback: string,
 ): string {
   let latest = 0
-  for (const item of [...tasks, ...memos, ...proposals]) {
+  for (const item of [...tasks, ...memos, ...proposals, ...resolutions]) {
     const parsed = Date.parse(item.updatedAt)
     if (Number.isFinite(parsed) && parsed > latest) latest = parsed
   }
@@ -140,6 +146,9 @@ export function projectBoardFrom(
   const proposals = library.proposals
     .filter((proposal) => proposal.projectId === projectId && !proposal.deletedAt)
     .sort(byOrderThenCreated)
+  const resolutions = library.resolutions
+    .filter((resolution) => resolution.projectId === projectId && !resolution.deletedAt)
+    .sort(byResolutionThenCreated)
 
   const tagsById = new Map(library.tags.filter((tag) => !tag.deletedAt).map((tag) => [tag.id, tag]))
   const tagRefs = new Map<string, string>()
@@ -166,17 +175,24 @@ export function projectBoardFrom(
     ...proposal,
     projectId: project.key,
   }))
+  const canonicalResolutions = resolutions.map((resolution) => ({
+    ...resolution,
+    projectId: project.key,
+  }))
   const tags = [...boardTags.values()].sort(byOrderThenTitle)
 
   return {
     kind: PROJECT_BOARD_KIND,
     version: PROJECT_BOARD_VERSION,
     projectKey: project.key,
-    exportedAt: options.exportedAt ?? latestStamp(tasks, memos, proposals, project.updatedAt),
+    exportedAt:
+      options.exportedAt ??
+      latestStamp(tasks, memos, proposals, resolutions, project.updatedAt),
     libraryVersion: LIBRARY_VERSION,
     tasks: canonicalTasks,
     memos,
     proposals: canonicalProposals,
+    resolutions: canonicalResolutions,
     tags,
   }
 }
@@ -198,6 +214,12 @@ function canonicalBoard(board: ProjectBoardFile): ProjectBoardFile {
       .map((proposal, index) => normalizeProposal(proposal as unknown as AnyRecord, index))
       .filter((proposal) => proposal.projectId.length > 0)
       .sort(byOrderThenCreated),
+    resolutions: (board.resolutions ?? [])
+      .map((resolution, index) =>
+        normalizeResolution(resolution as unknown as AnyRecord, index),
+      )
+      .filter((resolution) => (resolution.projectId ?? '').length > 0)
+      .sort(byResolutionThenCreated),
     tags: board.tags
       .map((tag, index) => normalizeTag(tag as unknown as AnyRecord, index))
       .sort(byOrderThenTitle),
@@ -236,6 +258,14 @@ export function parseProjectBoard(raw: unknown): ProjectBoardFile | null {
   const proposals = parseArray(source.proposals, (item, index) => normalizeProposal(item, index)).filter(
     (proposal) => proposal.id.length > 0 && proposal.projectId.length > 0 && !proposal.deletedAt,
   )
+  const resolutions = parseArray(source.resolutions, (item, index) =>
+    normalizeResolution(item, index),
+  ).filter(
+    (resolution) =>
+      resolution.id.length > 0 &&
+      (resolution.projectId ?? '').length > 0 &&
+      !resolution.deletedAt,
+  )
   const tags = parseArray(source.tags, (item, index) => normalizeTag(item, index)).filter(
     (tag) => tag.id.length > 0 && !tag.deletedAt,
   )
@@ -252,6 +282,7 @@ export function parseProjectBoard(raw: unknown): ProjectBoardFile | null {
     tasks,
     memos,
     proposals,
+    resolutions,
     tags,
   })
 }
@@ -285,7 +316,7 @@ export function applyProjectBoard(
 ): ProjectBoardImportResult {
   const empty: ProjectBoardImportResult = {
     library,
-    imported: { tasks: 0, memos: 0, proposals: 0, tags: 0 },
+    imported: { tasks: 0, memos: 0, proposals: 0, resolutions: 0, tags: 0 },
   }
   const project = library.projects.find((item) => item.id === projectId && !item.deletedAt)
   if (!project) return empty
@@ -319,12 +350,14 @@ export function applyProjectBoard(
   }))
   const memos = board.memos.map((memo) => ({ ...memo }))
   const proposals = board.proposals.map((proposal) => ({ ...proposal, projectId }))
+  const resolutions = board.resolutions.map((resolution) => ({ ...resolution, projectId }))
 
   const incoming = normalizeLibrary({
     version: library.version,
     tasks,
     memos,
     proposals,
+    resolutions,
     tags: newTags,
     updatedAt: now,
   })
@@ -335,6 +368,7 @@ export function applyProjectBoard(
       tasks: tasks.length,
       memos: memos.length,
       proposals: proposals.length,
+      resolutions: resolutions.length,
       tags: newTags.length,
     },
   }
@@ -364,6 +398,7 @@ function mergeInto(base: Library, incoming: Library): Library {
     tasks: byId(base.tasks, incoming.tasks),
     memos: mergeMemoBodies(base.memos, incoming.memos),
     proposals: byId(base.proposals, incoming.proposals),
+    resolutions: byId(base.resolutions, incoming.resolutions),
     tags: byId(base.tags, incoming.tags),
     updatedAt: incoming.updatedAt,
   })

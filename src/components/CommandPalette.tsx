@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
+  ClipboardCheck,
   CornerDownLeft,
   Inbox,
   Layers,
@@ -82,6 +83,7 @@ export function CommandPalette() {
     const match = (text: string) => !needle || text.toLowerCase().includes(needle)
 
     const lists: Item[] = [
+      { id: 'decisions', label: t('view.decisions'), icon: ClipboardCheck, section: t('palette.lists'), run: () => go(viewUri('decisions')) },
       { id: 'inbox', label: t('view.inbox'), icon: Inbox, section: t('palette.lists'), run: () => go(viewUri('inbox')) },
       { id: 'today', label: t('view.today'), icon: Star, section: t('palette.lists'), run: () => go(viewUri('today')) },
       { id: 'upcoming', label: t('view.upcoming'), icon: CalendarDays, section: t('palette.lists'), run: () => go(viewUri('upcoming')) },

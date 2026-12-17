@@ -28,8 +28,9 @@ import type { Library } from '../src/shared/types'
  *
  * v4 (Stage 53) — `AgentRun.verification` 与 `Task.reviewNote` 只进 `payload`，
  * SQL 不变；仍然升版本，让 P1-8 的「迁移前快照」在第一次启动时留档。
+ * v5 (Stage 77) — 人类信箱 P1：新增 `resolutions` 表存决议记录。
  */
-export const DB_SCHEMA_VERSION = 4
+export const DB_SCHEMA_VERSION = 5
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (
@@ -138,6 +139,21 @@ CREATE TABLE IF NOT EXISTS agent_runs (
 CREATE INDEX IF NOT EXISTS runs_task ON agent_runs(task_id);
 CREATE INDEX IF NOT EXISTS runs_started ON agent_runs(started_at);
 
+-- Stage 77 — 人类信箱 P1 决议记录（只存证据元数据与简短理由）。
+CREATE TABLE IF NOT EXISTS resolutions (
+  id TEXT PRIMARY KEY,
+  project_id TEXT,
+  task_id TEXT,
+  proposal_id TEXT,
+  decided_at TEXT,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS resolutions_task ON resolutions(task_id);
+CREATE INDEX IF NOT EXISTS resolutions_project ON resolutions(project_id);
+CREATE INDEX IF NOT EXISTS resolutions_decided ON resolutions(decided_at);
+
 CREATE TABLE IF NOT EXISTS audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   at TEXT NOT NULL,
@@ -226,6 +242,17 @@ const SPECS: EntitySpec[] = [
     key: 'agentRuns',
     columns: ['task_id', 'project_id', 'status', 'started_at'],
     values: (row) => [at(row, 'taskId'), at(row, 'projectId'), at(row, 'status'), at(row, 'startedAt')],
+  },
+  {
+    table: 'resolutions',
+    key: 'resolutions',
+    columns: ['project_id', 'task_id', 'proposal_id', 'decided_at'],
+    values: (row) => [
+      at(row, 'projectId'),
+      at(row, 'taskId'),
+      at(row, 'proposalId'),
+      at(row, 'decidedAt'),
+    ],
   },
 ]
 

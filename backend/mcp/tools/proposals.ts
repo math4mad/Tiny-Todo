@@ -7,6 +7,7 @@
  */
 import { createId, PROPOSAL_STATUSES, type Library, type Proposal, type ProposalStatus } from '../../../src/shared/types'
 import { canTransitionProposalStatus, proposalProgress } from '../../../src/shared/proposals'
+import { createResolutionRecord } from '../../../src/shared/resolutions'
 import { findProject, findProposal, presentProposal, text } from '../present'
 import { RpcToolError, type Json, type ToolCallContext } from '../types'
 
@@ -63,7 +64,7 @@ export const proposalsTools = [
         project: { type: 'string', description: 'Project title, key or tiny-todo:// link' },
         status: {
           type: 'string',
-          enum: ['drafting', 'active', 'done', 'archived'],
+          enum: [...PROPOSAL_STATUSES],
           description: 'Filter by proposal status',
         },
         query: { type: 'string', description: 'Substring of the title or goal' },
@@ -89,7 +90,7 @@ export const proposalsTools = [
         goal: { type: 'string', description: 'One sentence: what this line of work is for' },
         project: { type: 'string', description: 'Project title, key or tiny-todo:// link' },
         projectId: { type: 'string' },
-        status: { type: 'string', enum: ['drafting', 'active', 'done', 'archived'] },
+        status: { type: 'string', enum: [...PROPOSAL_STATUSES] },
         sourceLinks: {
           type: 'array',
           items: { type: 'string' },
@@ -108,14 +109,14 @@ export const proposalsTools = [
     name: 'update_proposal',
     title: 'Update a proposal',
     description:
-      'Update a proposal. `status: done` is the human confirmation (requires every card done); `archived` hides it from the active list but can be restored to active/drafting or marked done directly once all cards are done. Detach a card with update_task { proposalId: null }.',
+      'Update a proposal. `status: backlog` parks a raised-but-not-now proposal in the long-term plan; `drafting`/`active` move it into the working list. `status: done` is the human confirmation (requires every card done); `archived` hides it from the active list but can be restored or marked done directly once all cards are done. Detach a card with update_task { proposalId: null }.',
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string' },
         title: { type: 'string' },
         goal: { type: 'string' },
-        status: { type: 'string', enum: ['drafting', 'active', 'done', 'archived'] },
+        status: { type: 'string', enum: [...PROPOSAL_STATUSES] },
         sourceLinks: { type: 'array', items: { type: 'string' } },
         parentProposalId: {
           type: ['string', 'null'],
@@ -225,7 +226,7 @@ export async function handleProposals(ctx: ToolCallContext): Promise<Json | null
         if (typeof args.goal === 'string') patch.goal = args.goal
         if ('status' in args) {
           const status = resolveStatus(args.status)
-          if (!status) throw new RpcToolError('status must be drafting, active, done or archived')
+          if (!status) throw new RpcToolError(`status must be ${PROPOSAL_STATUSES.join(', ')}`)
           if (
             status !== proposal.status &&
             !canTransitionProposalStatus(proposal.status, status, proposalProgress(lib, proposal.id))
@@ -257,6 +258,22 @@ export async function handleProposals(ctx: ToolCallContext): Promise<Json | null
           }
         }
         lib.proposals = lib.proposals.map((item) => (item.id === proposal.id ? merged : item))
+        if (
+          patch.status &&
+          patch.status !== proposal.status &&
+          (patch.status === 'done' || patch.status === 'archived')
+        ) {
+          lib.resolutions = [
+            ...lib.resolutions,
+            createResolutionRecord({
+              kind: 'proposal-close',
+              projectId: proposal.projectId,
+              proposalId: proposal.id,
+              note: patch.status,
+              at: stamp,
+            }),
+          ]
+        }
         return lib
       })
       options.onActivity?.({ tool: name, at: stamp })

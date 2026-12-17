@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions, type ViewKind } from '@/store/uiSlice'
-import { selectCounts, selectView } from '@/store/selectors'
+import { selectCounts, selectDecisionCount, selectView } from '@/store/selectors'
 import { useT } from '@/i18n'
 import { NavButton, SectionHeader } from './parts'
 import type { ViewKind as Kind } from '@/store/uiSlice'
@@ -13,12 +13,15 @@ export function TodoViewsSection() {
   const dispatch = useAppDispatch()
   const view = useAppSelector(selectView)
   const counts = useAppSelector(selectCounts)
+  const decisionCount = useAppSelector(selectDecisionCount)
   const [collapsed, setCollapsed] = useState(true)
   const active = (kind: ViewKind, id?: string) => view.kind === kind && view.id === id
 
   /** Sidebar badge for a to-do view (the board shows the whole open pool). */
   const viewCount = (kind: Kind): number | undefined => {
     switch (kind) {
+      case 'decisions':
+        return decisionCount
       case 'inbox':
         return counts.inbox
       case 'today':

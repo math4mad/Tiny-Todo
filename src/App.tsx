@@ -86,6 +86,7 @@ const VIEW_KEYS = [
   'kanban',
   'skills',
   'links',
+  'decisions',
 ] as const
 
 export default function App() {
@@ -887,7 +888,7 @@ export default function App() {
           else if (selectedId) dispatch(uiActions.setDetailOpen(true))
           break
         default: {
-          const match = /^view:(inbox|today|upcoming|anytime|someday|logbook|kanban|skills|links)$/.exec(id)
+          const match = /^view:(decisions|inbox|today|upcoming|anytime|someday|logbook|kanban|skills|links)$/.exec(id)
           if (match) {
             dispatch(uiActions.setView({ kind: match[1] as (typeof VIEW_KEYS)[number] }))
           }

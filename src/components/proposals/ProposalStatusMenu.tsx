@@ -40,37 +40,54 @@ export function ProposalStatusMenu({
     actions.push({ to: 'done', label: t('proposal.markDone') })
   }
   if (
-    (status === 'archived' || status === 'done') &&
+    (status === 'archived' || status === 'done' || status === 'backlog') &&
     canTransitionProposalStatus(status, 'active', progress)
   ) {
     actions.push({
       to: 'active',
-      label: t(status === 'done' ? 'proposal.reopenActive' : 'proposal.restoreActive'),
+      label: t(
+        status === 'done'
+          ? 'proposal.reopenActive'
+          : status === 'backlog'
+            ? 'proposal.startActive'
+            : 'proposal.restoreActive',
+      ),
     })
   }
   if (
-    status === 'archived' &&
+    (status === 'archived' || status === 'backlog') &&
     canTransitionProposalStatus(status, 'drafting', progress)
   ) {
-    actions.push({ to: 'drafting', label: t('proposal.restoreDraft') })
+    actions.push({
+      to: 'drafting',
+      label: t(status === 'backlog' ? 'proposal.moveToDraft' : 'proposal.restoreDraft'),
+    })
+  }
+  if (status !== 'backlog' && canTransitionProposalStatus(status, 'backlog', progress)) {
+    actions.push({ to: 'backlog', label: t('proposal.moveToBacklog') })
   }
   if (status !== 'archived' && canTransitionProposalStatus(status, 'archived', progress)) {
     actions.push({ to: 'archived', label: t('proposal.archive') })
   }
 
   if (actions.length === 0) return null
-  if (!ready && status !== 'archived' && status !== 'done') return null
   const settled = status === 'archived' || status === 'done'
+  const parked = status === 'backlog'
+  const triggerLabel = settled || parked
+    ? t('proposal.statusMenu')
+    : ready
+      ? t('proposal.close')
+      : t('proposal.statusMenu')
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          title={t(settled ? 'proposal.statusMenuHint' : 'proposal.closeHint')}
+          title={t(settled || parked || !ready ? 'proposal.statusMenuHint' : 'proposal.closeHint')}
           className="flex items-center gap-0.5 rounded-md border border-line px-1.5 py-px text-caption text-muted transition-colors hover:border-line-strong hover:text-fg"
         >
-          {t(settled ? 'proposal.statusMenu' : 'proposal.close')}
+          {triggerLabel}
           <ChevronDown className="size-2.5" />
         </button>
       </DropdownMenuTrigger>

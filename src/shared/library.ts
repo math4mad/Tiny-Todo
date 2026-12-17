@@ -13,6 +13,10 @@ import {
   type Proposal,
   type ProposalStatus,
   type RepoRef,
+  type ResolutionDecision,
+  type ResolutionGrade,
+  type ResolutionKind,
+  type ResolutionRecord,
   type RunVerification,
   type SkillLink,
   type Tag,
@@ -46,6 +50,12 @@ export const byMemoOrder = (a: Memo, b: Memo) =>
 /** Newest run first; the board reads it like a logbook. */
 export const byRunThenCreated = (a: AgentRun, b: AgentRun) =>
   b.startedAt.localeCompare(a.startedAt)
+
+/** Newest decision first; ties broken by id so normalization is deterministic. */
+export const byResolutionThenCreated = (a: ResolutionRecord, b: ResolutionRecord) =>
+  b.decidedAt.localeCompare(a.decidedAt) ||
+  b.createdAt.localeCompare(a.createdAt) ||
+  a.id.localeCompare(b.id)
 
 /** Pinned links float to the top of their category, like memos do. */
 export const byLinkOrder = (a: WebLink, b: WebLink) =>
@@ -374,7 +384,10 @@ export function normalizeProject(raw: AnyRecord, index = 0): Project {
 /** P0-6 — 同源任务聚合节点：一条来源线 + 一个中心目标。 */
 export function normalizeProposal(raw: AnyRecord, index = 0): Proposal {
   const status: ProposalStatus =
-    raw.status === 'active' || raw.status === 'done' || raw.status === 'archived'
+    raw.status === 'backlog' ||
+    raw.status === 'active' ||
+    raw.status === 'done' ||
+    raw.status === 'archived'
       ? (raw.status as ProposalStatus)
       : 'drafting'
   return {
@@ -419,6 +432,47 @@ export function normalizeTag(raw: AnyRecord, index = 0): Tag {
   }
 }
 
+/** Stage 77 — 决议记录规范化；旧库没有这个字段，一律得到空数组。 */
+export function normalizeResolution(raw: AnyRecord, index = 0): ResolutionRecord {
+  const kind: ResolutionKind =
+    raw.kind === 'review-return' || raw.kind === 'proposal-close'
+      ? raw.kind
+      : 'review-accept'
+  const decision: ResolutionDecision =
+    raw.decision === 'returned' || raw.decision === 'closed' || raw.decision === 'accepted'
+      ? raw.decision
+      : kind === 'review-return'
+        ? 'returned'
+        : kind === 'proposal-close'
+          ? 'closed'
+          : 'accepted'
+  const grade: ResolutionGrade | null =
+    raw.grade === 'complete' ||
+    raw.grade === 'mostly-complete' ||
+    raw.grade === 'needs-rework' ||
+    raw.grade === 'needs-human'
+      ? raw.grade
+      : null
+  const decidedAt = isoOrNow(raw.decidedAt)
+  return {
+    id: str(raw.id, `resolution-${index + 1}`),
+    kind,
+    projectId: nullableStr(raw.projectId),
+    taskId: nullableStr(raw.taskId),
+    proposalId: nullableStr(raw.proposalId),
+    runId: nullableStr(raw.runId),
+    grade,
+    evidence: normalizeRunVerification(raw.evidence),
+    decision,
+    note: str(raw.note),
+    decidedBy: 'human',
+    decidedAt,
+    createdAt: isoOrNow(raw.createdAt),
+    updatedAt: isoOrNow(raw.updatedAt),
+    deletedAt: nullableStr(raw.deletedAt),
+  }
+}
+
 /** Coerce anything that came off disk (or a stale file) into a valid library. */
 export function normalizeLibrary(raw: unknown): Library {
   if (!isRecord(raw)) {
@@ -434,6 +488,7 @@ export function normalizeLibrary(raw: unknown): Library {
       links: [],
       agentRuns: [],
       proposals: [],
+      resolutions: [],
       linksSeededAt: null,
       tagsSeededAt: null,
       updatedAt: new Date(0).toISOString(),
@@ -498,6 +553,12 @@ export function normalizeLibrary(raw: unknown): Library {
         .map((run, index) => normalizeAgentRun(run, index))
         .filter((run) => run.id.length > 0)
     : []
+  const resolutions = Array.isArray(raw.resolutions)
+    ? raw.resolutions
+        .filter(isRecord)
+        .map((resolution, index) => normalizeResolution(resolution, index))
+        .filter((resolution) => resolution.id.length > 0)
+    : []
 
   return {
     version: LIBRARY_VERSION,
@@ -511,6 +572,7 @@ export function normalizeLibrary(raw: unknown): Library {
     linkCategories: pruneTombstones(linkCategories).sort(byOrderThenTitle),
     links: pruneTombstones(links).sort(byLinkOrder),
     agentRuns: pruneTombstones(agentRuns).sort(byRunThenCreated),
+    resolutions: pruneTombstones(resolutions).sort(byResolutionThenCreated),
     linksSeededAt: nullableStr(raw.linksSeededAt),
     tagsSeededAt: nullableStr(raw.tagsSeededAt),
     updatedAt: isoOrNow(raw.updatedAt),
@@ -609,6 +671,7 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
     linkCategories: mergeList(a.linkCategories, b.linkCategories),
     links: mergeList(a.links, b.links),
     agentRuns: mergeList(a.agentRuns, b.agentRuns),
+    resolutions: mergeList(a.resolutions, b.resolutions),
     // Seeding is a one-way latch: once either side has written the starter
     // catalog, a device that never seeded must not lay it down again.
     linksSeededAt: a.linksSeededAt ?? b.linksSeededAt,

@@ -2,6 +2,7 @@ import {
   Archive,
   BookOpen,
   CalendarDays,
+  ClipboardCheck,
   Columns3,
   Inbox,
   Layers,
@@ -12,6 +13,7 @@ import type { ViewKind } from '@/store/uiSlice'
 
 /** The smart lists, in sidebar order (and their ⌘… shortcut hints). */
 export const PRIMARY: { kind: ViewKind; icon: typeof Inbox; key: string }[] = [
+  { kind: 'decisions', icon: ClipboardCheck, key: '' },
   { kind: 'inbox', icon: Inbox, key: '1' },
   { kind: 'today', icon: Star, key: '2' },
   { kind: 'upcoming', icon: CalendarDays, key: '3' },
@@ -23,6 +25,7 @@ export const PRIMARY: { kind: ViewKind; icon: typeof Inbox; key: string }[] = [
 ]
 
 export const NAV_TINT: Partial<Record<ViewKind, string>> = {
+  decisions: 'var(--accent)',
   inbox: 'var(--muted)',
   today: 'var(--warning)',
   upcoming: 'var(--info)',

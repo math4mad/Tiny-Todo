@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BookOpen, CalendarDays, Columns3, Download, Inbox, Layers, Link2, Plus, Search, Star, Archive, X } from 'lucide-react'
+import { BookOpen, CalendarDays, ClipboardCheck, Columns3, Download, Inbox, Layers, Link2, Plus, Search, Star, Archive, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import {
@@ -26,6 +26,7 @@ import { ProjectView } from './ProjectView'
 import { EmptyState, type EmptyStateAction } from './ui/EmptyState'
 
 const EMPTY_KEYS: Record<ViewKind, { icon: typeof Inbox; title: MessageKey; body: MessageKey }> = {
+  decisions: { icon: ClipboardCheck, title: 'decisions.emptyTitle', body: 'decisions.emptyBody' },
   inbox: { icon: Inbox, title: 'empty.inbox.title', body: 'empty.inbox.body' },
   today: { icon: Star, title: 'empty.today.title', body: 'empty.today.body' },
   upcoming: { icon: CalendarDays, title: 'empty.upcoming.title', body: 'empty.upcoming.body' },

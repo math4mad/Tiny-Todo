@@ -7,12 +7,14 @@
  */
 import type { ComponentType, ReactNode } from 'react'
 import { BlackboardView } from '@/components/BlackboardView'
+import { DecisionsView } from '@/components/DecisionsView'
 import { LinkBoard } from '@/components/LinkBoard'
 import { SkillBrowser } from '@/components/SkillBrowser'
 import { TaskList } from '@/components/TaskList'
 import type { ViewKind } from '@/store/uiSlice'
 
 const SPECIAL_VIEWS: Partial<Record<ViewKind, ComponentType>> = {
+  decisions: DecisionsView,
   skills: SkillBrowser,
   links: LinkBoard,
   blackboard: BlackboardView,

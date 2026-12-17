@@ -5,6 +5,7 @@ import {
   selectCanGoBack,
   selectCanGoForward,
   selectCounts,
+  selectDecisionCount,
   selectFilterActive,
   selectFilteredCounts,
   selectFocus,
@@ -53,9 +54,14 @@ export function Header() {
   // One project scope: its row, the live count and its notes, without filtering tasks here.
   const workspace = useAppSelector((state) => selectProjectWorkspace(state, focus.projectId))
   const skillCount = currentSkillCatalog().skills.length
+  const decisionCount = useAppSelector(selectDecisionCount)
 
   let subtitle = ''
-  if (view.kind === 'today') {
+  if (view.kind === 'decisions') {
+    subtitle = decisionCount > 0
+      ? t('decisions.subtitle', { n: decisionCount })
+      : t('decisions.subtitleEmpty')
+  } else if (view.kind === 'today') {
     subtitle = formatFullDate(lang)
   } else if (view.kind === 'inbox') {
     subtitle = tn('header.todos', counts.inbox)

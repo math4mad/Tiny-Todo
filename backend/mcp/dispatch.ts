@@ -47,6 +47,7 @@ export const ASSISTANT_READ_ONLY_TOOLS = new Set([
   'list_projects',
   'list_proposals',
   'get_proposal',
+  'list_resolutions',
   'list_memos',
   'get_memo',
   'list_tags',

@@ -1,6 +1,6 @@
 /** MCP tool domain: pi run history and verification evidence. */
 import { normalizeRunVerification } from '../../../src/shared/library'
-import { text } from '../present'
+import { findProject, text } from '../present'
 import { RpcToolError, type Json, type ToolCallContext } from '../types'
 
 export const runsTools = [
@@ -24,6 +24,21 @@ export const runsTools = [
       type: 'object',
       properties: { id: { type: 'string' } },
       required: ['id'],
+    },
+  },
+  {
+    name: 'list_resolutions',
+    title: 'List resolution records',
+    description:
+      'Durable decisions from the human inbox: accepted or returned reviews and proposal closes, with the grade, evidence metadata and short note. Filter by taskId, proposalId or project.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string' },
+        proposalId: { type: 'string' },
+        project: { type: 'string', description: 'Project title, key or tiny-todo:// link' },
+        limit: { type: 'number' },
+      },
     },
   },
   {
@@ -93,6 +108,26 @@ export async function handleRuns(ctx: ToolCallContext): Promise<Json | null> {
           output: run.output.slice(0, 500),
         }))
       return text({ count: runs.length, runs })
+    }
+
+    case 'list_resolutions': {
+      const limit = Math.min(Math.max(Number(args.limit) || 50, 1), 200)
+      let resolutions = library.resolutions.filter((record) => !record.deletedAt)
+      if (typeof args.taskId === 'string' && args.taskId) {
+        resolutions = resolutions.filter((record) => record.taskId === args.taskId)
+      }
+      if (typeof args.proposalId === 'string' && args.proposalId) {
+        resolutions = resolutions.filter((record) => record.proposalId === args.proposalId)
+      }
+      if (typeof args.project === 'string' && args.project) {
+        const project = findProject(library, args.project)
+        if (!project) throw new RpcToolError(`No project matching “${args.project}”`)
+        resolutions = resolutions.filter((record) => record.projectId === project.id)
+      }
+      resolutions = [...resolutions]
+        .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt) || a.id.localeCompare(b.id))
+        .slice(0, limit)
+      return text({ count: resolutions.length, resolutions })
     }
 
     case 'get_run': {

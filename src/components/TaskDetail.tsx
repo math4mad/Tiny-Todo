@@ -28,6 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { DatePicker, PriorityPicker, RepeatPicker, TagPicker } from './taskDetail/pickers'
 import { Checklist } from './taskDetail/Checklist'
 import { ReviewPanel } from './taskDetail/ReviewPanel'
+import { ResolutionTimeline } from './taskDetail/ResolutionTimeline'
 import { TaskTimeline } from './taskDetail/TaskTimeline'
 import { WorkSection } from './taskDetail/WorkSection'
 import { MemoSection } from './taskDetail/MemoSection'
@@ -355,6 +356,8 @@ export function TaskDetail() {
               <div className="mt-5 border-t border-line pt-4">
                 <Checklist task={task} />
               </div>
+
+              <ResolutionTimeline task={task} />
 
               <TaskTimeline task={task} />
 

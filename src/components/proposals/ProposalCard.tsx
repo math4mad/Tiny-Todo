@@ -29,6 +29,7 @@ import { ProposalStatusMenu } from './ProposalStatusMenu'
 
 /** 状态徽标的颜色，和看板的语气一致：草稿灰、进行中蓝、完成绿、归档淡。 */
 const STATUS_CLASS: Record<ProposalStatus, string> = {
+  backlog: 'bg-info/10 text-info',
   drafting: 'bg-hover text-muted',
   active: 'bg-accent-soft text-accent',
   done: 'bg-[#30d158]/15 text-[#2aa84a]',
@@ -36,6 +37,7 @@ const STATUS_CLASS: Record<ProposalStatus, string> = {
 }
 
 const STATUS_KEY: Record<ProposalStatus, MessageKey> = {
+  backlog: 'proposal.status.backlog',
   drafting: 'proposal.status.drafting',
   active: 'proposal.status.active',
   done: 'proposal.status.done',

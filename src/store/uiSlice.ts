@@ -12,6 +12,7 @@ import type { AssistantAction, AssistantHistoryTurn } from '@/shared/assistant'
 import type { AssistantSuggestion } from '@/shared/proactive'
 
 export type ViewKind =
+  | 'decisions'
   | 'inbox'
   | 'today'
   | 'upcoming'

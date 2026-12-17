@@ -2,8 +2,8 @@
   "kind": "tiny-todo-project-board",
   "version": 1,
   "projectKey": "tinytodo",
-  "exportedAt": "2026-12-17T07:45:47.759Z",
-  "libraryVersion": 15,
+  "exportedAt": "2026-12-17T09:44:25.887Z",
+  "libraryVersion": 16,
   "tasks": [
     {
       "id": "task_d30921d2fe90",
@@ -1685,8 +1685,8 @@
       "id": "task_2339d9c1c782",
       "title": "解释一下这三个问题",
       "notes": " 1. 默认后端：pi 还是内置 agent？\n 2. 审批：P1 先只读（--tools read,grep,find,ls）够不够，还是直接上 ACP/扩展闸门？\n 3. worktree：要不要把 opencode run -w 接进来（聊天直接开新工作树）。\n\n\n\n—\n类似这样暂时没有解决的问题， 渲染的时候成为块然后直接点击按钮进入ta\n\n\n",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [
         "title:vibe coding"
@@ -1707,8 +1707,8 @@
       "machine": "",
       "model": "",
       "createdAt": "2026-12-10T07:21:49.036Z",
-      "updatedAt": "2026-12-10T07:23:41.264Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T07:52:42.618Z",
+      "completedAt": "2026-12-17T07:52:42.618Z",
       "deletedAt": null
     },
     {
@@ -1805,8 +1805,8 @@
       "id": "task_3e4388b508bb",
       "title": "还差的三件（未做）",
       "notes": " - 还差的三件（未做）：opencode 走 ACP、空闲回收、按项目的权限策略。\n\n 如果你在界面上还想调：比如 composer 的提示语只写了 “Type @ to pick an agent”，可以补一句 @pi / @opencode 交给坐席；或\n 者把坐席 chip 也放到任务详情标题旁。说一声我就改。",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [],
       "when": null,
@@ -1825,16 +1825,16 @@
       "machine": "",
       "model": "",
       "createdAt": "2026-12-10T08:26:47.499Z",
-      "updatedAt": "2026-12-10T08:27:02.360Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T07:52:16.380Z",
+      "completedAt": "2026-12-17T07:52:16.380Z",
       "deletedAt": null
     },
     {
       "id": "task_ed883c2f40b2",
       "title": "增加editor页面",
       "notes": "",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [],
       "when": null,
@@ -1853,8 +1853,8 @@
       "machine": "",
       "model": "",
       "createdAt": "2026-12-10T08:54:04.439Z",
-      "updatedAt": "2026-12-10T08:56:56.373Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T07:51:52.320Z",
+      "completedAt": "2026-12-17T07:51:52.320Z",
       "deletedAt": null
     },
     {
@@ -1891,8 +1891,8 @@
       "id": "task_0998b164103b",
       "title": "worktree 的创建/删除/prune（P2）未做",
       "notes": "\n",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [],
       "when": null,
@@ -1911,8 +1911,8 @@
       "machine": "",
       "model": "",
       "createdAt": "2026-12-10T10:39:11.074Z",
-      "updatedAt": "2026-12-12T11:07:35.158Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T08:20:02.594Z",
+      "completedAt": "2026-12-17T08:20:02.594Z",
       "deletedAt": null
     },
     {
@@ -2710,8 +2710,8 @@
       "id": "task_0a5f292db120",
       "title": "评审改进 P3：TRAECLI / ChatRoom 接入 AgentRun 行 copy",
       "notes": "Stage 40 留下的第 3 项：TRAECLI（backend/trae.ts + api/chat.ts）与 ChatRoom A2A（backend/rooms.ts / chatRoomBridge.ts）目前只写聊天消息 / 话题帖，不进 AgentRun 表，Runs 列表看不到它们的执行历史。\n\n目标：走统一的执行记录 —— 每条执行后端都在 src/shared/execution.ts 的能力表里声明 sink，TRAECLI 与 ChatRoom 复用 Stage 11 的 run 行写法（running → ok/error，含 output/durationMs/errorCode），并保留现有的聊天消息 / 话题帖落地。\n\n注意：先做传输层 line-protocol 与 executor 绑定统一（进行中），再动这条，避免同一处反复改。",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [
         "preset:refactor",
@@ -2733,16 +2733,16 @@
       "machine": "",
       "model": "",
       "createdAt": "2026-12-12T10:46:28.824Z",
-      "updatedAt": "2026-12-12T10:46:28.824Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T08:19:51.068Z",
+      "completedAt": "2026-12-17T08:19:51.068Z",
       "deletedAt": null
     },
     {
       "id": "task_aed236096ce7",
       "title": "board 工具返回过重：默认裁剪 notes，取详情走 get_task",
       "notes": "## 问题\n`board` 一次返回四列全部卡片，每张卡都带完整 `notes` / `checklist` / 全部字段。实测单次约 **245 KB**（2026-12-12，inbox 4 张卡时），agent 一次调用就把上下文撑满，日常看板完全没必要。\n\n## 建议方案（稍后统一改）\n1. **board 精简**：默认只返回轻量字段 —— `id` / `title` / `stage` / `status` / `project` / `projectKey` / `tags` / `priority` / `pinned` / `updatedAt` / `uri` / `memoCount`；`notes` 截断（例如首行前 120 字）或整体省略，`checklist` 只给 `{total, done}`。\n2. **细节单独取**：需要正文就 `get_task`。可选给 `board` 加 `verbose` 参数保留旧行为，默认关闭。\n3. **可选加分页**：`stage` + `limit` / `offset`，避免 done 列随时间无限增长。\n4. **使用约定**：查单一项目/单列/关键词优先 `list_tasks`（`project` / `stage` / `query` / `limit`），不要为了看几行就拉全量 board。\n\n## 验收\n- 同一库上 `board` 的响应体积降到 ~10 KB 量级，四列仍能正常渲染（app 内看板走的是自己的 store，不受影响）。\n- `get_task` 仍返回完整 notes/checklist；MCP 客户端按新约定取数不丢信息。\n\n## 备注\n本条来自使用中发现的真实痛点，不紧急；改动落在 MCP 工具层（`src/lib` 下的 MCP server / tool 定义）与文档，客户端习惯同步更新。",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [],
       "when": null,
@@ -2761,8 +2761,8 @@
       "machine": "",
       "model": "",
       "createdAt": "2026-12-12T11:44:25.899Z",
-      "updatedAt": "2026-12-12T11:47:33.454Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T08:19:45.479Z",
+      "completedAt": "2026-12-17T08:19:45.479Z",
       "deletedAt": null
     },
     {
@@ -3215,8 +3215,8 @@
       "id": "task_e124dcb41f9a",
       "title": "TaroBird 借鉴 · P2-1 观察项：多线路 / ADHD / 跨主机 / 定时任务（暂不实施）",
       "notes": "来源：TaroBird 采纳建议 P2\n目标：记录触发条件，避免一时兴起引入重设计。\n触发条件：\n- 多线路：出现非 Tailscale 的稳定远程需求\n- ADHD 多面板：房间/看板确有并行监控需求\n- 跨主机转发：出现明确的多人/多机协作场景\n- 定时任务：个人复盘/周报类重复任务明显增多\n明确不采纳：插件市场/沙箱、语音转写、模型额度聚合、多主机 mesh。\n动作：每隔一段时间复盘触发条件；满足再单独立项。\n参考：TaroBird-对-tiny-todo-采纳建议.md",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [
         "title:tarobird借鉴",
@@ -3239,8 +3239,8 @@
       "machine": "",
       "model": "",
       "createdAt": "2026-12-13T02:01:44.980Z",
-      "updatedAt": "2026-12-13T03:14:38.386Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T08:20:00.588Z",
+      "completedAt": "2026-12-17T08:20:00.588Z",
       "deletedAt": null
     },
     {
@@ -5853,8 +5853,8 @@
       "id": "task_f639c2437306",
       "title": "落地：第二轮：pi 与 opencode 双后端 —— 聊天可任选（含第一轮事实更正）",
       "notes": "来源调研：tiny-todo://projects/tinytodo/tasks/task_9a215b7a5a7e\n来源 memo：tiny-todo://memos/memo_e1d8f89115fe\n\n# 第二轮：pi 与 opencode 双后端 —— 项目聊天可任选（含第一轮事实更正）\n\n任务：`tiny-todo://projects/tinytodo/tasks/task_9a215b7a5a7e`\n配套：pi 侧第二轮报告 `tiny-todo://memos/memo_95dd73ec060b`\n落地任务（P1）：`tiny-todo://tasks/task_878558e71dcd`\n\n---\n\n## 0. 先更正第一轮 opencode 报告的三处事实\n\n第一轮 memo 写的是「Zed Industries 开发、Rust 编写、嵌入 LuaJIT 作为脚本运行时」。\n本机实测（opencode v2.5.0）：\n\n```\n$ file ~/.opencode/bin/opencode\nMach-O 64-bit executable arm64          # 原生可执行文件，237 MB\n$ opencode --help                       # 帮助是 clap 风格（DESCRIPTION/USAGE/FLAGS/SUBCOMMANDS）\nsubcommands: acp, api, auth, debug, mcp, models, mini, plugin, run, service, session, stats, upgrade…\n$ opencode plugin --help                 # 有 plugin 管理，但没有任何 LuaJIT / Lua 的痕迹\n```\n\n- 「Zed 开发」→ 无据。Zed 的 agent 走的是 **ACP**，本机 opencode 也实现了 `acp`，\n  两者容易混在一起，但厂商归属不能这么写。\n- 「Rust 编写」→ 与 `file` 输出一致（原生二进制），这条可以留。\n- 「LuaJIT 脚本 + Rust 动态库插件」→ **本机证据不支持**：插件管理是 `opencode plugin`，\n  配置在 `~/.config/opencode/`（`plugins/`、`service.json`），没有 Lua 运行时迹象。\n\n不影响结论的部分（多前端、消息总线/JSON-RPC、会话模型）方向是对的，下面用实测补实。\n\n---\n\n## 1. 两条真实通路（都在本机跑通了）\n\n### pi（第二轮报告已详述）\n\n| 能力 | 实测 |\n|---|---|\n| 协议 | `pi --mode rpc`，stdin/stdout **双向 JSONL**：命令 `prompt/abort/get_state/get_messages/new_session/switch_session/fork/compact` + 事件流 |\n| 会话 | `--session-dir` + `--name` 落 `<ts>_<sessionId>.jsonl`；另一进程 `--session <文件>` → `messageCount 12`，回答 **KIWI** |\n| 流式 | `message_update(text_delta)` ×31 → 输出 \"OK\"；`turn_end` / `agent_settled` 收尾 |\n| 审批 | 默认**不**逐工具询问；`--tools read,grep,find,ls` 可只读；扩展 `ctx.ui` → `extension_ui_request` |\n| 常驻 | 是（一进程一 thread，天然双向，可中断/steer） |\n\n### opencode（本轮新增实测）\n\n| 能力 | 实测 |\n|---|---|\n| 一次性运行 | `opencode run \"…\" --format json` → JSONL：`step_start` / `text` / `step_finish`，每条带 **`sessionID: ses_…`** |\n| 会话 | `run -s <ses_…>` 续聊；`opencode session list` 按项目列出；`session export` 导出 JSON（含 `cost`、`tokens`、`outcome`、`messages`） |\n| 标准协议 | `opencode acp` = **Agent Client Protocol** stdio server（编辑器生态的通用协议：会话 + 权限请求 + 流式） |\n| 服务模式 | 后台 `service`；`--standalone` 私有服务；`--server <url>` 连已有服务；`opencode api` 直接打请求 |\n| 工具/权限 | `run --auto` 自动批准「未被显式拒绝」的权限；否则由客户端处理（ACP 里是标准请求） |\n| 工作树 | `run -w <name>` **直接在新 git worktree 里开 session**（和 Stage30 的 worktree 调研天然接上） |\n| 模型 | `-m provider/model#variant`，`opencode models` 列出（本机有 opencode-go/* 等） |\n| 多前端 | 原生 client/server + ACP，TUI/编辑器/HTTP 都是客户端 |\n\n实测输出（节选）：\n\n```jsonl\n{\"type\":\"step_start\",\"timestamp\":1796886050852,\"sessionID\":\"ses_da13ed96…\",\"part\":{…}}\n{\"type\":\"text\",\"timestamp\":1796886050873,\"sessionID\":\"ses_da13ed96…\",\"part\":{…}}\n{\"type\":\"step_finish\",\"timestamp\":1796886050881,\"sessionID\":\"ses_da13ed96…\",\"part\":{…}}\n```\n\n---\n\n## 2. 能力对照（决定「能不能任选」）\n\n| 维度 | pi `--mode rpc` | opencode `acp` | opencode `run --format json` |\n|---|---|---|---|\n| 形态 | 长驻双向进程 | 长驻双向（stdio，ACP） | 每轮一进程（一次性） |\n| 会话持久化 | ✅ JSONL 文件，`--session` | ✅ 服务端 session（`ses_…`） | ✅ `-s ses_…` / `session export` |\n| 流式文本 | ✅ `message_update` | ✅ ACP 流式消息 | ✅ `text` 事件 |\n| 中断 / steer | ✅ `abort` / `steer` / `followUp` | ✅ ACP cancel | ❌ 只能杀进程 |\n| 审批（Allow/Deny） | 需自写扩展 → `extension_ui_request` | ✅ ACP 标准权限请求 | `--auto` 或非交互 |\n| 工具集控制 | ✅ `--tools` 白/黑名单 | 取决于 agent 配置 | 同左 |\n| git worktree | ❌ | 取决于 agent | ✅ `-w` |\n| 协议稳定性 | 官方文档齐全（rpc.md/json.md） | 标准协议，但实现版本相关 | 输出结构随版本变（`step_start` 这类） |\n| 依赖 | Node ≥22 + `pi` 在 PATH | 原生二进制 237MB + 后台服务 | 同左 |\n| 最适合 | **P1：项目 Chat 主后端** | **P2：审批 + 通用性** | 兜底 / CI / 脚本 |\n\n**结论：两者的核心能力（会话 + 流式 + 持久化）都在，所以「任选」成立**；\n差别只在**审批与中断**的成熟度：ACP 现成，pi 需要 30 行扩展。\n\n---\n\n## 3. 统一方案：一个适配层，三种实现\n\n```\n                ┌──────────────── Chat 后端选择器（thread 级）────────────────┐\n项目/任务 Chat ─┤ builtin(@agent, OpenAI 兼容) │ pi(RPC) │ opencode(ACP / run) │\n                └──────────────────────────────────────────────────────────────┘\n                             ↓ 统一事件模型\n   { kind: 'text' | 'thinking' | 'tool' | 'status' | 'settled' | 'permission',\n     threadId, backend, sessionRef, partId, payload }\n                             ↓\n                 chatMessages（渲染层，meta 里带 backend/sessionRef/entryId 去重）\n```\n\n- 每种后端一个 `backend/agentRuntime/*.ts`，实现同一\n\n…（memo 更长，完整内容见原 memo）",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [
         "preset:feature"
@@ -5875,16 +5875,16 @@
       "machine": "",
       "model": "",
       "createdAt": "2026-12-17T00:11:14.000Z",
-      "updatedAt": "2026-12-17T00:11:14.000Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T07:51:39.234Z",
+      "completedAt": "2026-12-17T07:51:39.234Z",
       "deletedAt": null
     },
     {
       "id": "task_99dedaa8e766",
       "title": "落地：opencode 架构与扩展机制研究报告 —",
       "notes": "来源调研：tiny-todo://projects/tinytodo/tasks/task_9a215b7a5a7e\n来源 memo：tiny-todo://memos/memo_8fb9c89cc6a3\n\n# opencode 架构与扩展机制研究报告 — 对比 Pi Agent/Vibe Island\n\n> 基于公开文档、源码分析、社区讨论整理\n\n---\n\n## 📦 opencode 概览\n\n| 维度 | 说明 |\n|---|---|\n| **定位** | 由 Zed Industries 开发的**终端原生 AI 编码代理**，主打“零配置、高性能、可组合” |\n| **运行模式** | 单二进制 (`opencode`)，Rust 编写，嵌入 LuaJIT 作为脚本/扩展运行时 |\n| **交互界面** | TUI (终端 UI，基于 ratatui/crossterm)，支持键盘驱动、分屏、Diff 视图 |\n| **模型接入** | 内置对接 Anthropic、OpenAI、Ollama 等；通过 `opencode.toml` 配置 provider 与模型 |\n| **核心哲学** | **“Agent as a Library”** —— 核心逻辑暴露为 Rust crate，可被其他程序嵌入；CLI 只是其中一种前端 |\n\n---\n\n## 🏗️ 架构对比：opencode vs Pi Agent\n\n| 维度 | **Pi Agent** | **opencode** |\n|---|---|---|\n| **宿主进程** | Node.js/TypeScript 进程 (`pi` CLI) | Rust 单二进制 (`opencode`) |\n| **扩展机制** | **TypeScript 扩展** 注入进程内 (`~/.pi/agent/extensions/`) | **Lua 脚本** (`~/.config/opencode/plugin/`) + **Rust 插件** (动态库) |\n| **扩展权限** | 完全继承宿主权限，进程内共享内存 | **沙箱隔离**：Lua 运行在 LuaJIT VM，受限 API；Rust 插件需显式导出 C ABI |\n| **通信方式** | 进程内事件总线 (同步/异步钩子) | **消息总线** (Lua ↔ Rust 通过 FFI) + **JSON-RPC** (外部客户端) |\n| **配置管理** | `~/.pi/agent/config.json` + 扩展自带配置 | `opencode.toml` (TOML) + Lua 配置返回表 |\n| **多前端支持** | 仅终端 (TUI) | **架构原生支持多前端**：TUI、VS Code 扩展、Neovim 插件、HTTP API |\n\n---\n\n## 🔌 opencode 扩展/插件系统详解\n\n### 1. **Lua 插件** (主流、轻量)\n\n```lua\n-- ~/.config/opencode/plugin/my-plugin.lua\nreturn {\n  name = \"my-plugin\",\n  version = \"1.0.0\",\n  -- 导出命令\n  commands = {\n    {\n      name = \"my-command\",\n      description = \"Do something\",\n      run = function(ctx)\n        -- ctx: {agent, session, workspace, notify, input, output}\n        ctx.notify(\"Hello from Lua!\")\n        return \"Done\"\n      end\n    }\n  },\n  -- 事件钩子\n  hooks = {\n    on_session_start = function(session) ... end,\n    on_tool_call = function(tool, args) ... end,\n    on_turn_end = function(result) ... end,\n  },\n  -- 自定义工具 (暴露给 Agent)\n  tools = {\n    my_tool = {\n      description = \"Custom tool\",\n      parameters = {type = \"object\", properties = {...}},\n      run = function(args) return \"result\" end\n    }\n  }\n}\n```\n\n**特点**：\n- **热重载**：修改 `.lua` 即时生效，无需重启\n- **安全沙箱**：只能访问显式暴露的 `ctx` API (文件读写、终端输出、通知、Agent 交互)\n- **同步/异步**：钩子默认同步，耗时操作需用 `ctx.spawn` 协程\n- **生态**：官方内置 `git`、`lsp`、`search` 等插件均为 Lua 实现\n\n### 2. **Rust 插件** (高性能、原生)\n\n```rust\n// src/lib.rs\nuse opencode_sdk::{Plugin, Context, Tool};\n\n#[no_mangle]\npub extern \"C\" fn opencode_plugin_init() -> *mut Plugin {\n    Box::into_raw(Box::new(MyPlugin))\n}\n\nstruct MyPlugin;\n\nimpl Plugin for MyPlugin {\n    fn name(&self) -> &str { \"my-rust-plugin\" }\n    fn tools(&self) -> Vec<Tool> { vec![...] }\n    fn on_tool_call(&self, ctx: &Context, tool: &str, args: serde_json::Value) -> Result<serde_json::Value> { ... }\n}\n```\n\n**特点**：\n- 编译为 `cdylib` (`.so`/`.dylib`/`.dll`)，放入 `~/.config/opencode/plugin/`\n- 直接访问 Rust 内部 API，**零开销**、可并行执行\n- 需匹配 opencode 版本的 SDK (semver 绑定)\n- 适合：高性能文件索引、自定义 LSP、本地模型推理加速\n\n### 3. **外部客户端协议** (JSON-RPC over stdio/TCP)\n\n```json\n// 启动 HTTP API 服务器\nopencode serve --port 4096\n\n// 客户端调用\nPOST /api/v1/agent/run\n{\"prompt\": \"...\", \"session_id\": \"...\"}\n\n// 事件流 (SSE)\nGET /api/v1/events?session_id=...\n```\n\n**用途**：VS Code 扩展、Neovim 插件、自定义 GUI (类 Vibe Island) 通过此协议驱动 opencode\n\n---\n\n## 🔄 事件流向对比：Vibe Island ↔️ Pi Agent vs 潜在 opencode GUI\n\n| 环节 | **Vibe Island → Pi** | **假设的 opencode GUI** |\n|---|---|---|\n| **架构角色** | Pi 扩展 (进程内) + GUI 应用 (进程外) | 外部客户端 (JSON-RPC) + 可选 Lua 插件作桥梁 |\n| **事件订阅** | 进程内 `tool_call`/`turn_end` 钩子 | SSE `/api/v1/events` 或 Lua `hooks.on_tool_call` → IPC |\n| **指令下发** | 扩展 API 返回 `approve` / `deny` | `POST /api/v1/agent/interrupt` + `POST /api/v1/agent/resume` |\n| **权限代理** | 扩展继承 Pi 全权限，GUI 仅代理用户确认 | 客户端需配置 API Token (opencode.toml `api_key`)，权限由服务端校验 |\n| **通信通道** | Unix Domain Socket / XPC (本地、低延迟) | TCP/HTTP (本地回环) 或 stdio (子进程模式) |\n| **安装方式** | 自动写入 `~/.pi/agent/extensions/` | 用户手动配置 `opencode.toml` + 启动 `opencode serve` |\n\n---\n\n## 🔐 权限模型对比\n\n| 特性 | Pi Agent (Vibe Island) | opencode |\n|---|---|---|\n| **默认权限** | 扩展 = 宿主进程权限 (无沙箱) | Lua 插件 = **沙箱 API**；Rust 插件 = 原生权限 |\n| **用户授权** | 终端内 `Allow/Deny` → Vibe Island GUI 代理 | 内置 `permission` 工具，TUI 弹窗；外部客户端需自行实现授权 UI |\n| **工具级控制** | 扩展可拦截任意 `tool_call\n\n…（memo 更长，完整内容见原 memo）",
-      "status": "open",
-      "stage": "todo",
+      "status": "completed",
+      "stage": "done",
       "projectId": "tinytodo",
       "tagIds": [
         "preset:feature"
@@ -5905,8 +5905,8 @@
       "machine": "",
       "model": "",
       "createdAt": "2026-12-17T00:11:21.031Z",
-      "updatedAt": "2026-12-17T00:11:21.031Z",
-      "completedAt": null,
+      "updatedAt": "2026-12-17T07:51:37.982Z",
+      "completedAt": "2026-12-17T07:51:37.982Z",
       "deletedAt": null
     },
     {
@@ -6788,6 +6788,92 @@
       "updatedAt": "2026-12-17T07:45:47.545Z",
       "completedAt": "2026-12-17T07:45:47.545Z",
       "deletedAt": null
+    },
+    {
+      "id": "task_f7793e99e12a",
+      "title": "人类信箱的概念",
+      "notes": "见memo\n\n讨论一下这个概念是否合适引入",
+      "status": "open",
+      "stage": "todo",
+      "projectId": "tinytodo",
+      "tagIds": [
+        "preset:research"
+      ],
+      "when": null,
+      "deadline": "2026-12-24",
+      "priority": 1,
+      "checklist": [],
+      "repeat": null,
+      "pinned": false,
+      "reviewAt": null,
+      "reviewNote": "",
+      "sourceTaskId": null,
+      "sourceMemoId": null,
+      "proposalId": null,
+      "order": 1797497966484,
+      "commit": "",
+      "machine": "",
+      "model": "",
+      "createdAt": "2026-12-17T08:59:26.484Z",
+      "updatedAt": "2026-12-17T09:09:34.972Z",
+      "completedAt": null,
+      "deletedAt": null
+    },
+    {
+      "id": "task_e46de3c1bbc1",
+      "title": "P0 — 实现人类信箱「待决」队列视图",
+      "notes": "按《人类信箱调研报告》P0：shared/decisions 纯读模型 + Decisions 视图 + 侧栏计数 + 路由 tiny-todo://decisions + 证据摘要与快捷处理；不改库结构。",
+      "status": "completed",
+      "stage": "done",
+      "projectId": "tinytodo",
+      "tagIds": [],
+      "when": null,
+      "deadline": null,
+      "priority": 0,
+      "checklist": [],
+      "repeat": null,
+      "pinned": false,
+      "reviewAt": null,
+      "reviewNote": "",
+      "sourceTaskId": null,
+      "sourceMemoId": null,
+      "proposalId": "proposal_dff033dd490f",
+      "order": 1797500114112,
+      "commit": "",
+      "machine": "",
+      "model": "",
+      "createdAt": "2026-12-17T09:35:14.066Z",
+      "updatedAt": "2026-12-17T09:44:25.214Z",
+      "completedAt": "2026-12-17T09:44:25.214Z",
+      "deletedAt": null
+    },
+    {
+      "id": "task_7cc4e073d46e",
+      "title": "P1 — 实现人类信箱决议记录（Resolution Record）",
+      "notes": "按《人类信箱调研报告》P1：新增 ResolutionRecord 实体与同步/存储，taskReviewResolved 与 proposal 收尾写入记录，任务详情展示决议时间线，MCP 可读。",
+      "status": "completed",
+      "stage": "done",
+      "projectId": "tinytodo",
+      "tagIds": [],
+      "when": null,
+      "deadline": null,
+      "priority": 0,
+      "checklist": [],
+      "repeat": null,
+      "pinned": false,
+      "reviewAt": null,
+      "reviewNote": "",
+      "sourceTaskId": null,
+      "sourceMemoId": null,
+      "proposalId": "proposal_32efa9e9b722",
+      "order": 1797500114336,
+      "commit": "",
+      "machine": "",
+      "model": "",
+      "createdAt": "2026-12-17T09:35:14.290Z",
+      "updatedAt": "2026-12-17T09:44:25.441Z",
+      "completedAt": "2026-12-17T09:44:25.441Z",
+      "deletedAt": null
     }
   ],
   "memos": [
@@ -7169,6 +7255,19 @@
       "deletedAt": null
     },
     {
+      "id": "memo_3b348d89424f",
+      "taskId": "task_f7793e99e12a",
+      "title": "人类信箱调研：概念、与 Tiny-Todo 对照及实施方案",
+      "body": "# 人类信箱（Human Mailbox）调研报告\n\n> 关联任务：`tiny-todo://projects/tinytodo/tasks/task_f7793e99e12a`（人类信箱的概念）\n> 来源：*Agentic Software Engineering*（`AgenticSE_Book.pdf`）§1.2.1 The Human Workbench、§1.4–1.8 协调工件、§7.4.2 Pattern: Inbox, not interrupt、Appendix B 术语表\n> 结论先行：**概念合适，但只引入「最小的人类信箱」——一个把散落在任务卡、运行证据、提案收尾、失败运行里的“待你决定”聚合成队列的读模型，加上少量决议留痕。不要按书里的完整 packet 体系新建 `packets` 表、六类工件、角色路由和团队工作流；Tiny-Todo 是单人本地任务工作台，而且 Stage 73 刚把 Agent Harness 收缩为 pi-only + 聚焦任务管理。**\n\n---\n\n## 一、书里说的「人类信箱」是什么\n\n### 1.1 原始主张（§1.2.1）\n\n- 人类需要一个**控制室**（control room），不是聊天流（a structured mailbox, not a stream of chat），也不是给聊天窗口加一个侧栏。\n- 控制室的核心能力是：**减少认知负荷、放大判断力**——影响摘要、风险视图、证据包、对证明与差异的审计（audit of proof and deltas, not archaeology）。\n- 人类信箱是「**需要人类判断和所有权的工件队列**」，包含六类：\n  1. **Mission Brief**：待批准的任务简报（目标、非目标、约束、验收、自治边界、证据义务）；\n  2. **Continuity Pack**：重置/交接时保持可恢复状态的连续性数据包；\n  3. **Consultation Request Pack**：待决策的咨询请求包（问题、选项、权衡、证据、推荐、路由元数据）；\n  4. **Merge-Readiness Pack**：待审计和合并判断的交付包（改了什么、为什么、测试、证据、计划账本、风险、回滚）；\n  5. **Resolution Record**：决议记录，成为项目记录；\n  6. **Mentorship Pack updates**：待审的指导包更新，确认后才成为可复用实践。\n- 吞吐量增长后，这些工件应像**可路由数据包**而不是松散文档：稳定标识符、清晰所有权、决策的目标角色、风险层级、生命周期状态、证据链接。\n- 人类工作台还负责**路由**（把 consult 路由给安全/数据/基础设施/产品角色，或把子任务路由给更合适的 agent），支持**有纪律的冗余**（多版本独立方案，一致是信心信号、分歧是风险信号）、**delta-first 评审**、**渐进披露**、**计划账本对比**、**可寻址的行内评论**、**可追踪的直接干预**（必要时切回 IDE 手改，但留下记录）。\n- §7.4.2 给出最实用的一条模式：**Inbox, not interrupt**——咨询应该作为 packet 进入信箱，而不是同步打断注意力；信箱按角色和风险路由，让组织从会议驱动转向异步、可持久化的决策。\n\n### 1.2 书里的前提假设（决定了不能照搬）\n\n| 书的假设 | Tiny-Todo 的现实 |\n| --- | --- |\n| 人类团队（多个角色、审批权限、交接） | 单人使用；跨设备是 Tailscale 同步同一份库，不是多人角色 |\n| 一群并行 AI 队友（fleet） | 主要是 1 个 pi seat + 外部 MCP agent（T3 Code 等）按任务卡协作 |\n| 企业级吞吐，需要 workbench separation、runbook、mentorship-as-code | 本地个人工作台；Stage 73 明确收缩 Agent Harness，聚焦任务管理 |\n| 六类工件都有独立登记、路由、生命周期 | 多数工件已经以别的形态存在：Task / Memo / Proposal / AgentRun / Stage 文档 / AGENTS.md / skills |\n\n所以正确的姿势是**取它的产品思想（队列而不是聊天、证据而不是自述、决议要留痕），不取它的组织架构（角色、审批层级、fleet 管理）**。\n\n---\n\n## 二、和 Tiny-Todo 逐项对照\n\n### 2.1 总表\n\n| 书里的概念 | Tiny-Todo 现有实现 | 差距 / 判断 |\n| --- | --- | --- |\n| 稳定标识符 / 证据链接 | `tiny-todo://projects/<key>/tasks/<id>`、`memos/<id>`、proposal、skill 链接；`src/shared/uri.ts`、`docs/routes.md` | **已有且完整**，无需改造 |\n| Mission Brief（任务简报） | 任务的 `title/notes/checklist`（`required` 标出必须满足）、`proposal.goal`、项目 `projectPolicy`（approval / verification）、`reviewPromptBlock` 把验收标准与退回原因写进派单 prompt | 已有 70%；不需要新增“Brief 实体”，最多约定模板 |\n| Merge-Readiness Pack（交付包） | `AgentRun.verification`：命令、退出码、测试计数、diff 统计、来源（`src/shared/types.ts`）；MCP `record_verification`；`gradeTask` 四档判定（`src/shared/rubric.ts`：complete / mostly-complete / needs-rework / needs-human）；`ReviewPanel` 先证据后验收；`reviewAt` 待验收；`reviewNote` 退回原因 | **已有约 70%**；缺的是把卡上的证据/commit/diff/memo 聚合成“一个包”的统一摘要，以及跨项目的待验收队列 |\n| Consultation Request Pack（咨询请求包） | 没有结构化入口。pi 的权限确认是同步弹窗（`autopilot.permission`），Assistant 的写操作确认也是同步动作卡；外部 agent 只能写 memo / notes / 建任务 | 缺“**异步提问**”通道；是否要做取决于外部 MCP agent 是否真的需要“请人拍板” |\n| Resolution Record（决议记录） | 没有持久实体。验收通过会清空 `reviewNote`；退回只保留最近一次原因；`backend/audit.ts` 只记生命周期元数据到本机 SQLite `audit` 表，不进 library、不进 `board.json`、不参与同步 | **真正的缺口**：决定做了什么、为什么、依据哪次运行，没有留下可同步的记录 |\n| Continuity Pack（连续性包） | 项目文件夹里的 `README.md` / `AGENTS.MD` / `Stage/*.md` / `Snapshot/` / `.ProjectTask/project.json` / `board.json`；`docs/for-agents.md` 约定 | 已有形态，但它们是**文件资产**，不是邮箱条目。现阶段不需要塞进信箱 |\n| Mentorship Pack（指导包） | `AGENTS.md` + 技能目录与项目挂载（`SkillLink`）；`scripts/sync-skills.mjs` | 只有消费，没有“提案—审核—入库”的更新队列。现在不值得做 |\n| Workflow Runbook | `AGENTS.md`、Stage 约定、skill 文档、项目策略 | 不新增独立工件 |\n| Human Inbox（信箱队列） | **没有**。现有侧栏 `Inbox` 是 Things 式“未分类任务”（无项目且无日期）；待验收队列只在看板 **Doing 列下半栏**；提案可收尾提示在项目 Proposals tab；调研发现/跟进在 Research tab；失败运行只弹 toast + 通知 | **真正的缺口 #1**：需要跨项目、按“需要你决定”组织的统一入口 |\n| Agent mailbox | MCP 工具面 + Blackboard（`backend/blackboard.ts`：agent 发布/认领/完成协作任务） | 已有独立 agent 通道；不需要和人类信箱合并，只需让 agent 的产出/提问能进入人类信箱 |\n| 所有权 / 目标角色 | 无 `owner_role` / `decision_target_role` / `decided_by` | 单人场景不需要角色体系；字段可以以后留空/可选，**不要先建角色系统** |\n| 风险层级 | `priority` 0–3、`deadline`、`projectPolicy.verification` | 任务优先级 ≠ 决策风险层级；第一阶段直接把 priority/判定档位/等待时长作为排序信号即可 |\n| 生命周期状态 | `Task.status`（open/completed/canceled）、`stage`（inbox/todo/doing/done）、`reviewAt` + grade 四档 | 对“待验收”够用；“待决”用派生状态：`reviewAt != null`、运行失败待处理、提案可收尾 |\n| 团队级协作 | Tailscale 多设备同步（同一用户） | 暂不适用 |\n\n### 2.2 已经很接近的部分\n\n1. **验收门禁已经是“审计证据”而不是“看自述”**：`ReviewPanel` 先展示命令/退出码/测试/diff，再展示必须项；无证据的运行只能退回（Stage 53/56）。这正是 Merge-Readiness Pack 的核心精神。\n2. **`Done` 已经是判定而非状态**：`gradeTask` 四档 + `canAccept` 门禁，已经对应书里“structured review needs a structured outcome”的前半句。\n3. **提案 + 调研已经具备“聚合与闭环”雏形**：`Proposal` 同源聚合（六步流程、③ /to-tickets 拆子提案、④ /implement 聚合徽标）、Research 任务 → memo 发现 → `sourceMemoId/sourceTaskId` 跟进卡。\n4. **项目目录就是天然的连续性/指导工件**：Stage 文档、AGENTS.md、Snapshot、`board.json` 可移植；这比书里的 Continuity/Mentorship Pack 更贴近真实工程。\n\n### 2.3 三个真实缺口\n\n1. **待决事项分散，没有统一队列和计数**\n   - 待验收卡片只在看板 Doing 列的下半区；列表视图/今日视图里看不到“有 N 张等你验收”。\n   - 侧栏 `selectCounts` 只有 inbox/today/projects/open 等计数，没有“待验收/待决”计数。\n   - 提案“可收尾”只在 Proposals tab 折叠区里提示；调研发现只在 Research tab；失败运行只在 toast/通知里出现一次。\n   - 结果：人类要自己巡游多个页面 + 看板才能找全“我现在需要决定什么”，正是书里说的认知负荷。\n2. **证据看得到，但没有聚合成一个“包”**\n   - 证据挂在某一次 `AgentRun.verification` 上；要理解一张卡，仍需在任务详情、ReviewPanel、commit/diff、memo、checklist、项目策略之间自己拼。\n   - 卡片快捷菜单里的「接受」直接走 `taskReviewResolved`，不经过 ReviewPanel，也看不到判定档位（并且未传 `requireEvidence`，在 `verification: optional` 项目上行为与面板不一致）。\n3. **决议没有持久记录**\n   - 验收通过：`reviewNote` 被清空；退回：只保留最新一次原因；没有“谁在什么时候、依据哪次运行/哪些证据、批准或退回、附带什么约束”。\n   - `audit` 只在本机 SQLite、只记元数据、不进 library / `board.json` / Tailscale 同步，不能当作项目记录。\n   - 失败的 run（`status: error/canceled`）不设置 `reviewAt`，卡片停在 Doing，信箱里不会有任何待决项。\n4. **（可选）agent 不能结构化地向人提问**：外部 agent 遇到边界只能写 memo/notes，或者同步打断（权限弹窗），没有 Consultation Request Pack 式的异步提问/选项/推荐。\n\n### 2.4 注意命名冲突：现有 Inbox ≠ Human Inbox\n\n现有 `Inbox` 是 Things 风格的**未分类任务**（无项目且无日期，`stage === 'inbox'`），是 GTD 捕获视图；书里的 Human Inbox 是**需要人类判断的待决队列**。两者语义完全不同：\n\n- 不要复用/改名现有 Inbox，会破坏用户肌肉记忆和路由 `tiny-todo://inbox`；\n- 新视图建议叫「待决 / Decisions」或「审阅 / Review」，代码里用 `decisions`，概念上它就是 Human Inbox。文案强调“**待你决定**”，而不是“收件箱”。\n\n### 2.5 结论：是否合适引入\n\n**合适，但要裁剪成“薄层”。** 具体判断：\n\n- ✅ **值得做**：一个基于现有数据的「待决」队列（待验收卡片、失败运行、可收尾提案，未来可加咨询请求），配合证据摘要和快捷处理。这是纯增量，不改库结构，立刻能把分散的等待状态收拢成一个控制室入口。\n- ✅ **值得做（第二阶段）**：决议记录（Resolution Record），让每次通过/退回/收尾留下可同步、可回看的项目记录；这是现有产品真正的制度缺口。\n- ⚠️ **先别做**：`packets` 独立表、六类工件的完整 schema、owner/role 路由、风险分级治理、fleet/多版本对比、continuity pack 生成、mentorship 更新审核队列、workflow runbook。\n- ❌ **不应该做**：把信箱做成聊天流或通知中心，或搞出与 Task 并行的第二套待办系统（双轨 = 双份真相 + 双份同步/合并 + 用户困惑）。\n\n---\n\n## 三、引入人类信箱的意图\n\n1. **把稀缺资源从“生成”切换到“判断”**\n   这正是 Stage 53 引用的中心命题：*generation is no longer scarce — verification is*。Agent 产能上来后，瓶颈是人的注意力和判断；信箱把“哪些事需要我”显式化，而不是让人去巡游看板/列表/通知。\n2. **异步、结构化的交接，而不是同步打断**\n   对应书里 §7.4.2 Inbox, not interrupt。pi 完成、外部 MCP agent 交付、调研得出结论、提案收尾，都应该安静地进入队列；人按自己的节奏处理。同步弹窗/通知只保留给真正紧急/权限门。\n3. **审查要变成“对证明与差异的审计”，不是考古**\n   每个条目第一屏给出：要你做什么、判定档位/风险信号、证据摘要（测试/命令/diff/验收缺口）、等待时长；需要深挖时一键跳到任务详情/ReviewPanel/commit diff/memo。默认摘要，渐进披露。\n4. **决定要成为项目记忆**\n   通过/退回/收尾都写决议记录：决定、原因、依据的运行与证据摘要、时间。下一次派单、复盘、同步给其他设备/其他 agent 时都有据可查；这也是“Resolution Record 成为项目记录”在单人应用里的现实版本。\n5. **为更多外部 agent 留出协议位**\n   以后 T3 Code 等 MCP agent 需要“请人拍板”时，只需在同一个信箱里增加一种条目（咨询请求），而不是再造一套系统。\n\n**它不是**：聊天窗口、通知中心、第二个待办清单、企业审批/BPM 引擎、角色权限系统。\n\n---\n\n## 四、对 memo 里上一版「packets 表」设计的回应\n\n上一轮 🤖 的建议方向是对的（把散落证据聚合成可裁决数据包，按角色/风险排队），但**一上来新增 `packets` 表 + 六类工件 + 生命周期/角色字段过重**：\n\n| 上一版建议 | 调研后的修正 |\n| --- | --- |\n| 新增 `packets` 表，`kind` 六类 | 先不建新实体。当前绝大多数“包”就是**任务卡本身**（完成待验收的卡、失败待处理的卡）或已有实体（提案、调研）；在它们之上做派生读模型即可 |\n| 记 `owner_role` / `decision_target_role` | 单人应用先不做；需要时作为可选字段，不阻塞主流程 |\n| 风险层级独立字段 | 第一阶段用 priority / deadline / 判定档位 / 等待时长排序；有咨询请求时再加 `riskTier` |\n| `lifecycle_state` 独立状态机 | 待验收用 `reviewAt` + grade；提案用现有 Proposal 状态机；只有新增 Consultation 时才需要自己的状态 |\n| 门禁要求 merge-ready packet 必须 approved 才允许 done | 现有 `gradeTask` + `canAccept` 已是门禁，只需让所有入口（含 TaskRow 快捷接受）统一走它，并补上决议记录 |\n| decision-record 自动生成 | 保留为第二阶段目标，但做成轻量 `ResolutionRecord` 数组，不是完整 packet |\n\n一句话：**先做“视图”，别做“表”**；等真实流程跑起来，确认哪些结构化字段被用到，再决定是否持久化 Consultation Request 之类的实体。\n\n---\n\n## 五、可实施方案\n\n### 5.1 总原则\n\n- **派生优先，持久化按需**：第一阶段不新增表、不改 `LIBRARY_VERSION`、不改同步。\n- **单一真相**：条目是现有实体的只读投影（带 `kind` + `refId`），处理动作复用现有 reducer（`taskReviewResolved` 等），不复制任务。\n- **摘要优先、渐进披露、链接直达**：卡片只放决策所需的最小信息 + `tiny-todo://` 链接。\n- **沿用现有工程约束**：`src/components` 单文件 ≤ 400 行；en/zh 文案同步；i18n key 与路由测试；不新增运行时依赖；证据仍只存元数据。\n\n### 5.2 Phase 1（P0，推荐先做）：只读「待决」队列视图\n\n**目标**：不改库结构，侧栏出现一个新入口，汇总全库“需要人处理”的事项，支持直接处理待验收卡片。\n\n1. **纯读模型**：新增 `src/shared/decisions.ts`\n   ```ts\n   export type DecisionKind = 'review' | 'run-failed' | 'proposal-ready'\n   export interface DecisionItem {\n     id: string            // `${kind}:${refId}`\n     kind: DecisionKind\n     projectId: string | null\n     title: string\n     /** 一句话：需要你做什么 */\n     ask: string\n     /** 排序/展示用信号 */\n     grade?: DoneGrade\n     evidence?: { commands: number; failedCommands: number; tests: string | null; diff: string | null; hasEvidence: boolean }\n     waitingSince: string\n     priority: number\n     links: { taskId?: string; proposalId?: string; runId?: string; uri: string }\n   }\n   export function collectDecisionItems(library: Library, options?: { requireEvidence?: boolean }): DecisionItem[]\n   ```\n   条目规则（全部从现有字段派生）：\n   - `review`：`reviewAt != null` 且未删除的任务（按 `reviewAt` 倒序）。带 `gradeTask` 四档（需接入最新 run 与项目策略 `verification`）、证据摘要、未满足必须项数量、等待时长（复用 `waitingLabel`）、commit 链接。\n   - `run-failed`：任务 open、`stage === 'doing'`、无 `reviewAt`，且最新 run `status === 'error' | 'canceled'` → 需要“重试 / 退回 / 拆小”，链接到任务详情。\n   - `proposal-ready`：`proposalReadyToClose(proposal, progress)` 为 true 的 active 提案 → 一键打开 Proposal 定位，由人确认收尾（可复用现有 Proposal 状态菜单/`proposalUpdated`）。\n   - 排序：按风险信号（`needs-rework` / 高优先级 / 逾期）→ 等待时长 → 创建时间；按项目分组可选。\n   - 明确不做：把已完成调研任务都塞进来（会很吵，先留在 Research tab）；把普通待办塞进来。\n\n2. **新顶层视图 `decisions`**\n   - `src/store/uiSlice.ts`：`ViewKind` 增加 `'decisions'`。\n   - `src/shared/uri.ts`：`TODO_VIEW_KINDS` 增加 `'decisions'`（路由 `tiny-todo://decisions` / hash `#/decisions`），复用现有 `setView` 路由与校验；`src/router/viewRegistry.tsx` 注册 `DecisionsView`；`src/lib/router.ts` / `todoLinks.ts` 按现有静态视图分支自动工作（需要跑 `uriRoutes` / `todoLinks` 测试确认列表同步）。\n   - `src/components/sidebar/navItems.ts`：在 Board 附近加入口（图标可用 `Mail`/`ClipboardCheck`），`TodoViewsSection` 给待决数量徽标（待验收 + 失败 + 可收尾提案，`aria-label` 清晰）。\n   - 文案：en「Decisions」/ zh「待决」；空态说明“目前没有需要你决定的任务”。可在 CommandPalette / 通知建议里加“去待决”跳转。\n\n3. **UI 组件（拆目录避免超 400 行）**\n   - `src/components/DecisionsView.tsx`（外壳：列表、分组、空态、滚动容器 `data-route-scroll`）\n   - `src/components/decisions/DecisionCard.tsx`：kind 徽标、项目、标题、一句话 `ask`、grade 徽章、等待时长、证据行（`3 命令 · 12/12 测试 · 4f +120/-30`）、优先级点。\n   - `src/components/decisions/DecisionEvidence.tsx`：可展开证据摘要 + 链接（commit diff、ReviewPanel/任务详情、memo）。\n   - `src/components/decisions/useDecisionActions.ts`：处理动作：接受（复用 `taskReviewResolved({ id, accept: true, requireEvidence })`，需读取项目策略）、退回（打开任务详情 ReviewPanel 填原因，或卡片内展开原因输入）、打开 Proposal 定位。**不要**在卡片上绕过原因必填。\n   - 抽取/复用一个纯函数 `evidenceSummary(run)`，避免和 ReviewPanel 各写一份。\n\n4. **测试与验收**\n   - 新增 `tests/decisions.test.ts`：纯函数收集/排序/去重；`gradeTask` 判定接入；无证据卡不出现接受动作；`proposalReadyToClose` 边界；`run-failed` 只在最新 run 且卡片仍 open doing 时出现。\n   - 现有 `tests/uriRoutes.test.ts`、`todoLinks.test.ts`、i18n 测试更新；`npm test`（含 `check:size`）、`npm run build`、`npm run lint`。\n   - 验收：不产生任何写入/迁移；从侧栏 2 步内看到所有待验收卡片与证据摘要；接受与任务详情 ReviewPanel 行为一致；退回必须写原因。\n\n**预估**：纯函数 + 视图 + 文案 + 测试，约 1 个阶段（半天到一天）。\n\n### 5.3 Phase 2（P1）：决议记录 +（按需）结构化咨询\n\n#### 2.1 Resolution Record（解决“决定不留痕”）\n\n- 新增 `ResolutionRecord`（`src/shared/types.ts`），挂在 `Library.resolutions: ResolutionRecord[]`（独立顶层数组，便于提案/咨询共用）：\n  ```ts\n  export type ResolutionKind = 'review-accept' | 'review-return' | 'proposal-close' | 'consult-answer'\n  export interface ResolutionRecord {\n    id: Id\n    kind: ResolutionKind\n    projectId: Id | null\n    taskId: Id | null\n    proposalId: Id | null\n    runId: Id | null\n    /** quick summary of the evidence at decision time (metadata only) */\n    grade: DoneGrade | null\n    evidence: RunVerification | null\n    decision: 'accepted' | 'returned' | 'closed' | 'answered'\n    note: string\n    decidedBy: 'human'\n    decidedAt: string\n    createdAt: string\n    updatedAt: string\n    deletedAt: string | null\n  }\n  ```\n- 写入点：\n  - `librarySlice.taskReviewResolved`：accept/return 时 append 一条记录（带最新 run 的 `verification`、grade、原因、commit 可选）；`reviewNote` 仍保留给派单上下文。\n  - Proposal 状态改为 done/archived 的动作（`proposalUpdated` 入口）可 append `proposal-close`（记录当时 progress：done/total）；先在 UI 的收尾动作里写，不拦截所有状态编辑。\n  - 可选：MCP 显式 `complete_task` 保持“这是人的决定”语义，不强制；但若由 agent 走 `complete_task`，记录里 `decidedBy: 'agent'` 可作为后续治理选项（暂不做）。\n- 需要同步/持久化的触点（机械但别漏）：\n  - `src/shared/types.ts`（类型 + `emptyLibrary` + version）\n  - `src/shared/library.ts`（`normalizeLibrary` 规范化/剪枝 + `mergeLibraries` LWW 合并数组）\n  - `backend/db.ts`（`SCHEMA` 新表、`SPECS` 增加 `resolutions`、`DB_SCHEMA_VERSION` bump + 迁移前快照；现有 payload JSON 模式让写入保持简单）\n  - `backend/storage.ts` 若按 `SPECS` 泛化则自动覆盖，需确认导出/导入路径\n  - `backend/projectBoard.ts`：决定是否纳入 `board.json`（建议纳入项目决议记录，作为可移植项目记录；如暂不纳入需在 docs/for-agents.md 说明）\n  - peerSync 走 `mergeLibraries` 自动覆盖；MCP `get_task`/新 `list_resolutions` 可选暴露\n  - 测试：`tests/review.test.ts`、`tests/projectBoard.test.ts`、`tests/mcpModules.test.ts`、`tests/backendSmoke` 期望的 schema 数（Stage 73 里 smoke 断言 db schema 4）与迁移/同步测试。\n- UI：\n  - 任务详情（`TaskDetail` 或 `taskDetail/` 新子组件）加「决议记录」时间线：通过/退回、档位、证据摘要、原因、时间；已完成卡片也能回看。\n  - `DecisionsView` 可加「最近已处理」折叠区（可选）。\n- 验收：accept/sendback 后记录落库、跨设备同步、`board.json` 导出符合约定；退回原因不再被下一次验收清空丢失；`npm test` / build / backend smoke 通过。\n\n#### 2.2 Consultation Request（按需再开）\n\n只有当外部 MCP agent（如 T3 Code）真实出现“需要人先拍板才能继续”的场景再做，避免自嗨式设计。届时最小闭环：\n\n- MCP 工具 `request_decision`：入参 `{ project, taskId?, question, options: [{ label, tradeoff }], recommendation?, riskTier?: 1|2|3, evidenceLinks?: string[] }`，在 `Library` 里新增 `DecisionRequest`（或先挂在 `resolutions` 同级新数组）：\n  `id, projectId, taskId, question, options, recommendation, riskTier, state: 'pending'|'answered'|'canceled', answer, answerNote, decidedAt, createdAt, updatedAt, deletedAt`。\n- 人类信箱新增 `consult` 类条目：问题一句话、选项对比、推荐、风险层级、证据链接；处理动作“选定某选项 / 需要补充证据 / 拒绝”，写回 state 并生成 `ResolutionRecord(kind: 'consult-answer')`。\n- 同时给 MCP 提供 `list_decisions` / `get_decision` 让 agent 轮询结果（或下次工具调用读到）。\n- 仍不引入 `owner_role` / 团队路由；单人默认就是决策者。\n\n#### 2.3 Continuity / Mentorship / Runbook（暂缓）\n\n- 交接时可用现有项目文档 + `board.json` + 生成一份「当前状态/未决事项/死路」memo；等确实有跨设备/跨 agent 交接痛点时，再把这个 memo 变成信箱里的待确认条目。\n- Mentorship 更新审核、workflow runbook 门禁属于多 agent/团队规模的问题，Tiny-Todo 当前阶段不做。\n\n### 5.4 路线图与工作量\n\n| 阶段 | 内容 | 数据/架构改动 | 估计 | 价值 |\n| --- | --- | --- | --- | --- |\n| **P0（建议现在做）** | 派生「待决」视图 + 证据摘要 + 快捷处理 + 侧栏徽标 | 仅 `ViewKind` / 路由 / 组件 / i18n / shared 纯函数 | 0.5–1 天 | 立刻收拢待验收/失败/提案收尾，零迁移风险 |\n| **P1** | ResolutionRecord 持久化 + 任务详情时间线 +（可选）MCP 读取 | 新实体/表、`LIBRARY_VERSION` & schema bump、normalize/merge、board.json、测试 | 1–2 天 | 决议成为可同步的项目记忆 |\n| **P1.5（按需）** | `request_decision` 咨询请求 + 信箱 consult 条目 | 新实体 + MCP 工具 + 处理动作 | 1–2 天 | 外部 agent 能异步向人提问 |\n| **P2（暂缓）** | Continuity pack 生成、mentorship 更新审核、风险路由/指标 | — | — | 等真实需求出现 |\n\n### 5.5 风险与边界\n\n1. **范围蔓延**：人类信箱很容易膨胀成“大而全的 agent harness”，与 Stage 73 的聚焦方向相反。守住“薄层”：派生队列 + 决议记录，其他全部按需。\n2. **双轨真相**：不新建并行 `packets` 表；条目只是现有实体的投影，动作落回原实体 reducer。\n3. **命名混淆**：保留现有 Inbox（未分类任务），新视图叫「待决 / Decisions」。\n4. **门禁被绕开**：所有入口统一用 `gradeTask` + 项目 `verification` 策略；退回必须写原因；Phase 1 顺手修掉 TaskRow 快捷接受与 ReviewPanel 的参数不一致。\n5. **证据隐私/膨胀**：摘要只放计数/退出码/diff 统计，不放 stdout 正文、不复制 memo 正文；深链回原处。决议记录的 note 仅存人的简短理由。\n6. **同步与迁移**：Phase 2 新增实体必须同时覆盖 normalize/merge/db/projectBoard/peer sync 与 smoke 期望值；先让 Phase 1 跑一段时间再动 schema。\n7. **空队列体验**：没有待决事项时展示清晰空态和“最近已处理”入口，不制造焦虑红点。\n\n---\n\n## 六、一句话回答\n\n**合适引入，但引入的是思想而不是整套体系：先把 Tiny-Todo 里已经存在的“待验收卡片 + 失败运行 + 可收尾提案”派生为一个跨项目的「待决」队列（带证据摘要，不改表），再把每次通过/退回写成可同步的决议记录；`packets` 表、六类工件、角色路由和团队工作流都等真实需求出现再说。**\n",
+      "bodyLoaded": true,
+      "excerpt": "人类信箱（Human Mailbox）调研报告 关联任务：tiny-todo://projects/tinytodo/tasks/taskf7793e99e12a（人类信箱的概念） 来源：Agentic Software Engineering（AgenticSEBook.pdf）§1.2.1 The Human Wo…",
+      "pinned": true,
+      "order": 1797499222031,
+      "createdAt": "2026-12-17T09:20:21.986Z",
+      "updatedAt": "2026-12-17T09:20:21.986Z",
+      "deletedAt": null
+    },
+    {
       "id": "memo_9c7ab9cf818f",
       "taskId": "task_fea4e47bada8",
       "title": "在tiny-todo docker中增加skill 浏览",
@@ -7544,6 +7643,19 @@
       "createdAt": "2026-12-16T23:39:33.780Z",
       "updatedAt": "2026-12-16T23:40:55.239Z",
       "deletedAt": null
+    },
+    {
+      "id": "memo_24cfde6638f6",
+      "taskId": "task_f7793e99e12a",
+      "title": "人类信箱的概念引入",
+      "body": "我引入的这个来自于：https://agenticse-book.github.io\nSrc:  /Users/mac/Library/Mobile\\ Documents/com\\~apple\\~Preview/Documents/☁️AI-Agents/AgenticSE_Book.pdf\n这本书讲的内容为我们的app进一步开发提供了很多启发， 从vibe codig 到 Agentic coding . 人类需要一个什么样的工具。\n于是有了下面的对话\nMe :1.2.1 人类工作台\n人类需要一个能减轻认知负荷、增强判断力的工作台。他\n们需要影响摘要、风险视图和证据包，还需要一个结构化\n的信箱，而非杂乱无章的聊天流。\n一个严肃的人类工作台，应当像一个控制室。它管理着由\n智能体生成的事件收件箱，包括咨询请求包和合并就绪包。\n它支持团队级协作，而不仅限于单个人类与单个智能体之\n间的互动。它让一个人类团队能够与一群共享的 AI 队友进\n行集体协作。\n人类信箱是一个存放需要人类判断和所有权的工件的队列：\n必须批准的任务简报、在重置和交接过程中保持可恢复状\n态的连续性数据包、待决策的咨询请求包、待审计和合并\n判断的合并就绪包、将成为项目记录的决议记录，以及必\n须在转化为可重用实践前接受审查的指导包更新。  随着吞吐量增长，\n这些工件越来越像可路由的数据包，而\n非松散文档：它们拥有稳定的标识符、清晰的所有权、决策 的目标角色、\n风险层级、生命周期状态和证据链接。工作台\n正是让这种结构对人类变得可用的地方，它将审查转变为\n对证明与差异的审计，而非考古挖掘。   \n\n—  \n🤖： 你兴奋是有道理的——这一段描述的东西，**恰好就是你已经在 Tiny-Todo 里搭出骨架、但还没把“人类信箱”这一层显式化的部分**。而且它和你的现有实现契合度高得惊人：你不需要推倒重来，只需要把已有的工件（任务、memo、commit 关联、project overview）重新组织成一个**可路由的、有生命周期状态的收件箱队列**。\n\n让我把这段文字拆开，对照你的代码说清楚“你已经有什么”和“你差的那一步是什么”。\n\n### 一、这段文字在说什么：人类工作台是“控制室”，不是“聊天窗口”\n\n它列了人类信箱的六类工件：\n\n1. **必须批准的任务简报**\n2. **在重置和交接过程中保持可恢复状态的连续性数据包**\n3. **待决策的咨询请求包**\n4. **待审计和合并判断的合并就绪包**\n5. **将成为项目记录的决议记录**\n6. **必须在转化为可重用实践前接受审查的指导包更新**\n\n并给出了“可路由数据包”的五个属性：**稳定标识符、清晰所有权、决策的目标角色、风险层级、生命周期状态、证据链接**。最后一句是关键：工作台让审查变成**对证明与差异的审计，而非考古挖掘**。\n\n### 二、对照 Tiny-Todo：你已经有“数据包”，缺的是“收件箱”\n\n| 书中概念 | Tiny-Todo 里对应的东西 | 缺的那一步 |\n|---|---|---|\n| 稳定标识符 | `tiny-todo://projects/<key>/tasks/<task-id>`、`tiny-todo://memos/<memo-id>`、commit sha、skill id、link id | 已经很好，URI 体系是现成的 |\n| 证据链接 | memo、commit → to-do 关联、`Snapshot/`、项目页的 `Stage/*.md` tab | 证据存在，但没有被**聚合成一个包** |\n| 清晰所有权 / 目标角色 | 任务有 project、tags、stage | 没有“这个包该谁决策”的字段 |\n| 风险层级 | 有 priority（`!`–`!!!`） | priority 是任务优先级，不是**决策风险层级** |\n| 生命周期状态 | `stage`（Inbox/To do/Doing/Done）+ tombstone | stage 是任务进度，不是**工件的审批生命周期**（待决/已批/已拒/需补充证据） |\n| 收件箱队列 | 没有。你有的 Inbox 是“未分类任务”，不是“待人类判断的工件队列” | **这就是缺口** |\n\n换句话说：你已经有了一堆**散落的工件**（任务、memo、commit、snapshot、skill attachment），但还没有一个**把它们打包、路由、排队、等人类裁决**的层。书里说的“人类信箱”正是这一层。\n\n### 三、你兴奋的那句话，翻译成你的架构就是\n\n> “将审查转变为对证明与差异的审计，而非考古挖掘。”\n\n在你的系统里，“考古挖掘”就是：人类打开一个任务，翻 memo、翻 git log、翻 Snapshot、翻 Stage 文档，自己拼出“这活儿到底干得怎么样”。“对证明与差异的审计”就是：人类信箱里直接躺着一个**合并就绪包**，里面已经按固定结构聚好了——\n\n- 意图（任务简报：目标、验收标准、影响范围）\n- 差异（关联的 commit sha、diff 摘要）\n- 证明（测试结果、memo 里的验证记录、独立审查者签字）\n- 风险（风险层级、触碰了哪些边界）\n- 决策请求（目标角色、可选决议：批准/拒绝/需补充证据）\n- 证据链接（`tiny-todo://` URI，点开即达）\n\n人类要做的只是**审计这个包**，而不是**重建上下文**。\n\n### 四、具体怎么在你的代码上长出“人类信箱”\n\n你现有的 SQLite schema 是“每实体一张表 + payload JSON”，加字段是类型变更不是迁移——这正好适合加一个新实体。建议：\n\n**1. 新增 `packets` 表（或复用 `tasks` 加 `kind` 字段）**\n\n一个 packet 有：`id`、`kind`（brief / continuity / consultation / merge-ready / decision-record / guidance-update）、`owner_role`、`risk_level`、`lifecycle_state`（pending / approved / rejected / needs-evidence / superseded）、`evidence_links[]`、`decision_target_role`、`created_at`、`decided_at`、`decided_by`。payload JSON 里放结构化内容。\n\n**2. 人类信箱 = 一个按 `lifecycle_state = pending` 过滤、按 `risk_level` 和 `decision_target_role` 分组的视图**\n\n它不是你现在的 Inbox（那是未分类任务），而是一个**独立的、面向人类的队列**。可以放在 dock 里作为一个新入口，或者作为一个新的顶层视图（⌘ 快捷键）。收件箱里每个卡片显示：kind 徽章、风险色带、目标角色、证据链接数、“需要你做什么”一句话。\n\n**3. MCP 侧加“发包”工具**\n\n智能体不再只是 `create_task` / `update_task`，而是能调 `submit_packet`（提交一个待人类裁决的包）和 `attach_evidence`（往包里挂证据）。这正好补上我们上一轮说的“结构化升级”通道——`consultation` 包就是升级请求，`merge-ready` 包就是合并就绪包。\n\n**4. 门禁与决议写回**\n\n人类在信箱里点“批准/拒绝/需补充证据”，写回 `lifecycle_state`，并生成一条 `decision-record`（决议记录）作为项目记录。`complete_task` 的 done gate 可以要求：关联的 merge-ready 包必须处于 `approved`。\n\n**5. 连续性数据包**\n\n这个你已经有很好的原料：`AGENTS.md`、`Stage/*.md`、`Snapshot/`、`.ProjectTask/project.json`。连续性数据包就是把“当前状态 + 未决事项 + 交接上下文”打包成一个可恢复的工件，在重置/交接时投进人类信箱待确认。\n\n### 五、一个值得注意的设计张力\n\n书里说人类信箱是“队列”，不是“聊天流”。这意味着你要**克制**把信箱做成另一个消息列表的冲动。它的核心不是“通知”，而是**决策所有权**：每个包有明确的目标角色，谁该拍板是写进数据的，不是靠人自己去认领。你现有的 `owner_role` 缺失，这是最该先补的字段——没有它，信箱就退化成普通的收件箱。\n\n另外，“团队级协作”这一点你目前偏单机（Tailnet 同步是设备间，不是多人角色间）。可以先在 packet 上做 `decision_target_role` 和 `decided_by` 的字段级设计，让协议先立住，多人角色体系可以后补。\n\n### 六、一句话总结\n\n你兴奋的那段文字，描述的是一个**把散落证据聚合成可裁决数据包、并按角色和风险路由给人类**的层。Tiny-Todo 已经有了数据包的原料（URI、memo、commit 关联、snapshot、project 自描述）和协议的底座（MCP、SQLite、同步），缺的正是这一层“打包—路由—排队—裁决—写回决议”的信箱。把它加进去，你的应用就从“智能体能读写的待办”变成书里说的那个**控制室**——而这一步，用你现有的 schema 和 MCP 工具，是增量，不是重写。\n\n\n—\n🤖 为人类信箱做了设计， 但是我还不太理解。 请展开调研， 1， 首先结合我们的app做比较。 2，阐述引入人类信箱的意图。 3  可实施方案\n\n\n\n",
+      "bodyLoaded": true,
+      "excerpt": "我引入的这个来自于：https://agenticse-book.github.io Src: /Users/mac/Library/Mobile\\ Documents/com\\apple\\Preview/Documents/☁️AI-Agents/AgenticSEBook.pdf 这本书讲的内容为我们的app进一步…",
+      "pinned": false,
+      "order": 1797498044652,
+      "createdAt": "2026-12-17T09:00:44.652Z",
+      "updatedAt": "2026-12-17T09:08:51.731Z",
+      "deletedAt": null
     }
   ],
   "proposals": [
@@ -7865,6 +7977,110 @@
       "order": 1797492479829,
       "createdAt": "2026-12-17T07:27:59.785Z",
       "updatedAt": "2026-12-17T07:45:47.759Z",
+      "deletedAt": null
+    },
+    {
+      "id": "proposal_ec4a79974d68",
+      "projectId": "tinytodo",
+      "title": "P1.5 — 人类信箱：结构化咨询请求（request_decision）",
+      "goal": "让外部 MCP agent 能异步向人提出需要拍板的问题（问题、选项、推荐、风险层级、证据链接），进入「待决」队列并留下决议记录；来自人类信箱调研报告的 P1.5，暂放中长期计划。",
+      "status": "backlog",
+      "sourceLinks": [
+        "Research/人类信箱调研报告.md",
+        "tiny-todo://memos/memo_3b348d89424f",
+        "tiny-todo://projects/tinytodo/tasks/task_f7793e99e12a"
+      ],
+      "parentProposalId": null,
+      "order": 1797499877188,
+      "createdAt": "2026-12-17T09:31:17.145Z",
+      "updatedAt": "2026-12-17T09:31:17.145Z",
+      "deletedAt": null
+    },
+    {
+      "id": "proposal_2686c30a3ffa",
+      "projectId": "tinytodo",
+      "title": "P2 — 人类信箱：连续性包 / 指导包更新审核",
+      "goal": "等真实交接与经验回流需求出现后再做：交接快照（Continuity Pack）与 AGENTS/skills 更新审核进入待决队列；来自人类信箱调研报告的 P2，暂放中长期计划。",
+      "status": "backlog",
+      "sourceLinks": [
+        "Research/人类信箱调研报告.md",
+        "tiny-todo://memos/memo_3b348d89424f",
+        "tiny-todo://projects/tinytodo/tasks/task_f7793e99e12a"
+      ],
+      "parentProposalId": null,
+      "order": 1797499883714,
+      "createdAt": "2026-12-17T09:31:23.668Z",
+      "updatedAt": "2026-12-17T09:31:23.668Z",
+      "deletedAt": null
+    },
+    {
+      "id": "proposal_dff033dd490f",
+      "projectId": "tinytodo",
+      "title": "P0 — 人类信箱：待决队列（Decisions 视图）",
+      "goal": "不改库结构，新增跨项目「待决」视图：聚合待验收卡片、失败运行、可收尾提案，带证据摘要与快捷处理。",
+      "status": "done",
+      "sourceLinks": [
+        "Research/人类信箱调研报告.md",
+        "tiny-todo://memos/memo_3b348d89424f",
+        "tiny-todo://projects/tinytodo/tasks/task_f7793e99e12a"
+      ],
+      "parentProposalId": null,
+      "order": 1797500106245,
+      "createdAt": "2026-12-17T09:35:06.201Z",
+      "updatedAt": "2026-12-17T09:44:25.665Z",
+      "deletedAt": null
+    },
+    {
+      "id": "proposal_32efa9e9b722",
+      "projectId": "tinytodo",
+      "title": "P1 — 人类信箱：决议记录（Resolution Record）",
+      "goal": "每次验收通过/退回与提案收尾写入可同步的决议记录，任务详情可查看时间线，补上制度记忆缺口。",
+      "status": "done",
+      "sourceLinks": [
+        "Research/人类信箱调研报告.md",
+        "tiny-todo://memos/memo_3b348d89424f",
+        "tiny-todo://projects/tinytodo/tasks/task_f7793e99e12a"
+      ],
+      "parentProposalId": null,
+      "order": 1797500106468,
+      "createdAt": "2026-12-17T09:35:06.423Z",
+      "updatedAt": "2026-12-17T09:44:25.887Z",
+      "deletedAt": null
+    }
+  ],
+  "resolutions": [
+    {
+      "id": "resolution_fc613d5b3ba7",
+      "kind": "proposal-close",
+      "projectId": "tinytodo",
+      "taskId": null,
+      "proposalId": "proposal_32efa9e9b722",
+      "runId": null,
+      "grade": null,
+      "evidence": null,
+      "decision": "closed",
+      "note": "done",
+      "decidedBy": "human",
+      "decidedAt": "2026-12-17T09:44:25.887Z",
+      "createdAt": "2026-12-17T09:44:25.887Z",
+      "updatedAt": "2026-12-17T09:44:25.887Z",
+      "deletedAt": null
+    },
+    {
+      "id": "resolution_29c6d8c63a74",
+      "kind": "proposal-close",
+      "projectId": "tinytodo",
+      "taskId": null,
+      "proposalId": "proposal_dff033dd490f",
+      "runId": null,
+      "grade": null,
+      "evidence": null,
+      "decision": "closed",
+      "note": "done",
+      "decidedBy": "human",
+      "decidedAt": "2026-12-17T09:44:25.665Z",
+      "createdAt": "2026-12-17T09:44:25.665Z",
+      "updatedAt": "2026-12-17T09:44:25.665Z",
       "deletedAt": null
     }
   ],

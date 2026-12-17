@@ -85,8 +85,8 @@ Rules that matter:
   folder is only a warning. See “Creating a new project safely” in section 2.
 
 `.ProjectTask/board.json` is a portable snapshot of the project's work history:
-tasks (including completed ones), their memos, proposals and the tags those
-tasks reference. The app refreshes it after saves and on launch for local
+tasks (including completed ones), their memos, proposals, resolution records
+and the tags those tasks reference. The app refreshes it after saves and on launch for local
 folders that already carry `.ProjectTask/`. Chat threads and agent runs are
 intentionally **not** included. Commit it with the code when handing a project
 to someone else (or keep the repo private/public according to the content);

@@ -41,10 +41,11 @@ export function ProposalsPanel({ projectId }: { projectId: string }) {
   const dispatch = useAppDispatch()
   const library = useAppSelector(selectLibrary)
   const focused = useAppSelector((state) => state.ui.focusedProposalId)
-  const { active, closing } = useMemo(
+  const { active, backlog, closing } = useMemo(
     () => splitProposalRows(library, projectId),
     [library, projectId],
   )
+  const [backlogOpen, setBacklogOpen] = useState(false)
   const [closingOpen, setClosingOpen] = useState(false)
   const focusInClosing = Boolean(focused && closing.some((row) => row.proposal.id === focused))
   const showClosing = closingOpen || focusInClosing
@@ -66,7 +67,7 @@ export function ProposalsPanel({ projectId }: { projectId: string }) {
     return () => cancelAnimationFrame(frame)
   }, [focused, showClosing])
 
-  if (active.length === 0 && closing.length === 0) {
+  if (active.length === 0 && backlog.length === 0 && closing.length === 0) {
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center p-8">
         <div className="max-w-[420px] text-center">
@@ -107,6 +108,44 @@ export function ProposalsPanel({ projectId }: { projectId: string }) {
     <div ref={rootRef} className="min-h-0 flex-1 overflow-y-auto" data-route-scroll="main">
       <div className="mx-auto w-full max-w-[1120px] space-y-4 px-7 pb-24 pt-5">
         {active.map(renderRow)}
+        {backlog.length > 0 ? (
+          <div className={cn(active.length > 0 && 'pt-1')}>
+            <button
+              type="button"
+              onClick={() => setBacklogOpen(!backlogOpen)}
+              aria-expanded={backlogOpen}
+              className="flex items-center gap-1.5 rounded-lg px-1 py-1 text-left transition-colors hover:bg-hover"
+            >
+              <ChevronRight
+                className={cn(
+                  'size-3.5 text-muted transition-transform duration-200 ease-out',
+                  backlogOpen && 'rotate-90',
+                )}
+              />
+              <span className="text-meta font-medium">
+                {t('proposal.backlog', { n: backlog.length })}
+              </span>
+              <span className="text-caption text-muted">{t('proposal.backlogHint')}</span>
+            </button>
+            <div
+              className={cn(
+                'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
+                backlogOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+              )}
+              aria-hidden={!backlogOpen}
+            >
+              <div
+                className={cn(
+                  'min-h-0 overflow-hidden transition-opacity duration-200 ease-out motion-reduce:transition-none',
+                  backlogOpen ? 'opacity-100' : 'pointer-events-none opacity-0',
+                )}
+                inert={!backlogOpen}
+              >
+                <div className="space-y-4 pt-3">{backlog.map(renderRow)}</div>
+              </div>
+            </div>
+          </div>
+        ) : null}
         {closing.length > 0 ? (
           <div className={cn(active.length > 0 && 'pt-1')}>
             <button

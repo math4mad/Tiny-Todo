@@ -675,3 +675,52 @@ describe('proposal status transitions (MCP)', () => {
     expect(active.read().proposals.find((item) => item.id === 'p')?.status).toBe('active')
   })
 })
+
+describe('backlog — 中长期计划栏', () => {
+  const task = (id: string, proposalId: string, status: 'open' | 'completed' = 'open') => ({
+    id,
+    title: id,
+    projectId: 'p1',
+    proposalId,
+    status,
+    stage: status === 'completed' ? 'done' : 'doing',
+    createdAt: '2026-12-13T02:00:00.000Z',
+    updatedAt: '2026-12-13T02:00:00.000Z',
+  })
+
+  it('normalizes and keeps a backlog proposal separate from active / closing', () => {
+    const lib = normalizeLibrary({
+      projects: [{ id: 'p1', title: 'P', order: 1 }],
+      proposals: [
+        { id: 'active', projectId: 'p1', title: '进行中', status: 'active', order: 1 },
+        { id: 'later', projectId: 'p1', title: '中长期', status: 'backlog', order: 2 },
+        { id: 'ready', projectId: 'p1', title: '可收尾', status: 'active', order: 3 },
+      ],
+      tasks: [
+        task('t1', 'active', 'open'),
+        task('t2', 'later', 'open'),
+        task('t3', 'ready', 'completed'),
+      ],
+    })
+    expect(lib.proposals.find((item) => item.id === 'later')?.status).toBe('backlog')
+    const { active, backlog, closing } = splitProposalRows(lib, 'p1')
+    expect(active.map((row) => row.proposal.id)).toEqual(['active'])
+    expect(backlog.map((row) => row.proposal.id)).toEqual(['later'])
+    expect(closing.map((row) => row.proposal.id)).toEqual(['ready'])
+    const later = lib.proposals.find((item) => item.id === 'later')!
+    expect(proposalReadyToClose(later, proposalProgress(lib, 'later'))).toBe(false)
+  })
+
+  it('allows promoting backlog and deferring active / archived proposals', () => {
+    const progress = (total: number, done: number) => ({ total, done, open: total - done, doing: 0, percent: total ? Math.floor((done / total) * 100) : 0 })
+    expect(canTransitionProposalStatus('backlog', 'active', progress(0, 0))).toBe(true)
+    expect(canTransitionProposalStatus('backlog', 'drafting', progress(0, 0))).toBe(true)
+    expect(canTransitionProposalStatus('backlog', 'archived', progress(0, 0))).toBe(true)
+    expect(canTransitionProposalStatus('backlog', 'done', progress(2, 2))).toBe(true)
+    expect(canTransitionProposalStatus('backlog', 'done', progress(0, 0))).toBe(false)
+    expect(canTransitionProposalStatus('active', 'backlog', progress(2, 1))).toBe(true)
+    expect(canTransitionProposalStatus('drafting', 'backlog', progress(0, 0))).toBe(true)
+    expect(canTransitionProposalStatus('archived', 'backlog', progress(2, 1))).toBe(true)
+    expect(canTransitionProposalStatus('done', 'backlog', progress(2, 2))).toBe(false)
+  })
+})

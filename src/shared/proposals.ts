@@ -52,9 +52,12 @@ export function proposalAllTasksDone(progress: ProposalProgress): boolean {
 /**
  * Proposal status state machine.
  *
- * `archived` is reversible: restore to active / drafting at any time, or mark
- * done directly once every card is done. `done` can be reopened or archived;
- * status changes never touch cards, so derived progress stays exactly as-is.
+ * `backlog` is the parking lane for raised-but-not-now proposals: it can be
+ * promoted to drafting / active later, archived, or closed once every card is
+ * done. `archived` is reversible: restore to active / drafting / backlog at any
+ * time, or mark done directly once every card is done. `done` can be reopened
+ * or archived; status changes never touch cards, so derived progress stays
+ * exactly as-is.
  */
 export function canTransitionProposalStatus(
   from: ProposalStatus,
@@ -64,12 +67,16 @@ export function canTransitionProposalStatus(
   if (from === to) return true
   const allDone = proposalAllTasksDone(progress)
   if (from === 'archived') {
-    if (to === 'active' || to === 'drafting') return true
+    if (to === 'active' || to === 'drafting' || to === 'backlog') return true
     return to === 'done' && allDone
   }
   if (from === 'done') return to === 'active' || to === 'archived'
+  if (from === 'backlog') {
+    if (to === 'drafting' || to === 'active' || to === 'archived') return true
+    return to === 'done' && allDone
+  }
   if (from === 'drafting' || from === 'active') {
-    if (to === 'archived') return true
+    if (to === 'archived' || to === 'backlog') return true
     if (to === 'done') return allDone
     return from === 'drafting' && to === 'active'
   }
@@ -127,20 +134,22 @@ export function proposalRowClosable(library: Library, row: ProposalRowView): boo
 }
 
 /**
- * 列表页的两区拆分：进行中的排前面，可收尾 / 已收尾的收进折叠区。
- * 父子行一起进出，不会出现父卡留在主区、子提案被折叠拆散的情况。
+ * 列表页的三区拆分：进行中的排前面，长期计划的单独一栏，可收尾 / 已收尾的
+ * 收进折叠区。父子行一起进出，不会出现父卡留在主区、子提案被折叠拆散的情况。
  */
 export function splitProposalRows(
   library: Library,
   projectId: string,
-): { active: ProposalRowView[]; closing: ProposalRowView[] } {
+): { active: ProposalRowView[]; backlog: ProposalRowView[]; closing: ProposalRowView[] } {
   const active: ProposalRowView[] = []
+  const backlog: ProposalRowView[] = []
   const closing: ProposalRowView[] = []
   for (const row of proposalRows(library, projectId)) {
     if (proposalRowClosable(library, row)) closing.push(row)
+    else if (row.proposal.status === 'backlog') backlog.push(row)
     else active.push(row)
   }
-  return { active, closing }
+  return { active, backlog, closing }
 }
 
 /** 一个项目的提案，按手动顺序。 */

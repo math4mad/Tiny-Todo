@@ -14,6 +14,7 @@ import {
   memosAdapter,
   projectsAdapter,
   proposalsAdapter,
+  resolutionsAdapter,
   skillLinksAdapter,
   tagsAdapter,
   tasksAdapter,
@@ -26,6 +27,7 @@ import type {
   Memo,
   Project,
   Proposal,
+  ResolutionRecord,
   SkillLink,
   Tag,
   Task,
@@ -43,6 +45,7 @@ const skillLinkSelectors = skillLinksAdapter.getSelectors()
 const linkCategorySelectors = linkCategoriesAdapter.getSelectors()
 const linkSelectors = linksAdapter.getSelectors()
 const agentRunSelectors = agentRunsAdapter.getSelectors()
+const resolutionSelectors = resolutionsAdapter.getSelectors()
 
 /* ── raw adapter lists (tombstones included) ─────────────────────────────── */
 
@@ -66,6 +69,8 @@ export const selectAllLinks = (state: RootState): WebLink[] =>
   linkSelectors.selectAll(state.entities.links)
 export const selectAllAgentRuns = (state: RootState): AgentRun[] =>
   agentRunSelectors.selectAll(state.entities.agentRuns)
+export const selectAllResolutions = (state: RootState): ResolutionRecord[] =>
+  resolutionSelectors.selectAll(state.entities.resolutions)
 
 /* ── live rows (no tombstones), in adapter order ─────────────────────────── */
 
@@ -98,6 +103,9 @@ export const selectLinkCategories = createSelector([selectAllLinkCategories], (c
 )
 export const selectAgentRuns = createSelector([selectAllAgentRuns], (runs) =>
   runs.filter((run) => !run.deletedAt),
+)
+export const selectResolutions = createSelector([selectAllResolutions], (resolutions) =>
+  resolutions.filter((resolution) => !resolution.deletedAt),
 )
 
 /* ── single rows: O(1) map lookups, tombstone-aware ──────────────────────── */
@@ -144,6 +152,7 @@ export const selectLibrary = createSelector(
     selectAllLinkCategories,
     selectAllLinks,
     selectAllAgentRuns,
+    selectAllResolutions,
     selectLinksSeededAt,
     selectTagsSeededAt,
     selectLibraryUpdatedAt,
@@ -159,6 +168,7 @@ export const selectLibrary = createSelector(
     linkCategories,
     links,
     agentRuns,
+    resolutions,
     linksSeededAt,
     tagsSeededAt,
     updatedAt,
@@ -174,6 +184,7 @@ export const selectLibrary = createSelector(
     linkCategories,
     links,
     agentRuns,
+    resolutions,
     linksSeededAt,
     tagsSeededAt,
     updatedAt,

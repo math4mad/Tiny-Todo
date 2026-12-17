@@ -9,6 +9,7 @@ import {
   type Memo,
   type Project,
   type Proposal,
+  type ResolutionRecord,
   type SkillLink,
   type Tag,
   type Task,
@@ -17,8 +18,10 @@ import {
 import { addDays, addMonths, addYears, dayKey } from '@/shared/dates'
 import { gradeTask, latestRunForTask } from '@/shared/rubric'
 import { canTransitionProposalStatus, proposalProgressFromTasks } from '@/shared/proposals'
+import { createResolutionRecord } from '@/shared/resolutions'
 import {
   byLinkOrder,
+  byResolutionThenCreated,
   byRunThenCreated,
   byMemoOrder,
   byOrderThenCreated,
@@ -78,6 +81,11 @@ export const agentRunsAdapter = createEntityAdapter<AgentRun, string>({
   sortComparer: byRunThenCreated,
 })
 
+export const resolutionsAdapter = createEntityAdapter<ResolutionRecord, string>({
+  selectId: (resolution) => resolution.id,
+  sortComparer: byResolutionThenCreated,
+})
+
 export interface EntitiesState {
   tasks: EntityState<Task, string>
   memos: EntityState<Memo, string>
@@ -89,6 +97,7 @@ export interface EntitiesState {
   linkCategories: EntityState<LinkCategory, string>
   links: EntityState<WebLink, string>
   agentRuns: EntityState<AgentRun, string>
+  resolutions: EntityState<ResolutionRecord, string>
   linksSeededAt: string | null
   tagsSeededAt: string | null
   loaded: boolean
@@ -106,6 +115,7 @@ const initialState: EntitiesState = {
   linkCategories: linkCategoriesAdapter.getInitialState(),
   links: linksAdapter.getInitialState(),
   agentRuns: agentRunsAdapter.getInitialState(),
+  resolutions: resolutionsAdapter.getInitialState(),
   linksSeededAt: null,
   tagsSeededAt: null,
   loaded: false,
@@ -124,6 +134,7 @@ function applyLibrary(state: EntitiesState, raw: Library) {
   state.linkCategories = linkCategoriesAdapter.setAll(state.linkCategories, library.linkCategories)
   state.links = linksAdapter.setAll(state.links, library.links)
   state.agentRuns = agentRunsAdapter.setAll(state.agentRuns, library.agentRuns)
+  state.resolutions = resolutionsAdapter.setAll(state.resolutions, library.resolutions)
   state.linksSeededAt = library.linksSeededAt
   state.tagsSeededAt = library.tagsSeededAt
   state.updatedAt = library.updatedAt
@@ -280,14 +291,14 @@ const librarySlice = createSlice({
       action: PayloadAction<{ id: string; accept: boolean; reason?: string; requireEvidence?: boolean }>,
     ) {
       const stamp = nowIso()
+      const task = state.tasks.entities[action.payload.id]
+      if (!task) return
+      const run = latestRunForTask(
+        Object.values(state.agentRuns.entities).filter((item): item is AgentRun => Boolean(item)),
+        task.id,
+      )
+      const verdict = gradeTask(task, run, { requireEvidence: action.payload.requireEvidence })
       if (action.payload.accept) {
-        const task = state.tasks.entities[action.payload.id]
-        if (!task) return
-        const run = latestRunForTask(
-          Object.values(state.agentRuns.entities).filter((item): item is AgentRun => Boolean(item)),
-          task.id,
-        )
-        const verdict = gradeTask(task, run, { requireEvidence: action.payload.requireEvidence })
         if (!verdict.canAccept) return
         tasksAdapter.updateOne(state.tasks, {
           id: action.payload.id,
@@ -301,18 +312,47 @@ const librarySlice = createSlice({
             updatedAt: stamp,
           },
         })
+        resolutionsAdapter.addOne(
+          state.resolutions,
+          createResolutionRecord({
+            kind: 'review-accept',
+            projectId: task.projectId,
+            taskId: task.id,
+            proposalId: task.proposalId,
+            runId: run?.id ?? null,
+            grade: verdict.grade,
+            evidence: run?.verification ?? null,
+            note: '',
+            at: stamp,
+          }),
+        )
       } else {
+        const reason = (action.payload.reason ?? '').trim()
         tasksAdapter.updateOne(state.tasks, {
           id: action.payload.id,
           changes: {
             reviewAt: null,
             // Stage 53 — 退回必须带原因；空原因由调用方拦住，这里再兜一层。
-            reviewNote: (action.payload.reason ?? '').trim(),
+            reviewNote: reason,
             stage: 'doing',
             status: 'open',
             updatedAt: stamp,
           },
         })
+        resolutionsAdapter.addOne(
+          state.resolutions,
+          createResolutionRecord({
+            kind: 'review-return',
+            projectId: task.projectId,
+            taskId: task.id,
+            proposalId: task.proposalId,
+            runId: run?.id ?? null,
+            grade: verdict.grade,
+            evidence: run?.verification ?? null,
+            note: reason,
+            at: stamp,
+          }),
+        )
       }
       touch(state)
     },
@@ -398,20 +438,40 @@ const librarySlice = createSlice({
     proposalUpdated(state, action: PayloadAction<{ id: string; patch: Partial<Proposal> }>) {
       const current = state.proposals.entities[action.payload.id]
       if (!current) return
+      const previousStatus = current.status
+      const projectId = current.projectId
+      const proposalId = current.id
       const nextStatus = action.payload.patch.status
-      if (nextStatus && nextStatus !== current.status) {
+      if (nextStatus && nextStatus !== previousStatus) {
         const tasks = Object.values(state.tasks.entities).filter(
           (task): task is Task =>
-            Boolean(task && !task.deletedAt && task.proposalId === current.id),
+            Boolean(task && !task.deletedAt && task.proposalId === proposalId),
         )
-        if (!canTransitionProposalStatus(current.status, nextStatus, proposalProgressFromTasks(tasks))) {
+        if (!canTransitionProposalStatus(previousStatus, nextStatus, proposalProgressFromTasks(tasks))) {
           return
         }
       }
+      const stamp = nowIso()
       proposalsAdapter.updateOne(state.proposals, {
         id: action.payload.id,
-        changes: { ...action.payload.patch, updatedAt: nowIso() },
+        changes: { ...action.payload.patch, updatedAt: stamp },
       })
+      if (
+        nextStatus &&
+        nextStatus !== previousStatus &&
+        (nextStatus === 'done' || nextStatus === 'archived')
+      ) {
+        resolutionsAdapter.addOne(
+          state.resolutions,
+          createResolutionRecord({
+            kind: 'proposal-close',
+            projectId,
+            proposalId,
+            note: nextStatus,
+            at: stamp,
+          }),
+        )
+      }
       touch(state)
     },
     projectDeleted(state, action: PayloadAction<string>) {
