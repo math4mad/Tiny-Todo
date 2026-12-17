@@ -432,6 +432,50 @@ describe('splitProposalRows — 可收尾折叠分区', () => {
     expect(closing.map((row) => row.proposal.id)).toEqual(['draft-done'])
   })
 
+  it('有子卡的父提案自身没有任务卡时，所有子提案任务完成也进折叠区', () => {
+    const lib = normalizeLibrary({
+      projects: [{ id: 'p1', title: 'P', order: 1 }],
+      proposals: [
+        { id: 'root', projectId: 'p1', title: '父', status: 'active', order: 1 },
+        { id: 'child_a', projectId: 'p1', title: '子 A', status: 'active', order: 2, parentProposalId: 'root' },
+        { id: 'child_b', projectId: 'p1', title: '子 B', status: 'active', order: 3, parentProposalId: 'root' },
+        { id: 'open_parent', projectId: 'p1', title: '父未完成', status: 'active', order: 4 },
+        { id: 'child_done', projectId: 'p1', title: '子完成', status: 'active', order: 5, parentProposalId: 'open_parent' },
+      ],
+      tasks: [
+        task('t1', 'child_a', 'completed'),
+        task('t2', 'child_b', 'completed'),
+        task('t3', 'open_parent', 'open'),
+        task('t4', 'child_done', 'completed'),
+      ],
+    })
+    const rows = proposalRows(lib, 'p1')
+    const root = rows.find((row) => row.proposal.id === 'root')
+    const openParent = rows.find((row) => row.proposal.id === 'open_parent')
+    expect(root && proposalRowClosable(lib, root)).toBe(true)
+    expect(openParent && proposalRowClosable(lib, openParent)).toBe(false)
+    const { active, closing } = splitProposalRows(lib, 'p1')
+    expect(active.map((row) => row.proposal.id)).toEqual(['open_parent'])
+    expect(closing.map((row) => row.proposal.id)).toEqual(['root'])
+  })
+
+  it('子提案未全部完成时，无任务卡的父提案留在主区', () => {
+    const lib = normalizeLibrary({
+      projects: [{ id: 'p1', title: 'P', order: 1 }],
+      proposals: [
+        { id: 'root', projectId: 'p1', title: '父', status: 'active', order: 1 },
+        { id: 'child_a', projectId: 'p1', title: '子 A', status: 'active', order: 2, parentProposalId: 'root' },
+        { id: 'child_b', projectId: 'p1', title: '子 B', status: 'active', order: 3, parentProposalId: 'root' },
+      ],
+      tasks: [task('t1', 'child_a', 'completed'), task('t2', 'child_b', 'open')],
+    })
+    const row = proposalRows(lib, 'p1').find((item) => item.proposal.id === 'root')
+    expect(row && proposalRowClosable(lib, row)).toBe(false)
+    const { active, closing } = splitProposalRows(lib, 'p1')
+    expect(active.map((item) => item.proposal.id)).toEqual(['root'])
+    expect(closing).toEqual([])
+  })
+
   it('父子行整行进折叠区，父可收尾但子未完成时留在主区', () => {
     const lib = normalizeLibrary({
       projects: [{ id: 'p1', title: 'P', order: 1 }],

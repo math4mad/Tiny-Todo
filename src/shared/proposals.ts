@@ -111,12 +111,19 @@ function closableProposal(library: Library, proposal: Proposal): boolean {
   return proposalReadyToClose(proposal, proposalProgress(library, proposal.id))
 }
 
-/** 一行（父 + 子提案）是否整体可收尾：行内每张提案都已处于收尾态。 */
+/**
+ * 一行（父 + 子提案）是否整体可收尾：行内每张提案都已处于收尾态。
+ *
+ * 父提案可能自己不挂任何任务卡，工作全部拆在子提案里：此时只要子提案
+ * 全部可收尾，父行也应一并折叠，而不是因为父层 progress.total === 0
+ * 永远留在主区。
+ */
 export function proposalRowClosable(library: Library, row: ProposalRowView): boolean {
-  return (
-    closableProposal(library, row.proposal) &&
-    row.children.every((child) => closableProposal(library, child))
-  )
+  if (row.children.length === 0) return closableProposal(library, row.proposal)
+  const parentDone =
+    closableProposal(library, row.proposal) ||
+    proposalProgress(library, row.proposal.id).total === 0
+  return parentDone && row.children.every((child) => closableProposal(library, child))
 }
 
 /**
