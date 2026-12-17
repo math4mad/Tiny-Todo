@@ -72,6 +72,8 @@ import { evaluateSuspend } from '@/lib/projectSuspend'
 import { call, isDesktop, on } from '@/lib/bridge'
 import { detectLang } from '@/i18n/translations'
 import { normalizeAssistantHistory } from '@/shared/assistant'
+import { loadAssistantSettings } from '@/lib/assistantSettings'
+import { maybeOfferDueSuggestion } from '@/lib/proactive'
 
 const VIEW_KEYS = [
   'inbox',
@@ -276,6 +278,36 @@ export default function App() {
       // no history yet
     }
   }, [dispatch])
+
+  // P2 — cache device-local assistant settings (voice / proactive / hotkey).
+  useEffect(() => {
+    void loadAssistantSettings()
+  }, [])
+
+  // P2-1 — the backend registered a system-wide hotkey and surfaced the window.
+  useEffect(() => {
+    return on('assistant:open', () => {
+      dispatch(uiActions.setAutopilotInputOpen(true))
+    })
+  }, [dispatch])
+
+  // P2-3 — opt-in due-task suggestion; the gates live in lib/proactive.
+  useEffect(() => {
+    if (!libraryLoaded) return
+    let cancelled = false
+    const run = () => {
+      void loadAssistantSettings().then(() => {
+        if (!cancelled) maybeOfferDueSuggestion()
+      })
+    }
+    const first = setTimeout(run, 8000)
+    const timer = setInterval(run, 10 * 60 * 1000)
+    return () => {
+      cancelled = true
+      clearTimeout(first)
+      clearInterval(timer)
+    }
+  }, [libraryLoaded])
 
   // T3Code P0-2 — 模型选择器的收藏 / 隐藏是这台机器的口味，存设备级偏好。
   const favoriteModelIds = useAppSelector((state) => state.ui.favoriteModelIds)

@@ -7,6 +7,7 @@ export { api } from './api'
 export {
   init,
   onBeforeQuit,
+  onHotkey,
   onLocale,
   onMenu,
   onOpenUrl,

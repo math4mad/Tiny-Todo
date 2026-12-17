@@ -21,5 +21,9 @@
     "dev": "npm run dev",
     "devUrl": "http://127.0.0.1:5173"
   },
-  "urlScheme": "tiny-todo"
+  "urlScheme": "tiny-todo",
+  "permissions": {
+    "microphone": "Dictate requests to the global assistant",
+    "speechRecognition": "Turn spoken requests into text for the global assistant"
+  }
 }

@@ -494,11 +494,19 @@ describe('P1 streaming answer / history / settings helpers', () => {
       allowWrites: false,
       maxSteps: 8,
       readAloud: false,
+      hotkeyEnabled: true,
+      hotkey: 'alt+space',
+      proactive: false,
     })
     const patched = applyAssistantSettingsPatch(normalizeAssistantSettings(null), {
       modelId: 'provider/model',
       maxSteps: 0,
     })
-    expect(patched).toMatchObject({ modelId: 'provider/model', maxSteps: 4 })
+    expect(patched).toMatchObject({
+      modelId: 'provider/model',
+      maxSteps: 4,
+      hotkey: 'alt+space',
+      proactive: false,
+    })
   })
 })

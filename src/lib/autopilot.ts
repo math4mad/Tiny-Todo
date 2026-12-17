@@ -24,6 +24,7 @@ import { onSeatEvent, respondSeat, sendSeatMessage, stopSeat } from '@/lib/seatC
 import { call, isDesktop } from '@/lib/bridge'
 import { seatPolicies } from '@/lib/seats'
 import { notifyAgentEvent } from '@/lib/notifications'
+import { offerRunSuggestion } from '@/lib/proactive'
 import { threadKeyFor, threadKeyWithSeat } from '@/shared/seatChat'
 import { executorId, parseExecutorId } from '@/shared/executor'
 import type { ExecutionBackendId } from '@/shared/execution'
@@ -387,6 +388,7 @@ async function startAgentExecutor(input: {
       projectTitle: project.title,
       detail: error || 'NO_RUN',
     })
+    offerRunSuggestion({ kind: 'failed', task, project, error: error || 'NO_RUN' })
     void pump(project.id)
     return null
   }
@@ -415,6 +417,7 @@ async function startAgentExecutor(input: {
     taskTitle: task.title,
     projectTitle: project.title,
   })
+  offerRunSuggestion({ kind: 'done', task, project })
   void pump(project.id)
   // The page never created this run row, so its id is all the caller gets.
   void startedAt
@@ -564,6 +567,7 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
       projectTitle: project.title,
       detail: result.error ?? 'seat did not start',
     })
+    offerRunSuggestion({ kind: 'failed', task, project, error: result.error ?? 'seat did not start' })
     return null
   }
 
@@ -597,6 +601,7 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
         projectTitle: project.title,
         detail: error ?? '?',
       })
+      offerRunSuggestion({ kind: 'failed', task, project, error: error ?? '?' })
       void pump(project.id)
       return
     }
@@ -608,6 +613,7 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
       taskTitle: task.title,
       projectTitle: project.title,
     })
+    offerRunSuggestion({ kind: 'done', task, project })
     void pump(project.id)
   }
 

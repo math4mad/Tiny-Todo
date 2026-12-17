@@ -18,6 +18,7 @@ import { PROTOCOL_VERSIONS } from './mcp'
 import { runtimeHealth } from './runtime'
 import { logRuntime } from './runtimeLog'
 import { activate, detectLanguage, initLanguage, setupMenu, updateTray } from './tray'
+import { onAssistantHotkey, refreshAssistantHotkey, shutdownAssistantHotkey } from './hotkey'
 
 export async function init(app: TinyApp): Promise<void> {
   try {
@@ -90,6 +91,10 @@ export async function init(app: TinyApp): Promise<void> {
   app.setHideOnClose(true)
   setupMenu(app)
   updateTray(app)
+  // P2-1 — system-wide assistant hotkey (best-effort; ⌘J remains the fallback).
+  const hotkey = await refreshAssistantHotkey(app)
+  if (hotkey.registered) console.log(`todo assistant: hotkey ${hotkey.combo}`)
+  else if (hotkey.enabled) console.log(`todo assistant: hotkey unavailable (${hotkey.reason})`)
 }
 
 export function onMenu(id: string, app: TinyApp): void {
@@ -141,12 +146,19 @@ export function onSystem(kind: 'theme' | 'sleep' | 'wake', _value: string, app: 
  * `onBeforeQuit` is awaited by tinyjs, but keep the kill synchronous so a
  * plain `onQuit` path has the same effect.
  */
-export function onBeforeQuit(_info: unknown, _app: TinyApp): boolean {
+/** P2-1 — system-wide hotkey press routed from the backend runtime. */
+export function onHotkey(id: string, app: TinyApp): void {
+  onAssistantHotkey(id, app)
+}
+
+export function onBeforeQuit(_info: unknown, app: TinyApp): boolean {
+  shutdownAssistantHotkey(app)
   shutdownChatRoom()
   return true
 }
 
-export function onQuit(_app: TinyApp): void {
+export function onQuit(app: TinyApp): void {
+  shutdownAssistantHotkey(app)
   shutdownChatRoom()
 }
 

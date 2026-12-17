@@ -1,6 +1,7 @@
 /** P1-3 — page-side assistant settings (app store on desktop, localStorage fallback). */
 import { call, isDesktop } from './bridge'
 import {
+  DEFAULT_ASSISTANT_SETTINGS,
   applyAssistantSettingsPatch,
   normalizeAssistantSettings,
   type AssistantSettings,
@@ -9,19 +10,28 @@ import {
 
 const LOCAL_KEY = 'todo.assistant.settings'
 
+/** Last settings read/saved this session, for non-React helpers (TTS / proactive). */
+let cached: AssistantSettings = DEFAULT_ASSISTANT_SETTINGS
+
+export function cachedAssistantSettings(): AssistantSettings {
+  return cached
+}
+
 export async function loadAssistantSettings(): Promise<AssistantSettings> {
   if (isDesktop) {
     try {
-      return normalizeAssistantSettings(await call<unknown>('assistant:settings'))
+      cached = normalizeAssistantSettings(await call<unknown>('assistant:settings'))
+      return cached
     } catch {
-      return normalizeAssistantSettings(null)
+      return cached
     }
   }
   try {
-    return normalizeAssistantSettings(JSON.parse(localStorage.getItem(LOCAL_KEY) ?? 'null'))
+    cached = normalizeAssistantSettings(JSON.parse(localStorage.getItem(LOCAL_KEY) ?? 'null'))
   } catch {
-    return normalizeAssistantSettings(null)
+    cached = normalizeAssistantSettings(null)
   }
+  return cached
 }
 
 export async function saveAssistantSettings(
@@ -29,18 +39,45 @@ export async function saveAssistantSettings(
 ): Promise<AssistantSettings> {
   if (isDesktop) {
     try {
-      return normalizeAssistantSettings(await call<unknown>('assistant:setSettings', patch))
+      cached = normalizeAssistantSettings(await call<unknown>('assistant:setSettings', patch))
+      return cached
     } catch {
       return loadAssistantSettings()
     }
   }
-  const next = applyAssistantSettingsPatch(await loadAssistantSettings(), patch)
+  const next = applyAssistantSettingsPatch(cached, patch)
+  cached = next
   try {
     localStorage.setItem(LOCAL_KEY, JSON.stringify(next))
   } catch {
     // ignore storage refusal; next is still returned
   }
   return next
+}
+
+export interface AssistantHotkeyStatus {
+  enabled: boolean
+  combo: string
+  registered: boolean
+  reason: '' | 'disabled' | 'invalid' | 'conflict' | 'unsupported'
+}
+
+const HOTKEY_OFF: AssistantHotkeyStatus = {
+  enabled: false,
+  combo: '',
+  registered: false,
+  reason: 'disabled',
+}
+
+/** Backend registration status (P2-1); browsers report it as off. */
+export async function loadAssistantHotkeyStatus(): Promise<AssistantHotkeyStatus> {
+  if (!isDesktop) return HOTKEY_OFF
+  try {
+    const result = await call<AssistantHotkeyStatus>('assistant:hotkeyStatus')
+    return result && typeof result === 'object' ? result : HOTKEY_OFF
+  } catch {
+    return HOTKEY_OFF
+  }
 }
 
 export { applyAssistantSettingsPatch, normalizeAssistantSettings }

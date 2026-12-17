@@ -14,10 +14,10 @@
  */
 import { translate, type Lang } from '../i18n/translations'
 
-export type NotificationKind = 'done' | 'failed' | 'confirm'
+export type NotificationKind = 'done' | 'failed' | 'confirm' | 'due'
 
 /** Render order for the settings switches. */
-export const NOTIFICATION_KINDS: NotificationKind[] = ['done', 'failed', 'confirm']
+export const NOTIFICATION_KINDS: NotificationKind[] = ['done', 'failed', 'confirm', 'due']
 
 /** `'22:00'` … `'08:00'`; minutes since midnight for comparisons. */
 export interface QuietHours {
@@ -35,7 +35,7 @@ export interface NotificationPrefs {
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
-  kinds: { done: true, failed: true, confirm: true },
+  kinds: { done: true, failed: true, confirm: true, due: true },
   quiet: { enabled: false, start: '22:00', end: '08:00' },
   hideDetails: false,
 }
@@ -144,7 +144,7 @@ export function notificationCopy(
   const base = project
     ? translate(lang, 'notify.subject', { task, project })
     : task
-  if (kind === 'done') return { title, body: base }
+  if (kind === 'done' || kind === 'due') return { title, body: base }
   const detail = subject.detail?.trim() ?? ''
   return {
     title,

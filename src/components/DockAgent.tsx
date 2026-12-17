@@ -6,7 +6,7 @@
 // concierge (⌘J).
 import { useEffect, useState } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { AlertCircle, Bot, CheckCircle2, ClipboardList, Send, Sparkles } from 'lucide-react'
+import { AlertCircle, Bot, CheckCircle2, ClipboardList, Send, Sparkles, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
@@ -16,6 +16,7 @@ import { dockDropPlan, dockPanelClick, dockPanelOpen, handOverProject } from '@/
 import { maybeStartAutopilot, stopAutopilot } from '@/lib/autopilot'
 import { makeTask } from '@/lib/tasks'
 import { askAssistant } from '@/lib/assistant'
+import { dismissAssistantSuggestion, openAssistantSuggestion } from '@/lib/proactive'
 import { MENU_ITEM, MENU_SURFACE } from '@/lib/styles'
 import { useT } from '@/i18n'
 import { seatInfo } from '@/lib/seats'
@@ -57,6 +58,7 @@ export function DockAgent() {
   /** A card is being dragged somewhere: the dock leans in to catch it. */
   const draggedId = useAppSelector((state) => state.ui.draggingTaskId)
   const bubble = useAppSelector((state) => state.ui.autopilotBubble)
+  const suggestion = useAppSelector((state) => state.ui.assistantSuggestion)
   const [draft, setDraft] = useState('')
   /** Where a hand-over lands: the running card, then the open project, then the only one. */
   const view = useAppSelector((state) => state.ui.view)
@@ -105,6 +107,10 @@ export function DockAgent() {
     dispatch(uiActions.setAutopilotBubble(null))
     dispatch(uiActions.selectTask(bubble.taskId))
     dispatch(uiActions.setDetailOpen(true))
+  }
+
+  const openSuggestion = () => {
+    openAssistantSuggestion()
   }
 
   const openTask = () => {
@@ -250,7 +256,33 @@ export function DockAgent() {
             />
           </button>
 
-          {bubble && !open && !draggedId ? (
+          {suggestion && !open && !draggedId ? (
+            <div className="absolute bottom-full left-1/2 mb-2 w-64 -translate-x-1/2">
+              <div className="flex items-start gap-1 rounded-xl border border-accent/25 bg-panel/95 p-1.5 shadow-xl backdrop-blur-xl">
+                <button
+                  type="button"
+                  onClick={openSuggestion}
+                  className="flex min-w-0 flex-1 items-start gap-1.5 rounded-lg p-1 text-left transition-colors hover:bg-hover"
+                >
+                  <Sparkles className="mt-[1px] size-3.5 shrink-0 text-accent" />
+                  <span className="min-w-0">
+                    <span className="block text-[11px] font-medium">{suggestion.title}</span>
+                    <span className="mt-0.5 line-clamp-2 block text-[10.5px] leading-[14px] text-muted">
+                      {suggestion.detail}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => dismissAssistantSuggestion()}
+                  aria-label={t('common.dismiss')}
+                  className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-fg"
+                >
+                  <X className="size-2.5" />
+                </button>
+              </div>
+            </div>
+          ) : bubble && !open && !draggedId ? (
             <div className="absolute bottom-full left-1/2 mb-2 w-60 -translate-x-1/2">
               <button
                 type="button"

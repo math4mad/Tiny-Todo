@@ -8,6 +8,7 @@ import {
   undoAssistant,
 } from '../assistant'
 import type { AssistantAskParams } from '../assistant'
+import { assistantHotkeyStatus } from '../hotkey'
 import type { AssistantSettingsPatch } from '../../src/shared/assistantSettings'
 
 export const assistantApi: Record<string, TinyApiHandler> = {
@@ -25,4 +26,6 @@ export const assistantApi: Record<string, TinyApiHandler> = {
 
   'assistant:setSettings': async (patch: AssistantSettingsPatch = {}, app: TinyApp) =>
     setAssistantSettings(app, patch ?? {}),
+
+  'assistant:hotkeyStatus': async () => assistantHotkeyStatus(),
 }

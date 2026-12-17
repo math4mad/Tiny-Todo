@@ -27,6 +27,7 @@ import {
 } from './mcp/dispatch'
 import type { Json, McpStore, McpOptions as ToolMcpOptions } from './mcp/types'
 import { applyAssistantSettings, resolveAssistantSettings } from './assistantSettings'
+import { refreshAssistantHotkey } from './hotkey'
 
 interface AssistantModelChoice {
   agent: Library['agents'][number] | null
@@ -530,7 +531,10 @@ export async function setAssistantSettings(
   app: TinyApp,
   patch: AssistantSettingsPatch,
 ): Promise<AssistantSettings> {
-  return applyAssistantSettings(app, patch ?? {})
+  const next = await applyAssistantSettings(app, patch ?? {})
+  // P2-1 — settings can change the combo or switch the global hotkey off.
+  await refreshAssistantHotkey(app)
+  return next
 }
 
 /** Test helpers. */

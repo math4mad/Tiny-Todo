@@ -16,6 +16,7 @@ import type { Project, Task } from '@/shared/types'
 import { AssistantActionList } from './AssistantActionList'
 import { AssistantMemoSave } from './AssistantMemoSave'
 import { AssistantQuickCommand } from './AssistantQuickCommand'
+import { AssistantMicButton, AssistantSpeakButton } from './AssistantVoiceControls'
 
 export interface AssistantPanelProps {
   draft: string
@@ -125,6 +126,9 @@ export function AssistantPanel({
         <span className="text-[10.5px] text-muted">
           {live ? t('dockAgent.working') : t('dockAgent.idle')}
         </span>
+        {assistant.reply && assistant.status === 'ok' ? (
+          <AssistantSpeakButton text={assistant.reply} lang={lang} />
+        ) : null}
         {assistant.status === 'thinking' ? (
           <button
             type="button"
@@ -321,6 +325,11 @@ export function AssistantPanel({
           placeholder={t('assistant.inputPlaceholder')}
           aria-label={t('assistant.title')}
           className="h-7 min-w-0 flex-1 rounded-md border border-line bg-panel px-2 text-[11px] text-fg outline-none placeholder:text-muted/70 focus:border-accent/50"
+        />
+        <AssistantMicButton
+          lang={lang}
+          disabled={assistant.status === 'thinking'}
+          onText={onDraftChange}
         />
         {bound > 0 ? (
           <button

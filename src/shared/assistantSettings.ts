@@ -1,4 +1,6 @@
-/** P1-3 — machine-local assistant settings (stored in the app store, never synced). */
+/** P1-3 / P2 — machine-local assistant settings (stored in the app store, never synced). */
+import { DEFAULT_ASSISTANT_HOTKEY, resolveAssistantHotkey } from './hotkey'
+
 export interface AssistantSettings {
   enabled: boolean
   /** null = auto-pick the first ready agent/model. */
@@ -7,8 +9,14 @@ export interface AssistantSettings {
   allowWrites: boolean
   /** maximum tool-loop iterations before forcing a final answer. */
   maxSteps: number
-  /** reserved for P2 voice output; kept in the same settings record. */
+  /** P2-2 — optionally speak answers with the system TTS voice; default off. */
   readAloud: boolean
+  /** P2-1 — register the system-wide hotkey while the app runs. */
+  hotkeyEnabled: boolean
+  /** P2-1 — canonical combo, e.g. `alt+space`. */
+  hotkey: string
+  /** P2-3 — opt-in proactive due/autopilot suggestion bubbles. */
+  proactive: boolean
 }
 
 export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings = {
@@ -17,6 +25,9 @@ export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings = {
   allowWrites: true,
   maxSteps: 4,
   readAloud: false,
+  hotkeyEnabled: true,
+  hotkey: DEFAULT_ASSISTANT_HOTKEY,
+  proactive: false,
 }
 
 export const ASSISTANT_MAX_STEPS_MIN = 1
@@ -38,6 +49,9 @@ export function normalizeAssistantSettings(raw: unknown): AssistantSettings {
         ? Math.min(ASSISTANT_MAX_STEPS_MAX, steps)
         : DEFAULT_ASSISTANT_SETTINGS.maxSteps,
     readAloud: source.readAloud === true,
+    hotkeyEnabled: source.hotkeyEnabled !== false,
+    hotkey: resolveAssistantHotkey(source.hotkey),
+    proactive: source.proactive === true,
   }
 }
 
@@ -47,6 +61,9 @@ export interface AssistantSettingsPatch {
   allowWrites?: boolean
   maxSteps?: number
   readAloud?: boolean
+  hotkeyEnabled?: boolean
+  hotkey?: string
+  proactive?: boolean
 }
 
 export function applyAssistantSettingsPatch(
@@ -59,5 +76,8 @@ export function applyAssistantSettingsPatch(
   if (typeof patch.allowWrites === 'boolean') next.allowWrites = patch.allowWrites
   if (typeof patch.maxSteps === 'number') next.maxSteps = patch.maxSteps
   if (typeof patch.readAloud === 'boolean') next.readAloud = patch.readAloud
+  if (typeof patch.hotkeyEnabled === 'boolean') next.hotkeyEnabled = patch.hotkeyEnabled
+  if (patch.hotkey !== undefined) next.hotkey = resolveAssistantHotkey(patch.hotkey)
+  if (typeof patch.proactive === 'boolean') next.proactive = patch.proactive
   return normalizeAssistantSettings(next)
 }

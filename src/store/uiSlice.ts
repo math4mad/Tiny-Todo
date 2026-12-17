@@ -12,6 +12,7 @@ import { normalizeModelPrefs } from '@/shared/modelPrefs'
 import { TODO_PROJECT_TABS, type TodoProjectTab, type TodoRouteParams } from '@/shared/uri'
 import type { ChatContextRef, ChatModelOverride } from '@/shared/types'
 import type { AssistantAction, AssistantHistoryTurn } from '@/shared/assistant'
+import type { AssistantSuggestion } from '@/shared/proactive'
 import { normalizeChatContextRefs } from '@/shared/chatContext'
 
 export type ViewKind =
@@ -230,6 +231,8 @@ export interface UiState {
   assistant: AssistantRuntimeState
   /** P1 — bounded local conversation turns (device-local, not in the library). */
   assistantHistory: AssistantHistoryTurn[]
+  /** P2-3 — opt-in proactive suggestion shown above the dock (runtime only). */
+  assistantSuggestion: AssistantSuggestion | null
 }
 
 /** Which executor starts when a card lands in Doing (`seat:pi` / `agent:<id>`). */
@@ -309,6 +312,7 @@ const initialState: UiState = {
   quickCommand: null,
   assistant: EMPTY_ASSISTANT_STATE,
   assistantHistory: [],
+  assistantSuggestion: null,
 }
 
 const uiSlice = createSlice({
@@ -627,6 +631,9 @@ const uiSlice = createSlice({
     },
     clearAssistantHistory(state) {
       state.assistantHistory = []
+    },
+    setAssistantSuggestion(state, action: PayloadAction<AssistantSuggestion | null>) {
+      state.assistantSuggestion = action.payload
     },
     setAutopilotBubble(
       state,

@@ -34,7 +34,7 @@ const at = (hours: number, minutes = 0) => new Date(2026, 11, 13, hours, minutes
 
 describe('notification switches', () => {
   it('lets every kind through by default', () => {
-    for (const kind of ['done', 'failed', 'confirm'] as const) {
+    for (const kind of ['done', 'failed', 'confirm', 'due'] as const) {
       expect(notificationAllowed(DEFAULT_NOTIFICATION_PREFS, kind, at(12))).toBe(true)
     }
   })
@@ -92,7 +92,7 @@ describe('notification copy', () => {
   })
 
   it('keeps titles off the lock screen when details are hidden', () => {
-    for (const kind of ['done', 'failed', 'confirm'] as const) {
+    for (const kind of ['done', 'failed', 'confirm', 'due'] as const) {
       const copy = notificationCopy(kind, subject, true, 'en')
       expect(copy.body).not.toContain('Fix the payroll import')
       expect(copy.body).not.toContain('Payroll')

@@ -26,6 +26,8 @@ import {
   type AssistantStreamEvent,
 } from '@/shared/assistant'
 import { makeMemo, makeTag, makeTask, parseQuickAdd } from '@/lib/tasks'
+import { cachedAssistantSettings } from '@/lib/assistantSettings'
+import { speakAssistantReply, stopAssistantSpeech } from '@/lib/speech'
 import { createId, type Memo, type Project, type Proposal, type Tag, type Task, type When } from '@/shared/types'
 
 export interface AssistantAskResult {
@@ -240,6 +242,7 @@ function friendlyError(code: string | undefined): string {
 
 /** Stop the in-flight assistant request, keeping any streamed partial reply. */
 export function stopAssistant(): void {
+  stopAssistantSpeech()
   if (!activeRequestId || !isDesktop) return
   void call('assistant:stop', { requestId: activeRequestId }).catch(() => undefined)
 }
@@ -252,6 +255,7 @@ export function stopAssistant(): void {
 export async function askAssistant(input: string): Promise<void> {
   const text = input.trim()
   if (!text) return
+  stopAssistantSpeech()
   if (runLocalCommand(text)) return
 
   if (!isDesktop) {
@@ -379,6 +383,10 @@ export async function askAssistant(input: string): Promise<void> {
     )
     if (reply.trim()) {
       persistHistory(appendAssistantHistory(history, text, reply))
+      // P2-2 — optional TTS; failures never affect the reply already shown.
+      if (cachedAssistantSettings().readAloud) {
+        void speakAssistantReply(reply, selectLanguage(state()))
+      }
     }
   } catch (error) {
     store.dispatch(
