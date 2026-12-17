@@ -5,65 +5,16 @@
  * 前端面板也复用同一个 handler，保证三条入口（MCP、UI、脚本）行为一致。
  */
 import type { Blackboard, BlackboardTaskPatch } from './blackboard'
-import {
-  chatWithProvider,
-  PROVIDER_DEFAULTS,
-  resolveTarget,
-  type GatewayEnv,
-  type UnifiedChatRequest,
-  type UnifiedMessage,
-} from './modelGateway'
-import { unloadOllamaModel, type ResourceManager } from './modelResources'
-import type { BlackboardModelParams, BlackboardProviderId } from '../src/shared/blackboard'
 
 export interface BlackboardApiDeps {
   blackboard: Blackboard
-  resources?: ResourceManager
-  env?: GatewayEnv
-  fetchImpl?: typeof fetch
 }
 
 type Args = Record<string, unknown>
 
-const PROVIDERS: BlackboardProviderId[] = ['openrouter', 'ollama', 'omlx']
-
-function providerOf(value: unknown): BlackboardProviderId | null {
-  return PROVIDERS.includes(value as BlackboardProviderId) ? (value as BlackboardProviderId) : null
-}
-
 function actorOf(value: unknown, fallback = 'agent'): string {
   const text = typeof value === 'string' ? value.trim() : ''
   return text || fallback
-}
-
-function paramsOf(value: unknown): BlackboardModelParams | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  const raw = value as Record<string, unknown>
-  const params: BlackboardModelParams = {}
-  if (typeof raw.temperature === 'number') params.temperature = raw.temperature
-  if (typeof raw.topP === 'number') params.topP = raw.topP
-  else if (typeof raw.top_p === 'number') params.topP = raw.top_p
-  if (typeof raw.maxTokens === 'number') params.maxTokens = raw.maxTokens
-  else if (typeof raw.max_tokens === 'number') params.maxTokens = raw.max_tokens
-  if (Array.isArray(raw.stop) && raw.stop.every((item) => typeof item === 'string')) {
-    params.stop = raw.stop as string[]
-  }
-  return Object.keys(params).length ? params : undefined
-}
-
-function messagesOf(args: Args): UnifiedMessage[] {
-  if (Array.isArray(args.messages)) {
-    return args.messages
-      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
-      .map((item) => ({
-        role:
-          item.role === 'system' || item.role === 'assistant'
-            ? item.role
-            : ('user' as UnifiedMessage['role']),
-        content: String(item.content ?? ''),
-      }))
-  }
-  return [{ role: 'user', content: String(args.prompt ?? '') }]
 }
 
 export interface ToolDefinition {
@@ -191,62 +142,6 @@ export function blackboardTools(): ToolDefinition[] {
         required: ['action'],
       },
     },
-    {
-      name: 'model_providers',
-      title: 'List model providers',
-      description:
-        'Resolved base URLs and default models for openrouter / ollama / omlx (never returns keys).',
-      inputSchema: { type: 'object', properties: {} },
-    },
-    {
-      name: 'model_chat',
-      title: 'Unified model chat',
-      description:
-        'One OpenAI-compatible completion against openrouter, ollama or omlx. Local providers go through the concurrency + memory guard.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          provider: { type: 'string', enum: PROVIDERS },
-          prompt: { type: 'string' },
-          messages: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: { role: { type: 'string' }, content: { type: 'string' } },
-            },
-          },
-          model: { type: 'string' },
-          baseURL: { type: 'string' },
-          apiKey: { type: 'string' },
-          params: {
-            type: 'object',
-            properties: {
-              temperature: { type: 'number' },
-              topP: { type: 'number' },
-              maxTokens: { type: 'number' },
-              stop: { type: 'array', items: { type: 'string' } },
-            },
-          },
-        },
-        required: ['provider'],
-      },
-    },
-    {
-      name: 'model_resource_status',
-      title: 'Local model resource status',
-      description: 'Memory level, active/queued slots and loaded local models.',
-      inputSchema: { type: 'object', properties: {} },
-    },
-    {
-      name: 'model_unload',
-      title: 'Unload a local model',
-      description: 'Unload a model from ollama (keep_alive: 0) and drop it from the loaded set.',
-      inputSchema: {
-        type: 'object',
-        properties: { model: { type: 'string' } },
-        required: ['model'],
-      },
-    },
   ]
 }
 
@@ -254,9 +149,7 @@ export function blackboardTools(): ToolDefinition[] {
 export function createBlackboardHandler(
   deps: BlackboardApiDeps,
 ): (tool: string, args: Args) => Promise<unknown> {
-  const { blackboard, resources } = deps
-  const env = deps.env ?? {}
-  const localProviders = new Set<BlackboardProviderId>(['ollama', 'omlx'])
+  const { blackboard } = deps
 
   return async (tool, args) => {
     switch (tool) {
@@ -281,7 +174,6 @@ export function createBlackboardHandler(
         return {
           ok: true,
           snapshot: blackboard.snapshot(Number(args.cursor) || 0),
-          resources: resources?.status() ?? null,
         }
       case 'blackboard_publish_task': {
         const title = String(args.title ?? '').trim()
@@ -333,54 +225,6 @@ export function createBlackboardHandler(
         else if (action === 'reset') blackboard.reset()
         else throw new Error('action must be open, close or reset')
         return { ok: true, opened: blackboard.opened }
-      }
-      case 'model_providers': {
-        return {
-          ok: true,
-          providers: PROVIDERS.map((provider) => {
-            const target = resolveTarget(provider, env)
-            return {
-              provider,
-              baseURL: target.baseURL,
-              model: target.model,
-              requiresKey: provider === 'openrouter',
-              hasKey: Boolean(target.apiKey),
-              defaults: PROVIDER_DEFAULTS[provider],
-            }
-          }),
-        }
-      }
-      case 'model_chat': {
-        const provider = providerOf(args.provider)
-        if (!provider) throw new Error('provider must be openrouter, ollama or omlx')
-        const target = resolveTarget(provider, env, {
-          model: typeof args.model === 'string' ? args.model : undefined,
-          baseURL: typeof args.baseURL === 'string' ? args.baseURL : undefined,
-          apiKey: typeof args.apiKey === 'string' ? args.apiKey : undefined,
-        })
-        const request: UnifiedChatRequest = {
-          messages: messagesOf(args),
-          params: paramsOf(args.params),
-        }
-        const exec = () => chatWithProvider(target, request, deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : undefined)
-        // 本地模型统一走并发 + 内存保护；远端 provider 不限。
-        const response =
-          resources && localProviders.has(provider) ? await resources.run(target.model, exec) : await exec()
-        return {
-          ...response,
-          target: { provider, baseURL: target.baseURL, model: target.model },
-          resource: resources?.status() ?? null,
-        }
-      }
-      case 'model_resource_status':
-        return { ok: true, status: resources?.status() ?? null }
-      case 'model_unload': {
-        const model = String(args.model ?? '')
-        if (!model) throw new Error('model is required')
-        resources?.markUnloaded(model)
-        const baseURL = resolveTarget('ollama', env).baseURL
-        const unloaded = await unloadOllamaModel(baseURL, model, deps.fetchImpl)
-        return { ok: unloaded, model, status: resources?.status() ?? null }
       }
       default:
         throw new Error(`Unknown blackboard tool: ${tool}`)

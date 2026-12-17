@@ -1,6 +1,6 @@
-/** tiny API handlers: CLI seats (send / stop / policies) and autopilot bindings. */
+/** tiny API handlers: the pi seat (send / stop / policies) and autopilot bindings. */
 import { describeSeats, probeSeats } from '../seats'
-import { respondPermission, sendOpencode, sendPi, seatThreads, stopSeat } from '../seatRuntime'
+import { respondPermission, sendPi, seatThreads, stopSeat } from '../seatRuntime'
 import { exists } from '../fsutil'
 import { updateTray } from '../tray'
 import {
@@ -12,11 +12,6 @@ import {
 } from '../seatPrefs'
 import type { SeatRunEvent } from '../../src/shared/seatChat'
 import type { ProjectPolicies, SeatState } from '../../src/shared/seats'
-import type { ChatAttachment, ChatContextRef, ChatQuoteRef } from '../../src/shared/types'
-import { buildChatContextPromptBlock, normalizeChatContextRefs } from '../../src/shared/chatContext'
-import { buildChatQuotePromptBlock } from '../../src/shared/chatQuote'
-import { buildChatAttachmentsPromptBlock } from '../../src/shared/chatAttachments'
-import { currentLibrary } from '../storage'
 import type { ProjectPolicyMap } from '../../src/shared/projectPolicy'
 
 export const seatsApi: Record<string, TinyApiHandler> = {
@@ -42,7 +37,7 @@ export const seatsApi: Record<string, TinyApiHandler> = {
     }
   },
 
-  /** Stage 31 — installed? logged in? running? for the seat chips. */
+  /** Stage 31 — installed? logged in? running? for the seat chip. */
   'seats:info': async ({ deep }: { deep?: boolean } = {}, app: TinyApp): Promise<SeatState> => {
     const paths = await app.paths()
     const seats = await probeSeats(paths.home, Boolean(deep))
@@ -51,19 +46,15 @@ export const seatsApi: Record<string, TinyApiHandler> = {
   },
 
   /**
-   * Stage 31 (S2) — send one message to a seat. Returns at once; the answer
+   * Stage 31 (S2) — send one prompt to the pi seat. Returns at once; the answer
    * arrives as `seat:event` pushes so the page can render it as it streams.
    */
   'seat:send': async (
     {
       threadKey,
-      backend,
       cwd,
       text,
       projectId,
-      contextRefs,
-      quotes,
-      attachments,
       steer,
     }: {
       threadKey?: string
@@ -71,9 +62,6 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       cwd?: string
       text?: string
       projectId?: string
-      contextRefs?: ChatContextRef[]
-      quotes?: ChatQuoteRef[]
-      attachments?: ChatAttachment[]
       steer?: boolean
     },
     app: TinyApp,
@@ -81,26 +69,13 @@ export const seatsApi: Record<string, TinyApiHandler> = {
     const key = String(threadKey ?? '').trim()
     const dir = String(cwd ?? '').trim()
     const prompt = String(text ?? '').trim()
-    const seat = backend === 'opencode' ? 'opencode' : backend === 'pi' ? 'pi' : null
-    if (!key || !dir || !prompt || !seat) {
-      return { ok: false, error: 'threadKey / cwd / text / backend are required' }
+    if (!key || !dir || !prompt) {
+      return { ok: false, error: 'threadKey / cwd / text are required' }
     }
     if (!(await exists(dir))) return { ok: false, error: `目录不存在：${dir}` }
 
-    // P0 — a seat receives the same structured context chips as API agents.
-    const refs = normalizeChatContextRefs(contextRefs)
-    const contextBlock = refs?.length ? buildChatContextPromptBlock(refs, await currentLibrary()) : ''
-    const quoteBlock = buildChatQuotePromptBlock(quotes)
-    const attachmentBlock = buildChatAttachmentsPromptBlock(attachments)
-    let fullPrompt = prompt
-    if (contextBlock) {
-      fullPrompt += `\n\n附带的上下文引用（用户选择的任务/提案/备忘录/项目，请结合它们回答）：\n${contextBlock}`
-    }
-    if (quoteBlock) fullPrompt += `\n\n用户引用的对话片段：\n${quoteBlock}`
-    if (attachmentBlock) fullPrompt += `\n\n附件内容：\n${attachmentBlock}`
-
     // Stage 56 — 统一项目策略优先，改一次整个项目生效
-    const policy = effectiveSeatPolicy(seat, projectId ?? null)
+    const policy = effectiveSeatPolicy('pi', projectId ?? null)
     const runId = `seat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
     const emit = (event: SeatRunEvent) => {
       app.push('seat:event', event)
@@ -110,25 +85,20 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       }
     }
     try {
-      if (seat === 'pi') {
-        const outcome = sendPi({
-          threadKey: key,
-          cwd: dir,
-          text: fullPrompt,
-          runId,
-          emit,
-          policy,
-          steer: steer === true,
-        })
-        if (outcome === 'rejected') return { ok: false, error: '该坐席还在回答上一条，稍等' }
-        return outcome === 'steered' ? { ok: true, runId, steered: true } : { ok: true, runId }
-      }
-      if (steer === true) return { ok: false, error: '当前坐席不支持 steer' }
-      sendOpencode({ threadKey: key, cwd: dir, text: fullPrompt, runId, emit, policy })
+      const outcome = sendPi({
+        threadKey: key,
+        cwd: dir,
+        text: prompt,
+        runId,
+        emit,
+        policy,
+        steer: steer === true,
+      })
+      if (outcome === 'rejected') return { ok: false, error: '该坐席还在回答上一条，稍等' }
+      return outcome === 'steered' ? { ok: true, runId, steered: true } : { ok: true, runId }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
-    return { ok: true, runId }
   },
 
   /** S3 — the Allow / Deny answer for a gate request. */

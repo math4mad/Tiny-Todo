@@ -7,11 +7,11 @@ export const seatsTools = [
     name: 'seat_send',
     title: 'Send a prompt to an agent seat',
     description:
-      'Hand a prompt to the real CLI agent this app drives (pi or opencode) in the project folder, and return its answer. The agent keeps its own system prompt, tools and session, so a second call continues the same conversation.',
+      'Hand a prompt to the pi CLI agent in the project folder, and return its answer. The agent keeps its own system prompt, tools and session, so a second call continues the same conversation.',
     inputSchema: {
       type: 'object',
       properties: {
-        seat: { type: 'string', enum: ['pi', 'opencode'] },
+        seat: { type: 'string', enum: ['pi'] },
         project: { type: 'string', description: 'project key / id / tiny-todo:// link (its folder is the cwd)' },
         path: { type: 'string', description: 'absolute folder instead of a project' },
         text: { type: 'string', description: 'the prompt' },
@@ -32,8 +32,8 @@ export async function handleSeats(ctx: ToolCallContext): Promise<Json | null> {
   switch (name) {
     case 'seat_send': {
       if (!options.seatSend) throw new RpcToolError('Seats need the desktop app')
-      const seat = args.seat === 'opencode' ? 'opencode' : args.seat === 'pi' ? 'pi' : null
-      if (!seat) throw new RpcToolError('`seat` must be pi or opencode')
+      const seat = args.seat === undefined || args.seat === 'pi' ? 'pi' : null
+      if (!seat) throw new RpcToolError('`seat` must be pi')
       const prompt = String(args.text ?? '').trim()
       if (!prompt) throw new RpcToolError('`text` is required')
       const ref = typeof args.project === 'string' ? args.project : ''

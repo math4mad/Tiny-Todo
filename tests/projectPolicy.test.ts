@@ -89,12 +89,5 @@ describe('guardrailsFor — 统一项目策略优先级', () => {
     expect(guardrailsFor({ backend: 'pi', projectId: 'proj_1' }).approval.mode).toBe('confirm')
   })
 
-  it('非 seat 后端不受项目策略影响', () => {
-    const guard = guardrailsFor({
-      backend: 'agent',
-      projectId: 'proj_1',
-      projectPolicy: { proj_1: { approval: 'read' } },
-    })
-    expect(guard.approval.mode).toBe('trust')
-  })
+
 })

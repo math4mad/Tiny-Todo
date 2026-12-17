@@ -4,7 +4,6 @@ import {
   reapIdleSeats,
   respondPermission,
   savedThreads,
-  sendOpencode,
   sendPi,
   stopSeat,
 } from '../backend/seatRuntime'
@@ -14,8 +13,7 @@ import type { SeatRunEvent } from '../src/shared/seatChat'
  * Integration tests for the seat state machine, driven by a fake child process.
  *
  * The real thing is a CLI writing newline-delimited JSON: pi over its own
- * record protocol (`message_update` / `agent_settled`), opencode over ACP
- * JSON-RPC. `FakeProc` gives both a stdin we can inspect and a stdout we can
+ * record protocol (`message_update` / `agent_settled`). `FakeProc` gives it a stdin we can inspect and a stdout we can
  * push records into, so the whole path — spawn → stream → permission gate →
  * done, plus idle reaping and stop — runs for real, no CLI installed.
  */
@@ -114,7 +112,7 @@ beforeEach(() => {
     saved: {},
     policyFor: () => 'confirm',
     gatePath: null,
-    bins: { pi: 'pi-fake', opencode: 'opencode-fake' },
+    bins: { pi: 'pi-fake' },
     modelFor: () => undefined,
     log: () => undefined,
   })
@@ -278,125 +276,6 @@ describe('idle seats', () => {
     // the recorded thread is what resumes it next time
     expect(savedThreads()['thread-idle']?.sessionId).toBe('sess-idle')
     expect(reapIdleSeats(0)).toBe(0)
-  })
-})
-
-describe('opencode seat — ACP over stdio', () => {
-  /** Wait for the next request with this method; returns the raw line. */
-  async function next(
-    proc: FakeProc,
-    method: string,
-    timeoutMs = 500,
-  ): Promise<Record<string, unknown>> {
-    const started = Date.now()
-    for (;;) {
-      const request = written(proc).find(
-        (line) => line.method === method && typeof line.id === 'string',
-      )
-      if (request) return request
-      if (Date.now() - started > timeoutMs) throw new Error(`no ${method} request was written`)
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    }
-  }
-
-  /** Answer the next request whose method matches, then hand control back. */
-  async function answer(
-    proc: FakeProc,
-    method: string,
-    result: Record<string, unknown>,
-    timeoutMs = 500,
-  ): Promise<Record<string, unknown>> {
-    const started = Date.now()
-    for (;;) {
-      const request = written(proc).find(
-        (line) => line.method === method && typeof line.id === 'string',
-      )
-      if (request) {
-        proc.push({ jsonrpc: '2.0', id: request.id, result })
-        return request
-      }
-      if (Date.now() - started > timeoutMs) throw new Error(`no ${method} request was written`)
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    }
-  }
-
-  it('handshakes, streams a chunk and finishes on session/prompt', async () => {
-    const { events, emit } = collect()
-    sendOpencode({ threadKey: 'acp-1', cwd: '/repo', text: 'fix it', runId: 'acp-run', emit })
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(procs[0].args).toEqual(['opencode-fake', 'acp'])
-
-    const proc = procs[0].proc
-    await answer(proc, 'initialize', { agentCapabilities: {} })
-    await answer(proc, 'session/new', { sessionId: 'acp-sess' })
-    const prompt = await next(proc, 'session/prompt')
-    expect(prompt.params).toMatchObject({
-      sessionId: 'acp-sess',
-      prompt: [{ type: 'text', text: 'fix it' }],
-    })
-
-    // stream while the prompt is still in flight
-    proc.push({
-      jsonrpc: '2.0',
-      method: 'session/update',
-      params: {
-        sessionId: 'acp-sess',
-        update: {
-          sessionUpdate: 'agent_message_chunk',
-          content: { type: 'text', text: 'fixed' },
-        },
-      },
-    })
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(events.filter((event) => event.kind === 'delta')).toMatchObject([
-      { kind: 'delta', text: 'fixed' },
-    ])
-
-    proc.push({ jsonrpc: '2.0', id: prompt.id, result: { stopReason: 'end_turn' } })
-    await new Promise((resolve) => setTimeout(resolve, 20))
-
-    const done = events.filter((event) => event.kind === 'done')
-    expect(done).toHaveLength(1)
-    expect(done[0]).toMatchObject({ runId: 'acp-run', sessionId: 'acp-sess', text: 'fixed' })
-  })
-
-  it('asks the human when opencode wants to touch the filesystem', async () => {
-    const { events, emit } = collect()
-    sendOpencode({ threadKey: 'acp-gate', cwd: '/repo', text: 'edit', runId: 'acp-gate-run', emit })
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    const proc = procs[0].proc
-    await answer(proc, 'initialize', {})
-    await answer(proc, 'session/new', { sessionId: 'acp-gate-sess' })
-    const prompt = await next(proc, 'session/prompt')
-
-    proc.push({
-      jsonrpc: '2.0',
-      id: 0,
-      method: 'session/request_permission',
-      params: {
-        sessionId: 'acp-gate-sess',
-        toolCall: { title: 'Write src/x.ts', kind: 'edit' },
-        options: [
-          { optionId: 'allow_once', kind: 'allow_once', name: 'Allow' },
-          { optionId: 'reject_once', kind: 'reject_once', name: 'Deny' },
-        ],
-      },
-    })
-    await new Promise((resolve) => setTimeout(resolve, 20))
-
-    const permission = events.find((event) => event.kind === 'permission')
-    expect(permission).toMatchObject({ kind: 'permission', title: 'Allow Write src/x.ts?' })
-
-    expect(respondPermission('acp-gate', String(permission?.requestId), true)).toBe(true)
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(written(proc).at(-1)).toMatchObject({
-      id: 0,
-      result: { outcome: { outcome: 'selected', optionId: 'allow_once' } },
-    })
-
-    proc.push({ jsonrpc: '2.0', id: prompt.id, result: { stopReason: 'end_turn' } })
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(events.at(-1)).toMatchObject({ kind: 'done' })
   })
 })
 

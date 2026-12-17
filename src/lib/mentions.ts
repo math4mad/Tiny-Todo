@@ -1,15 +1,15 @@
 /**
- * `@` mention picker, shared by chat, task notes and the memo editor.
+ * `@` mention picker, shared by task notes and the memo editor.
  *
- * Pure data layer: turns the library into five provider groups (tasks, proposals,
- * memos, projects, agents), filters them by the text typed after `@`, and splices the
+ * Pure data layer: turns the library into four groups (tasks, proposals, memos,
+ * projects), filters them by the text typed after `@`, and splices the
  * chosen entity in as `[title](tiny-todo://…)` so the markdown renderer can
  * draw the same chip it draws for pasted IDs.
  */
-import type { AgentProfile, Memo, Project, Proposal, Task } from '@/shared/types'
+import type { Memo, Project, Proposal, Task } from '@/shared/types'
 import { memoUri, projectUri, proposalUri, taskUri } from '@/shared/uri'
 
-export type MentionKind = 'task' | 'proposal' | 'memo' | 'project' | 'agent'
+export type MentionKind = 'task' | 'proposal' | 'memo' | 'project'
 
 export interface MentionItem {
   /** stable list key */
@@ -33,7 +33,6 @@ export interface MentionSources {
   proposals?: Proposal[]
   memos: Memo[]
   projects: Project[]
-  agents: AgentProfile[]
 }
 
 export interface MentionContext {
@@ -80,7 +79,7 @@ function newest<T extends { updatedAt?: string; createdAt?: string }>(items: T[]
   })
 }
 
-/** Five provider groups, ordered within each by most recently updated. */
+/** Four entity groups, ordered within each by most recently updated. */
 export function buildMentionGroups(
   sources: MentionSources,
   query: string,
@@ -156,26 +155,11 @@ export function buildMentionGroups(
       href: projectUri(project),
     }))
 
-  const agentItems = newest(
-    sources.agents.filter(
-      (agent) => !agent.deletedAt && matches(query, { title: agent.name, id: agent.id }),
-    ),
-  )
-    .slice(0, perGroup)
-    .map<MentionItem>((agent) => ({
-      key: `agent:${agent.id}`,
-      kind: 'agent',
-      title: agent.name,
-      subtitle: agent.role,
-      insert: `@${agent.name}`,
-    }))
-
   const groups: MentionGroup[] = [
     { kind: 'task', items: taskItems },
     { kind: 'proposal', items: proposalItems },
     { kind: 'memo', items: memoItems },
     { kind: 'project', items: projectItems },
-    { kind: 'agent', items: agentItems },
   ]
   return groups.filter((group) => group.items.length > 0)
 }

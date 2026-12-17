@@ -33,7 +33,7 @@ export interface SeatThread {
   lastAt: string
 }
 
-const SEAT_PREFIX = /^@(pi|opencode)\b[:,]?\s*/i
+const SEAT_PREFIX = /^@(pi)\b[:,]?\s*/i
 
 /**
  * `@pi 看看 Stage 目录` → `{ seat: 'pi', prompt: '看看 Stage 目录' }`.
@@ -52,7 +52,7 @@ export function parseSeatMention(text: string): { seat: SeatId; prompt: string }
 /** The seats mentioned anywhere in a line (used to warn before sending). */
 export function seatMentions(text: string): SeatId[] {
   const found = new Set<SeatId>()
-  for (const match of text.matchAll(/@(pi|opencode)\b/gi)) {
+  for (const match of text.matchAll(/@(pi)\b/gi)) {
     found.add(match[1].toLowerCase() as SeatId)
   }
   return [...found]

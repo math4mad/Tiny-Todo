@@ -53,22 +53,13 @@ export function hasPendingChange(library: Library, since: string | null): boolea
   const newest = [
     library.tasks,
     library.memos,
-    library.chatMessages,
     library.projects,
     library.areas,
     library.tags,
     library.skillLinks,
     library.linkCategories,
     library.links,
-    library.agentProviders,
-    library.agentModels,
-    library.agents,
-    library.mcpServers,
     library.agentRuns,
-    library.rooms,
-    library.roomTopics,
-    library.roomPosts,
-    library.roomAgentCards,
   ].reduce(
     (max, list) =>
       list.reduce((inner, item) => Math.max(inner, time((item as { updatedAt?: string }).updatedAt)), max),

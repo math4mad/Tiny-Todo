@@ -22,9 +22,9 @@ const seat = (overrides: Partial<SeatProbe> = {}): SeatProbe => ({
 })
 
 describe('isSeatId', () => {
-  it('accepts the two seats and nothing else', () => {
+  it('accepts only pi', () => {
     expect(isSeatId('pi')).toBe(true)
-    expect(isSeatId('opencode')).toBe(true)
+    expect(isSeatId('opencode')).toBe(false)
     expect(isSeatId('trae')).toBe(false)
     expect(isSeatId(null)).toBe(false)
   })
@@ -39,7 +39,7 @@ describe('normalizeAttached', () => {
         proj_3: [],
         proj_4: 'pi',
       }),
-    ).toEqual({ proj_1: ['pi'], proj_2: ['opencode', 'pi'] })
+    ).toEqual({ proj_1: ['pi'], proj_2: ['pi'] })
   })
 
   it('survives anything the store might hold', () => {
@@ -75,8 +75,8 @@ describe('policyFor', () => {
     expect(policyFor('pi', global, project, 'proj_1')).toBe('trust')
     expect(policyFor('pi', global, project, 'proj_2')).toBe('read')
     expect(policyFor('pi', global, project, null)).toBe('read')
-    expect(policyFor('opencode', {}, {}, 'proj_1')).toBe('confirm')
-    expect(policyFor('opencode', {}, undefined, 'proj_1')).toBe('confirm')
+    expect(policyFor('pi', {}, {}, 'proj_1')).toBe('confirm')
+    expect(policyFor('pi', {}, undefined, 'proj_1')).toBe('confirm')
   })
 })
 
@@ -89,7 +89,7 @@ describe('normalizeProjectPolicies', () => {
         proj_3: { trae: 'trust' },
         proj_4: 'pi',
       }),
-    ).toEqual({ proj_1: { pi: 'trust', opencode: 'read' } })
+    ).toEqual({ proj_1: { pi: 'trust' } })
   })
 
   it('survives junk', () => {

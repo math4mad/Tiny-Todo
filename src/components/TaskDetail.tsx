@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, Copy, CopyPlus, GitCompare, Link2, MessageSquare, Pin, PinOff, Trash2, X } from 'lucide-react'
+import { ChevronRight, Copy, CopyPlus, GitCompare, Link2, Pin, PinOff, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -8,8 +8,6 @@ import { routerActions } from '@/store/routerSlice'
 import { uiActions } from '@/store/uiSlice'
 import { fallbackTaskRoute } from '@/lib/router'
 import { useCloseTaskDetail } from '@/hooks/useOverlayRoutes'
-import { useReferenceToChat } from '@/hooks/useChatContextActions'
-import { taskChatContextRef } from '@/shared/chatContext'
 import { selectMemosForTask, selectProjects, selectTags, selectTaskById } from '@/store/selectors'
 import type { Task } from '@/shared/types'
 import { formatDateTime } from '@/shared/dates'
@@ -51,7 +49,6 @@ export function TaskDetail() {
   const projectTabs = useAppSelector((state) => state.ui.projectTabs)
   const view = useAppSelector((state) => state.ui.view)
   const closeDetail = useCloseTaskDetail()
-  const referenceChat = useReferenceToChat()
   const task = useAppSelector((state) => selectTaskById(state, taskId))
   const memos = useAppSelector((state) => selectMemosForTask(state, taskId))
   const projects = useAppSelector(selectProjects)
@@ -223,11 +220,6 @@ export function TaskDetail() {
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => void copyLink(false)}>
                       <Copy className="size-3.5" /> {t('task.copyLink')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onSelect={() => referenceChat(taskChatContextRef(task, currentProject), { taskId: task.id })}
-                    >
-                      <MessageSquare className="size-3.5" /> {t('task.referenceChat')}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { parseSeatMention, seatMentions, threadKeyFor, threadKeyWithSeat } from '../src/shared/seatChat'
-import { opencodeArgs, piArgs, READ_ONLY_TOOLS } from '../src/shared/seats'
+import { piArgs, READ_ONLY_TOOLS } from '../src/shared/seats'
 
 describe('parseSeatMention', () => {
-  it('routes a leading @pi / @opencode and keeps the rest as the prompt', () => {
+  it('routes a leading @pi and keeps the rest as the prompt', () => {
     expect(parseSeatMention('@pi 看看 Stage 目录')).toEqual({ seat: 'pi', prompt: '看看 Stage 目录' })
-    expect(parseSeatMention('@opencode: fix the build')).toEqual({
-      seat: 'opencode',
-      prompt: 'fix the build',
-    })
     expect(parseSeatMention('  @PI  hi  ')).toEqual({ seat: 'pi', prompt: 'hi' })
+    expect(parseSeatMention('@opencode: fix the build')).toBeNull()
   })
 
   it('ignores a mention in the middle of a sentence', () => {
@@ -25,7 +22,7 @@ describe('parseSeatMention', () => {
 
 describe('seatMentions', () => {
   it('finds mentions anywhere, once each', () => {
-    expect(seatMentions('hey @pi and @opencode, @pi again')).toEqual(['pi', 'opencode'])
+    expect(seatMentions('hey @pi and @pi again')).toEqual(['pi'])
     expect(seatMentions('no seats here')).toEqual([])
   })
 })
@@ -36,9 +33,8 @@ describe('thread keys', () => {
     expect(threadKeyFor({ taskId: null, projectId: 'p1' })).toBe('project:p1')
   })
 
-  it('separates the seats so pi and opencode keep their own sessions', () => {
+  it('separates the seats so pi keeps its own sessions', () => {
     expect(threadKeyWithSeat('task:t1', 'pi')).toBe('task:t1#pi')
-    expect(threadKeyWithSeat('task:t1', 'opencode')).toBe('task:t1#opencode')
   })
 })
 
@@ -80,28 +76,5 @@ describe('piArgs', () => {
   it('passes the model when one is configured', () => {
     const args = piArgs({ ...base, model: 'opencode/free' })
     expect(args[args.indexOf('--model') + 1]).toBe('opencode/free')
-  })
-})
-
-describe('opencodeArgs', () => {
-  const base = { text: 'do it' }
-
-  it('is a one-shot JSON run, resuming the session when there is one', () => {
-    expect(opencodeArgs(base)).toEqual(['run', '--format', 'json', '--archived', 'do it'])
-    expect(opencodeArgs({ ...base, sessionId: 'ses_1' })).toEqual([
-      'run',
-      '--format',
-      'json',
-      '--archived',
-      '-s',
-      'ses_1',
-      'do it',
-    ])
-  })
-
-  it('only auto-approves in trust mode', () => {
-    expect(opencodeArgs({ ...base, policy: 'confirm' })).not.toContain('--auto')
-    expect(opencodeArgs({ ...base, policy: 'read' })).not.toContain('--auto')
-    expect(opencodeArgs({ ...base, policy: 'trust' })).toContain('--auto')
   })
 })

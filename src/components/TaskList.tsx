@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BookOpen, CalendarDays, Columns3, Download, Inbox, Layers, Link2, MessagesSquare, Plus, Search, Star, Archive, X } from 'lucide-react'
+import { BookOpen, CalendarDays, Columns3, Download, Inbox, Layers, Link2, Plus, Search, Star, Archive, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import {
@@ -23,7 +23,6 @@ import { QuickAdd } from './QuickAdd'
 import { TaskRow } from './TaskRow'
 import { KanbanBoard } from './KanbanBoard'
 import { ProjectView } from './ProjectView'
-import { CHAT_CONTEXT_DRAG_MIME, taskChatContextRef } from '@/shared/chatContext'
 import { EmptyState, type EmptyStateAction } from './ui/EmptyState'
 
 const EMPTY_KEYS: Record<ViewKind, { icon: typeof Inbox; title: MessageKey; body: MessageKey }> = {
@@ -35,13 +34,11 @@ const EMPTY_KEYS: Record<ViewKind, { icon: typeof Inbox; title: MessageKey; body
   logbook: { icon: BookOpen, title: 'empty.logbook.title', body: 'empty.logbook.body' },
   kanban: { icon: Columns3, title: 'empty.kanban.title', body: 'empty.kanban.body' },
   blackboard: { icon: Layers, title: 'view.blackboard', body: 'empty.search.body' },
-  rooms: { icon: MessagesSquare, title: 'rooms.empty', body: 'rooms.emptyHint' },
   project: { icon: Layers, title: 'empty.project.title', body: 'empty.project.body' },
   area: { icon: Layers, title: 'empty.area.title', body: 'empty.area.body' },
   tag: { icon: Layers, title: 'empty.tag.title', body: 'empty.tag.body' },
   skills: { icon: Layers, title: 'empty.search.title', body: 'empty.search.body' },
   links: { icon: Link2, title: 'links.empty.title', body: 'links.empty.body' },
-  agents: { icon: Layers, title: 'agents.agents.empty', body: 'agents.agents.empty' },
 }
 
 /**
@@ -209,24 +206,13 @@ export function TaskListBody({ view }: { view: View }) {
                           layout: { type: 'spring', stiffness: 500, damping: 40 },
                         }}
                       >
-                        <div
-                          draggable
-                          onDragStart={(event) => {
-                            event.dataTransfer.setData(
-                              CHAT_CONTEXT_DRAG_MIME,
-                              JSON.stringify(taskChatContextRef(task, project ?? null)),
-                            )
-                            event.dataTransfer.effectAllowed = 'copy'
-                          }}
-                        >
-                          <TaskRow
-                            task={task}
-                            showProject={view.kind !== 'project' && view.kind !== 'area' && view.kind !== 'tag'}
-                            projectTitle={project?.title}
-                            projectColor={project?.color}
-                            hideWhen={hideWhen}
-                          />
-                        </div>
+                        <TaskRow
+                          task={task}
+                          showProject={view.kind !== 'project' && view.kind !== 'area' && view.kind !== 'tag'}
+                          projectTitle={project?.title}
+                          projectColor={project?.color}
+                          hideWhen={hideWhen}
+                        />
                       </motion.div>
                     )
                   })}

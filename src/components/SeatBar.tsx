@@ -5,8 +5,6 @@ import { isDesktop } from '@/lib/bridge'
 import { useAppSelector } from '@/store/hooks'
 import { seatInfo, setSeats } from '@/lib/seats'
 import { saveAutopilot, setAutopilotPrompt, stopAutopilot } from '@/lib/autopilot'
-import { executorCatalog } from '@/shared/executor'
-import { selectAgentModels, selectAgentProviders, selectAgents } from '@/store/selectors'
 import { seatStatus, type SeatId, type SeatProbe, type SeatState } from '@/shared/seats'
 import {
   APPROVAL_MODES,
@@ -27,7 +25,6 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { Textarea } from './ui/input'
 import { Button } from './ui/button'
 import { useT } from '@/i18n'
-import { SeatDefaultModelChip } from './SeatDefaultModelChip'
 
 const STATUS_DOT: Record<ReturnType<typeof seatStatus>, string> = {
   ready: 'bg-success',
@@ -37,12 +34,8 @@ const STATUS_DOT: Record<ReturnType<typeof seatStatus>, string> = {
 }
 
 /**
- * Stage 31 — the agent seats of one project, as chips next to the title.
- *
- * A seat is a real CLI agent (`pi`, `opencode`) this project may hand work to.
- * The chip answers three questions at a glance — installed? signed in? running?
- * — and clicking it attaches/detaches the seat for this project. Nothing is
- * started here (that is S2); the chip is the place the sessions will hang off.
+ * Stage 31 — the pi agent seat of one project, as a chip next to the title.
+ * Clicking it attaches/detaches the pi seat for this project.
  */
 export function SeatBar({
   projectId,
@@ -56,8 +49,6 @@ export function SeatBar({
 }) {
   const { t } = useT()
   const [state, setState] = useState<SeatState | null>(null)
-  // Stage 44 — the binding lives in the store, so the header reacts to a save
-  // (and to the initial `autopilot:get`) instead of freezing at mount.
   const autopilot = useAppSelector((state) =>
     projectId ? (state.ui.autopilotConfigs[projectId] ?? null) : null,
   )
@@ -82,31 +73,12 @@ export function SeatBar({
     }
   }, [])
 
-
   const runningTaskId = useAppSelector((state) =>
-    projectId ? state.ui.autopilotRunning[projectId] : undefined,
+    projectId ? state?.ui.autopilotRunning[projectId] : undefined,
   )
-  const agents = useAppSelector(selectAgents)
-  const models = useAppSelector(selectAgentModels)
-  const providers = useAppSelector(selectAgentProviders)
-  const billingPolicy = useAppSelector((state) => state.entities.billingPolicy ?? 'any')
 
   const attached = (projectId ? state?.attached[projectId] ?? [] : []) as SeatId[]
-
-  // Stage 41 — a project hands work to an *executor*: an attached seat or any
-  // enabled agent. Same list the autopilot resolves its binding against.
-  // Cheap enough to build on render (a handful of seats and agents) and it
-  // keeps the list in sync with every probe/agent edit without memo plumbing.
-  const executors = executorCatalog({
-    seats: attached.map((id) => {
-      const probe = state?.seats.find((item) => item.id === id)
-      return { id, label: probe?.label ?? id, installed: probe?.installed ?? false, attached: true }
-    }),
-    agents,
-    models,
-    providers,
-    billingPolicy,
-  })
+  const piSeat = state?.seats.find((seat) => seat.id === 'pi') ?? null
 
   if (!isDesktop || !state) return null
 
@@ -116,11 +88,8 @@ export function SeatBar({
       ? attached.filter((id) => id !== seat.id)
       : [...attached, seat.id]
     setBusy(seat.id)
-    // optimistic: the chip flips now, the store confirms right after
     setState({ ...state, attached: { ...state.attached, [projectId]: next } })
     const saved = await setSeats({ projectId, attached: next })
-    // merge only what the call returns — spreading the whole state would take
-    // its placeholder `seats: []` and blank the chips
     if (saved) {
       setState((current) =>
         current
@@ -131,10 +100,7 @@ export function SeatBar({
     setBusy(null)
   }
 
-  /**
-   * Stage 56 — 统一项目策略：approval + verification 改一次对整个项目生效。
-   * 旧的 per-seat 覆盖仍保留在数据里，但这里只写统一策略。
-   */
+  /** Stage 56 — 统一项目策略：approval + verification 改一次对整个项目生效。 */
   const setProjectPolicy = async (patch: Partial<ProjectPolicy>) => {
     if (!projectId) return
     const nextMap = withProjectPolicy(state?.projectPolicy, projectId, patch)
@@ -156,21 +122,18 @@ export function SeatBar({
     }
   }
 
-  /** Stage 39/41 — bind an executor so a drop into Doing starts it. */
-  const setAutopilotExecutor = async (executor: string | null) => {
+  /** Stage 39 — switch this project's autopilot (always the pi seat) on/off. */
+  const toggleAutopilot = async () => {
     if (!projectId) return
-    const next = executor ? { executor, prompt: autopilot?.prompt ?? '' } : null
-    await saveAutopilot(projectId, next)
+    await saveAutopilot(projectId, autopilot ? null : { prompt: '' })
   }
 
-  /** Stage 39 — the project-level prompt; empty keeps the default template. */
   const savePrompt = async () => {
     if (!projectId) return
     await setAutopilotPrompt(projectId, draft)
     setPromptOpen(false)
   }
 
-  /** Clear the custom prompt so the next run uses `defaultPrompt()` again. */
   const resetPrompt = async () => {
     if (!projectId) return
     setDraft('')
@@ -189,50 +152,49 @@ export function SeatBar({
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {state.seats.map((seat) => {
-        const status = seatStatus(seat)
-        const on = attached.includes(seat.id)
-        return (
-          <button
-            key={seat.id}
-            type="button"
-            onClick={() => void toggle(seat)}
-            disabled={!projectId || busy !== null || (!seat.installed && !on)}
-            title={
-              seat.installed
-                ? status === 'login'
-                  ? t('seat.loginHint', { name: seat.label })
-                  : t('seat.toggleHint', {
-                      name: seat.label,
-                      version: seat.version ?? '?',
-                      state: on ? t('seat.on') : t('seat.off'),
-                    })
-                : t('seat.missingHint', { name: seat.label })
-            }
-            className={cn(
-              'flex items-center gap-1.5 rounded-full border px-2 py-[3px] text-[11px] transition-colors',
-              on
-                ? 'border-accent/40 bg-accent-soft font-medium text-accent'
-                : 'border-line text-muted hover:border-line-strong hover:text-fg',
-              !seat.installed && 'opacity-55',
-            )}
-          >
-            <span className={cn('size-1.5 rounded-full', STATUS_DOT[status])} />
-            <Terminal className="size-3" />
-            <span className="font-mono">{seat.label}</span>
-            {seat.version && !compact ? (
-              <span className="text-[10px] text-muted/70">{seat.version}</span>
-            ) : null}
-            {status === 'login' ? <span className="text-[10px] text-warning">{t('seat.login')}</span> : null}
-          </button>
-        )
-      })}
+      {piSeat ? (
+        (() => {
+          const status = seatStatus(piSeat)
+          const on = attached.includes('pi')
+          return (
+            <button
+              type="button"
+              onClick={() => void toggle(piSeat)}
+              disabled={!projectId || busy !== null || (!piSeat.installed && !on)}
+              title={
+                piSeat.installed
+                  ? status === 'login'
+                    ? t('seat.loginHint', { name: piSeat.label })
+                    : t('seat.toggleHint', {
+                        name: piSeat.label,
+                        version: piSeat.version ?? '?',
+                        state: on ? t('seat.on') : t('seat.off'),
+                      })
+                  : t('seat.missingHint', { name: piSeat.label })
+              }
+              className={cn(
+                'flex items-center gap-1.5 rounded-full border px-2 py-[3px] text-[11px] transition-colors',
+                on
+                  ? 'border-accent/40 bg-accent-soft font-medium text-accent'
+                  : 'border-line text-muted hover:border-line-strong hover:text-fg',
+                !piSeat.installed && 'opacity-55',
+              )}
+            >
+              <span className={cn('size-1.5 rounded-full', STATUS_DOT[status])} />
+              <Terminal className="size-3" />
+              <span className="font-mono">{piSeat.label}</span>
+              {piSeat.version && !compact ? (
+                <span className="text-[10px] text-muted/70">{piSeat.version}</span>
+              ) : null}
+              {status === 'login' ? <span className="text-[10px] text-warning">{t('seat.login')}</span> : null}
+            </button>
+          )
+        })()
+      ) : null}
       {projectId
         ? (() => {
             const policy = projectPolicyFor(state.projectPolicy, projectId)
             return (
-              <>
-              <SeatDefaultModelChip projectId={projectId} models={models} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -271,41 +233,30 @@ export function SeatBar({
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
-              </>
             )
           })()
         : null}
-      {withAutopilot && projectId && executors.length > 0 ? (
+      {withAutopilot && projectId && piSeat ? (
         <div className="flex items-center gap-1 rounded-full border border-line px-1.5 py-[2px]">
           <span className="text-[10px] uppercase tracking-wide text-muted/70">
             {t('autopilot.title')}
           </span>
-          {executors.map((executor) => {
-            const on = autopilot?.executor === executor.id
-            return (
-              <button
-                key={`auto-${executor.id}`}
-                type="button"
-                disabled={Boolean(executor.blocker) && !on}
-                onClick={() => void setAutopilotExecutor(on ? null : executor.id)}
-                aria-pressed={on}
-                title={
-                  executor.blocker
-                    ? t('autopilot.blocked', { executor: executor.label, reason: executor.blocker })
-                    : t('autopilot.hint')
-                }
-                className={cn(
-                  'rounded-full px-1.5 text-[10.5px] font-mono transition-colors',
-                  on
-                    ? 'bg-accent text-accent-fg'
-                    : 'text-muted hover:bg-hover hover:text-fg',
-                  executor.blocker && !on && 'opacity-45',
-                )}
-              >
-                {on ? '⚡' : '○'} {executor.label}
-              </button>
-            )
-          })}
+          <button
+            type="button"
+            disabled={!piSeat.installed && !autopilot}
+            onClick={() => void toggleAutopilot()}
+            aria-pressed={Boolean(autopilot)}
+            title={
+              piSeat.installed ? t('autopilot.hint') : t('autopilot.blocked', { executor: 'pi', reason: 'NO_SEAT' })
+            }
+            className={cn(
+              'rounded-full px-1.5 text-[10.5px] font-mono transition-colors',
+              autopilot ? 'bg-accent text-accent-fg' : 'text-muted hover:bg-hover hover:text-fg',
+              !piSeat.installed && !autopilot && 'opacity-45',
+            )}
+          >
+            {autopilot ? '⚡' : '○'} pi
+          </button>
           {autopilot ? (
             <Popover
               open={promptOpen}

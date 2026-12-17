@@ -1,6 +1,6 @@
 /**
  * Markdown export — one place that turns the library's own shapes (a to-do, a
- * memo, a chat message) into plain Markdown, plus the download that ships it.
+ * memo) into plain Markdown, plus the download that ships it.
  *
  * Every surface exports through this module on purpose: the list header, the
  * research page and the forward dialog all need the same rules, and the rules
@@ -11,7 +11,7 @@
  * Pure string builders + a thin browser download: no store, no React, so the
  * format is testable and the UI only chooses *what* to export.
  */
-import type { ChatMessage, Memo, Project, Tag, Task } from '@/shared/types'
+import type { Memo, Project, Tag, Task } from '@/shared/types'
 import { formatDateTime, formatLongDay } from '@/shared/dates'
 import { memoUri, slugify, taskUri } from '@/shared/uri'
 import type { Lang } from '@/i18n/translations'
@@ -259,36 +259,6 @@ export function memosToMarkdown(entries: MemoExportEntry[], options: TaskExportT
     return memoBlock(entry.memo, lang, extra)
   })
   return [...header, ...sections].join('\n\n')
-}
-
-export interface ForwardSource {
-  taskTitle?: string | null
-  projectTitle?: string | null
-  sender: string
-  /** ISO timestamp of the original message */
-  at: string
-  /** original message link, so the copy can point back */
-  link?: string | null
-}
-
-/**
- * A forwarded message keeps its provenance and its links: the quote line names
- * the source project/to-do, sender and time, and the original body follows
- * verbatim so any attachment links (markdown or bare URLs) still work.
- */
-export function messageToMarkdown(
-  message: ChatMessage,
-  source: ForwardSource,
-  lang: Lang = 'zh',
-): string {
-  const labels = LABELS[lang]
-  const from: string[] = []
-  if (source.projectTitle) from.push(`${lang === 'zh' ? '项目' : 'project'}「${oneLine(source.projectTitle)}」`)
-  if (source.taskTitle) from.push(`${lang === 'zh' ? '待办' : 'to-do'}「${oneLine(source.taskTitle)}」`)
-  from.push(source.sender)
-  from.push(formatDateTime(source.at, lang))
-  if (source.link) from.push(source.link)
-  return `> ${labels.forward} ${from.join(' · ')}\n\n${message.content.trim()}`
 }
 
 /** `已完成-20261213-1410.md`, with a Latin fallback slug for non-Latin titles. */

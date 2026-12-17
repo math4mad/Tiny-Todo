@@ -16,7 +16,6 @@ import {
   withTodoRouteParams,
   type TodoProjectTab,
   type TodoRoute,
-  type TodoRouteAgentTab,
   type TodoRouteParams,
   type TodoViewKind,
 } from '@/shared/uri'
@@ -57,14 +56,11 @@ export interface RouteSource {
   detailOpen: boolean
   searchQuery: string
   filter: TaskFilter
-  agentsTab: string
   settingsOpen: boolean
   settingsSection: string | null
   projects: RouteProject[]
   tasks: RouteTask[]
 }
-
-const AGENT_TAB_VALUES = new Set<string>(['providers', 'models', 'agents', 'mcp', 'runs'])
 
 /** Stage 63 (P1-2) — URL query part derived from the page state. */
 export function routeParamsFromSource(source: RouteSource): TodoRouteParams | undefined {
@@ -76,13 +72,6 @@ export function routeParamsFromSource(source: RouteSource): TodoRouteParams | un
   if (filter.date !== 'any') params.date = filter.date
   if (filter.status !== 'any') params.status = filter.status
   if (filter.tagId) params.tag = filter.tagId
-  if (
-    source.view.kind === 'agents' &&
-    source.agentsTab !== 'providers' &&
-    AGENT_TAB_VALUES.has(source.agentsTab)
-  ) {
-    params.agents = source.agentsTab as TodoRouteAgentTab
-  }
   if (source.settingsOpen) params.settings = source.settingsSection ?? 'appearance'
   return Object.keys(params).length > 0 ? params : undefined
 }
@@ -90,7 +79,7 @@ export function routeParamsFromSource(source: RouteSource): TodoRouteParams | un
 /**
  * Stage 63 (P1-2) — same page with only query changes replaces the history
  * entry (typing search / adjusting filters shouldn't spam Back); switching
- * Agent Academy sub-tabs and opening Settings still push.
+ * project tabs and opening Settings still push.
  */
 export function routeChangeMode(prev: TodoRoute | null, next: TodoRoute): 'push' | 'replace' {
   if (!prev) return 'push'
@@ -99,7 +88,6 @@ export function routeChangeMode(prev: TodoRoute | null, next: TodoRoute): 'push'
   const n = next.params ?? {}
   if ((p.settings !== undefined) !== (n.settings !== undefined)) return 'push'
   if ((p.settings ?? '') !== (n.settings ?? '')) return 'replace'
-  if ((p.agents ?? '') !== (n.agents ?? '')) return 'push'
   return 'replace'
 }
 

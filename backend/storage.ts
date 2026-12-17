@@ -323,16 +323,6 @@ function structuredCloneLike(library: Library): Library {
   return JSON.parse(JSON.stringify(library)) as Library
 }
 
-/** Stage 20 — 把 tiny API 的读写接到同一个 merge 写队列上。 */
-export function roomStore(app: TinyApp) {
-  return {
-    read: currentLibrary,
-    write: (mutate: (library: Library) => Library) => mutateLibrary(app, mutate),
-  }
-}
-
-/* ── Stage 23 — ChatRoom-4-Agent lifecycle ──────────────────────────────── */
-
 /** Where the library lives and what is serving it, for the page and db tools. */
 export function storageInfo() {
   return { path: syncFile, dir: syncDir, db: db?.path ?? null, mode: syncMode }

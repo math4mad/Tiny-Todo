@@ -7,13 +7,9 @@ import {
   type NotificationKind,
   type NotificationPrefs,
 } from '@/shared/notifications'
-import { normalizeChatModelOverride } from '@/shared/chatModel'
-import { normalizeModelPrefs } from '@/shared/modelPrefs'
 import { TODO_PROJECT_TABS, type TodoProjectTab, type TodoRouteParams } from '@/shared/uri'
-import type { ChatContextRef, ChatModelOverride } from '@/shared/types'
 import type { AssistantAction, AssistantHistoryTurn } from '@/shared/assistant'
 import type { AssistantSuggestion } from '@/shared/proactive'
-import { normalizeChatContextRefs } from '@/shared/chatContext'
 
 export type ViewKind =
   | 'inbox'
@@ -24,10 +20,8 @@ export type ViewKind =
   | 'logbook'
   | 'kanban'
   | 'blackboard'
-  | 'rooms'
   | 'skills'
   | 'links'
-  | 'agents'
   | 'project'
   | 'area'
   | 'tag'
@@ -42,13 +36,6 @@ export interface Toast {
   message: string
   taskId?: string
   memoId?: string
-}
-
-/** P0 — a one-shot draft + context references handed to a chat thread. */
-export interface ChatPrelude {
-  key: string
-  text: string
-  contextRefs?: ChatContextRef[]
 }
 
 export type ThemeMode = 'system' | 'light' | 'dark'
@@ -81,10 +68,6 @@ export type ProjectPanel = 'git'
 /** Shared with `src/shared/uri.ts` so route parsing and the UI agree on tabs. */
 export type ProjectTab = TodoProjectTab
 export const PROJECT_TABS: ProjectTab[] = [...TODO_PROJECT_TABS]
-
-/** Agent Academy sections: configuration first, then what agents may call. */
-export type AgentTab = 'providers' | 'models' | 'agents' | 'mcp' | 'runs'
-export const AGENT_TABS: AgentTab[] = ['providers', 'models', 'agents', 'mcp', 'runs']
 
 export interface AssistantRuntimeState {
   status: 'idle' | 'thinking' | 'ok' | 'error'
@@ -126,15 +109,11 @@ export interface UiState {
   memoId: string | null
   /** Stage 60 — proposal deep link: scroll to this card in the Proposals tab */
   focusedProposalId: string | null
-  /** which Agent Academy section is open (Stage 10) */
-  agentsTab: AgentTab
   searchQuery: string
   paletteOpen: boolean
   settingsOpen: boolean
   /** P1-7 — 命令面板可直接跳到某个设置分区；null = 用默认分区 */
   settingsSection: string | null
-  /** P1-7 — 命令面板选中的房间，聊天室据此打开对应会话 */
-  roomId: string | null
   theme: ThemeMode
   palette: PaletteId
   motion: MotionMode
@@ -153,23 +132,6 @@ export interface UiState {
   projectPanels: Record<string, Partial<Record<ProjectPanel, boolean>>>
   /** which project page (list / board / git …) each project was left on */
   projectTabs: Record<string, ProjectTab>
-  /**
-   * Stage 32 — a one-shot draft for a chat thread. A to-do card can hand its URI
-   * to the project chat this way; the composer takes it, the field is cleared.
-   * P0 — it can also carry structured context chips to attach.
-   */
-  chatPrelude: ChatPrelude | null
-  /**
-   * P1-3 — 每个聊天线程自己的模型 / effort 覆盖（键见 `chatThreadKey`）。
-   * 键不存在 = 跟随默认；删除键就是「恢复默认」。
-   */
-  chatModelOverrides: Record<string, ChatModelOverride>
-  /**
-   * T3Code P0-2 — starred and hidden model ids for the model picker. Machine
-   * taste, stored in the app store next to the theme (never synced).
-   */
-  favoriteModelIds: string[]
-  hiddenModelIds: string[]
   /**
    * Stage 32 — creating a to-do either drops it in place or opens its detail
    * pane straight away, so the title/notes/checklist can be filled in. Persisted
@@ -235,9 +197,8 @@ export interface UiState {
   assistantSuggestion: AssistantSuggestion | null
 }
 
-/** Which executor starts when a card lands in Doing (`seat:pi` / `agent:<id>`). */
+/** Which executor starts when a card lands in Doing: the pi agent, with an optional prompt. */
 export interface AutopilotBinding {
-  executor: string
   prompt: string
 }
 
@@ -276,12 +237,10 @@ const initialState: UiState = {
   selectedSkillId: null,
   memoId: null,
   focusedProposalId: null,
-  agentsTab: 'providers',
   searchQuery: '',
   paletteOpen: false,
   settingsOpen: false,
   settingsSection: null,
-  roomId: null,
   theme: 'system',
   palette: 'violet',
   motion: 'full',
@@ -293,10 +252,6 @@ const initialState: UiState = {
   detailOpen: true,
   projectPanels: {},
   projectTabs: {},
-  chatPrelude: null,
-  chatModelOverrides: {},
-  favoriteModelIds: [],
-  hiddenModelIds: [],
   createOpenDetail: true,
   selectTitleFor: null,
   filter: ALL_TASKS,
@@ -319,10 +274,6 @@ const uiSlice = createSlice({
   name: 'ui',
   initialState,
   reducers: {
-    /** The MCP dock item opens the same view, on its own tab. */
-    setAgentsTab(state, action: PayloadAction<AgentTab>) {
-      state.agentsTab = action.payload
-    },
     setView(state, action: PayloadAction<View>) {
       state.view = action.payload
       state.searchQuery = ''
@@ -420,14 +371,8 @@ const uiSlice = createSlice({
       const status: TaskFilter['status'] =
         params.status === 'open' || params.status === 'done' ? params.status : 'any'
       state.filter = { scope, date, status, tagId: params.tag ?? null }
-      state.agentsTab =
-        params.agents && AGENT_TABS.includes(params.agents) ? params.agents : 'providers'
       state.settingsOpen = Boolean(params.settings)
       state.settingsSection = params.settings ?? null
-    },
-    /** P1-7 — 聊天室当前房间放在 store，命令面板才能直接跳进某个房间。 */
-    selectRoom(state, action: PayloadAction<string | null>) {
-      state.roomId = action.payload
     },
     setTheme(state, action: PayloadAction<ThemeMode>) {
       state.theme = action.payload
@@ -441,83 +386,11 @@ const uiSlice = createSlice({
       row[panel] = open
       state.projectPanels[projectId] = row
     },
-    /** Jump to a project's Chat page with a draft / context chips already in the box. */
-    openProjectChat(
-      state,
-      action: PayloadAction<{ projectId: string; text: string; contextRefs?: ChatContextRef[] }>,
-    ) {
-      state.view = { kind: 'project', id: action.payload.projectId }
-      state.projectTabs[action.payload.projectId] = 'chat'
-      state.chatPrelude = {
-        key: `project:${action.payload.projectId}`,
-        text: action.payload.text,
-        ...(action.payload.contextRefs?.length
-          ? { contextRefs: normalizeChatContextRefs(action.payload.contextRefs) }
-          : {}),
-      }
-      state.selectedTaskId = null
-      state.selectedCommit = null
-      state.detailOpen = false
-    },
-    /** P0 — hand a draft / context chips to the chat thread currently open. */
-    queueChatPrelude(state, action: PayloadAction<ChatPrelude>) {
-      const refs = normalizeChatContextRefs(action.payload.contextRefs)
-      state.chatPrelude = {
-        key: action.payload.key,
-        text: action.payload.text,
-        ...(refs ? { contextRefs: refs } : {}),
-      }
-    },
     setCreateOpenDetail(state, action: PayloadAction<boolean>) {
       state.createOpenDetail = action.payload
     },
     selectTitle(state, action: PayloadAction<string | null>) {
       state.selectTitleFor = action.payload
-    },
-
-    chatPreludeTaken(state) {
-      state.chatPrelude = null
-    },
-
-    /** 写或清除一个线程的覆盖；`override` 生效后全为 null 即删除键。 */
-    setChatModelOverride(
-      state,
-      action: PayloadAction<{ key: string; override: ChatModelOverride }>,
-    ) {
-      const { key, override } = action.payload
-      if (override.modelId || override.effort) state.chatModelOverrides[key] = override
-      else delete state.chatModelOverrides[key]
-    },
-
-    /** 从机器级存储恢复；脏值在这里被清洗掉，不会带进选择器。 */
-    hydrateChatModelOverrides(state, action: PayloadAction<Record<string, unknown>>) {
-      const next: Record<string, ChatModelOverride> = {}
-      for (const [key, value] of Object.entries(action.payload ?? {})) {
-        const override = normalizeChatModelOverride(value)
-        if (override.modelId || override.effort) next[key] = override
-      }
-      state.chatModelOverrides = next
-    },
-
-    /** T3Code P0-2 — star / unstar a model in the picker (device-level). */
-    toggleFavoriteModel(state, action: PayloadAction<string>) {
-      const id = action.payload
-      state.favoriteModelIds = state.favoriteModelIds.includes(id)
-        ? state.favoriteModelIds.filter((entry) => entry !== id)
-        : [...state.favoriteModelIds, id]
-    },
-    /** T3Code P0-2 — hide / show a model in the picker only. */
-    toggleHiddenModel(state, action: PayloadAction<string>) {
-      const id = action.payload
-      state.hiddenModelIds = state.hiddenModelIds.includes(id)
-        ? state.hiddenModelIds.filter((entry) => entry !== id)
-        : [...state.hiddenModelIds, id]
-    },
-    /** Restore both lists from the device store; dirty values are cleaned here. */
-    hydrateModelPrefs(state, action: PayloadAction<unknown>) {
-      const prefs = normalizeModelPrefs(action.payload)
-      state.favoriteModelIds = prefs.favoriteModelIds
-      state.hiddenModelIds = prefs.hiddenModelIds
     },
 
     setProjectTab(state, action: PayloadAction<{ projectId: string; tab: ProjectTab }>) {

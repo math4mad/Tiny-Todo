@@ -487,24 +487,22 @@ describe('P1 streaming answer / history / settings helpers', () => {
     ])
   })
 
-  it('normalizes assistant settings and clamps steps', () => {
-    expect(normalizeAssistantSettings({ enabled: false, allowWrites: false, maxSteps: 99 })).toEqual({
+  it('normalizes assistant settings', () => {
+    expect(normalizeAssistantSettings({ enabled: false, allowWrites: false })).toEqual({
       enabled: false,
-      modelId: null,
       allowWrites: false,
-      maxSteps: 8,
       readAloud: false,
       hotkeyEnabled: true,
       hotkey: 'alt+space',
       proactive: false,
     })
     const patched = applyAssistantSettingsPatch(normalizeAssistantSettings(null), {
-      modelId: 'provider/model',
-      maxSteps: 0,
+      allowWrites: false,
+      readAloud: true,
     })
     expect(patched).toMatchObject({
-      modelId: 'provider/model',
-      maxSteps: 4,
+      allowWrites: false,
+      readAloud: true,
       hotkey: 'alt+space',
       proactive: false,
     })

@@ -5,17 +5,12 @@
  */
 import {
   createId,
-  type ChatMessage,
   type Library,
   type Memo,
   type Priority,
   type Project,
   type Proposal,
   type RepoRef,
-  type RoomAgentCard,
-  type RoomBoard,
-  type RoomPost,
-  type RoomTopic,
   type Task,
   type WebLink,
 } from '../../src/shared/types'
@@ -180,73 +175,6 @@ export function findProposal(library: Library, ref: string) {
 
 export function text(value: unknown) {
   return { content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] }
-}
-
-/* ── Stage 20 — ChatRoom blackboard mirror ───────────────────────────────── */
-
-export function presentRoom(library: Library, room: RoomBoard) {
-  return {
-    id: room.id,
-    title: room.title,
-    source: room.source,
-    preset: room.preset,
-    topicCount: library.roomTopics.filter((topic) => topic.roomId === room.id && !topic.deletedAt).length,
-    postCount: library.roomPosts.filter((post) => post.roomId === room.id && !post.deletedAt).length,
-    createdAt: room.createdAt,
-    updatedAt: room.updatedAt,
-  }
-}
-
-export function presentRoomTopic(library: Library, topic: RoomTopic) {
-  return {
-    id: topic.id,
-    roomId: topic.roomId,
-    title: topic.title,
-    kind: topic.kind,
-    status: topic.status,
-    tags: topic.tags,
-    createdBy: topic.createdBy,
-    postCount: library.roomPosts.filter((post) => post.topicId === topic.id && !post.deletedAt).length,
-    createdAt: topic.createdAt,
-    updatedAt: topic.updatedAt,
-  }
-}
-
-export function presentRoomAgentCard(card: RoomAgentCard) {
-  return {
-    id: card.id,
-    roomId: card.roomId,
-    name: card.name,
-    url: card.url,
-    description: card.description,
-    agentId: card.agentId,
-    skillId: card.skillId,
-    timeoutMs: card.timeoutMs,
-    provider: card.provider,
-    billing: card.billing,
-    enabled: card.enabled,
-    createdAt: card.createdAt,
-    updatedAt: card.updatedAt,
-  }
-}
-
-export function presentRoomPost(post: RoomPost) {
-  return {
-    id: post.id,
-    topicId: post.topicId,
-    authorId: post.authorId,
-    authorName: post.authorName,
-    role: post.role,
-    kind: post.kind,
-    body: post.body,
-    model: post.model,
-    provider: post.provider,
-    billing: post.billing,
-    durationMs: post.durationMs,
-    via: post.via,
-    error: post.error,
-    createdAt: post.createdAt,
-  }
 }
 
 export function findProject(library: Library, ref: string) {
@@ -414,31 +342,6 @@ export function presentMemo(library: Library, memo: Memo) {
     uri: memoUri(memo.id),
     createdAt: memo.createdAt,
     updatedAt: memo.updatedAt,
-  }
-}
-
-export function presentChatMessage(library: Library, message: ChatMessage) {
-  const task = message.taskId
-    ? library.tasks.find((item) => item.id === message.taskId && !item.deletedAt)
-    : undefined
-  const projectId = message.projectId ?? task?.projectId ?? null
-  const project = projectId
-    ? library.projects.find((item) => item.id === projectId && !item.deletedAt)
-    : undefined
-  return {
-    id: message.id,
-    taskId: message.taskId,
-    taskTitle: task ? task.title : null,
-    projectId,
-    projectKey: project ? projectRef(project) : null,
-    sender: message.sender,
-    content: message.content,
-    agentId: message.agentId,
-    agentName: message.agentName,
-    action: message.action,
-    meta: message.meta,
-    createdAt: message.createdAt,
-    updatedAt: message.updatedAt,
   }
 }
 

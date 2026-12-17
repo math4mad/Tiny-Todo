@@ -1,23 +1,22 @@
 // Stage 31 — agent seats.
 //
-// A “seat” is a real CLI agent this app can drive: `pi` and `opencode`. They
+// A “seat” is the real CLI agent this app can drive: `pi`. It
 // bring what a plain API call cannot — tools, the project's AGENTS.md as the
 // system prompt, their own session history and compaction — so the app does not
 // reimplement a prompt or a memory: it just gives them a chair.
 //
-// A seat belongs to a project (`attached`), and the chat inside a project or a
-// task routes `@pi` / `@opencode` to it. S1 (this stage) only shows whether the
-// CLI is installed, logged in and running; the routing lands in S2.
-import type { MessageKey } from '@/i18n'
+// A seat belongs to a project (`attached`); S1 (this stage) only shows whether
+// the pi CLI is installed, logged in and running.
+import type { MessageKey } from '../i18n/translations'
 import type { ProjectPolicyMap } from './projectPolicy'
 
-export type SeatId = 'pi' | 'opencode'
+export type SeatId = 'pi'
 
-export const SEAT_IDS: readonly SeatId[] = ['pi', 'opencode'] as const
+export const SEAT_IDS: readonly SeatId[] = ['pi'] as const
 
 export interface SeatProbe {
   id: SeatId
-  /** short label used in the chip: `pi`, `opencode` */
+  /** short label used in the chip: `pi` */
   label: string
   installed: boolean
   /** `1.8.0` / `2.5.0`, null when the probe failed */
@@ -48,11 +47,10 @@ export interface SeatState {
 
 export const SEAT_LABEL: Record<SeatId, MessageKey> = {
   pi: 'seat.pi',
-  opencode: 'seat.opencode',
 }
 
 export function isSeatId(value: unknown): value is SeatId {
-  return value === 'pi' || value === 'opencode'
+  return value === 'pi'
 }
 
 /** Fixed order and only known ids — what a stored blob is normalised to. */
@@ -114,21 +112,6 @@ export function piArgs(input: PiArgsInput): string[] {
   return args
 }
 
-/** `opencode run` argv; `--auto` only when the user chose “trust”. */
-export function opencodeArgs(input: {
-  sessionId?: string | null
-  model?: string
-  policy?: SeatPolicy
-  text: string
-}): string[] {
-  const args = ['run', '--format', 'json', '--archived']
-  if (input.sessionId) args.push('-s', input.sessionId)
-  if (input.model) args.push('-m', input.model)
-  if ((input.policy ?? 'confirm') === 'trust') args.push('--auto')
-  args.push(input.text)
-  return args
-}
-
 /** projectId → the policy that project chose for a seat ('' = use the global). */
 export type ProjectPolicies = Record<string, Partial<Record<SeatId, SeatPolicy>>>
 
@@ -157,7 +140,7 @@ export function normalizeProjectPolicies(raw: unknown): ProjectPolicies {
     if (!projectId || !value || typeof value !== 'object') continue
     const entry: Partial<Record<SeatId, SeatPolicy>> = {}
     for (const [seat, policy] of Object.entries(value as Record<string, unknown>)) {
-      if ((seat === 'pi' || seat === 'opencode') && isSeatPolicy(policy)) entry[seat] = policy
+      if (seat === 'pi' && isSeatPolicy(policy)) entry[seat] = policy
     }
     if (Object.keys(entry).length) out[projectId] = entry
   }

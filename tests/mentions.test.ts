@@ -7,7 +7,6 @@ import {
   type MentionSources,
 } from '../src/lib/mentions'
 import { makeMemo, makeProject, makeTask } from '../src/lib/tasks'
-import { makeAgentProfile } from './fixtures/agents'
 
 function sources(): MentionSources {
   const project = makeProject({ id: 'proj_alpha', key: 'alpha', title: 'Alpha 项目' })
@@ -46,18 +45,11 @@ function sources(): MentionSources {
     updatedAt: '2026-12-15T00:00:00.000Z',
     deletedAt: null,
   }
-  const agent = makeAgentProfile({
-    id: 'agent_seat',
-    name: 'Tester',
-    role: 'worker',
-    updatedAt: '2026-12-12T00:00:00.000Z',
-  })
   return {
     tasks: [older, task, deleted],
     proposals: [proposal],
     memos: [memo],
     projects: [project],
-    agents: [agent],
   }
 }
 
@@ -75,7 +67,7 @@ describe('findMentionContext', () => {
 describe('buildMentionGroups', () => {
   it('空查询时五组齐全，按更新时间倒序并带正确的插入内容', () => {
     const groups = buildMentionGroups(sources(), '')
-    expect(groups.map((group) => group.kind)).toEqual(['task', 'proposal', 'memo', 'project', 'agent'])
+    expect(groups.map((group) => group.kind)).toEqual(['task', 'proposal', 'memo', 'project'])
 
     const tasks = groups[0].items
     expect(tasks.map((item) => item.key)).toEqual([
@@ -96,7 +88,6 @@ describe('buildMentionGroups', () => {
       '[设计备忘](tiny-todo://memos/memo_ebdd9a941507)',
     )
     expect(groups[3].items[0].insert).toBe('[Alpha 项目](tiny-todo://projects/alpha/tasks)')
-    expect(groups[4].items[0].insert).toBe('@Tester')
   })
 
   it('输入内容同时匹配标题与 ID，且排除已删除条目', () => {
@@ -112,7 +103,7 @@ describe('buildMentionGroups', () => {
 
     expect(buildMentionGroups(sources(), '已删除')).toEqual([])
     expect(buildMentionGroups(sources(), 'proposal_chat').map((group) => group.kind)).toEqual(['proposal'])
-    expect(buildMentionGroups(sources(), 'tester').map((group) => group.kind)).toEqual(['agent'])
+    expect(buildMentionGroups(sources(), 'tester')).toEqual([])
   })
 })
 

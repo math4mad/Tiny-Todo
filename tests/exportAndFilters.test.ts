@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { ALL_TASKS, applyTaskFilter, matchesFilter, type TaskFilter } from '../src/shared/filters'
-import { makeChatMessage, makeMemo, makeProject, makeTag, makeTask } from '../src/lib/tasks'
+import { makeMemo, makeProject, makeTag, makeTask } from '../src/lib/tasks'
 import {
   markdownFileName,
   memoToMarkdown,
-  messageToMarkdown,
   taskToMarkdown,
   tasksToMarkdown,
 } from '../src/lib/export'
@@ -101,29 +100,5 @@ describe('markdown export', () => {
   it('names the file by slug and timestamp', () => {
     expect(markdownFileName('Today', new Date('2026-12-13T09:05:00'))).toBe('today-20261213-0905.md')
     expect(markdownFileName('已完成', new Date('2026-12-13T09:05:00'))).toBe('todo-20261213-0905.md')
-  })
-})
-
-describe('forwarded message', () => {
-  it('keeps the source and the links of the original', () => {
-    const message = makeChatMessage({
-      content: 'See the report [here](https://example.com/report.pdf)',
-    })
-    const body = messageToMarkdown(
-      message,
-      {
-        projectTitle: 'Alpha',
-        taskTitle: 'Ship it',
-        sender: 'Agent',
-        at: '2026-12-13T02:00:00.000Z',
-        link: 'tiny-todo://projects/alpha/tasks/task_a',
-      },
-      'en',
-    )
-    expect(body.split('\n')[0]).toContain('Forwarded from')
-    expect(body).toContain('Alpha')
-    expect(body).toContain('Ship it')
-    expect(body).toContain('tiny-todo://projects/alpha/tasks/task_a')
-    expect(body).toContain('[here](https://example.com/report.pdf)')
   })
 })

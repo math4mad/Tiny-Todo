@@ -1,25 +1,14 @@
-import { mergeModelManifest } from '@/lib/modelManifest'
 import { createEntityAdapter, createSlice, type EntityState, type PayloadAction } from '@reduxjs/toolkit'
 import {
   createId,
-  type AgentModel,
-  type AgentProfile,
-  type AgentProvider,
   type AgentRun,
   type Area,
-  type BillingPolicy,
-  type ChatMessage,
   type KanbanStage,
   type Library,
   type LinkCategory,
-  type McpServer,
   type Memo,
   type Project,
   type Proposal,
-  type RoomAgentCard,
-  type RoomBoard,
-  type RoomPost,
-  type RoomTopic,
   type SkillLink,
   type Tag,
   type Task,
@@ -30,12 +19,7 @@ import { gradeTask, latestRunForTask } from '@/shared/rubric'
 import { canTransitionProposalStatus, proposalProgressFromTasks } from '@/shared/proposals'
 import {
   byLinkOrder,
-  byRoomCreated,
-  byRoomPostCreated,
   byRunThenCreated,
-  byOrderThenLabel,
-  byOrderThenName,
-  byChatCreated,
   byMemoOrder,
   byOrderThenCreated,
   byOrderThenTitle,
@@ -74,11 +58,6 @@ export const proposalsAdapter = createEntityAdapter<Proposal, string>({
   sortComparer: byOrderThenCreated,
 })
 
-export const chatMessagesAdapter = createEntityAdapter<ChatMessage, string>({
-  selectId: (message) => message.id,
-  sortComparer: byChatCreated,
-})
-
 export const skillLinksAdapter = createEntityAdapter<SkillLink, string>({
   selectId: (link) => link.id,
   sortComparer: byOrderThenCreated,
@@ -94,55 +73,14 @@ export const linksAdapter = createEntityAdapter<WebLink, string>({
   sortComparer: byLinkOrder,
 })
 
-export const agentProvidersAdapter = createEntityAdapter<AgentProvider, string>({
-  selectId: (provider) => provider.id,
-  sortComparer: byOrderThenName,
-})
-
-export const agentModelsAdapter = createEntityAdapter<AgentModel, string>({
-  selectId: (model) => model.id,
-  sortComparer: byOrderThenLabel,
-})
-
-export const agentsAdapter = createEntityAdapter<AgentProfile, string>({
-  selectId: (agent) => agent.id,
-  sortComparer: byOrderThenCreated,
-})
-
 export const agentRunsAdapter = createEntityAdapter<AgentRun, string>({
   selectId: (run) => run.id,
   sortComparer: byRunThenCreated,
 })
 
-export const mcpServersAdapter = createEntityAdapter<McpServer, string>({
-  selectId: (server) => server.id,
-  sortComparer: byOrderThenName,
-})
-
-export const roomsAdapter = createEntityAdapter<RoomBoard, string>({
-  selectId: (room) => room.id,
-  sortComparer: byRoomCreated,
-})
-
-export const roomTopicsAdapter = createEntityAdapter<RoomTopic, string>({
-  selectId: (topic) => topic.id,
-  sortComparer: byRoomCreated,
-})
-
-export const roomPostsAdapter = createEntityAdapter<RoomPost, string>({
-  selectId: (post) => post.id,
-  sortComparer: byRoomPostCreated,
-})
-
-export const roomAgentCardsAdapter = createEntityAdapter<RoomAgentCard, string>({
-  selectId: (card) => card.id,
-  sortComparer: byRoomCreated,
-})
-
 export interface EntitiesState {
   tasks: EntityState<Task, string>
   memos: EntityState<Memo, string>
-  chatMessages: EntityState<ChatMessage, string>
   projects: EntityState<Project, string>
   areas: EntityState<Area, string>
   tags: EntityState<Tag, string>
@@ -150,18 +88,8 @@ export interface EntitiesState {
   skillLinks: EntityState<SkillLink, string>
   linkCategories: EntityState<LinkCategory, string>
   links: EntityState<WebLink, string>
-  agentProviders: EntityState<AgentProvider, string>
-  agentModels: EntityState<AgentModel, string>
-  agents: EntityState<AgentProfile, string>
-  mcpServers: EntityState<McpServer, string>
   agentRuns: EntityState<AgentRun, string>
-  rooms: EntityState<RoomBoard, string>
-  roomTopics: EntityState<RoomTopic, string>
-  roomPosts: EntityState<RoomPost, string>
-  roomAgentCards: EntityState<RoomAgentCard, string>
-  billingPolicy: BillingPolicy
   linksSeededAt: string | null
-  agentsSeededAt: string | null
   tagsSeededAt: string | null
   loaded: boolean
   updatedAt: string
@@ -170,7 +98,6 @@ export interface EntitiesState {
 const initialState: EntitiesState = {
   tasks: tasksAdapter.getInitialState(),
   memos: memosAdapter.getInitialState(),
-  chatMessages: chatMessagesAdapter.getInitialState(),
   projects: projectsAdapter.getInitialState(),
   areas: areasAdapter.getInitialState(),
   tags: tagsAdapter.getInitialState(),
@@ -178,18 +105,8 @@ const initialState: EntitiesState = {
   skillLinks: skillLinksAdapter.getInitialState(),
   linkCategories: linkCategoriesAdapter.getInitialState(),
   links: linksAdapter.getInitialState(),
-  agentProviders: agentProvidersAdapter.getInitialState(),
-  agentModels: agentModelsAdapter.getInitialState(),
-  agents: agentsAdapter.getInitialState(),
-  mcpServers: mcpServersAdapter.getInitialState(),
   agentRuns: agentRunsAdapter.getInitialState(),
-  rooms: roomsAdapter.getInitialState(),
-  roomTopics: roomTopicsAdapter.getInitialState(),
-  roomPosts: roomPostsAdapter.getInitialState(),
-  roomAgentCards: roomAgentCardsAdapter.getInitialState(),
-  billingPolicy: 'any',
   linksSeededAt: null,
-  agentsSeededAt: null,
   tagsSeededAt: null,
   loaded: false,
   updatedAt: new Date(0).toISOString(),
@@ -199,7 +116,6 @@ function applyLibrary(state: EntitiesState, raw: Library) {
   const library = normalizeLibrary(raw)
   state.tasks = tasksAdapter.setAll(state.tasks, library.tasks)
   state.memos = memosAdapter.setAll(state.memos, library.memos)
-  state.chatMessages = chatMessagesAdapter.setAll(state.chatMessages, library.chatMessages)
   state.projects = projectsAdapter.setAll(state.projects, library.projects)
   state.areas = areasAdapter.setAll(state.areas, library.areas)
   state.tags = tagsAdapter.setAll(state.tags, library.tags)
@@ -207,18 +123,8 @@ function applyLibrary(state: EntitiesState, raw: Library) {
   state.skillLinks = skillLinksAdapter.setAll(state.skillLinks, library.skillLinks)
   state.linkCategories = linkCategoriesAdapter.setAll(state.linkCategories, library.linkCategories)
   state.links = linksAdapter.setAll(state.links, library.links)
-  state.agentProviders = agentProvidersAdapter.setAll(state.agentProviders, library.agentProviders)
-  state.agentModels = agentModelsAdapter.setAll(state.agentModels, library.agentModels)
-  state.agents = agentsAdapter.setAll(state.agents, library.agents)
-  state.mcpServers = mcpServersAdapter.setAll(state.mcpServers, library.mcpServers)
   state.agentRuns = agentRunsAdapter.setAll(state.agentRuns, library.agentRuns)
-  state.rooms = roomsAdapter.setAll(state.rooms, library.rooms)
-  state.roomTopics = roomTopicsAdapter.setAll(state.roomTopics, library.roomTopics)
-  state.roomPosts = roomPostsAdapter.setAll(state.roomPosts, library.roomPosts)
-  state.roomAgentCards = roomAgentCardsAdapter.setAll(state.roomAgentCards, library.roomAgentCards)
-  state.billingPolicy = library.billingPolicy
   state.linksSeededAt = library.linksSeededAt
-  state.agentsSeededAt = library.agentsSeededAt
   state.tagsSeededAt = library.tagsSeededAt
   state.updatedAt = library.updatedAt
   state.loaded = true
@@ -477,19 +383,6 @@ const librarySlice = createSlice({
       touch(state)
     },
 
-    chatMessageCreated(state, action: PayloadAction<ChatMessage>) {
-      chatMessagesAdapter.addOne(state.chatMessages, action.payload)
-      touch(state)
-    },
-    chatMessageDeleted(state, action: PayloadAction<string>) {
-      const stamp = nowIso()
-      chatMessagesAdapter.updateOne(state.chatMessages, {
-        id: action.payload,
-        changes: { deletedAt: stamp, updatedAt: stamp },
-      })
-      touch(state)
-    },
-
     projectCreated(state, action: PayloadAction<Project>) {
       projectsAdapter.addOne(state.projects, action.payload)
       touch(state)
@@ -668,7 +561,6 @@ const librarySlice = createSlice({
 
     /* ── Stage 10: agent configuration ─────────────────────────────────── */
 
-    /** The starter providers / models / MCP servers, laid down once per library. */
     /** Stage 29 — lay down the starter tags exactly once. */
     tagsSeeded(state, action: PayloadAction<Tag[]>) {
       if (state.tagsSeededAt) return
@@ -677,131 +569,7 @@ const librarySlice = createSlice({
       touch(state)
     },
 
-    agentsSeeded(
-      state,
-      action: PayloadAction<{
-        providers: AgentProvider[]
-        models: AgentModel[]
-        agents: AgentProfile[]
-        mcpServers: McpServer[]
-      }>,
-    ) {
-      if (state.agentsSeededAt) return
-      agentProvidersAdapter.upsertMany(state.agentProviders, action.payload.providers)
-      agentModelsAdapter.upsertMany(state.agentModels, action.payload.models)
-      agentsAdapter.upsertMany(state.agents, action.payload.agents)
-      mcpServersAdapter.upsertMany(state.mcpServers, action.payload.mcpServers)
-      state.agentsSeededAt = nowIso()
-      touch(state)
-    },
-
-    providerCreated(state, action: PayloadAction<AgentProvider>) {
-      agentProvidersAdapter.addOne(state.agentProviders, action.payload)
-      touch(state)
-    },
-    providerUpdated(state, action: PayloadAction<{ id: string; patch: Partial<AgentProvider> }>) {
-      agentProvidersAdapter.updateOne(state.agentProviders, {
-        id: action.payload.id,
-        changes: { ...action.payload.patch, updatedAt: nowIso() },
-      })
-      touch(state)
-    },
-    /**
-     * Deleting a provider takes its models with it, and unbinds any agent left
-     * pointing at one — a dangling modelId would fail every dispatch later.
-     */
-    providerDeleted(state, action: PayloadAction<string>) {
-      const stamp = nowIso()
-      agentProvidersAdapter.updateOne(state.agentProviders, {
-        id: action.payload,
-        changes: { deletedAt: stamp, updatedAt: stamp },
-      })
-      const doomed: string[] = []
-      for (const model of Object.values(state.agentModels.entities)) {
-        if (model && model.providerId === action.payload && !model.deletedAt) doomed.push(model.id)
-      }
-      for (const id of doomed) {
-        agentModelsAdapter.updateOne(state.agentModels, {
-          id,
-          changes: { deletedAt: stamp, updatedAt: stamp },
-        })
-        for (const agent of Object.values(state.agents.entities)) {
-          if (agent && agent.modelId === id) {
-            agentsAdapter.updateOne(state.agents, {
-              id: agent.id,
-              changes: { modelId: null, updatedAt: stamp },
-            })
-          }
-        }
-      }
-      touch(state)
-    },
-
-    modelCreated(state, action: PayloadAction<AgentModel>) {
-      agentModelsAdapter.upsertOne(state.agentModels, action.payload)
-      touch(state)
-    },
-    /** Stage 61 — merge the offline model manifest without touching user edits. */
-    modelsManifestMerged(state, action: PayloadAction<AgentModel[]>) {
-      const current = Object.values(state.agentModels.entities).filter(
-        (model): model is AgentModel => Boolean(model),
-      )
-      const merged = mergeModelManifest(current, action.payload)
-      if (merged.added === 0 && merged.patched === 0) return
-      agentModelsAdapter.setAll(state.agentModels, merged.models)
-      touch(state)
-    },
-    modelUpdated(state, action: PayloadAction<{ id: string; patch: Partial<AgentModel> }>) {
-      agentModelsAdapter.updateOne(state.agentModels, {
-        id: action.payload.id,
-        changes: { ...action.payload.patch, updatedAt: nowIso() },
-      })
-      touch(state)
-    },
-    modelDeleted(state, action: PayloadAction<string>) {
-      const stamp = nowIso()
-      agentModelsAdapter.updateOne(state.agentModels, {
-        id: action.payload,
-        changes: { deletedAt: stamp, updatedAt: stamp },
-      })
-      for (const agent of Object.values(state.agents.entities)) {
-        if (agent && agent.modelId === action.payload) {
-          agentsAdapter.updateOne(state.agents, {
-            id: agent.id,
-            changes: { modelId: null, updatedAt: stamp },
-          })
-        }
-      }
-      touch(state)
-    },
-
-    agentCreated(state, action: PayloadAction<AgentProfile>) {
-      agentsAdapter.addOne(state.agents, action.payload)
-      touch(state)
-    },
-    agentUpdated(state, action: PayloadAction<{ id: string; patch: Partial<AgentProfile> }>) {
-      agentsAdapter.updateOne(state.agents, {
-        id: action.payload.id,
-        changes: { ...action.payload.patch, updatedAt: nowIso() },
-      })
-      touch(state)
-    },
-    agentDeleted(state, action: PayloadAction<string>) {
-      const stamp = nowIso()
-      agentsAdapter.updateOne(state.agents, {
-        id: action.payload,
-        changes: { deletedAt: stamp, updatedAt: stamp },
-      })
-      touch(state)
-    },
-
-    /** Stage 11 — how strictly to guard paid models (see `BillingPolicy`). */
-    billingPolicySet(state, action: PayloadAction<BillingPolicy>) {
-      state.billingPolicy = action.payload
-      touch(state)
-    },
-
-    /** Stage 11 — a dispatch opens a run; finishing it updates the same row. */
+    /** Stage 11 — a run opens; finishing it updates the same row. */
     runStarted(state, action: PayloadAction<AgentRun>) {
       agentRunsAdapter.upsertOne(state.agentRuns, action.payload)
       touch(state)
@@ -822,37 +590,6 @@ const librarySlice = createSlice({
         id: action.payload,
         changes: { deletedAt: stamp, updatedAt: stamp },
       })
-      touch(state)
-    },
-
-    mcpServerCreated(state, action: PayloadAction<McpServer>) {
-      mcpServersAdapter.addOne(state.mcpServers, action.payload)
-      touch(state)
-    },
-    mcpServerUpdated(state, action: PayloadAction<{ id: string; patch: Partial<McpServer> }>) {
-      mcpServersAdapter.updateOne(state.mcpServers, {
-        id: action.payload.id,
-        changes: { ...action.payload.patch, updatedAt: nowIso() },
-      })
-      touch(state)
-    },
-    /** Deleting an MCP server also detaches it from every agent. */
-    mcpServerDeleted(state, action: PayloadAction<string>) {
-      const stamp = nowIso()
-      mcpServersAdapter.updateOne(state.mcpServers, {
-        id: action.payload,
-        changes: { deletedAt: stamp, updatedAt: stamp },
-      })
-      for (const agent of Object.values(state.agents.entities)) {
-        if (!agent || !agent.mcpServerIds.includes(action.payload)) continue
-        agentsAdapter.updateOne(state.agents, {
-          id: agent.id,
-          changes: {
-            mcpServerIds: agent.mcpServerIds.filter((id) => id !== action.payload),
-            updatedAt: stamp,
-          },
-        })
-      }
       touch(state)
     },
 

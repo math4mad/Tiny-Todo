@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useAppSelector } from '@/store/hooks'
-import { selectAgents, selectMemos, selectProjects, selectProposals, selectTasks } from '@/store/selectors'
+import { selectMemos, selectProjects, selectProposals, selectTasks } from '@/store/selectors'
 import {
   applyMention,
   buildMentionGroups,
@@ -43,8 +43,8 @@ export interface UseMentionMenuOptions {
 }
 
 /**
- * Shared `@` mention behaviour for chat, task notes and the memo editor:
- * track the `@query` under the caret, filter the four provider groups, and
+ * Shared `@` mention behaviour for task notes and the memo editor:
+ * track the `@query` under the caret, filter the four entity groups, and
  * splice the picked entity in as `[title](tiny-todo://…)`.
  */
 export function useMentionMenu({
@@ -57,7 +57,6 @@ export function useMentionMenu({
   const memos = useAppSelector(selectMemos)
   const projects = useAppSelector(selectProjects)
   const proposals = useAppSelector(selectProposals)
-  const agents = useAppSelector(selectAgents)
   const [context, setContext] = useState<MentionContext | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
 
@@ -65,9 +64,9 @@ export function useMentionMenu({
   const groups = useMemo(
     () =>
       context
-        ? buildMentionGroups({ tasks, proposals, memos, projects, agents }, query)
+        ? buildMentionGroups({ tasks, proposals, memos, projects }, query)
         : [],
-    [context, query, tasks, proposals, memos, projects, agents],
+    [context, query, tasks, proposals, memos, projects],
   )
 
   const trimmed = query.trim()

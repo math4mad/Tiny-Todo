@@ -1,20 +1,8 @@
-// Stage 31 — probing the CLI agents a seat can drive.
+// Stage 31 — probing the pi CLI the seat drives.
 //
 // Cheap and side-effect free: `--version` (5 s cap) and, on a deep probe, the
-// login check each tool provides. Nothing here starts a session — that is S2.
-//
-// PATH matters: the app is usually launched by launchd, whose PATH is
-// `/usr/bin:/bin:/usr/sbin:/sbin`. Both CLIs live in the user's home, so the
-// known install locations are searched explicitly.
+// login check pi provides. Nothing here starts a session — that is S2.
 import type { SeatId, SeatProbe } from '../src/shared/seats'
-
-interface SeatBinary {
-  id: SeatId
-  label: string
-  /** checked in order, first hit wins */
-  candidates: string[]
-  name: string
-}
 
 interface RunResult {
   code: number | null
@@ -81,7 +69,7 @@ async function fileSize(path: string): Promise<number> {
   }
 }
 
-/** `pi 1.8.0` / `2.5.0` / `opencode v2.5.0` → the number part. */
+/** `pi 1.8.0` → `1.8.0`. */
 function parseVersion(text: string): string | null {
   const match = /(\d+\.\d+(?:\.\d+)?)/.exec(text)
   return match ? match[1] : null
@@ -94,73 +82,49 @@ export async function probeSeats(home: string, deep = false): Promise<SeatProbe[
     .filter(Boolean)
   const searchDirs = [
     `${home}/.pi/agent/bin`,
-    `${home}/.opencode/bin`,
     `${home}/.local/bin`,
     '/opt/homebrew/bin',
     '/usr/local/bin',
     ...pathDirs,
   ]
 
-  const seats: SeatBinary[] = [
-    {
-      id: 'pi',
-      label: 'pi',
-      name: 'pi',
-      candidates: searchDirs.map((dir) => `${dir}/pi`),
-    },
-    {
-      id: 'opencode',
-      label: 'opencode',
-      name: 'opencode',
-      candidates: searchDirs.map((dir) => `${dir}/opencode`),
-    },
-  ]
-
-  const out: SeatProbe[] = []
-  for (const seat of seats) {
-    const binary = await firstExisting(seat.candidates)
-    if (!binary) {
-      out.push({
-        id: seat.id,
-        label: seat.label,
+  const binary = await firstExisting(searchDirs.map((dir) => `${dir}/pi`))
+  if (!binary) {
+    return [
+      {
+        id: 'pi' satisfies SeatId,
+        label: 'pi',
         installed: false,
         version: null,
         loggedIn: null,
         running: false,
         binary: null,
         error: null,
-      })
-      continue
-    }
+      },
+    ]
+  }
 
-    const version = await run([binary, '--version'])
-    const installed = version.code === 0
-    let loggedIn: boolean | null = null
+  const version = await run([binary, '--version'])
+  const installed = version.code === 0
+  let loggedIn: boolean | null = null
+  if (installed && deep) {
+    // pi keeps provider credentials in one JSON file; an empty one means
+    // "installed but not signed in".
+    loggedIn = (await fileSize(`${home}/.pi/agent/auth.json`)) > 2
+  }
 
-    if (installed && deep) {
-      if (seat.id === 'pi') {
-        // pi keeps provider credentials in one JSON file; an empty one means
-        // "installed but not signed in".
-        loggedIn = (await fileSize(`${home}/.pi/agent/auth.json`)) > 2
-      } else {
-        const auth = await run([binary, 'auth', 'list'], 8_000)
-        loggedIn = auth.code === 0 ? auth.out.trim().split('\n').filter(Boolean).length > 0 : null
-      }
-    }
-
-    out.push({
-      id: seat.id,
-      label: seat.label,
+  return [
+    {
+      id: 'pi',
+      label: 'pi',
       installed,
       version: installed ? parseVersion(version.out || version.err) : null,
       loggedIn,
       running: false,
       binary,
       error: installed ? null : (version.err.trim().split('\n')[0] ?? 'version check failed'),
-    })
-  }
-
-  return out
+    },
+  ]
 }
 
 /** A human-readable one-liner for the tray/log. */

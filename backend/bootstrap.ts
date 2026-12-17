@@ -2,8 +2,8 @@
  * Startup orchestration and the native hooks tinyjs calls.
  *
  * `init()` is the one place that decides the order things come up: language and
- * chrome, storage, tailnet sync, skill catalog, scan roots, seats, MCP, then the
- * ChatRoom service. Everything it touches lives in its own module.
+ * chrome, storage, tailnet sync, skill catalog, scan roots, seats, then MCP.
+ * Everything it touches lives in its own module.
  */
 import { describeSeats, probeSeats } from './seats'
 import { currentLibrary, ensureDailySnapshot, mutateLibrary, openDatabase, resolveStorage } from './storage'
@@ -11,7 +11,6 @@ import { initPeerSync } from './peerSync'
 import { resolveSkillRoute } from './skillRoute'
 import { resolveScanRoots } from './projectRoots'
 import { resolveSeatRuntime, resolveSeats } from './seatPrefs'
-import { ensureChatRoom, shutdownChatRoom } from './chatroomService'
 import { initMcpSettings, mcpEnabledNow, mcpStatus, startMcp } from './mcpService'
 import { syncProjectBoards } from './projectBoard'
 import { PROTOCOL_VERSIONS } from './mcp'
@@ -85,9 +84,6 @@ export async function init(app: TinyApp): Promise<void> {
   await initMcpSettings(app)
   if (mcpEnabledNow()) void startMcp(app)
 
-  // Stage 23 — ChatRoom 作为本地 A2A 服务：启动探活，必要时拉起，退出回收。
-  void ensureChatRoom(app)
-
   app.setHideOnClose(true)
   setupMenu(app)
   updateTray(app)
@@ -141,11 +137,6 @@ export function onSystem(kind: 'theme' | 'sleep' | 'wake', _value: string, app: 
   if (kind === 'wake') updateTray(app)
 }
 
-/**
- * Stage 23 — the ChatRoom child dies with the window that started it.
- * `onBeforeQuit` is awaited by tinyjs, but keep the kill synchronous so a
- * plain `onQuit` path has the same effect.
- */
 /** P2-1 — system-wide hotkey press routed from the backend runtime. */
 export function onHotkey(id: string, app: TinyApp): void {
   onAssistantHotkey(id, app)
@@ -153,13 +144,11 @@ export function onHotkey(id: string, app: TinyApp): void {
 
 export function onBeforeQuit(_info: unknown, app: TinyApp): boolean {
   shutdownAssistantHotkey(app)
-  shutdownChatRoom()
   return true
 }
 
 export function onQuit(app: TinyApp): void {
   shutdownAssistantHotkey(app)
-  shutdownChatRoom()
 }
 
 export function onLocale(locale: { language?: string } | null, app: TinyApp): void {

@@ -14,9 +14,9 @@ const EMPTY: SeatState = {
 }
 
 /**
- * `deep` also asks each CLI who it is logged in as (`pi` reads its auth file,
- * `opencode auth list`). The shallow probe (versions only) is what runs on
- * every render boundary; deep is the refresh button.
+ * `deep` also asks pi who it is logged in as (it reads its auth file). The
+ * shallow probe (version only) is what runs on every render boundary; deep is
+ * the refresh button.
  */
 export async function seatInfo(deep = false): Promise<SeatState> {
   if (!isDesktop) return EMPTY

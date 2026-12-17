@@ -1,6 +1,6 @@
-// P1 — the global assistant backend: bounded tool loop, streaming/stop,
+// P1 — the global assistant backend: pi agent execution, streaming/stop,
 // machine-local settings, confirmed writes, a real undo stack and audit rows.
-import { createId, type AgentErrorCode, type AgentRun, type Library } from '../src/shared/types'
+import { createId, type AgentErrorCode, type AgentRun } from '../src/shared/types'
 import {
   applyAssistantActions,
   applyAssistantUndo,
@@ -16,77 +16,15 @@ import {
   type AssistantUndoEntry,
 } from '../src/shared/assistant'
 import { normalizeAssistantSettings, type AssistantSettings, type AssistantSettingsPatch } from '../src/shared/assistantSettings'
-import { chatCompletion, type Message } from './dispatch'
-import { keyFor, loadEnv } from './agents'
 import { currentLibrary, mutateLibrary, recordAudit } from './storage'
-import {
-  ASSISTANT_READ_ONLY_TOOLS,
-  TODO_TOOL_DEFINITIONS,
-  createTodoToolDispatcher,
-  toolResultText,
-} from './mcp/dispatch'
-import type { Json, McpStore, McpOptions as ToolMcpOptions } from './mcp/types'
+import { sendPi, respondPermission, stopSeat } from './seatRuntime'
+import { saveSeatThreads, seatPreferences } from './seatPrefs'
 import { applyAssistantSettings, resolveAssistantSettings } from './assistantSettings'
 import { refreshAssistantHotkey } from './hotkey'
+import type { SeatRunEvent } from '../src/shared/seatChat'
 
-interface AssistantModelChoice {
-  agent: Library['agents'][number] | null
-  model: Library['agentModels'][number]
-  provider: Library['agentProviders'][number]
-  key: string | null
-}
-
-/** First usable preferred/agent-bound model, then any enabled model with a usable provider. */
-export function selectAssistantModel(
-  library: Library,
-  values: Record<string, string>,
-  preferredModelId: string | null = null,
-): AssistantModelChoice | null {
-  const models = library.agentModels.filter((model) => !model.deletedAt && model.enabled)
-  const providers = new Map(
-    library.agentProviders.filter((provider) => !provider.deletedAt).map((provider) => [provider.id, provider]),
-  )
-  const resolve = (model: Library['agentModels'][number] | undefined): AssistantModelChoice | null => {
-    if (!model) return null
-    const provider = providers.get(model.providerId)
-    if (!provider) return null
-    const { key } = keyFor(provider, values)
-    if (provider.apiKeyRequired !== false && !key) return null
-    const agents = library.agents
-      .filter((agent) => !agent.deletedAt && agent.enabled && agent.modelId === model.id)
-      .sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt))
-    return { agent: agents[0] ?? null, model, provider, key }
-  }
-  if (preferredModelId) {
-    const preferred = resolve(models.find((model) => model.id === preferredModelId))
-    if (preferred) return preferred
-  }
-  const agents = library.agents
-    .filter((agent) => !agent.deletedAt && agent.enabled && agent.modelId)
-    .sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt))
-  const orderedIds = [
-    ...new Set([
-      ...agents.map((agent) => agent.modelId as string),
-      ...models.map((model) => model.id),
-    ]),
-  ]
-  for (const modelId of orderedIds) {
-    const choice = resolve(models.find((model) => model.id === modelId))
-    if (choice) return choice
-  }
-  return null
-}
-
-const READ_ONLY_TOOL_DEFS = TODO_TOOL_DEFINITIONS.filter((tool) =>
-  ASSISTANT_READ_ONLY_TOOLS.has(tool.name),
-).map((tool) => ({
-  type: 'function',
-  function: {
-    name: tool.name,
-    description: tool.description,
-    parameters: tool.inputSchema,
-  },
-}))
+/** One pi session for the global assistant, independent of project task runs. */
+export const ASSISTANT_THREAD = 'assistant#pi'
 
 const activeRequests = new Map<string, AbortController>()
 
@@ -98,19 +36,109 @@ function emitAssistant(app: TinyApp, event: AssistantStreamEvent): void {
   }
 }
 
-function makeToolDispatcher(app: TinyApp): ReturnType<typeof createTodoToolDispatcher> {
-  const store: McpStore = {
-    read: currentLibrary,
-    write: (mutate, source) => mutateLibrary(app, mutate, { source }),
-  }
-  const options: ToolMcpOptions = {
-    store,
-    token: '',
-    apiToken: '',
-    port: 0,
-    version: 'assistant',
-  }
-  return createTodoToolDispatcher({ store, options })
+function assistantTimeoutMs(): number {
+  const env = (globalThis as { tjs?: { env?: Record<string, string | undefined> } }).tjs?.env
+  const raw = Number(env?.TODO_ASSISTANT_TIMEOUT_MS)
+  return Number.isFinite(raw) && raw > 0 ? raw : 60_000
+}
+
+export interface PiPromptResult {
+  ok: boolean
+  text?: string
+  error?: string
+  code?: string
+}
+
+/**
+ * Run one prompt through the pi CLI seat and stream its deltas. The assistant
+ * stays read-only: pi gets the `read` tool policy and never edits the repo.
+ */
+export async function runAssistantPi(
+  app: TinyApp,
+  input: {
+    requestId: string
+    prompt: string
+    signal?: AbortSignal
+    onDelta?: (delta: string) => void
+    timeoutMs?: number
+  },
+): Promise<PiPromptResult> {
+  const paths = await app.paths()
+  let settled = false
+  let timedOut = false
+  let timer: ReturnType<typeof setTimeout> | null = null
+
+  return new Promise<PiPromptResult>((resolve) => {
+    const finish = (result: PiPromptResult) => {
+      if (settled) return
+      settled = true
+      if (timer) clearTimeout(timer)
+      resolve(result)
+    }
+
+    const onAbort = () => {
+      stopSeat(ASSISTANT_THREAD)
+      finish({ ok: false, error: 'Canceled by user', code: 'CANCELED' })
+    }
+    if (input.signal?.aborted) return onAbort()
+    input.signal?.addEventListener('abort', onAbort, { once: true })
+
+    const emit = (event: SeatRunEvent) => {
+      if (event.runId !== input.requestId) return
+      if (event.kind === 'delta') {
+        input.onDelta?.(event.text)
+        return
+      }
+      if (event.kind === 'tool') {
+        emitAssistant(app, {
+          requestId: input.requestId,
+          kind: 'tool',
+          tool: { name: event.name, status: event.status, detail: event.summary },
+        })
+        return
+      }
+      if (event.kind === 'permission') {
+        // The assistant is read-only; never let a gated tool run unattended.
+        respondPermission(ASSISTANT_THREAD, event.requestId, false)
+        return
+      }
+      if (event.kind === 'error') {
+        void saveSeatThreads(app)
+        if (input.signal?.aborted) return finish({ ok: false, error: 'Canceled by user', code: 'CANCELED' })
+        if (timedOut) return finish({ ok: false, error: 'Request timed out', code: 'TIMEOUT' })
+        return finish({ ok: false, error: event.message, code: 'MODEL_CALL_FAILED' })
+      }
+      if (event.kind === 'done') {
+        void saveSeatThreads(app)
+        finish({ ok: true, text: event.text })
+      }
+    }
+
+    timer = setTimeout(() => {
+      timedOut = true
+      stopSeat(ASSISTANT_THREAD)
+    }, input.timeoutMs ?? assistantTimeoutMs())
+
+    try {
+      const outcome = sendPi({
+        threadKey: ASSISTANT_THREAD,
+        cwd: paths.data,
+        text: input.prompt,
+        runId: input.requestId,
+        emit,
+        policy: 'read',
+      })
+      if (outcome === 'rejected') {
+        finish({ ok: false, error: 'Assistant is busy', code: 'PI_BUSY' })
+      }
+    } catch (error) {
+      finish({
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+        code: 'PI_UNAVAILABLE',
+      })
+    }
+  })
 }
 
 export interface AssistantAskParams {
@@ -136,139 +164,24 @@ export async function askAssistant(app: TinyApp, params: AssistantAskParams) {
     const library = await currentLibrary()
     const context = parseAssistantContext(params.context)
     const history = normalizeAssistantHistory(params.history)
-    const paths = await app.paths()
-    const { values } = await loadEnv(paths.data, paths.home, app)
-    const choice = selectAssistantModel(library, values, settings.modelId)
-    if (!choice) {
-      return { ok: false, error: 'NO_READY_MODEL', code: 'NO_READY_MODEL', requestId }
-    }
-
     const systemPrompt = buildAssistantPrompt({ context, library, history })
-    let messages: Message[] = [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: text },
-    ]
+    const prompt = `${systemPrompt}\n\nUser request:\n${text}`
+
     const started = Date.now()
     const startedAt = new Date().toISOString()
-    const dispatcher = makeToolDispatcher(app)
-    let finalText = ''
-    let steps = 0
-    let toolRuns = 0
-    let failure: { error: string; errorCode: AgentErrorCode | null } | null = null
-
-    if (settings.maxSteps > 0) {
-      for (let step = 0; step < settings.maxSteps; step += 1) {
-        if (controller.signal.aborted) break
-        steps = step + 1
-        const completion = await chatCompletion(
-          choice.provider,
-          choice.model,
-          choice.key,
-          messages,
-          toolTimeoutMs(),
-          {
-            signal: controller.signal,
-            tools: READ_ONLY_TOOL_DEFS,
-            stream: true,
-            onDelta: (delta) => emitAssistant(app, { requestId, kind: 'delta', text: delta }),
-          },
-        )
-        if (!completion.ok) {
-          failure = { error: completion.error, errorCode: completion.errorCode }
-          break
-        }
-        finalText = completion.text
-        const calls = completion.toolCalls ?? []
-        if (calls.length === 0) break
-
-        messages = [
-          ...messages,
-          { role: 'assistant', content: completion.text || null, tool_calls: calls },
-        ]
-        for (const call of calls) {
-          if (controller.signal.aborted) break
-          const name = call.function.name
-          emitAssistant(app, {
-            requestId,
-            kind: 'tool',
-            tool: { name, status: 'start' },
-          })
-          let resultText: string
-          let status: 'end' | 'error' = 'end'
-          try {
-            if (!ASSISTANT_READ_ONLY_TOOLS.has(name)) {
-              throw new Error(`Tool ${name} is not allowed in automatic read-only mode`)
-            }
-            let args: Json = {}
-            try {
-              args = call.function.arguments ? (JSON.parse(call.function.arguments) as Json) : {}
-            } catch {
-              throw new Error('Invalid JSON arguments')
-            }
-            const result = await dispatcher.callTool(name, args ?? {})
-            resultText = toolResultText(result).slice(0, 6000)
-            toolRuns += 1
-          } catch (error) {
-            status = 'error'
-            resultText = `Error: ${error instanceof Error ? error.message : String(error)}`
-          }
-          emitAssistant(app, {
-            requestId,
-            kind: 'tool',
-            tool: { name, status, detail: resultText.slice(0, 120) },
-          })
-          messages = [
-            ...messages,
-            { role: 'tool', tool_call_id: call.id, content: resultText },
-          ]
-        }
-        if (step === settings.maxSteps - 1) {
-          // Hit the loop cap: force a final text-only answer below.
-          messages = [
-            ...messages,
-            {
-              role: 'user',
-              content: 'Give your final answer now using the tool results above. Do not call more tools.',
-            },
-          ]
-          finalText = ''
-        }
-      }
-    }
-
-    if (!failure && controller.signal.aborted) {
-      failure = { error: 'Canceled by user', errorCode: 'CANCELED' }
-    }
-
-    if (!failure && !finalText.trim() && settings.maxSteps > 0) {
-      // Either the cap was hit or a provider returned empty content: one final
-      // tools-free streaming call gives the user a readable answer.
-      const completion = await chatCompletion(
-        choice.provider,
-        choice.model,
-        choice.key,
-        messages,
-        toolTimeoutMs(),
-        {
-          signal: controller.signal,
-          stream: true,
-          onDelta: (delta) => emitAssistant(app, { requestId, kind: 'delta', text: delta }),
-        },
-      )
-      if (!completion.ok) failure = { error: completion.error, errorCode: completion.errorCode }
-      else finalText = completion.text
-    }
-
-    if (!failure && !finalText.trim()) {
-      failure = { error: 'Empty model response', errorCode: 'MODEL_CALL_FAILED' }
-    }
+    const result = await runAssistantPi(app, {
+      requestId,
+      prompt,
+      signal: controller.signal,
+      onDelta: (delta) => emitAssistant(app, { requestId, kind: 'delta', text: delta }),
+    })
 
     const finishedAt = new Date().toISOString()
     const durationMs = Date.now() - started
 
-    if (failure) {
+    if (!result.ok) {
+      const errorCode = (result.code ?? 'MODEL_CALL_FAILED') as AgentErrorCode
       await recordRun(app, {
-        choice,
         contextProjectId: context.projectId,
         text,
         output: '',
@@ -276,24 +189,25 @@ export async function askAssistant(app: TinyApp, params: AssistantAskParams) {
         finishedAt,
         durationMs,
         ok: false,
-        errorCode: failure.errorCode ?? 'MODEL_CALL_FAILED',
-        error: failure.error,
+        errorCode,
+        error: result.error ?? '',
       })
-      if (controller.signal.aborted || failure.errorCode === 'CANCELED') {
+      if (result.code === 'CANCELED') {
         return { ok: false, error: 'CANCELED', code: 'CANCELED', requestId }
       }
       return {
         ok: false,
-        error: failure.error || failure.errorCode || 'MODEL_CALL_FAILED',
-        code: failure.errorCode ?? 'MODEL_CALL_FAILED',
+        error: result.error || result.code || 'MODEL_CALL_FAILED',
+        code: result.code ?? 'MODEL_CALL_FAILED',
         requestId,
       }
     }
 
+    const finalText = result.text ?? ''
     const latestLibrary = await currentLibrary()
     const parsed = parseAssistantAnswer(finalText, latestLibrary, { today: context.today })
     let actions = parsed.actions
-    let rejected = [...parsed.rejected]
+    const rejected = [...parsed.rejected]
     if (!context.permissions.canWrite || !settings.allowWrites) {
       const dropped = actions.filter(isWriteAssistantAction).length
       if (dropped > 0) rejected.push('write actions disabled')
@@ -302,7 +216,6 @@ export async function askAssistant(app: TinyApp, params: AssistantAskParams) {
     const needsConfirm = actions.some(isWriteAssistantAction)
 
     await recordRun(app, {
-      choice,
       contextProjectId: context.projectId,
       text,
       output: parsed.reply.slice(0, 8000),
@@ -321,19 +234,31 @@ export async function askAssistant(app: TinyApp, params: AssistantAskParams) {
       actions,
       needsConfirm,
       rejected,
-      model: choice.model.label,
-      steps,
-      toolRuns,
+      model: 'pi',
+      steps: 1,
+      toolRuns: 0,
     }
   } finally {
     activeRequests.delete(requestId)
   }
 }
 
-function toolTimeoutMs(): number {
-  const env = (globalThis as { tjs?: { env?: Record<string, string | undefined> } }).tjs?.env
-  const raw = Number(env?.TODO_ASSISTANT_TIMEOUT_MS)
-  return Number.isFinite(raw) && raw > 0 ? raw : 60_000
+/** One-shot pi answer for the dock's quick commands (no todo actions). */
+export async function quickAssistant(app: TinyApp, params: { prompt?: string }): Promise<PiPromptResult> {
+  const prompt = String(params?.prompt ?? '').trim()
+  if (!prompt) return { ok: false, error: 'EMPTY_PROMPT', code: 'EMPTY_PROMPT' }
+  const settings = await resolveAssistantSettings(app)
+  if (!settings.enabled) return { ok: false, error: 'DISABLED', code: 'DISABLED' }
+  const requestId = createId('ast')
+  const controller = new AbortController()
+  activeRequests.set(requestId, controller)
+  try {
+    const result = await runAssistantPi(app, { requestId, prompt, signal: controller.signal })
+    if (!result.ok) return result
+    return { ok: true, text: result.text ?? '' }
+  } finally {
+    activeRequests.delete(requestId)
+  }
 }
 
 /** Abort an in-flight assistant request (the page's Stop button). */
@@ -348,7 +273,6 @@ export function stopAssistant(requestId: unknown) {
 async function recordRun(
   app: TinyApp,
   input: {
-    choice: AssistantModelChoice
     contextProjectId: string | null
     text: string
     output: string
@@ -362,12 +286,9 @@ async function recordRun(
 ): Promise<void> {
   const run: AgentRun = {
     id: createId('run'),
-    agentId: input.choice.agent?.id ?? 'assistant',
-    agentName: input.choice.agent?.name ?? 'Assistant',
-    modelId: input.choice.model.id,
-    billing: input.choice.model.billing,
-    role: input.choice.agent?.role ?? 'summarizer',
-    taskType: 'plan',
+    agentId: 'pi',
+    agentName: 'pi',
+    modelId: seatPreferences().models.pi ?? 'pi',
     taskId: null,
     projectId: input.contextProjectId,
     prompt: input.text.slice(0, 4000),

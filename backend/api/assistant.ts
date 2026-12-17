@@ -3,6 +3,7 @@ import {
   applyAssistantPending,
   askAssistant,
   getAssistantSettings,
+  quickAssistant,
   setAssistantSettings,
   stopAssistant,
   undoAssistant,
@@ -16,6 +17,9 @@ export const assistantApi: Record<string, TinyApiHandler> = {
     askAssistant(app, params ?? {}),
 
   'assistant:stop': async (params: { requestId?: string } = {}) => stopAssistant(params?.requestId),
+
+  'assistant:quick': async (params: { prompt?: string } = {}, app: TinyApp) =>
+    quickAssistant(app, params ?? {}),
 
   'assistant:apply': async (params: { actions?: unknown } = {}, app: TinyApp) =>
     applyAssistantPending(app, params ?? {}),

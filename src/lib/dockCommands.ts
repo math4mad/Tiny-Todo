@@ -3,11 +3,7 @@
 // These are *not* cards: nobody wants the board to grow a "summarise my day"
 // item, and the answer is useful for the ten seconds it is on screen. So they
 // take a different path from autopilot: build a small prompt from the open
-// cards, send it to one ready agent, show the answer in the dock panel.
-//
-// The prompt builder is pure and tested; the run is a thin wrapper over
-// `agents:dispatch` (which already writes an AgentRun row, so the call is
-// accounted for like any other agent work).
+// cards, send it to the pi agent, show the answer in the dock panel.
 import { store } from '@/store'
 import { uiActions } from '@/store/uiSlice'
 import { selectLanguage } from '@/store/selectors'
@@ -15,7 +11,6 @@ import { call, isDesktop } from '@/lib/bridge'
 import { dayKey } from '@/shared/dates'
 import { translate, type MessageKey, type Vars } from '@/i18n/translations'
 import type { RootState } from '@/store'
-import type { AgentRun } from '@/shared/types'
 
 export type DockCommandId = 'overdue' | 'tomorrow'
 
@@ -39,8 +34,8 @@ function taskLine(task: DockCommandTask): string {
 }
 
 /**
- * What we ask the agent. Everything it may talk about is in the list, and the
- * instruction says so — a summary that invents a project is worse than none.
+ * What we ask the pi agent. Everything it may talk about is in the list, and
+ * the instruction says so — a summary that invents a project is worse than none.
  */
 export function dockCommandPrompt(
   id: DockCommandId,
@@ -80,19 +75,6 @@ export function dockCommandTasks(state: RootState): DockCommandTask[] {
   }))
 }
 
-/** First agent that could actually answer: enabled, model bound and enabled. */
-export function firstReadyAgentId(state: RootState): string | null {
-  const models = state.entities.agentModels.entities
-  const agents = Object.values(state.entities.agents.entities)
-    .filter((agent) => agent && !agent.deletedAt && agent.enabled && agent.modelId)
-    .sort((a, b) => a.order - b.order)
-  for (const agent of agents) {
-    const model = agent.modelId ? models[agent.modelId] : null
-    if (model && !model.deletedAt && model.enabled) return agent.id
-  }
-  return null
-}
-
 function state(): RootState {
   return store.getState() as RootState
 }
@@ -102,18 +84,13 @@ function tr(key: MessageKey, vars?: Vars): string {
 }
 
 /**
- * Ask the dock's agent one question. Single flight: a second click while the
+ * Ask the dock's pi agent one question. Single flight: a second click while the
  * first is still thinking is ignored, not queued — the answer would be stale by
  * the time it arrived.
  */
 export async function runDockCommand(id: DockCommandId): Promise<void> {
   const current = state().ui.quickCommand
   if (current?.status === 'running') return
-  const agentId = firstReadyAgentId(state())
-  if (!agentId) {
-    store.dispatch(uiActions.showToast({ message: tr('dockAgent.noAgent') }))
-    return
-  }
   if (!isDesktop) {
     store.dispatch(uiActions.showToast({ message: tr('dockAgent.noAgent') }))
     return
@@ -134,26 +111,15 @@ export async function runDockCommand(id: DockCommandId): Promise<void> {
   }
 
   try {
-    const result = await call<{
-      runs: AgentRun[]
-      skipped: { agentId: string; errorCode: string }[]
-    }>('agents:dispatch', { agentIds: [agentId], prompt })
-    const row = result?.runs?.[0] ?? null
-    const skip = result?.skipped?.find((item) => item.agentId === agentId)
-    if (skip) {
-      fail(skip.errorCode)
-      return
-    }
-    if (!row) {
-      fail('NO_RUN')
-      return
-    }
-    if (row.status !== 'ok') {
-      fail(row.error || row.errorCode || 'MODEL_CALL_FAILED')
+    const result = await call<{ ok: boolean; text?: string; error?: string }>('assistant:quick', {
+      prompt,
+    })
+    if (!result?.ok) {
+      fail(result?.error || 'MODEL_CALL_FAILED')
       return
     }
     store.dispatch(
-      uiActions.setQuickCommand({ id, status: 'ok', text: row.output.trim(), error: '' }),
+      uiActions.setQuickCommand({ id, status: 'ok', text: (result.text ?? '').trim(), error: '' }),
     )
   } catch (caught) {
     fail(caught instanceof Error ? caught.message : String(caught))

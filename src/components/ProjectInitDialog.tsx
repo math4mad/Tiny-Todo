@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Check, Copy, FolderOpen, Loader2, Plus, Send } from 'lucide-react'
+import { AlertTriangle, Check, Copy, FolderOpen, Loader2, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { useAppDispatch } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
 import { call, isDesktop } from '@/lib/bridge'
 import { scanAndAdopt } from '@/lib/projectScan'
@@ -134,17 +134,6 @@ export function ProjectInitDialog({
       setBusy(false)
     }
   }
-
-  // the backend adopts the folder on success; fall back to a key lookup
-  const adoptedId = useAppSelector((state) => {
-    if (!result?.ok) return null
-    if (result.projectId) return result.projectId
-    return (
-      Object.values(state.entities.projects.entities).find(
-        (project) => project && !project.deletedAt && project.key === result.key,
-      )?.id ?? null
-    )
-  })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -309,23 +298,6 @@ export function ProjectInitDialog({
                         }}
                       >
                         <Copy className="size-3.5" /> {t('init.copyPrompt')}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={!adoptedId}
-                        onClick={() => {
-                          if (!adoptedId) return
-                          dispatch(
-                            uiActions.openProjectChat({
-                              projectId: adoptedId,
-                              text: `@pi ${result.prompt} `,
-                            }),
-                          )
-                          onOpenChange(false)
-                        }}
-                      >
-                        <Send className="size-3.5" /> {t('init.sendToSeat')}
                       </Button>
                     </div>
                   </div>

@@ -231,9 +231,12 @@ function runLocalCommand(text: string): boolean {
   return true
 }
 
-function friendlyError(code: string | undefined): string {
-  if (!code) return tr('assistant.errorUnavailable')
-  if (code === 'NO_READY_MODEL') return tr('assistant.errorNoModel')
+function friendlyError(code: string | undefined, detail?: string): string {
+  if (!code) return detail || tr('assistant.errorUnavailable')
+  if (code === 'NO_READY_MODEL' || code === 'PI_UNAVAILABLE') return tr('assistant.errorPiUnavailable')
+  if (code === 'PI_BUSY') return tr('assistant.errorPiBusy')
+  if (code === 'TIMEOUT') return tr('assistant.errorTimeout')
+  if (code === 'MODEL_CALL_FAILED') return detail || tr('assistant.errorUnavailable')
   if (code === 'DISABLED') return tr('assistant.errorDisabled')
   if (code === 'WRITE_DISABLED') return tr('assistant.errorWriteDisabled')
   if (code === 'EMPTY_PROMPT') return tr('assistant.errorEmpty')
@@ -357,7 +360,7 @@ export async function askAssistant(input: string): Promise<void> {
           actions: [],
           needsConfirm: false,
           rejected: [],
-          error: friendlyError(result?.code ?? result?.error),
+          error: friendlyError(result?.code, result?.error),
           applied: false,
           canUndo: false,
           activity: '',

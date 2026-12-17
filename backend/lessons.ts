@@ -40,7 +40,7 @@ function runSummary(run: AgentRun | null): string {
     if (failed.length) {
       parts.push(`失败命令 ${failed.slice(0, 2).map((item) => item.command).join(', ')}`)
     }
-    if (verification.tests && verification.tests.failed > 0) {
+    if (verification.tests && (verification.tests.failed ?? 0) > 0) {
       parts.push(`失败测试 ${verification.tests.failed}/${verification.tests.total}`)
     }
   }
@@ -52,7 +52,7 @@ export function rejectionEntries(before: Library, after: Library): LessonEntry[]
   const beforeById = new Map(before.tasks.map((task) => [task.id, task]))
   const latestRuns = new Map<string, AgentRun>()
   for (const run of after.agentRuns ?? []) {
-    if (run.deletedAt) continue
+    if (run.deletedAt || !run.taskId) continue
     const current = latestRuns.get(run.taskId)
     if (!current || run.startedAt > current.startedAt) latestRuns.set(run.taskId, run)
   }

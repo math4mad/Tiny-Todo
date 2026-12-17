@@ -2,7 +2,7 @@
 //
 // This is the entry point only: startup order and the native hooks live in
 // backend/bootstrap.ts, the API handlers in backend/api/*, and each subsystem
-// (storage, MCP, seats, ChatRoom, tray) in its own module beside this file.
+// (storage, MCP, seats, tray) in its own module beside this file.
 export { api } from './api'
 export {
   init,

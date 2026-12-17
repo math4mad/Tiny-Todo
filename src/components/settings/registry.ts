@@ -8,7 +8,6 @@ import {
   HardDrive,
   Keyboard,
   Languages,
-  Layers,
   ListChecks,
   Palette,
   RefreshCw,
@@ -52,7 +51,6 @@ export type SettingsSectionId =
   | 'runtime'
   | 'sync'
   | 'agent'
-  | 'defaultModel'
   | 'assistant'
   | 'projects'
   | 'markdown'
@@ -152,15 +150,6 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     group: 'agents',
     scope: 'host',
     icon: Bot,
-  },
-  {
-    id: 'defaultModel',
-    labelKey: 'settings.navDefaultModel',
-    hintKey: 'settings.hintDefaultModel',
-    keywords: ['settings.keywordsDefaultModel'],
-    group: 'agents',
-    scope: 'host',
-    icon: Layers,
   },
   {
     id: 'assistant',

@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { normalizeLibrary } from '../src/shared/library'
 
+type Script = (input: { runId: string; emit: (event: unknown) => void }) => unknown
+
 const hoisted = vi.hoisted(() => ({
   state: {
     library: null as ReturnType<typeof normalizeLibrary> | null,
-    calls: [] as { messages: unknown; options: unknown }[],
-    completions: [] as unknown[],
+    calls: [] as { threadKey: string; cwd: string; text: string; policy?: string }[],
+    scripts: [] as Script[],
     events: [] as { event: string; data: unknown }[],
     audits: [] as unknown[],
     store: {} as Record<string, unknown>,
+    stopCalls: 0,
   },
 }))
 
@@ -26,46 +29,46 @@ vi.mock('../backend/storage', () => ({
   recordAudit: (entry: unknown) => hoisted.state.audits.push(entry),
 }))
 
-vi.mock('../backend/dispatch', () => ({
-  chatCompletion: async (
-    _provider: unknown,
-    _model: unknown,
-    _key: unknown,
-    messages: unknown,
-    _timeout: unknown,
-    options?: { onDelta?: (text: string) => void; signal?: AbortSignal; tools?: unknown[] },
-  ) => {
+vi.mock('../backend/seatRuntime', () => ({
+  sendPi: (input: {
+    threadKey: string
+    cwd: string
+    text: string
+    runId: string
+    emit: (event: unknown) => void
+    policy?: string
+  }) => {
     hoisted.state.calls.push({
-      messages: JSON.parse(JSON.stringify(messages)),
-      options: {
-        toolNames: Array.isArray(options?.tools)
-          ? (options!.tools as { function?: { name?: string } }[]).map((tool) => tool.function?.name)
-          : null,
-        signal: Boolean(options?.signal),
-      },
+      threadKey: input.threadKey,
+      cwd: input.cwd,
+      text: input.text,
+      policy: input.policy,
     })
-    const next = hoisted.state.completions.shift()
-    if (next === undefined) throw new Error('no completion queued')
-    if (typeof next === 'function') {
-      return await (next as (options: typeof options, messages: unknown) => Promise<unknown>)(
-        options,
-        messages,
-      )
-    }
-    const result = next as { text?: string }
-    if (result.text && options?.onDelta) options.onDelta(result.text)
-    return next
+    const script = hoisted.state.scripts.shift()
+    if (!script) throw new Error('no script queued')
+    script({ runId: input.runId, emit: input.emit })
+    return 'started'
+  },
+  respondPermission: () => true,
+  stopSeat: () => {
+    hoisted.state.stopCalls += 1
   },
 }))
 
-vi.mock('../backend/agents', () => ({
-  loadEnv: async () => ({ values: { TEST_API_KEY: 'test' }, sources: [], origins: {} }),
-  keyFor: () => ({ key: 'test', matchedEnv: 'TEST_API_KEY' }),
+vi.mock('../backend/seatPrefs', () => ({
+  saveSeatThreads: async () => undefined,
+  seatPreferences: () => ({ models: { pi: 'pi/default' } }),
+}))
+
+vi.mock('../backend/hotkey', () => ({
+  refreshAssistantHotkey: async () => ({ enabled: false, combo: '', registered: false, reason: 'disabled' }),
 }))
 
 import {
+  ASSISTANT_THREAD,
   applyAssistantPending,
   askAssistant,
+  quickAssistant,
   resetAssistantUndo,
   setAssistantSettings,
   stopAssistant,
@@ -78,49 +81,6 @@ const NOW = '2026-12-17T03:00:00.000Z'
 const makeLibrary = () =>
   normalizeLibrary({
     version: 15,
-    agentProviders: [
-      {
-        id: 'provider_1',
-        name: 'Test',
-        kind: 'openai-compatible',
-        baseURL: 'https://example.test/v1',
-        apiKeyEnv: 'TEST_API_KEY',
-        apiKeyRequired: true,
-        builtin: false,
-        order: 1,
-        createdAt: T1,
-        updatedAt: T1,
-      },
-    ],
-    agentModels: [
-      {
-        id: 'model_1',
-        providerId: 'provider_1',
-        providerModelId: 'model-x',
-        label: 'Model X',
-        billing: 'free',
-        enabled: true,
-        builtin: false,
-        order: 1,
-        createdAt: T1,
-        updatedAt: T1,
-      },
-    ],
-    agents: [
-      {
-        id: 'agent_1',
-        name: 'Owly',
-        role: 'summarizer',
-        taskType: 'decision',
-        modelId: 'provider_1/model-x',
-        systemPrompt: 'be helpful',
-        mcpServerIds: [],
-        enabled: true,
-        order: 1,
-        createdAt: T1,
-        updatedAt: T1,
-      },
-    ],
     projects: [
       {
         id: 'proj_1',
@@ -160,33 +120,30 @@ const makeApp = () =>
     },
   }) as unknown as TinyApp
 
-const completion = (text: string, toolCalls: unknown[] = []) => ({
-  ok: true,
-  status: 200,
-  ms: 5,
-  text,
-  toolCalls,
-  error: '',
-  errorCode: null,
-})
+const done = (text: string, runId: string, emit: (event: unknown) => void) =>
+  emit({ runId, kind: 'done', text, sessionId: null, sessionPath: null, tools: [] })
 
 beforeEach(() => {
   hoisted.state.library = makeLibrary()
   hoisted.state.calls = []
-  hoisted.state.completions = []
+  hoisted.state.scripts = []
   hoisted.state.events = []
   hoisted.state.audits = []
   hoisted.state.store = {}
+  hoisted.state.stopCalls = 0
   resetAssistantUndo()
 })
 
-describe('backend assistant (P1)', () => {
-  it('returns valid actions, streams deltas and records an AgentRun', async () => {
-    hoisted.state.completions.push(
-      completion(
+describe('backend assistant (pi-only)', () => {
+  it('runs the prompt through the pi seat, streams deltas and records an AgentRun', async () => {
+    hoisted.state.scripts.push(({ runId, emit }) => {
+      emit({ runId, kind: 'delta', text: 'Done.' })
+      done(
         'Done.```assistant-actions\n[{"kind":"update_task","id":"task_1","patch":{"priority":3}}]\n```',
-      ),
-    )
+        runId,
+        emit,
+      )
+    })
     const result = await askAssistant(makeApp(), {
       text: '把 Ship it 设成高优先级',
       context: { today: NOW.slice(0, 10), view: { kind: 'today' }, projectId: 'proj_1' },
@@ -197,24 +154,33 @@ describe('backend assistant (P1)', () => {
       requestId: 'req_1',
       reply: 'Done.',
       needsConfirm: true,
-      model: 'Model X',
+      model: 'pi',
       steps: 1,
       toolRuns: 0,
     })
     expect(result.actions).toEqual([
       { kind: 'update_task', id: 'task_1', patch: { priority: 3 } },
     ])
-    expect(hoisted.state.events.some((entry) => entry.event === 'assistant:event')).toBe(true)
-    expect(hoisted.state.calls[0].options).toMatchObject({ signal: true })
-    expect(hoisted.state.calls[0].options).toMatchObject({
-      toolNames: expect.arrayContaining(['list_tasks', 'get_task']),
+    expect(hoisted.state.calls).toHaveLength(1)
+    expect(hoisted.state.calls[0]).toMatchObject({
+      threadKey: ASSISTANT_THREAD,
+      cwd: '/data',
+      policy: 'read',
     })
-    expect(hoisted.state.calls[0].options.toolNames).not.toContain('create_task')
+    expect(hoisted.state.calls[0].text).toContain('Tiny-Todo')
+    expect(hoisted.state.calls[0].text).toContain('把 Ship it 设成高优先级')
+    expect(
+      hoisted.state.events.some(
+        (entry) =>
+          entry.event === 'assistant:event' &&
+          (entry.data as { kind?: string }).kind === 'delta',
+      ),
+    ).toBe(true)
     expect(hoisted.state.library?.agentRuns).toHaveLength(1)
     expect(hoisted.state.library?.agentRuns[0]).toMatchObject({
-      agentId: 'agent_1',
-      agentName: 'Owly',
-      taskType: 'plan',
+      agentId: 'pi',
+      agentName: 'pi',
+      modelId: 'pi/default',
       taskId: null,
       projectId: 'proj_1',
       status: 'ok',
@@ -222,47 +188,16 @@ describe('backend assistant (P1)', () => {
     })
   })
 
-  it('runs a read-only tool loop and feeds the tool result back to the model', async () => {
-    hoisted.state.completions.push(
-      completion('', [
-        {
-          id: 'call_1',
-          type: 'function',
-          function: { name: 'list_tasks', arguments: '{"project":"tinytodo"}' },
-        },
-      ]),
-      completion('You have one task.```assistant-actions\n[]\n```'),
-    )
-    const result = await askAssistant(makeApp(), {
-      text: '列出 TinyTodo 的任务',
-      context: { today: NOW.slice(0, 10), view: { kind: 'project', id: 'proj_1' } },
-      history: [{ role: 'user', text: '上一轮问题' }, { role: 'assistant', text: '上一轮回答' }],
+  it('surfaces a pi error and records the failed run', async () => {
+    hoisted.state.scripts.push(({ runId, emit }) => {
+      emit({ runId, kind: 'error', message: 'pi exploded' })
     })
-    expect(result).toMatchObject({ ok: true, steps: 2, toolRuns: 1, reply: 'You have one task.' })
-    expect(hoisted.state.calls).toHaveLength(2)
-    expect(JSON.stringify(hoisted.state.calls[0].messages)).toContain('上一轮问题')
-    const secondMessages = hoisted.state.calls[1].messages as { role: string; content: string }[]
-    const toolMessage = secondMessages.find((message) => message.role === 'tool')
-    expect(toolMessage?.content).toContain('Ship it')
-    const toolEvents = hoisted.state.events
-      .map((entry) => entry.data as { kind?: string; tool?: { name?: string; status?: string } })
-      .filter((event) => event.kind === 'tool')
-    expect(toolEvents.some((event) => event.tool?.status === 'start')).toBe(true)
-    expect(toolEvents.some((event) => event.tool?.status === 'end')).toBe(true)
-  })
-
-  it('forces a tools-free final answer when maxSteps is reached', async () => {
-    await setAssistantSettings(makeApp(), { maxSteps: 1 })
-    hoisted.state.completions.push(
-      completion('', [
-        { id: 'call_1', type: 'function', function: { name: 'list_tasks', arguments: '{}' } },
-      ]),
-      completion('Final summary'),
-    )
-    const result = await askAssistant(makeApp(), { text: 'check', requestId: 'req_max' })
-    expect(result).toMatchObject({ ok: true, steps: 1, reply: 'Final summary' })
-    expect(hoisted.state.calls).toHaveLength(2)
-    expect((hoisted.state.calls[1].options as { toolNames: unknown }).toolNames).toBeNull()
+    const result = await askAssistant(makeApp(), { text: 'hi', requestId: 'req_err' })
+    expect(result).toMatchObject({ ok: false, code: 'MODEL_CALL_FAILED', error: 'pi exploded' })
+    expect(hoisted.state.library?.agentRuns[0]).toMatchObject({
+      status: 'error',
+      error: 'pi exploded',
+    })
   })
 
   it('honours disabled and allowWrites=false settings', async () => {
@@ -272,49 +207,42 @@ describe('backend assistant (P1)', () => {
     expect(hoisted.state.calls).toHaveLength(0)
 
     await setAssistantSettings(app, { enabled: true, allowWrites: false })
-    hoisted.state.completions.push(
-      completion(
-        '好的```assistant-actions\n[{"kind":"create_task","title":"Blocked"}]\n```',
-      ),
+    hoisted.state.scripts.push(({ runId, emit }) =>
+      done('好的```assistant-actions\n[{"kind":"create_task","title":"Blocked"}]\n```', runId, emit),
     )
     const result = await askAssistant(app, { text: 'add a task' })
     expect(result).toMatchObject({ ok: true, actions: [], needsConfirm: false })
     expect(result.rejected).toContain('write actions disabled')
-    expect(await applyAssistantPending(app, {
-      actions: [{ kind: 'create_task', title: 'Nope' }],
-    })).toMatchObject({ ok: false, error: 'WRITE_DISABLED' })
-  })
-
-  it('returns NO_READY_MODEL when no provider key is available', async () => {
-    hoisted.state.library = normalizeLibrary({ ...makeLibrary(), agentModels: [], agents: [] })
-    const result = await askAssistant(makeApp(), { text: 'hi' })
-    expect(result).toMatchObject({ ok: false, error: 'NO_READY_MODEL' })
+    expect(
+      await applyAssistantPending(app, {
+        actions: [{ kind: 'create_task', title: 'Nope' }],
+      }),
+    ).toMatchObject({ ok: false, error: 'WRITE_DISABLED' })
   })
 
   it('stops an in-flight request through stopAssistant', async () => {
-    hoisted.state.completions.push(
-      (options: { signal?: AbortSignal } | undefined) =>
-        new Promise((resolve) => {
-          const signal = options?.signal
-          const finish = () =>
-            resolve({
-              ok: false,
-              status: 0,
-              ms: 1,
-              text: '',
-              error: 'Canceled by user',
-              errorCode: signal?.aborted ? 'CANCELED' : 'TIMEOUT',
-            })
-          if (signal?.aborted) return finish()
-          signal?.addEventListener('abort', finish, { once: true })
-          setTimeout(finish, 500)
-        }),
-    )
+    let emitRef: ((event: unknown) => void) | null = null
+    hoisted.state.scripts.push(({ runId, emit }) => {
+      emitRef = emit
+      hoisted.state.events.push({ event: 'pending', data: runId })
+    })
     const promise = askAssistant(makeApp(), { text: 'slow', requestId: 'req_stop' })
     await new Promise((resolve) => setTimeout(resolve, 5))
     expect(stopAssistant('req_stop')).toEqual({ ok: true })
     expect(stopAssistant('missing')).toEqual({ ok: false })
+    // Simulate the pi runtime reporting the stopped process.
+    emitRef?.({ runId: 'req_stop', kind: 'error', message: '已停止' })
     expect(await promise).toMatchObject({ ok: false, code: 'CANCELED' })
+    expect(hoisted.state.stopCalls).toBeGreaterThanOrEqual(1)
+  })
+
+  it('answers dock quick commands through the same pi seat', async () => {
+    hoisted.state.scripts.push(({ runId, emit }) => done('2 tasks overdue', runId, emit))
+    expect(await quickAssistant(makeApp(), { prompt: 'overdue?' })).toEqual({
+      ok: true,
+      text: '2 tasks overdue',
+    })
+    expect(hoisted.state.calls[0].text).toBe('overdue?')
   })
 
   it('applies confirmed actions with audit, supports a multi-batch undo stack', async () => {

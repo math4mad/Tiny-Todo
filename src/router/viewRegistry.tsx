@@ -6,10 +6,8 @@
  * App.tsx. The memo editor stays an overlay in App.
  */
 import type { ComponentType, ReactNode } from 'react'
-import { AgentAcademy } from '@/components/AgentAcademy'
 import { BlackboardView } from '@/components/BlackboardView'
 import { LinkBoard } from '@/components/LinkBoard'
-import { RoomsView } from '@/components/RoomsView'
 import { SkillBrowser } from '@/components/SkillBrowser'
 import { TaskList } from '@/components/TaskList'
 import type { ViewKind } from '@/store/uiSlice'
@@ -17,9 +15,7 @@ import type { ViewKind } from '@/store/uiSlice'
 const SPECIAL_VIEWS: Partial<Record<ViewKind, ComponentType>> = {
   skills: SkillBrowser,
   links: LinkBoard,
-  agents: AgentAcademy,
   blackboard: BlackboardView,
-  rooms: RoomsView,
 }
 
 export function MainView({ kind, overlay }: { kind: ViewKind; overlay?: ReactNode }) {

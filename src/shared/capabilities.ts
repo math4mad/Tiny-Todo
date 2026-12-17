@@ -1,14 +1,10 @@
 /**
- * P1-4 — 项目能力视图：这个项目「挂了哪些 Skills」「能用哪些 MCP」。
+ * P1-4 — 项目能力视图：这个项目挂了哪些 Skills。
  *
  * 只做聚合与排序，不引入新的事实来源：技能来自 `SkillLink`（已挂载）与
- * SKILL-ROUTE 目录（可用），MCP 来自库里的 `mcpServers`（全局）。因此面板
- * 与 `list_skills`（同一个目录 + 同一批 link）不会各说一套。
- *
- * 没有「状态」字段可用：技能本身没有启用/禁用，只有挂载与否；MCP 只有
- * `enabled`。所以这里的 status 是派生出来的，不是新状态机。
+ * SKILL-ROUTE 目录（可用）。
  */
-import type { McpServer, SkillLink } from './types'
+import type { SkillLink } from './types'
 import type { SkillCatalog, SkillEntry } from './skills'
 
 /** `mounted` 是本项目挂载的；`available` 是目录里还没挂到本项目的。 */
@@ -28,16 +24,6 @@ export interface ProjectSkillRow {
   /** 挂载才有：link 的 id 与时间 */
   linkId: string | null
   mountedAt: string | null
-}
-
-export interface ProjectMcpRow {
-  id: string
-  name: string
-  transport: McpServer['transport']
-  endpoint: string
-  enabled: boolean
-  /** 内置（Todo 自己的 MCP server）还是用户自定义 */
-  origin: 'builtin' | 'custom'
 }
 
 export interface ProjectSkillSummary {
@@ -104,23 +90,4 @@ export function projectSkillSummary(
     scannedAt: catalog?.scannedAt ?? null,
     degraded: catalog?.degraded ?? false,
   }
-}
-
-/** 内置 server 排在最前（它就是本机的 Todo MCP），其余按启用 + 名字。 */
-export function projectMcpRows(servers: McpServer[]): ProjectMcpRow[] {
-  return servers
-    .filter((server) => !server.deletedAt)
-    .sort((a, b) => {
-      if (a.builtin !== b.builtin) return a.builtin ? -1 : 1
-      if (a.enabled !== b.enabled) return a.enabled ? -1 : 1
-      return a.order - b.order || a.name.localeCompare(b.name)
-    })
-    .map((server) => ({
-      id: server.id,
-      name: server.name,
-      transport: server.transport,
-      endpoint: server.endpoint,
-      enabled: server.enabled,
-      origin: server.builtin ? 'builtin' : 'custom',
-    }))
 }

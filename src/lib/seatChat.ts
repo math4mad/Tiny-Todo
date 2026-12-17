@@ -1,7 +1,6 @@
 // Stage 31 (S2) — the page's handle on a seat run.
 import { call, isDesktop, on } from './bridge'
 import type { SeatId } from '@/shared/seats'
-import type { ChatAttachment, ChatContextRef, ChatQuoteRef } from '@/shared/types'
 import type { SeatRunEvent, SeatThread } from '@/shared/seatChat'
 
 export async function sendSeatMessage(input: {
@@ -11,10 +10,6 @@ export async function sendSeatMessage(input: {
   text: string
   /** so the backend can apply the project's own seat policy */
   projectId?: string | null
-  /** P0 — structured context chips to include in the seat prompt. */
-  contextRefs?: ChatContextRef[]
-  quotes?: ChatQuoteRef[]
-  attachments?: ChatAttachment[]
   steer?: boolean
 }): Promise<{ ok: boolean; runId?: string; error?: string; steered?: boolean }> {
   if (!isDesktop) return { ok: false, error: 'Desktop only' }

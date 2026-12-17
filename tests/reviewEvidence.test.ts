@@ -3,7 +3,7 @@ import { normalizeLibrary, normalizeRunVerification } from '../src/shared/librar
 import { reviewPromptBlock, splitAcceptance } from '../src/shared/review'
 import type { Json, McpOptions, McpStore, ToolCallContext } from '../backend/mcp/types'
 import { RpcToolError } from '../backend/mcp/types'
-import { handleAgents } from '../backend/mcp/tools/agents'
+import { handleRuns } from '../backend/mcp/tools/runs'
 import type { Library } from '../src/shared/types'
 
 /**
@@ -19,9 +19,6 @@ const rawRun = (id: string, startedAt: string) => ({
   agentId: 'agent_pi',
   agentName: 'pi',
   modelId: 'local/pi',
-  billing: 'free',
-  role: 'worker',
-  taskType: 'coding',
   taskId: 'task_1',
   projectId: 'proj_1',
   prompt: '推进这张卡片',
@@ -141,7 +138,6 @@ describe('record_verification', () => {
       stamp: '2026-12-14T10:00:00.000Z',
       store,
       options,
-      broadcastChat: () => {},
       log: () => {},
     }
     return { ctx, read: () => current }
@@ -154,7 +150,7 @@ describe('record_verification', () => {
       tests: { total: 12, passed: 12, failed: 0 },
       diff: { files: 2, insertions: 18, deletions: 4 },
     })
-    const payload = textOf(await handleAgents(ctx))
+    const payload = textOf(await handleRuns(ctx))
     expect(payload.runId).toBe('run_new')
 
     const runs = read().agentRuns
@@ -169,9 +165,9 @@ describe('record_verification', () => {
 
   it('refuses an empty claim and an unknown card', async () => {
     const empty = makeContext(makeLibrary(), { taskId: 'task_1', commands: [] })
-    await expect(handleAgents(empty.ctx)).rejects.toBeInstanceOf(RpcToolError)
+    await expect(handleRuns(empty.ctx)).rejects.toBeInstanceOf(RpcToolError)
 
     const missing = makeContext(makeLibrary(), { taskId: 'task_nope', diff: { files: 1 } })
-    await expect(handleAgents(missing.ctx)).rejects.toBeInstanceOf(RpcToolError)
+    await expect(handleRuns(missing.ctx)).rejects.toBeInstanceOf(RpcToolError)
   })
 })

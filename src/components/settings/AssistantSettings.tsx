@@ -1,10 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useAppSelector } from '@/store/hooks'
-import { selectAgentModels } from '@/store/selectors'
 import { useT } from '@/i18n'
 import {
-  ASSISTANT_MAX_STEPS_MAX,
-  ASSISTANT_MAX_STEPS_MIN,
   type AssistantSettings as AssistantSettingsValue,
   type AssistantSettingsPatch,
 } from '@/shared/assistantSettings'
@@ -22,7 +18,6 @@ import {
   saveAssistantSettings,
   type AssistantHotkeyStatus,
 } from '@/lib/assistantSettings'
-import { ModelPicker } from '../modelPicker/ModelPicker'
 import { SettingsSection } from './shared'
 
 function Toggle({
@@ -81,7 +76,6 @@ function Row({
 /** P1-3 / P2 — machine-local settings for the global assistant. */
 export function AssistantSettings() {
   const { t } = useT()
-  const models = useAppSelector(selectAgentModels).filter((model) => !model.deletedAt && model.enabled)
   const [settings, setSettings] = useState<AssistantSettingsValue | null>(null)
   const [hotkeyDraft, setHotkeyDraft] = useState(DEFAULT_ASSISTANT_HOTKEY)
   const [hotkeyInvalid, setHotkeyInvalid] = useState(false)
@@ -158,39 +152,11 @@ export function AssistantSettings() {
           />
         </Row>
 
-        <div className="flex items-center gap-3 rounded-xl border border-line bg-hover/40 p-3">
-          <div className="min-w-0 flex-1">
-            <div className="text-[12px] font-medium">{t('settings.assistantModel')}</div>
-            <div className="text-[10.5px] text-muted/80">{t('settings.assistantModelHint')}</div>
-          </div>
-          <div className="w-[min(100%,220px)] shrink-0">
-            <ModelPicker
-              models={models}
-              value={settings.modelId}
-              onChange={(modelId) => update({ modelId })}
-              allowDefault
-              defaultLabel={t('settings.assistantAuto')}
-              triggerClassName="h-7 w-full text-[12px]"
-            />
-          </div>
-        </div>
-
         <Row title={t('settings.assistantAllowWrites')} hint={t('settings.assistantAllowWritesHint')}>
           <Toggle
             checked={settings.allowWrites}
             onChange={(allowWrites) => update({ allowWrites })}
             label={t('settings.assistantAllowWrites')}
-          />
-        </Row>
-
-        <Row title={t('settings.assistantMaxSteps')} hint={t('settings.assistantMaxStepsHint')}>
-          <input
-            type="number"
-            min={ASSISTANT_MAX_STEPS_MIN}
-            max={ASSISTANT_MAX_STEPS_MAX}
-            value={settings.maxSteps}
-            onChange={(event) => update({ maxSteps: Number(event.target.value) })}
-            className="h-7 w-16 rounded-md border border-line bg-panel px-2 text-right text-[12px] text-fg outline-none focus:border-accent/50"
           />
         </Row>
 

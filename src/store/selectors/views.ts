@@ -407,10 +407,8 @@ export const selectViewTitle = createSelector(
       case 'logbook':
       case 'kanban':
       case 'blackboard':
-      case 'rooms':
       case 'skills':
       case 'links':
-      case 'agents':
         return translate(lang, `view.${view.kind}`)
       case 'project':
         return (

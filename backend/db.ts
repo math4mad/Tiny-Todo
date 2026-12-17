@@ -99,17 +99,6 @@ CREATE TABLE IF NOT EXISTS memos (
 );
 CREATE INDEX IF NOT EXISTS memos_task ON memos(task_id);
 
-CREATE TABLE IF NOT EXISTS chat_messages (
-  id TEXT PRIMARY KEY,
-  task_id TEXT,
-  sender TEXT,
-  created_at TEXT,
-  updated_at TEXT NOT NULL,
-  deleted_at TEXT,
-  payload TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS chat_task ON chat_messages(task_id);
-
 CREATE TABLE IF NOT EXISTS skill_links (
   id TEXT PRIMARY KEY,
   project_id TEXT,
@@ -136,38 +125,6 @@ CREATE TABLE IF NOT EXISTS links (
 );
 CREATE INDEX IF NOT EXISTS links_category ON links(category_id);
 
-CREATE TABLE IF NOT EXISTS agent_providers (
-  id TEXT PRIMARY KEY,
-  updated_at TEXT NOT NULL,
-  deleted_at TEXT,
-  payload TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS agent_models (
-  id TEXT PRIMARY KEY,
-  provider_id TEXT,
-  updated_at TEXT NOT NULL,
-  deleted_at TEXT,
-  payload TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS agents (
-  id TEXT PRIMARY KEY,
-  role TEXT,
-  task_type TEXT,
-  model_id TEXT,
-  updated_at TEXT NOT NULL,
-  deleted_at TEXT,
-  payload TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS mcp_servers (
-  id TEXT PRIMARY KEY,
-  updated_at TEXT NOT NULL,
-  deleted_at TEXT,
-  payload TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS agent_runs (
   id TEXT PRIMARY KEY,
   task_id TEXT,
@@ -180,43 +137,6 @@ CREATE TABLE IF NOT EXISTS agent_runs (
 );
 CREATE INDEX IF NOT EXISTS runs_task ON agent_runs(task_id);
 CREATE INDEX IF NOT EXISTS runs_started ON agent_runs(started_at);
-
-CREATE TABLE IF NOT EXISTS room_boards (
-  id TEXT PRIMARY KEY,
-  updated_at TEXT NOT NULL,
-  deleted_at TEXT,
-  payload TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS room_topics (
-  id TEXT PRIMARY KEY,
-  room_id TEXT,
-  status TEXT,
-  updated_at TEXT NOT NULL,
-  deleted_at TEXT,
-  payload TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS room_topics_room ON room_topics(room_id);
-
-CREATE TABLE IF NOT EXISTS room_posts (
-  id TEXT PRIMARY KEY,
-  room_id TEXT,
-  topic_id TEXT,
-  updated_at TEXT NOT NULL,
-  deleted_at TEXT,
-  payload TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS room_posts_topic ON room_posts(topic_id);
-
-CREATE TABLE IF NOT EXISTS room_agent_cards (
-  id TEXT PRIMARY KEY,
-  room_id TEXT,
-  enabled INTEGER NOT NULL DEFAULT 1,
-  updated_at TEXT NOT NULL,
-  deleted_at TEXT,
-  payload TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS room_agent_cards_room ON room_agent_cards(room_id, enabled);
 
 CREATE TABLE IF NOT EXISTS audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -289,12 +209,6 @@ const SPECS: EntitySpec[] = [
     values: (row) => [at(row, 'taskId'), row.pinned ? 1 : 0, Number(row.order) || 0],
   },
   {
-    table: 'chat_messages',
-    key: 'chatMessages',
-    columns: ['task_id', 'sender', 'created_at'],
-    values: (row) => [at(row, 'taskId'), at(row, 'sender'), at(row, 'createdAt')],
-  },
-  {
     table: 'skill_links',
     key: 'skillLinks',
     columns: ['project_id', 'skill_id'],
@@ -307,49 +221,16 @@ const SPECS: EntitySpec[] = [
     columns: ['category_id'],
     values: (row) => [at(row, 'categoryId')],
   },
-  { table: 'agent_providers', key: 'agentProviders', columns: [], values: () => [] },
-  {
-    table: 'agent_models',
-    key: 'agentModels',
-    columns: ['provider_id'],
-    values: (row) => [at(row, 'providerId')],
-  },
-  {
-    table: 'agents',
-    key: 'agents',
-    columns: ['role', 'task_type', 'model_id'],
-    values: (row) => [at(row, 'role'), at(row, 'taskType'), at(row, 'modelId')],
-  },
-  { table: 'mcp_servers', key: 'mcpServers', columns: [], values: () => [] },
   {
     table: 'agent_runs',
     key: 'agentRuns',
     columns: ['task_id', 'project_id', 'status', 'started_at'],
     values: (row) => [at(row, 'taskId'), at(row, 'projectId'), at(row, 'status'), at(row, 'startedAt')],
   },
-  { table: 'room_boards', key: 'rooms', columns: [], values: () => [] },
-  {
-    table: 'room_topics',
-    key: 'roomTopics',
-    columns: ['room_id', 'status'],
-    values: (row) => [at(row, 'roomId'), at(row, 'status')],
-  },
-  {
-    table: 'room_posts',
-    key: 'roomPosts',
-    columns: ['room_id', 'topic_id'],
-    values: (row) => [at(row, 'roomId'), at(row, 'topicId')],
-  },
-  {
-    table: 'room_agent_cards',
-    key: 'roomAgentCards',
-    columns: ['room_id', 'enabled'],
-    values: (row) => [at(row, 'roomId'), row.enabled ? 1 : 0],
-  },
 ]
 
 /** Library-level scalars, kept as one JSON row each in `meta`. */
-const META_KEYS = ['version', 'updatedAt', 'billingPolicy', 'linksSeededAt', 'agentsSeededAt'] as const
+const META_KEYS = ['version', 'updatedAt', 'linksSeededAt'] as const
 
 export interface DbInfo {
   path: string

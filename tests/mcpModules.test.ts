@@ -2,12 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { normalizeLibrary } from '../src/shared/library'
 import type { Library } from '../src/shared/types'
 import { RpcToolError, type McpOptions, type McpStore, type ToolCallContext } from '../backend/mcp/types'
-import { agentsTools, handleAgents } from '../backend/mcp/tools/agents'
-import { chatTools, handleChat } from '../backend/mcp/tools/chat'
 import { linksTools, handleLinks } from '../backend/mcp/tools/links'
 import { memosTools, handleMemos } from '../backend/mcp/tools/memos'
 import { projectsTools, handleProjects } from '../backend/mcp/tools/projects'
-import { roomsTools, handleRooms } from '../backend/mcp/tools/rooms'
+import { runsTools, handleRuns } from '../backend/mcp/tools/runs'
 import { seatsTools, handleSeats } from '../backend/mcp/tools/seats'
 import { skillsTools, handleSkills } from '../backend/mcp/tools/skills'
 import { tasksTools, handleTasks } from '../backend/mcp/tools/tasks'
@@ -25,10 +23,8 @@ const modules = [
   { domain: 'memos', tools: memosTools, handle: handleMemos },
   { domain: 'skills', tools: skillsTools, handle: handleSkills },
   { domain: 'links', tools: linksTools, handle: handleLinks },
-  { domain: 'rooms', tools: roomsTools, handle: handleRooms },
+  { domain: 'runs', tools: runsTools, handle: handleRuns },
   { domain: 'seats', tools: seatsTools, handle: handleSeats },
-  { domain: 'agents', tools: agentsTools, handle: handleAgents },
-  { domain: 'chat', tools: chatTools, handle: handleChat },
 ]
 
 const names = (tools: { name: string }[]) => tools.map((tool) => tool.name)
@@ -53,18 +49,17 @@ const ctx = (name: string): ToolCallContext => ({
   stamp: new Date().toISOString(),
   store,
   options,
-  broadcastChat: () => {},
   log: () => {},
 })
 
 describe('mcp tool modules', () => {
   it('advertises every tool exactly once', () => {
     const all = modules.flatMap((module) => names(module.tools))
-    expect(all.length).toBeGreaterThan(40)
+    expect(all.length).toBeGreaterThan(30)
     expect(new Set(all).size).toBe(all.length)
     expect(all).toContain('create_task')
     expect(all).toContain('seat_send')
-    expect(all).toContain('chat_post')
+    expect(all).toContain('record_verification')
   })
 
   it('only claims the tools of its own domain', async () => {

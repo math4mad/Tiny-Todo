@@ -44,7 +44,6 @@ import {
 } from '@/lib/browserHistory'
 import { useCloseMemo, useCloseTaskDetail } from '@/hooks/useOverlayRoutes'
 import {
-  selectAgentsSeededAt,
   selectCurrentRoute,
   selectLibraryLoaded,
   selectRouterApplySeq,
@@ -60,12 +59,10 @@ import {
 } from '@/store/selectors'
 import { routerActions } from '@/store/routerSlice'
 import { entitiesActions } from '@/store/librarySlice'
-import { starterAgentConfig } from '@/lib/agents'
 import { makeStarterTags, presetTagAdoptions, presetTagRelabels } from '@/lib/tagPresets'
 import { loadAutopilot, markInterruptedRuns, markStaleRuns } from '@/lib/autopilot'
 import { useT } from '@/i18n'
 import { applyTodoRoute, navigateTodoLink } from '@/lib/todoLinks'
-import { manifestModels } from '@/lib/modelManifest'
 import { startSync, syncNow } from '@/lib/sync'
 import { scanAndAdopt } from '@/lib/projectScan'
 import { evaluateSuspend } from '@/lib/projectSuspend'
@@ -85,7 +82,6 @@ const VIEW_KEYS = [
   'kanban',
   'skills',
   'links',
-  'agents',
 ] as const
 
 export default function App() {
@@ -112,7 +108,6 @@ export default function App() {
   const projectTabs = useAppSelector((state) => state.ui.projectTabs)
   const memos = useAppSelector(selectMemos)
   const proposals = useAppSelector(selectProposals)
-  const agentsSeeded = useAppSelector(selectAgentsSeededAt)
   const tagsSeeded = useAppSelector(selectTagsSeededAt)
   const { t: translate, lang: uiLanguage } = useT()
   const tags = useAppSelector(selectTags)
@@ -163,21 +158,6 @@ export default function App() {
     const timer = setInterval(() => void evaluateSuspend(), 6 * 60 * 60 * 1000)
     return () => clearInterval(timer)
   }, [libraryLoaded])
-
-  // Stage 10: lay down the default providers / models / agent roster once the
-  // library is on screen. The reducer is idempotent, so a second device that
-  // already has them (or a re-run) changes nothing.
-  useEffect(() => {
-    if (agentsSeeded || !libraryLoaded) return
-    dispatch(entitiesActions.agentsSeeded(starterAgentConfig()))
-  }, [agentsSeeded, libraryLoaded, dispatch])
-
-  // Stage 61 — merge the offline model catalog: fill missing built-ins and
-  // capability fields without overwriting labels / order the user edited.
-  useEffect(() => {
-    if (!libraryLoaded) return
-    dispatch(entitiesActions.modelsManifestMerged(manifestModels()))
-  }, [libraryLoaded, dispatch])
 
   // Stage 39 — which projects run a seat when a card lands in Doing.
   useEffect(() => {
@@ -240,35 +220,6 @@ export default function App() {
     else localStorage.setItem('todo.createOpenDetail', String(createOpenDetail))
   }, [createOpenDetail, createReady])
 
-  // P1-3 — 每个对话的模型 / effort 覆盖是机器级偏好：不写进共享 Library，
-  // 所以这台机器之外的设备保持自己的选择。
-  const chatModelOverrides = useAppSelector((state) => state.ui.chatModelOverrides)
-  const [overridesReady, setOverridesReady] = useState(false)
-  useEffect(() => {
-    const apply = (value: unknown) => {
-      dispatch(
-        uiActions.hydrateChatModelOverrides(
-          value && typeof value === 'object' ? (value as Record<string, unknown>) : {},
-        ),
-      )
-      setOverridesReady(true)
-    }
-    if (isDesktop) {
-      void tiny.store.get('chat.modelOverrides').then(apply, () => apply(null))
-    } else {
-      try {
-        apply(JSON.parse(localStorage.getItem('todo.chatModelOverrides') ?? 'null'))
-      } catch {
-        apply(null)
-      }
-    }
-  }, [dispatch])
-  useEffect(() => {
-    if (!overridesReady) return
-    if (isDesktop) void tiny.store.set('chat.modelOverrides', chatModelOverrides)
-    else localStorage.setItem('todo.chatModelOverrides', JSON.stringify(chatModelOverrides))
-  }, [chatModelOverrides, overridesReady])
-
   // P1 — bounded local assistant conversation (device-local, not in library).
   useEffect(() => {
     try {
@@ -308,32 +259,6 @@ export default function App() {
       clearInterval(timer)
     }
   }, [libraryLoaded])
-
-  // T3Code P0-2 — 模型选择器的收藏 / 隐藏是这台机器的口味，存设备级偏好。
-  const favoriteModelIds = useAppSelector((state) => state.ui.favoriteModelIds)
-  const hiddenModelIds = useAppSelector((state) => state.ui.hiddenModelIds)
-  const [modelPrefsReady, setModelPrefsReady] = useState(false)
-  useEffect(() => {
-    const apply = (value: unknown) => {
-      dispatch(uiActions.hydrateModelPrefs(value))
-      setModelPrefsReady(true)
-    }
-    if (isDesktop) {
-      void tiny.store.get('models.prefs').then(apply, () => apply(null))
-    } else {
-      try {
-        apply(JSON.parse(localStorage.getItem('todo.modelPrefs') ?? 'null'))
-      } catch {
-        apply(null)
-      }
-    }
-  }, [dispatch])
-  useEffect(() => {
-    if (!modelPrefsReady) return
-    const prefs = { favoriteModelIds, hiddenModelIds }
-    if (isDesktop) void tiny.store.set('models.prefs', prefs)
-    else localStorage.setItem('todo.modelPrefs', JSON.stringify(prefs))
-  }, [favoriteModelIds, hiddenModelIds, modelPrefsReady])
 
   // P1-6 — 通知偏好同样是机器级设置（锁屏属于这台机器），不进共享 Library。
   const notificationPrefs = useAppSelector((state) => state.ui.notifications)

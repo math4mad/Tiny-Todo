@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { projectMcpRows, projectSkillSummary } from '../src/shared/capabilities'
-import type { McpServer, SkillLink } from '../src/shared/types'
+import { projectSkillSummary } from '../src/shared/capabilities'
+import type { SkillLink } from '../src/shared/types'
 import type { SkillCatalog, SkillEntry } from '../src/shared/skills'
 
 const iso = (day = 1) => `2026-01-${String(day).padStart(2, '0')}T00:00:00.000Z`
@@ -49,24 +49,6 @@ function link(
     order,
     createdAt: iso(order + 1),
     updatedAt: iso(order + 1),
-    deletedAt: null,
-    ...overrides,
-  }
-}
-
-function mcp(id: string, name: string, overrides: Partial<McpServer> = {}): McpServer {
-  return {
-    id,
-    name,
-    transport: 'http',
-    endpoint: `http://127.0.0.1/${name}`,
-    args: [],
-    tokenEnv: '',
-    builtin: false,
-    enabled: true,
-    order: 0,
-    createdAt: iso(),
-    updatedAt: iso(),
     deletedAt: null,
     ...overrides,
   }
@@ -168,35 +150,5 @@ describe('projectSkillSummary', () => {
       'y',
       'z',
     ])
-  })
-})
-
-describe('projectMcpRows', () => {
-  it('puts the builtin server first, then enabled, then order', () => {
-    const rows = projectMcpRows([
-      mcp('m1', 'custom-off', { enabled: false, order: 1 }),
-      mcp('m2', 'custom-on', { order: 2 }),
-      mcp('m3', 'todo', { builtin: true, order: 9 }),
-      mcp('m4', 'another-custom', { order: 0 }),
-    ])
-
-    expect(rows.map((row) => row.id)).toEqual(['m3', 'm4', 'm2', 'm1'])
-  })
-
-  it('maps origin and drops tombstones', () => {
-    const rows = projectMcpRows([
-      mcp('m1', 'todo', { builtin: true }),
-      mcp('m2', 'gone', { deletedAt: iso(9) }),
-      mcp('m3', 'remote', { transport: 'stdio', endpoint: 'node server.mjs' }),
-    ])
-
-    expect(rows).toHaveLength(2)
-    expect(rows[0]).toMatchObject({ id: 'm1', origin: 'builtin' })
-    expect(rows[1]).toMatchObject({
-      id: 'm3',
-      origin: 'custom',
-      transport: 'stdio',
-      endpoint: 'node server.mjs',
-    })
   })
 })

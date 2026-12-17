@@ -90,14 +90,14 @@ export async function applySeatPatch(
   }
   if (patch.models && typeof patch.models === 'object') {
     for (const [id, value] of Object.entries(patch.models)) {
-      if (id !== 'pi' && id !== 'opencode') continue
+      if (id !== 'pi') continue
       if (typeof value === 'string' && value.trim()) seatModels[id as SeatId] = value.trim()
       else delete seatModels[id as SeatId]
     }
   }
   if (patch.policies && typeof patch.policies === 'object') {
     for (const [id, value] of Object.entries(patch.policies)) {
-      if (id !== 'pi' && id !== 'opencode') continue
+      if (id !== 'pi') continue
       if (isSeatPolicy(value)) seatPolicies[id as SeatId] = value
       else delete seatPolicies[id as SeatId]
     }
@@ -135,7 +135,7 @@ export async function resolveSeats(app: TinyApp): Promise<void> {
     seatModels = {}
     if (models && typeof models === 'object') {
       for (const [id, value] of Object.entries(models as Record<string, unknown>)) {
-        if ((id === 'pi' || id === 'opencode') && typeof value === 'string' && value.trim()) {
+        if (id === 'pi' && typeof value === 'string' && value.trim()) {
           seatModels[id] = value.trim()
         }
       }
@@ -150,7 +150,7 @@ export async function resolveSeats(app: TinyApp): Promise<void> {
     seatPolicies = {}
     if (policies && typeof policies === 'object') {
       for (const [id, value] of Object.entries(policies as Record<string, unknown>)) {
-        if ((id === 'pi' || id === 'opencode') && isSeatPolicy(value)) seatPolicies[id] = value
+        if (id === 'pi' && isSeatPolicy(value)) seatPolicies[id] = value
       }
     }
   } catch {
@@ -169,7 +169,7 @@ export async function resolveSeatRuntime(app: TinyApp): Promise<void> {
     if (raw && typeof raw === 'object') {
       for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
         const thread = value as Partial<SeatThread>
-        if (!thread || (thread.backend !== 'pi' && thread.backend !== 'opencode')) continue
+        if (!thread || thread.backend !== 'pi') continue
         if (typeof thread.cwd !== 'string' || !thread.cwd) continue
         saved[key] = {
           backend: thread.backend,

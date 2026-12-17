@@ -15,7 +15,6 @@ import { maybeStartAutopilot } from '@/lib/autopilot'
 import { FilterBar } from './FilterBar'
 import { TaskRow } from './TaskRow'
 import { STAGE_DOT, STAGE_LABEL } from '@/lib/stages'
-import { CHAT_CONTEXT_DRAG_MIME, taskChatContextRef } from '@/shared/chatContext'
 
 /** Stable identity for the project-scoped selector while no project is passed. */
 const EMPTY_COLUMNS: KanbanColumn[] = []
@@ -123,10 +122,6 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
                       projectColor={task.projectId ? projectMap.get(task.projectId)?.color : undefined}
                       onDragStart={(event) => {
                         event.dataTransfer.setData('text/task-id', task.id)
-                        event.dataTransfer.setData(
-                          CHAT_CONTEXT_DRAG_MIME,
-                          JSON.stringify(taskChatContextRef(task, task.projectId ? (projectMap.get(task.projectId) ?? null) : null)),
-                        )
                         event.dataTransfer.effectAllowed = 'copyMove'
                         setDragging(task.id)
                       }}
@@ -157,10 +152,6 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
                             projectColor={task.projectId ? projectMap.get(task.projectId)?.color : undefined}
                             onDragStart={(event) => {
                               event.dataTransfer.setData('text/task-id', task.id)
-                              event.dataTransfer.setData(
-                                CHAT_CONTEXT_DRAG_MIME,
-                                JSON.stringify(taskChatContextRef(task, task.projectId ? (projectMap.get(task.projectId) ?? null) : null)),
-                              )
                               event.dataTransfer.effectAllowed = 'copyMove'
                               setDragging(task.id)
                             }}

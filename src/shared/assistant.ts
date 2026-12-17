@@ -3,21 +3,11 @@
 //
 // The assistant is deliberately *not* a project worker: it only sees a small
 // UI context envelope plus a bounded task summary, and it can only propose the
-// whitelisted app-level actions below. Everything else (repo files, shell,
-// agent runs) stays with the project seats (pi / opencode).
+// whitelisted app-level actions below. Project work stays with the pi seat.
 import { memoExcerpt } from './library'
-import {
-  mergeChatContextRefs,
-  normalizeChatContextRef,
-  normalizeChatContextRefs,
-  memoChatContextRef,
-  proposalChatContextRef,
-  taskChatContextRef,
-} from './chatContext'
-import { parseTodoRoute, projectRef, viewUri, buildTodoRouteUri, memoUri, taskUri } from './uri'
+import { parseTodoRoute, projectRef, viewUri, buildTodoRouteUri, memoUri, proposalUri, taskUri } from './uri'
 import {
   createId,
-  type ChatContextRef,
   type KanbanStage,
   type Library,
   type Memo,
@@ -56,14 +46,24 @@ export const ASSISTANT_MEMO_BODY_LIMIT = 8000
 export const ASSISTANT_VISIBLE_TASK_LIMIT = 30
 export const ASSISTANT_MAX_STEPS = 6
 
+export type AssistantRefKind = 'task' | 'proposal' | 'memo' | 'project'
+
+/** A lightweight reference to an entity mentioned in the assistant context. */
+export interface AssistantRef {
+  kind: AssistantRefKind
+  id: string
+  label?: string
+  uri?: string
+}
+
 export interface AssistantContext {
   at: string
   today: string
   locale: 'en' | 'zh'
   view: { kind: string; id?: string | null }
   projectId: string | null
-  selection: ChatContextRef | null
-  refs: ChatContextRef[]
+  selection: AssistantRef | null
+  refs: AssistantRef[]
   permissions: { canWrite: boolean; canDelegate: boolean }
 }
 
@@ -74,7 +74,7 @@ export interface AssistantContextInput {
   selectedTaskId?: string | null
   memoId?: string | null
   focusedProposalId?: string | null
-  refs?: readonly ChatContextRef[]
+  refs?: readonly AssistantRef[]
   projects: readonly Project[]
   tasks: readonly Task[]
   memos?: readonly Memo[]
@@ -110,7 +110,7 @@ function liveProject(list: readonly Project[], id: string | null | undefined): P
  * Assemble the small automatic context every assistant request carries.
  *
  * Only view, selection, project and explicit reference metadata cross the
- * boundary: no chat transcripts, no agent run payloads, no provider keys and
+ * boundary: no transcripts, no agent run payloads, no provider keys and
  * no task/memo bodies (the backend prompt builder adds bounded details for the
  * current selection only).
  */
@@ -131,15 +131,25 @@ export function buildAssistantContext(input: AssistantContextInput): AssistantCo
     : null
   const project = viewProjectId ? liveProject(projects, viewProjectId) : null
 
-  const selection: ChatContextRef | null = task
-    ? taskChatContextRef(task, liveProject(projects, task.projectId))
+  const selection: AssistantRef | null = task
+    ? {
+        kind: 'task',
+        id: task.id,
+        label: task.title,
+        uri: taskUri(liveProject(projects, task.projectId), task.id),
+      }
     : memo
-      ? memoChatContextRef(memo)
+      ? { kind: 'memo', id: memo.id, label: memo.title, uri: memoUri(memo.id) }
       : proposal
-        ? proposalChatContextRef(proposal, liveProject(projects, proposal.projectId))
+        ? {
+            kind: 'proposal',
+            id: proposal.id,
+            label: proposal.title,
+            uri: proposalUri(liveProject(projects, proposal.projectId) ?? proposal.projectId, proposal.id),
+          }
         : null
 
-  const refs = mergeChatContextRefs(input.refs ?? []).slice(0, ASSISTANT_CONTEXT_REF_LIMIT)
+  const refs = normalizeAssistantRefs(input.refs).slice(0, ASSISTANT_CONTEXT_REF_LIMIT)
   const projectId =
     viewProjectId ??
     task?.projectId ??
@@ -162,6 +172,34 @@ export function buildAssistantContext(input: AssistantContextInput): AssistantCo
   }
 }
 
+const ASSISTANT_REF_KINDS: readonly AssistantRefKind[] = ['task', 'proposal', 'memo', 'project']
+
+function normalizeAssistantRef(raw: unknown): AssistantRef | null {
+  const source = record(raw)
+  if (!source) return null
+  const kind = ASSISTANT_REF_KINDS.find((value) => value === source.kind)
+  const id = typeof source.id === 'string' ? source.id.trim() : ''
+  if (!kind || !id) return null
+  const label = typeof source.label === 'string' && source.label.trim() ? source.label.trim().slice(0, 200) : undefined
+  const uri = typeof source.uri === 'string' && source.uri.trim() ? source.uri.trim().slice(0, 500) : undefined
+  return { kind, id, ...(label ? { label } : {}), ...(uri ? { uri } : {}) }
+}
+
+function normalizeAssistantRefs(raw: unknown): AssistantRef[] {
+  if (!Array.isArray(raw)) return []
+  const out: AssistantRef[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    const ref = normalizeAssistantRef(item)
+    if (!ref) continue
+    const key = `${ref.kind}:${ref.id}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(ref)
+  }
+  return out
+}
+
 /** Tolerant parser for a context coming over the tiny API. */
 export function parseAssistantContext(raw: unknown): AssistantContext {
   const source = record(raw) ?? {}
@@ -173,8 +211,8 @@ export function parseAssistantContext(raw: unknown): AssistantContext {
       ? source.at
       : now.toISOString()
   const today = typeof source.today === 'string' && isDayKeyValue(source.today) ? source.today : localDayKey(now)
-  const selection = normalizeChatContextRef(source.selection)
-  const refs = normalizeChatContextRefs(source.refs)?.slice(0, ASSISTANT_CONTEXT_REF_LIMIT) ?? []
+  const selection = normalizeAssistantRef(source.selection)
+  const refs = normalizeAssistantRefs(source.refs).slice(0, ASSISTANT_CONTEXT_REF_LIMIT)
   return {
     at,
     today,

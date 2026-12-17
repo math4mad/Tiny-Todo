@@ -2,8 +2,7 @@
 //
 // One resident icon: the panel shows autopilot presence, context chips, the
 // global assistant's answer/action cards, quick prompts and a one-line input.
-// Task chats still own long-running project work; this is the app-level
-// concierge (⌘J).
+// Project work runs through pi cards; this is the app-level concierge (⌘J).
 import { useEffect, useState } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { AlertCircle, Bot, CheckCircle2, ClipboardList, Send, Sparkles, X } from 'lucide-react'
@@ -11,7 +10,6 @@ import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
 import { entitiesActions } from '@/store/librarySlice'
-import { parseExecutorId } from '@/shared/executor'
 import { dockDropPlan, dockPanelClick, dockPanelOpen, handOverProject } from '@/lib/autopilotUi'
 import { maybeStartAutopilot, stopAutopilot } from '@/lib/autopilot'
 import { makeTask } from '@/lib/tasks'
@@ -19,31 +17,7 @@ import { askAssistant } from '@/lib/assistant'
 import { dismissAssistantSuggestion, openAssistantSuggestion } from '@/lib/proactive'
 import { MENU_ITEM, MENU_SURFACE } from '@/lib/styles'
 import { useT } from '@/i18n'
-import { seatInfo } from '@/lib/seats'
-import { isDesktop } from '@/lib/bridge'
-import type { SeatId } from '@/shared/seats'
-import type { AgentModel, AgentProfile } from '@/shared/types'
 import { AssistantPanel } from './assistant/AssistantPanel'
-
-/** `seat:pi` + its preferred model, or `agent:<id>` + the model it is bound to. */
-function useModelLabel(input: {
-  executor: string | undefined
-  profiles: Record<string, AgentProfile | undefined>
-  agentModels: Record<string, AgentModel | undefined>
-  seatModels: Partial<Record<SeatId, string>>
-}): string | null {
-  const { t } = useT()
-  const ref = parseExecutorId(input.executor)
-  if (!ref) return null
-  if (ref.kind === 'agent') {
-    const profile = input.profiles[ref.target]
-    const bound = profile?.modelId ?? null
-    if (!bound) return profile ? ref.target : null
-    return input.agentModels[bound]?.label ?? bound
-  }
-  const chosen = input.seatModels[ref.target as SeatId]
-  return chosen ?? t('dockAgent.seatDefault', { seat: ref.target })
-}
 
 export function DockAgent() {
   const dispatch = useAppDispatch()
@@ -76,25 +50,6 @@ export function DockAgent() {
   const project = useAppSelector((state) =>
     task?.projectId ? (state.entities.projects.entities[task.projectId] ?? null) : null,
   )
-  /** An agent shares its model with the dock; a seat keeps one in its own prefs. */
-  const profiles = useAppSelector((state) => state.entities.agents.entities)
-  const agentModels = useAppSelector((state) => state.entities.agentModels.entities)
-  const [seatModels, setSeatModels] = useState<Partial<Record<SeatId, string>>>({})
-
-  useEffect(() => {
-    if (!isDesktop) return
-    void seatInfo()
-      .then((state) => setSeatModels(state.models))
-      .catch(() => setSeatModels({}))
-  }, [])
-
-  const model = useModelLabel({
-    executor: project ? configs[project.id]?.executor : undefined,
-    profiles,
-    agentModels,
-    seatModels,
-  })
-
   /** The bubble is a glance, not a notification centre: it fades on its own. */
   useEffect(() => {
     if (!bubble) return
@@ -120,10 +75,9 @@ export function DockAgent() {
     dispatch(uiActions.setDetailOpen(true))
   }
 
-  const openAgents = () => {
+  const openAgentSettings = () => {
     setPinned(false)
-    dispatch(uiActions.setAgentsTab('agents'))
-    dispatch(uiActions.setView({ kind: 'agents' }))
+    dispatch(uiActions.openSettings('agent'))
   }
 
   /**
@@ -324,10 +278,9 @@ export function DockAgent() {
               project={project}
               queued={queued}
               bound={bound}
-              model={model}
               onOpenTask={openTask}
               onStopRun={stopRun}
-              onOpenAgents={openAgents}
+              onOpenSettings={openAgentSettings}
             />
           ) : null}
         </div>
@@ -368,7 +321,7 @@ export function DockAgent() {
             <Sparkles className="size-3.5 text-muted" /> {t('dockAgent.cmd.tomorrow')}
           </ContextMenu.Item>
           <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
-          <ContextMenu.Item className={MENU_ITEM} onSelect={openAgents}>
+          <ContextMenu.Item className={MENU_ITEM} onSelect={openAgentSettings}>
             <Bot className="size-3.5 text-muted" /> {t('dockAgent.openAgents')}
           </ContextMenu.Item>
         </ContextMenu.Content>

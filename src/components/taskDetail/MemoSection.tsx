@@ -1,4 +1,4 @@
-import { Copy, Link2, MessageSquare, NotebookPen, Pin, Plus } from 'lucide-react'
+import { Copy, Link2, NotebookPen, Pin, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ICON_BTN, SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -8,8 +8,6 @@ import { selectMemosForTask } from '@/store/selectors'
 import { type Memo, type Task } from '@/shared/types'
 import { formatDateTime } from '@/shared/dates'
 import { memoUri } from '@/shared/uri'
-import { memoChatContextRef } from '@/shared/chatContext'
-import { useReferenceToChat } from '@/hooks/useChatContextActions'
 import { makeMemo } from '@/lib/tasks'
 import { useT } from '@/i18n'
 import {
@@ -22,7 +20,6 @@ import {
 export function MemoSection({ task }: { task: Task }) {
   const dispatch = useAppDispatch()
   const { t, tn, lang } = useT()
-  const referenceChat = useReferenceToChat()
   const memos = useAppSelector((state) => selectMemosForTask(state, task.id))
 
   const create = () => {
@@ -135,13 +132,6 @@ export function MemoSection({ task }: { task: Task }) {
                       </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => void copyLink(memo, false)}>
                         <Copy className="size-3.5" /> {t('memo.copyLink')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          referenceChat(memoChatContextRef(memo), { taskId: task.id })
-                        }
-                      >
-                        <MessageSquare className="size-3.5" /> {t('memo.referenceChat')}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>

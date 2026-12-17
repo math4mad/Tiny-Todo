@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { AlertCircle, AlignLeft, AtSign, CalendarDays, Check, Copy, Link2, Loader2, MessageSquare, MoreHorizontal, Pin, PinOff, Repeat2, RotateCcw, Sparkles, Square, Trash2, CheckCircle2, Circle } from 'lucide-react'
+import { AlertCircle, AlignLeft, CalendarDays, Check, Copy, Link2, Loader2, MoreHorizontal, Pin, PinOff, Repeat2, RotateCcw, Sparkles, Square, Trash2, CheckCircle2, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ICON_BTN, MENU_ITEM, MENU_ITEM_DANGER, MENU_SURFACE } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -9,13 +9,9 @@ import { uiActions, type AutopilotLive } from '@/store/uiSlice'
 import { selectLatestRunByTask, selectTagMap } from '@/store/selectors'
 import type { Task } from '@/shared/types'
 import { taskUri } from '@/shared/uri'
-import { seatInfo } from '@/lib/seats'
 import { autopilotLabel, maybeStartAutopilot, stopAutopilot } from '@/lib/autopilot'
 import { failureForCard, formatElapsed, queuePosition } from '@/lib/autopilotUi'
 import { useT } from '@/i18n'
-import { referenceToChat } from '@/hooks/useChatContextActions'
-import { taskChatContextRef } from '@/shared/chatContext'
-import { call, isDesktop } from '@/lib/bridge'
 import { dayKey, daysFromToday, formatDay } from '@/shared/dates'
 import { TodoCheckbox, PriorityFlag, ProgressRing } from './bits'
 import { StagePill, TagMenuPill } from './taskRow/RowPills'
@@ -126,47 +122,10 @@ export const TaskRow = memo(function TaskRow({
   const done = task.status !== 'open'
   const checklistDone = task.checklist.filter((item) => item.done).length
   const tags = task.tagIds.map((id) => tagMap.get(id)).filter(Boolean)
-  const [starting, setStarting] = useState(false)
 
   const select = () => {
     dispatch(uiActions.selectTask(task.id))
     dispatch(uiActions.setDetailOpen(true))
-  }
-
-  /**
-   * Board card `@` — hand this card to TRAECLI, which works in the project's
-   * local repo. The backend writes both chat messages, so opening the to-do
-   * shows the request immediately and the reply when the run lands.
-   */
-  const runTrae = () => {
-    if (starting) return
-    if (!isDesktop) {
-      dispatch(uiActions.showToast({ message: t('task.runTraeDesktopOnly') }))
-      return
-    }
-    setStarting(true)
-    void call<{ ok: boolean; error?: string }>('trae:exec', { taskId: task.id })
-      .then((result) => {
-        if (!result?.ok) {
-          dispatch(
-            uiActions.showToast({
-              message: t('task.runTraeFailed', { error: result?.error ?? 'unknown' }),
-            }),
-          )
-          return
-        }
-        dispatch(uiActions.showToast({ message: t('task.runTraeStarted', { title: task.title }) }))
-      })
-      .catch((error: unknown) => {
-        dispatch(
-          uiActions.showToast({
-            message: t('task.runTraeFailed', {
-              error: error instanceof Error ? error.message : String(error),
-            }),
-          }),
-        )
-      })
-      .finally(() => setStarting(false))
   }
 
   const remove = () => {
@@ -194,31 +153,6 @@ export const TaskRow = memo(function TaskRow({
     dispatch(uiActions.showToast({ message: t('task.linkCopied', { uri: text }) }))
   }
 
-  /**
-   * Stage 32 — jump to the project chat with this URI already in the box.
-   *
-   * Prefixed with the seat the project actually has: `@pi` when pi is attached,
-   * otherwise `@opencode`, otherwise `@pi` (the chat will then explain that the
-   * seat has to be switched on). The prefix is plain text either way, so it can
-   * be swapped or deleted before sending.
-   */
-  const openChat = async () => {
-    if (!project) {
-      dispatch(uiActions.showToast({ message: t('task.chatNeedsProject') }))
-      return
-    }
-    const uri = taskUri(project, task.id)
-    let seat: 'pi' | 'opencode' = 'pi'
-    try {
-      const info = await seatInfo()
-      const attached = info.attached[project.id] ?? []
-      if (!attached.includes('pi') && attached.includes('opencode')) seat = 'opencode'
-    } catch {
-      // no probe: keep the default seat
-    }
-    dispatch(uiActions.openProjectChat({ projectId: project.id, text: `@${seat} ${uri} ` }))
-  }
-
   const quickActions = (withPin: boolean) => (
     <>
       {task.reviewAt ? (
@@ -237,18 +171,6 @@ export const TaskRow = memo(function TaskRow({
         }}
       >
         <Copy className="size-3.5" />
-      </button>
-      <button
-        type="button"
-        className={cn(ICON_BTN, 'hover:bg-active')}
-        aria-label={t('task.openChat')}
-        title={t('task.openChat')}
-        onClick={(event) => {
-          event.stopPropagation()
-          openChat()
-        }}
-      >
-        <MessageSquare className="size-3.5" />
       </button>
       {withPin ? (
         <button
@@ -282,7 +204,7 @@ export const TaskRow = memo(function TaskRow({
     <>
       {autopilot && !task.reviewAt && task.stage !== 'doing' ? (
         <ContextMenu.Item className={MENU_ITEM} onSelect={startAutopilot}>
-          <Sparkles className="size-3.5 text-muted" /> {t('task.startAutopilot', { executor: autopilotLabel(task.projectId) ?? autopilot.executor })}
+          <Sparkles className="size-3.5 text-muted" /> {t('task.startAutopilot', { executor: autopilotLabel(task.projectId) ?? 'pi' })}
         </ContextMenu.Item>
       ) : null}
       <ContextMenu.Item
@@ -363,9 +285,6 @@ export const TaskRow = memo(function TaskRow({
         }}
       >
         <Copy className="size-3.5" /> {t('task.copyLink')}
-      </ContextMenu.Item>
-      <ContextMenu.Item className={MENU_ITEM} onSelect={() => referenceToChat(dispatch, taskChatContextRef(task, project), project ? { projectId: project.id } : { taskId: task.id }, t('chat.contextAdded'))}>
-        <MessageSquare className="size-3.5" /> {t('task.referenceChat')}
       </ContextMenu.Item>
       <ContextMenu.Separator className="-mx-1 my-1 h-px bg-line" />
       <ContextMenu.Item
@@ -474,34 +393,6 @@ export const TaskRow = memo(function TaskRow({
               the title and squeezed it into two short lines. They get their own
               row instead, so the title uses the full width of the card.
             */}
-            {compact ? (
-              <div className="mt-1 flex items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                {quickActions(false)}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      className={cn(ICON_BTN, 'hover:bg-active')}
-                      aria-label={t('task.runTrae')}
-                      title={t('task.runTrae')}
-                      onClick={(event) => event.stopPropagation()}
-                      disabled={starting}
-                    >
-                      {starting ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <AtSign className="size-3.5" />
-                      )}
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={runTrae}>
-                      <AtSign className="size-3.5" /> {t('task.runTrae')}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            ) : null}
           </div>
 
           {compact ? null : (

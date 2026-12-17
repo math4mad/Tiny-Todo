@@ -1,36 +1,18 @@
 import {
-  AGENT_ROLES,
-  AGENT_TASK_TYPES,
-  CHAT_ACTION_TYPES,
-  LIBRARY_VERSION,
-  type AgentModel,
-  type AgentProfile,
-  type AgentProvider,
-  type AgentRole,
-  type AgentRun,
-  type AgentTaskType,
   AGENT_ERROR_CODES,
+  LIBRARY_VERSION,
   type AgentErrorCode,
+  type AgentRun,
   type Area,
-  type ChatAction,
-  type ChatMessage,
-  type Library,
   type KanbanStage,
+  type Library,
   type LinkCategory,
-  type McpServer,
-  type McpTransport,
   type Memo,
   type Priority,
   type Project,
   type Proposal,
   type ProposalStatus,
   type RepoRef,
-  type RoomAgentCard,
-  type RoomBoard,
-  type RoomPost,
-  type RoomPostKind,
-  type RoomPostRole,
-  type RoomTopic,
   type RunVerification,
   type SkillLink,
   type Tag,
@@ -38,12 +20,7 @@ import {
   type WebLink,
 } from './types'
 import { slugify } from './uri'
-import { normalizeChatContextRefs } from './chatContext'
-import { normalizeChatQuotes } from './chatQuote'
-import { normalizeChatAttachments } from './chatAttachments'
-import { normalizeChatTimeline } from './chatTimeline'
 import { normalizeSuspendDays } from './suspend'
-import { normalizeRoomPresetState } from '../lib/roomPresets'
 
 const TOMBSTONE_TTL_DAYS = 60
 
@@ -66,35 +43,13 @@ export const byOrderThenTitle = <T extends { order: number; title: string }>(a: 
 export const byMemoOrder = (a: Memo, b: Memo) =>
   Number(b.pinned) - Number(a.pinned) || a.order - b.order || a.createdAt.localeCompare(b.createdAt)
 
-/** Chat is a timeline: oldest first, id breaks same-millisecond ties. */
-export const byChatCreated = (a: ChatMessage, b: ChatMessage) =>
-  a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
-
-/** Rows that are named rather than titled (providers, models, MCP servers). */
-export const byOrderThenName = <T extends { order: number; name: string }>(a: T, b: T) =>
-  a.order - b.order || a.name.localeCompare(b.name)
-
 /** Newest run first; the board reads it like a logbook. */
 export const byRunThenCreated = (a: AgentRun, b: AgentRun) =>
   b.startedAt.localeCompare(a.startedAt)
 
-/** Models carry a display `label` instead of a name. */
-export const byOrderThenLabel = <T extends { order: number; label: string }>(a: T, b: T) =>
-  a.order - b.order || a.label.localeCompare(b.label)
-
 /** Pinned links float to the top of their category, like memos do. */
 export const byLinkOrder = (a: WebLink, b: WebLink) =>
   Number(b.pinned) - Number(a.pinned) || a.order - b.order || a.title.localeCompare(b.title)
-
-/** 黑板镜像按时间排列：room / topic 只看创建时间。 */
-export const byRoomCreated = (a: { createdAt: string }, b: { createdAt: string }) =>
-  a.createdAt.localeCompare(b.createdAt)
-
-/** 帖子是时间线：创建时间相同再用 id 稳定排序。 */
-export const byRoomPostCreated = (
-  a: { createdAt: string; id: string },
-  b: { createdAt: string; id: string },
-) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
 
 type AnyRecord = Record<string, unknown>
 
@@ -266,130 +221,6 @@ export function withMemoSummaries(library: Library, keep?: Library): Library {
   return changed ? { ...library, memos } : library
 }
 
-function normalizeChatAction(raw: unknown): ChatAction | null {
-  if (!isRecord(raw) || !(CHAT_ACTION_TYPES as readonly string[]).includes(str(raw.type))) return null
-  return {
-    type: str(raw.type) as ChatAction['type'],
-    payload: isRecord(raw.payload) ? raw.payload : {},
-  }
-}
-
-function normalizeChatMeta(raw: unknown): ChatMessage['meta'] {
-  if (!isRecord(raw)) return null
-  const meta = {
-    runId: nullableStr(raw.runId) ?? undefined,
-    modelId: nullableStr(raw.modelId) ?? undefined,
-    errorCode: nullableStr(raw.errorCode) ?? undefined,
-    // Stage 31 — which CLI seat answered, and its own session id
-    seat: nullableStr(raw.seat) ?? undefined,
-    sessionId: nullableStr(raw.sessionId) ?? undefined,
-    // P0 — structured context chips attached to the message
-    contextRefs: normalizeChatContextRefs(raw.contextRefs),
-    // P1 — quotes, attachments and persisted seat tool/approval timeline
-    quotes: normalizeChatQuotes(raw.quotes),
-    attachments: normalizeChatAttachments(raw.attachments),
-    timeline: normalizeChatTimeline(raw.timeline),
-  }
-  return Object.values(meta).some(Boolean) ? meta : null
-}
-
-export function normalizeChatMessage(raw: AnyRecord): ChatMessage {
-  return {
-    id: str(raw.id),
-    taskId: nullableStr(raw.taskId),
-    projectId: nullableStr(raw.projectId),
-    sender: raw.sender === 'agent' ? 'agent' : 'user',
-    content: str(raw.content),
-    agentId: nullableStr(raw.agentId),
-    agentName: str(raw.agentName),
-    action: normalizeChatAction(raw.action),
-    meta: normalizeChatMeta(raw.meta),
-    createdAt: isoOrNow(raw.createdAt),
-    updatedAt: isoOrNow(raw.updatedAt),
-    deletedAt: nullableStr(raw.deletedAt),
-  }
-}
-
-export function normalizeRoomBoard(raw: AnyRecord): RoomBoard {
-  return {
-    id: str(raw.id),
-    title: str(raw.title, 'Room'),
-    source: str(raw.source),
-    preset: normalizeRoomPresetState(raw.preset),
-    createdAt: isoOrNow(raw.createdAt),
-    updatedAt: isoOrNow(raw.updatedAt),
-    deletedAt: nullableStr(raw.deletedAt),
-  }
-}
-
-export function normalizeRoomTopic(raw: AnyRecord, index = 0): RoomTopic {
-  return {
-    id: str(raw.id),
-    roomId: str(raw.roomId),
-    title: str(raw.title, `Topic ${index + 1}`),
-    kind: raw.kind === 'request' ? 'request' : 'note',
-    status: raw.status === 'resolved' ? 'resolved' : 'open',
-    tags: idArray(raw.tags),
-    createdBy: str(raw.createdBy, 'system'),
-    createdAt: isoOrNow(raw.createdAt),
-    updatedAt: isoOrNow(raw.updatedAt),
-    deletedAt: nullableStr(raw.deletedAt),
-  }
-}
-
-export function normalizeRoomPost(raw: AnyRecord): RoomPost {
-  const role: RoomPostRole =
-    raw.role === 'human' || raw.role === 'agent' ? raw.role : 'system'
-  const kind: RoomPostKind =
-    raw.kind === 'request' || raw.kind === 'reply' || raw.kind === 'decision'
-      ? raw.kind
-      : 'note'
-  const billing: RoomPost['billing'] =
-    raw.billing === 'free' || raw.billing === 'paid' ? raw.billing : null
-  return {
-    id: str(raw.id),
-    roomId: str(raw.roomId),
-    topicId: str(raw.topicId),
-    authorId: str(raw.authorId),
-    authorName: str(raw.authorName),
-    role,
-    kind,
-    body: str(raw.body),
-    model: nullableStr(raw.model),
-    provider: nullableStr(raw.provider),
-    billing,
-    durationMs: typeof raw.durationMs === 'number' && Number.isFinite(raw.durationMs) ? raw.durationMs : null,
-    via:
-      raw.via === 'strands' || raw.via === 'direct' || raw.via === 'surrogate'
-        ? raw.via
-        : null,
-    error: nullableStr(raw.error),
-    createdAt: isoOrNow(raw.createdAt),
-    updatedAt: isoOrNow(raw.updatedAt),
-    deletedAt: nullableStr(raw.deletedAt),
-  }
-}
-
-export function normalizeRoomAgentCard(raw: AnyRecord, index = 0): RoomAgentCard {
-  const timeoutMs = num(raw.timeoutMs, 30_000)
-  return {
-    id: str(raw.id),
-    roomId: str(raw.roomId),
-    name: str(raw.name, `Agent ${index + 1}`),
-    url: str(raw.url),
-    description: str(raw.description),
-    agentId: nullableStr(raw.agentId),
-    skillId: nullableStr(raw.skillId),
-    timeoutMs: Math.min(Math.max(timeoutMs, 1000), 120_000),
-    provider: 'a2a',
-    billing: raw.billing === 'paid' ? 'paid' : 'free',
-    enabled: raw.enabled === undefined ? true : boolean(raw.enabled),
-    createdAt: isoOrNow(raw.createdAt),
-    updatedAt: isoOrNow(raw.updatedAt),
-    deletedAt: nullableStr(raw.deletedAt),
-  }
-}
-
 export function normalizeSkillLink(raw: AnyRecord, index = 0): SkillLink {
   return {
     id: str(raw.id),
@@ -444,109 +275,6 @@ export function normalizeRepo(raw: unknown): RepoRef | null {
 }
 
 
-/* ── Agent configuration (Stage 10) ──────────────────────────────────────── */
-
-function slug(raw: unknown, fallback: string): string {
-  const value = str(raw)
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  return value || fallback
-}
-
-export function normalizeAgentProvider(raw: AnyRecord, index = 0): AgentProvider {
-  const id = slug(raw.id, `provider-${index + 1}`)
-  const displayName = str(raw.displayName).trim()
-  const rawAccent = str(raw.accentColor).trim()
-  const accentColor = /^#[0-9a-f]{6}$/i.test(rawAccent) ? rawAccent.toLowerCase() : undefined
-  return {
-    id,
-    name: str(raw.name, id),
-    kind: 'openai-compatible',
-    baseURL: str(raw.baseURL, 'https://api.example.com/v1'),
-    apiKeyEnv: str(raw.apiKeyEnv, `${id.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}_API_KEY`),
-    apiKeyRequired: boolean(raw.apiKeyRequired, true),
-    ...(displayName ? { displayName } : {}),
-    ...(accentColor ? { accentColor } : {}),
-    builtin: boolean(raw.builtin),
-    order: num(raw.order, index),
-    createdAt: isoOrNow(raw.createdAt),
-    updatedAt: isoOrNow(raw.updatedAt),
-    deletedAt: nullableStr(raw.deletedAt),
-  }
-}
-
-const EFFORT_VALUES = new Set(['low', 'medium', 'high'])
-
-export function normalizeAgentModel(raw: AnyRecord, index = 0): AgentModel {
-  const providerId = slug(raw.providerId, 'unknown')
-  const providerModelId = str(raw.providerModelId) || str(raw.id).replace(/^[^/]+\//, '')
-  const efforts: AgentModel['efforts'] = Array.isArray(raw.efforts)
-    ? raw.efforts.filter(
-        (value): value is 'low' | 'medium' | 'high' =>
-          typeof value === 'string' && EFFORT_VALUES.has(value),
-      )
-    : undefined
-  return {
-    // the invariant that keeps call logs reconcilable with agent signatures
-    id: `${providerId}/${providerModelId}`,
-    providerId,
-    providerModelId,
-    label: str(raw.label, providerModelId || `model-${index + 1}`),
-    billing: raw.billing === 'paid' ? 'paid' : 'free',
-    contextWindow: Number(raw.contextWindow) > 0 ? Number(raw.contextWindow) : undefined,
-    ...(efforts && efforts.length > 0 ? { efforts } : {}),
-    ...(typeof raw.supportsReasoning === 'boolean' ? { supportsReasoning: raw.supportsReasoning } : {}),
-    enabled: raw.enabled === undefined ? true : boolean(raw.enabled),
-    builtin: boolean(raw.builtin),
-    order: num(raw.order, index),
-    createdAt: isoOrNow(raw.createdAt),
-    updatedAt: isoOrNow(raw.updatedAt),
-    deletedAt: nullableStr(raw.deletedAt),
-  }
-}
-
-export function normalizeAgent(raw: AnyRecord, index = 0): AgentProfile {
-  const role = (AGENT_ROLES as readonly string[]).includes(str(raw.role))
-    ? (str(raw.role) as AgentRole)
-    : 'worker'
-  const taskType = (AGENT_TASK_TYPES as readonly string[]).includes(str(raw.taskType))
-    ? (str(raw.taskType) as AgentTaskType)
-    : 'coding'
-  return {
-    id: slug(raw.id, `agent-${index + 1}`),
-    name: str(raw.name, `Agent ${index + 1}`),
-    role,
-    taskType,
-    modelId: nullableStr(raw.modelId),
-    systemPrompt: str(raw.systemPrompt),
-    mcpServerIds: Array.isArray(raw.mcpServerIds) ? raw.mcpServerIds.map((value) => str(value)).filter(Boolean) : [],
-    enabled: raw.enabled === undefined ? true : boolean(raw.enabled),
-    order: num(raw.order, index),
-    createdAt: isoOrNow(raw.createdAt),
-    updatedAt: isoOrNow(raw.updatedAt),
-    deletedAt: nullableStr(raw.deletedAt),
-  }
-}
-
-export function normalizeMcpServer(raw: AnyRecord, index = 0): McpServer {
-  const transport: McpTransport = raw.transport === 'stdio' ? 'stdio' : 'http'
-  return {
-    id: slug(raw.id, `mcp-${index + 1}`),
-    name: str(raw.name, `MCP ${index + 1}`),
-    transport,
-    endpoint: str(raw.endpoint),
-    args: Array.isArray(raw.args) ? raw.args.map((value) => str(value)).filter(Boolean) : [],
-    tokenEnv: str(raw.tokenEnv),
-    builtin: boolean(raw.builtin),
-    enabled: raw.enabled === undefined ? true : boolean(raw.enabled),
-    order: num(raw.order, index),
-    createdAt: isoOrNow(raw.createdAt),
-    updatedAt: isoOrNow(raw.updatedAt),
-    deletedAt: nullableStr(raw.deletedAt),
-  }
-}
-
 /** Stage 53 — 证据只接受元数据：压成一行、截断，计数不为负。 */
 export function normalizeRunVerification(raw: unknown): RunVerification | null {
   if (!isRecord(raw)) return null
@@ -595,12 +323,9 @@ export function normalizeAgentRun(raw: AnyRecord, index = 0): AgentRun {
     : null
   return {
     id: str(raw.id, `run-${index + 1}`),
-    agentId: str(raw.agentId),
-    agentName: str(raw.agentName),
+    agentId: str(raw.agentId, 'pi'),
+    agentName: str(raw.agentName, 'pi'),
     modelId: str(raw.modelId),
-    billing: raw.billing === 'paid' ? 'paid' : 'free',
-    role: str(raw.role) as AgentRole,
-    taskType: str(raw.taskType) as AgentTaskType,
     taskId: nullableStr(raw.taskId),
     projectId: nullableStr(raw.projectId),
     prompt: str(raw.prompt),
@@ -701,26 +426,15 @@ export function normalizeLibrary(raw: unknown): Library {
       version: LIBRARY_VERSION,
       tasks: [],
       memos: [],
-      chatMessages: [],
       projects: [],
       areas: [],
       tags: [],
       skillLinks: [],
       linkCategories: [],
       links: [],
-      agentProviders: [],
-      agentModels: [],
-      agents: [],
-      mcpServers: [],
       agentRuns: [],
       proposals: [],
-      rooms: [],
-      roomTopics: [],
-      roomPosts: [],
-      roomAgentCards: [],
-      billingPolicy: 'any',
       linksSeededAt: null,
-      agentsSeededAt: null,
       tagsSeededAt: null,
       updatedAt: new Date(0).toISOString(),
     }
@@ -734,12 +448,6 @@ export function normalizeLibrary(raw: unknown): Library {
         .filter(isRecord)
         .map((memo, index) => normalizeMemo(memo, index))
         .filter((memo) => memo.id.length > 0)
-    : []
-  const chatMessages = Array.isArray(raw.chatMessages)
-    ? raw.chatMessages
-        .filter(isRecord)
-        .map(normalizeChatMessage)
-        .filter((message) => message.id.length > 0 && (message.taskId || message.projectId))
     : []
   const projects = Array.isArray(raw.projects)
     ? raw.projects
@@ -784,60 +492,17 @@ export function normalizeLibrary(raw: unknown): Library {
         .map((link, index) => normalizeWebLink(link, index))
         .filter((link) => link.id.length > 0 && link.url.length > 0)
     : []
-  const agentProviders = Array.isArray(raw.agentProviders)
-    ? raw.agentProviders
-        .filter(isRecord)
-        .map((provider, index) => normalizeAgentProvider(provider, index))
-        .filter((provider) => provider.id.length > 0)
-    : []
-  const agentModels = Array.isArray(raw.agentModels)
-    ? raw.agentModels
-        .filter(isRecord)
-        .map((model, index) => normalizeAgentModel(model, index))
-        .filter((model) => model.providerModelId.length > 0)
-    : []
-  const agents = Array.isArray(raw.agents)
-    ? raw.agents
-        .filter(isRecord)
-        .map((agent, index) => normalizeAgent(agent, index))
-        .filter((agent) => agent.id.length > 0)
-    : []
   const agentRuns = Array.isArray(raw.agentRuns)
     ? raw.agentRuns
         .filter(isRecord)
         .map((run, index) => normalizeAgentRun(run, index))
-        .filter((run) => run.id.length > 0 && run.agentId.length > 0)
-    : []
-  const mcpServers = Array.isArray(raw.mcpServers)
-    ? raw.mcpServers
-        .filter(isRecord)
-        .map((server, index) => normalizeMcpServer(server, index))
-        .filter((server) => server.id.length > 0)
-    : []
-  const rooms = Array.isArray(raw.rooms)
-    ? raw.rooms.filter(isRecord).map(normalizeRoomBoard).filter((room) => room.id.length > 0)
-    : []
-  const roomTopics = Array.isArray(raw.roomTopics)
-    ? raw.roomTopics
-        .filter(isRecord)
-        .map((topic, index) => normalizeRoomTopic(topic, index))
-        .filter((topic) => topic.id.length > 0)
-    : []
-  const roomPosts = Array.isArray(raw.roomPosts)
-    ? raw.roomPosts.filter(isRecord).map(normalizeRoomPost).filter((post) => post.id.length > 0)
-    : []
-  const roomAgentCards = Array.isArray(raw.roomAgentCards)
-    ? raw.roomAgentCards
-        .filter(isRecord)
-        .map((card, index) => normalizeRoomAgentCard(card, index))
-        .filter((card) => card.id.length > 0)
+        .filter((run) => run.id.length > 0)
     : []
 
   return {
     version: LIBRARY_VERSION,
     tasks: pruneTombstones(tasks).sort(byOrderThenCreated),
     memos: pruneTombstones(memos).sort(byMemoOrder),
-    chatMessages: pruneTombstones(chatMessages).sort(byChatCreated),
     projects: pruneTombstones(projects).sort(byOrderThenCreated),
     areas: pruneTombstones(areas).sort(byOrderThenCreated),
     tags: pruneTombstones(tags).sort(byOrderThenTitle),
@@ -845,18 +510,8 @@ export function normalizeLibrary(raw: unknown): Library {
     skillLinks: pruneTombstones(skillLinks).sort(byOrderThenCreated),
     linkCategories: pruneTombstones(linkCategories).sort(byOrderThenTitle),
     links: pruneTombstones(links).sort(byLinkOrder),
-    agentProviders: pruneTombstones(agentProviders).sort(byOrderThenName),
-    agentModels: pruneTombstones(agentModels).sort(byOrderThenLabel),
-    agents: pruneTombstones(agents).sort(byOrderThenCreated),
-    mcpServers: pruneTombstones(mcpServers).sort(byOrderThenName),
-  agentRuns: pruneTombstones(agentRuns).sort(byRunThenCreated),
-    rooms: pruneTombstones(rooms).sort(byRoomCreated),
-    roomTopics: pruneTombstones(roomTopics).sort(byRoomCreated),
-    roomPosts: pruneTombstones(roomPosts).sort(byRoomPostCreated),
-    roomAgentCards: pruneTombstones(roomAgentCards).sort(byRoomCreated),
-    billingPolicy: raw.billingPolicy === 'strict' ? 'strict' : 'any',
+    agentRuns: pruneTombstones(agentRuns).sort(byRunThenCreated),
     linksSeededAt: nullableStr(raw.linksSeededAt),
-    agentsSeededAt: nullableStr(raw.agentsSeededAt),
     tagsSeededAt: nullableStr(raw.tagsSeededAt),
     updatedAt: isoOrNow(raw.updatedAt),
   }
@@ -946,7 +601,6 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
     version: LIBRARY_VERSION,
     tasks: mergeList(a.tasks, b.tasks),
     memos: mergeMemos(a.memos, b.memos),
-    chatMessages: mergeList(a.chatMessages, b.chatMessages),
     projects: mergeList(a.projects, b.projects),
     areas: mergeList(a.areas, b.areas),
     tags: mergeList(a.tags, b.tags),
@@ -954,21 +608,10 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
     skillLinks: mergeList(a.skillLinks, b.skillLinks),
     linkCategories: mergeList(a.linkCategories, b.linkCategories),
     links: mergeList(a.links, b.links),
-    agentProviders: mergeList(a.agentProviders, b.agentProviders),
-    agentModels: mergeList(a.agentModels, b.agentModels),
-    agents: mergeList(a.agents, b.agents),
-    mcpServers: mergeList(a.mcpServers, b.mcpServers),
     agentRuns: mergeList(a.agentRuns, b.agentRuns),
-    rooms: mergeList(a.rooms, b.rooms),
-    roomTopics: mergeList(a.roomTopics, b.roomTopics),
-    roomPosts: mergeList(a.roomPosts, b.roomPosts),
-    roomAgentCards: mergeList(a.roomAgentCards, b.roomAgentCards),
-    // a single switch: whoever changed it last wins, like any scalar
-    billingPolicy: b.billingPolicy,
     // Seeding is a one-way latch: once either side has written the starter
     // catalog, a device that never seeded must not lay it down again.
     linksSeededAt: a.linksSeededAt ?? b.linksSeededAt,
-    agentsSeededAt: a.agentsSeededAt ?? b.agentsSeededAt,
     tagsSeededAt: a.tagsSeededAt ?? b.tagsSeededAt,
     updatedAt: new Date(Math.max(updatedA, updatedB)).toISOString(),
   })

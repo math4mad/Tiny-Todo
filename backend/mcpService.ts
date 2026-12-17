@@ -4,19 +4,16 @@
  */
 import { createMcpServer, PROTOCOL_VERSIONS, type McpServerHandle } from './mcp'
 import { ensureBlackboard } from './blackboardService'
-import { chatRoomService, chatroomLifecycle, importRoomBoardFromDisk } from './chatroomService'
-import { dispatchAgents } from './agentDispatch'
 import { currentLibrary, mutateLibrary, recordAudit } from './storage'
 import { readSkillCatalog } from './skillRoute'
 import { currentScanRoots } from './projectRoots'
-import { providerStatuses, testModel } from './agents'
 import { projectDocs, projectImage } from './docs'
 import { listRepoFiles, readRepoFile } from './codeView'
 import { gitCommitDetail, gitFileDiff, gitGraph } from './git'
 import { projectFileFrom } from '../src/shared/projectFile'
 import { scanProjectFolders, writeProjectFile } from './projectScan'
 import { readProjectBoard } from './projectBoard'
-import { respondPermission, seatPolicy, sendPi, sendOpencode } from './seatRuntime'
+import { respondPermission, seatPolicy, sendPi } from './seatRuntime'
 import { saveSeatThreads } from './seatPrefs'
 import { runtimeHealth } from './runtime'
 import { logRuntime } from './runtimeLog'
@@ -164,8 +161,7 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
               }
             }
             try {
-              if (input.seat === 'pi') sendPi({ ...input, runId, emit })
-              else sendOpencode({ ...input, runId, emit })
+              sendPi({ ...input, runId, emit })
             } catch (error) {
               clearTimeout(timer)
               finish({ ok: false, error: error instanceof Error ? error.message : String(error) })
@@ -210,12 +206,6 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
           const paths = await app.paths()
           return readProjectBoard(dir, paths.home)
         },
-        // Stage 20：网页端/本机触发同一段 ChatRoom 黑板导入。
-        importRooms: () => importRoomBoardFromDisk(app),
-        // Stage 25：写黑板时同步到运行中的 ChatRoom（读也走同一个 /board）。
-        roomService: chatRoomService,
-        // Stage 23：ChatRoom A2A 服务由 MCP 也能查看/拉起/停止。
-        chatroom: chatroomLifecycle(),
         // Stage 24：网页端经 /api 读项目文档、Git 图与快照（取代 pages 快照包）。
         project: {
           docs: async (repo) => {
@@ -248,29 +238,8 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
             return gitCommitDetail(repo, hash, paths.cache, paths.home)
           },
         },
-        // Stage 10: the agent panel and `provider_status` ask this, never for keys.
-        dispatch: (params) => dispatchAgents(app, params),
-        // Stage 18：黑板与模型工具（MCP）。
+        // Stage 18：黑板工具（MCP）。
         blackboard: (tool, args) => blackboardHandler(tool, args as Record<string, unknown>),
-        testAgent: async (id: string) => {
-          const library = await currentLibrary()
-          const paths = await app.paths()
-          const agent = library.agents.find((item) => item.id === id && !item.deletedAt)
-          if (!agent) throw new Error(`No agent with id ${id}`)
-          const model = library.agentModels.find((item) => item.id === agent.modelId && !item.deletedAt)
-          if (!model) throw new Error(`Agent ${id} has no model bound`)
-          const provider = library.agentProviders.find(
-            (item) => item.id === model.providerId && !item.deletedAt,
-          )
-          if (!provider) throw new Error(`Model ${model.id} has no provider`)
-          return testModel(provider, model, paths.data, paths.home)
-        },
-        providerKeys: async () => {
-          const paths = await app.paths()
-          const library = await currentLibrary()
-          const statuses = await providerStatuses(library.agentProviders, paths.data, paths.home)
-          return statuses.map(({ id, apiKeyEnv, present, matchedEnv }) => ({ id, apiKeyEnv, present, matchedEnv }))
-        },
       }).start()
       mcp = await server
       mcpError = null
@@ -279,16 +248,6 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         void app.store.set('mcp.port', mcpPort)
       }
       const descriptor = await writeMcpDescriptor(app)
-      // Keep the library's builtin MCP row pointing at the live URL: the port
-      // moves, and a stale endpoint in the copied agent config is a silent trap.
-      void mutateLibrary(app, (library) => ({
-        ...library,
-        mcpServers: library.mcpServers.map((server) =>
-          server.builtin && !server.deletedAt
-            ? { ...server, endpoint: mcp!.url, updatedAt: new Date().toISOString() }
-            : server,
-        ),
-      }))
       app.push('mcp:status', mcpStatus())
       console.log(`todo mcp: listening on ${mcp.url}`)
       logRuntime('mcp', `listening on port ${mcp.port}`)

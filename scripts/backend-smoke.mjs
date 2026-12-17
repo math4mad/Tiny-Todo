@@ -150,7 +150,7 @@ const hooks = ['api', 'init', 'onMenu', 'onTray', 'onBeforeQuit', 'onQuit', 'onS
 check('main.ts exports the tinyjs hooks', hooks.every((key) => key in backend))
 
 // Keep in sync with the api key diff when handlers are added or removed.
-check('api exposes every handler it used to', Object.keys(backend.api).length === 73, Object.keys(backend.api).length)
+check('api exposes every handler it used to', Object.keys(backend.api).length === 62, Object.keys(backend.api).length)
 
 await backend.init(app)
 check('init() completed', true)
@@ -241,7 +241,7 @@ check('memo:get ignores an unknown memo', (await backend.api['memo:get']({ id: '
 await backend.api.summary({ today: 3, overdue: 1, inbox: 2 }, app)
 check('summary() updates the tray', true)
 check('setLocale() switches language', (await backend.api.setLocale({ language: 'zh' }, app)) === 'zh')
-check('db:info reports the live database', (await backend.api['db:info']({}, app))?.schema === 3)
+check('db:info reports the live database', (await backend.api['db:info']({}, app))?.schema === 4)
 check('skills:load reports a missing catalog', (await backend.api['skills:load']({}, app)).error !== null)
 
 // P1-8 — 删库后恢复：快照里的行要回到 todo.db，并同步重写 todo.json。

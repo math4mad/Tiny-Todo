@@ -250,7 +250,6 @@ describe('applyProjectBoard', () => {
       preset: null,
     })
     expect(lib.tags).toHaveLength(2)
-    expect(lib.chatMessages).toEqual([])
     expect(lib.agentRuns).toEqual([])
   })
 

@@ -9,13 +9,11 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Sparkles } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
-import { selectMcpServers, selectSkillLinksForProject } from '@/store/selectors'
+import { selectSkillLinksForProject } from '@/store/selectors'
 import { type SkillCatalog } from '@/shared/skills'
-import { projectMcpRows, projectSkillSummary } from '@/shared/capabilities'
-import { call, isDesktop } from '@/lib/bridge'
+import { projectSkillSummary } from '@/shared/capabilities'
 import { currentSkillCatalog, loadSkillCatalog } from '@/lib/skillCatalog'
 import { useT } from '@/i18n'
 import { Missing, PageShell, Panel } from './ProjectDocPanels'
@@ -159,110 +157,6 @@ export function ProjectSkillsPanel({ projectId }: { projectId: string }) {
                 </li>
               ))}
             </ul>
-          </div>
-        ) : null}
-        <p className="mt-2 text-[10px] text-muted/45">{t('cap.readOnly')}</p>
-      </Panel>
-    </PageShell>
-  )
-}
-
-/** 本机 Todo MCP 的运行状态；网页端读不到，就不显示这一行。 */
-interface LocalMcpStatus {
-  running: boolean
-  calls: number
-  error: string | null
-}
-
-/**
- * P1-4 — MCP 服务器清单（全局）+ 本机服务状态。
- *
- * MCP 是全局配置，项目页只负责如实展示「这台机器上能用的有哪些、启用没启用」，
- * 所以标题写清「全局」，避免误以为可以按项目挂载。
- */
-export function ProjectMcpPanel() {
-  const { t } = useT()
-  const mcpServers = useAppSelector(selectMcpServers)
-  const [status, setStatus] = useState<LocalMcpStatus | null>(null)
-
-  useEffect(() => {
-    if (!isDesktop) return
-    let disposed = false
-    void call<LocalMcpStatus>('mcpStatus').then(
-      (next) => {
-        if (!disposed && next) setStatus({ running: next.running, calls: next.calls, error: next.error })
-      },
-      () => undefined,
-    )
-    return () => {
-      disposed = true
-    }
-  }, [])
-
-  const rows = useMemo(() => projectMcpRows(mcpServers), [mcpServers])
-
-  return (
-    <PageShell>
-      <Panel>
-        <CapabilityHead
-          title={t('cap.mcp.title')}
-          counts={t('cap.mcp.counts', {
-            on: rows.filter((row) => row.enabled).length,
-            total: rows.length,
-          })}
-          hint={t('cap.mcp.global')}
-        />
-        {rows.length ? (
-          <ul className="space-y-1">
-            {rows.map((server) => (
-              <li key={server.id} className="flex items-baseline gap-2">
-                <span
-                  className={cn(
-                    'size-1.5 shrink-0 translate-y-[-1px] rounded-full',
-                    server.enabled ? 'bg-success' : 'bg-muted/40',
-                  )}
-                />
-                <span className="shrink-0 text-[12px] text-fg/90">{server.name}</span>
-                <span
-                  className={cn(
-                    'shrink-0 rounded-full border px-1.5 text-[10px] leading-[15px]',
-                    server.origin === 'builtin'
-                      ? 'border-accent/30 text-accent/80'
-                      : 'border-line text-muted/70',
-                  )}
-                >
-                  {t(server.origin === 'builtin' ? 'cap.mcp.builtin' : 'cap.mcp.custom')}
-                </span>
-                <span className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-[15px] text-muted/70">
-                  {server.transport}
-                </span>
-                <span
-                  className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted/60"
-                  title={server.endpoint}
-                >
-                  {server.endpoint}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Missing note="overview.noMcp" />
-        )}
-        {status ? (
-          <div className="mt-2 flex items-center gap-2 border-t border-line/50 pt-2 text-[10.5px] text-muted/60">
-            <span
-              className={cn('size-1.5 rounded-full', status.running ? 'bg-success' : 'bg-muted/40')}
-            />
-            <span>
-              {t('cap.mcp.local', { state: t(status.running ? 'cap.mcp.running' : 'cap.mcp.stopped') })}
-            </span>
-            <span className="text-muted/40">·</span>
-            <span>{t('cap.mcp.calls', { n: status.calls })}</span>
-            {status.error ? (
-              <span className="min-w-0 flex-1 truncate text-danger/80" title={status.error}>
-                {status.error}
-              </span>
-            ) : null}
           </div>
         ) : null}
         <p className="mt-2 text-[10px] text-muted/45">{t('cap.readOnly')}</p>

@@ -344,7 +344,7 @@ export function applyProjectBoard(
 function mergeInto(base: Library, incoming: Library): Library {
   // Importing only ever happens for a newly adopted project, and this mirrors
   // mergeLibraries' entity-id + updatedAt rule without touching global lists
-  // (providers, links, rooms …) that a board file must not carry.
+  // (links, tags outside the project …) that a board file must not carry.
   const byId = <T extends { id: string; updatedAt: string }>(current: T[], next: T[]): T[] => {
     const map = new Map(current.map((item) => [item.id, item]))
     for (const item of next) {

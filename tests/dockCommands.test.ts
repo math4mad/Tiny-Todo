@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   DOCK_COMMAND_TASK_LIMIT,
   dockCommandPrompt,
-  firstReadyAgentId,
   type DockCommandTask,
 } from '../src/lib/dockCommands'
 
@@ -57,30 +56,5 @@ describe('dockCommands: prompt', () => {
     const prompt = dockCommandPrompt('overdue', { today: '2026-12-11', lang: 'en', tasks: many })
     expect(prompt).toContain(`card ${DOCK_COMMAND_TASK_LIMIT - 1}`)
     expect(prompt).not.toContain(`card ${DOCK_COMMAND_TASK_LIMIT}`)
-  })
-})
-
-describe('dockCommands: agent choice', () => {
-  const makeState = (agents: unknown[], models: unknown[]) =>
-    ({
-      entities: {
-        agents: { entities: Object.fromEntries(agents.map((a) => [(a as { id: string }).id, a])) },
-        agentModels: { entities: Object.fromEntries(models.map((m) => [(m as { id: string }).id, m])) },
-      },
-    }) as never
-
-  it('takes the first enabled agent whose model is usable', () => {
-    const model = { id: 'm1', enabled: true, deletedAt: null }
-    const agents = [
-      { id: 'a1', order: 1, enabled: false, modelId: 'm1', deletedAt: null },
-      { id: 'a2', order: 2, enabled: true, modelId: 'missing', deletedAt: null },
-      { id: 'a3', order: 3, enabled: true, modelId: 'm1', deletedAt: null },
-    ]
-    expect(firstReadyAgentId(makeState(agents, [model]))).toBe('a3')
-  })
-
-  it('says nothing is ready when no model is bound', () => {
-    const agents = [{ id: 'a1', order: 1, enabled: true, modelId: null, deletedAt: null }]
-    expect(firstReadyAgentId(makeState(agents, []))).toBeNull()
   })
 })

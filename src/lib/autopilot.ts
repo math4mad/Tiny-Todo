@@ -1,17 +1,15 @@
-// Stage 39 — autopilot: drop a card into Doing and the project's seat starts.
+// Stage 39 — autopilot: drop a card into Doing and the project's pi seat starts.
 //
 // The binding is per project and lives in the app store (a seat is a local CLI
 // plus a local policy — a path or a socket has no meaning on another machine).
 //
 // What happens on a drop:
-//   1. the project must have an autopilot seat and the switch on;
+//   1. the project must have autopilot switched on;
 //   2. the card must not be handed in already (`reviewAt`) and no run for that
 //      task may be in flight (single flight, per task *and* per project);
-//   3. a user message + an `AgentRun` are written, so the task chat shows what
-//      was asked and Agent Academy shows the run;
-//   4. the seat answers (streaming into the task chat); on `done` the reply is
-//      written as a chat message, the run is closed, and the card is handed in
-//      for review instead of jumping to Done.
+//   3. an `AgentRun` row is written;
+//   4. the pi seat answers; on `done` the run is closed and the card is handed
+//      in for review instead of jumping to Done.
 //
 // A permission request during the run is *not* auto-answered: the gate keeps the
 // human in charge, and the toast tells them where to click.
@@ -19,22 +17,18 @@ import { store } from '@/store'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions, type AutopilotLive } from '@/store/uiSlice'
 import { selectLanguage, selectProjectById, selectTaskById } from '@/store/selectors'
-import { makeAgentRun, makeChatMessage } from '@/lib/tasks'
+import { makeAgentRun } from '@/lib/tasks'
 import { onSeatEvent, respondSeat, sendSeatMessage, stopSeat } from '@/lib/seatChat'
 import { call, isDesktop } from '@/lib/bridge'
 import { seatPolicies } from '@/lib/seats'
 import { notifyAgentEvent } from '@/lib/notifications'
 import { offerRunSuggestion } from '@/lib/proactive'
 import { threadKeyFor, threadKeyWithSeat } from '@/shared/seatChat'
-import { executorId, parseExecutorId } from '@/shared/executor'
-import type { ExecutionBackendId } from '@/shared/execution'
-import type { AgentRun } from '@/shared/types'
-import type { SeatId } from '@/shared/seats'
+import type { AgentRun, Project } from '@/shared/types'
 import { taskUri } from '@/shared/uri'
 import { buildDispatchPrompt, type DispatchTask } from '@/shared/dispatch'
 import type { ProjectDocs } from '@/shared/docs'
 import { fetchProjectDocs } from '@/lib/projectApi'
-import type { Project } from '@/shared/types'
 import { translate, type MessageKey, type Vars } from '@/i18n/translations'
 import {
   DEFAULT_QUEUE_LIMIT,
@@ -46,27 +40,14 @@ import {
 } from '@/shared/execution'
 import type { RootState } from '@/store'
 
-/**
- * Stage 41 — the binding is an *executor*, not a seat: `seat:pi` or
- * `agent:agent_x`. A seat brings its own tools and session; an agent is one
- * gateway call. Everything downstream (guardrails, decision, queue) is shared.
- */
+/** Project binding: pi agent, with an optional custom opening prompt. */
 export interface AutopilotConfig {
-  /** `seat:pi` / `seat:opencode` / `agent:<AgentProfile.id>` */
-  executor: string
   prompt: string
 }
 
-/**
- * How many cards may wait behind a project's running run before new drops are
- * refused. The number lives in the shared execution guardrails (Stage 40).
- */
 export const AUTOPILOT_QUEUE_LIMIT = DEFAULT_QUEUE_LIMIT
 
-/**
- * The scheduling decision for a card that just landed in Doing. Pure so the
- * queue rules can be unit-tested without a running store or CLI.
- */
+/** The scheduling decision for a card that just landed in Doing. */
 export function decideAutopilot(flags: {
   taskRunning: boolean
   taskQueued: boolean
@@ -100,31 +81,17 @@ export function loadAutopilot(saved: unknown): void {
   for (const [projectId, value] of Object.entries(saved as Record<string, unknown>)) {
     if (!projectId || !value || typeof value !== 'object') continue
     const source = value as Record<string, unknown>
-    // Stage 41 renamed `seat` to `executor`; an old blob still loads.
-    const legacy = source.seat === 'pi' || source.seat === 'opencode' ? `seat:${source.seat}` : null
-    const executor = typeof source.executor === 'string' ? source.executor : legacy
-    if (!parseExecutorId(executor)) continue
+    // Legacy blobs carried `seat` or `executor`; only the pi seat is valid now.
+    if (typeof source.executor === 'string' && source.executor !== 'seat:pi') continue
+    if (typeof source.executor !== 'string' && source.seat !== undefined && source.seat !== 'pi') continue
     configs[projectId] = {
-      executor: executor as string,
       prompt: typeof source.prompt === 'string' ? source.prompt : '',
     }
   }
-  // Stage 44 — React reads the binding from the store, not from this closure.
   store.dispatch(uiActions.setAutopilotConfigs({ ...configs }))
 }
 
-/** The backend an executor id maps to, for guardrails and the run row. */
-function backendOf(executor: string): ExecutionBackendId | null {
-  const ref = parseExecutorId(executor)
-  if (!ref) return null
-  return ref.kind === 'seat' ? (ref.target as ExecutionBackendId) : 'agent'
-}
-
-/**
- * A run cannot survive the page reloading (its event listener is gone), so a
- * `running` row found at boot is a lie: mark it interrupted instead of blocking
- * that card's autopilot forever.
- */
+/** A run cannot survive the page reloading: mark it interrupted instead of blocking forever. */
 export function markInterruptedRuns(): number {
   const snapshot = state()
   let count = 0
@@ -138,12 +105,7 @@ export function markInterruptedRuns(): number {
   return count
 }
 
-/**
- * A run whose terminal event never reached the page (IPC hiccup, listener
- * registered too late, process gone) stays `running` and blocks the project's
- * autopilot. After the backend's own timeout plus a grace period it cannot
- * still be alive, so the page sweeps it to `interrupted` — no reload needed.
- */
+/** Sweep a `running` row whose terminal event never arrived. */
 export function markStaleRuns(now = Date.now()): number {
   const snapshot = state()
   let count = 0
@@ -166,7 +128,7 @@ export function autopilotConfigs(): Record<string, AutopilotConfig> {
   return { ...configs }
 }
 
-/** Persist the binding (app store: a seat is machine-local, like its policy). */
+/** Persist the binding (app store: the pi seat is machine-local, like its policy). */
 export async function saveAutopilot(projectId: string, config: AutopilotConfig | null): Promise<void> {
   if (config) configs[projectId] = config
   else delete configs[projectId]
@@ -184,23 +146,12 @@ export function autopilotFor(projectId: string | null | undefined): AutopilotCon
   return configs[projectId] ?? null
 }
 
-/**
- * The display label of a project's binding: `pi` for a seat, the agent's name
- * for an agent. Falls back to the raw target when the agent is gone.
- */
+/** The display label of a project's binding: always the pi seat. */
 export function autopilotLabel(projectId: string | null | undefined): string | null {
-  const config = autopilotFor(projectId)
-  const ref = parseExecutorId(config?.executor)
-  if (!ref) return null
-  if (ref.kind === 'seat') return ref.target
-  const snapshot = state()
-  return snapshot.entities.agents.entities[ref.target]?.name ?? ref.target
+  return autopilotFor(projectId) ? 'pi' : null
 }
 
-/**
- * Edit the project-level prompt only. An empty string is meaningful: it means
- * "use the default for-agents template", so it is stored as-is.
- */
+/** Edit the project-level prompt only. Empty = use the default template. */
 export async function setAutopilotPrompt(
   projectId: string,
   prompt: string,
@@ -238,21 +189,12 @@ function state(): RootState {
   return store.getState() as RootState
 }
 
-/** Toast text outside React: the language comes from the UI slice. */
 function tr(key: MessageKey, vars?: Vars): string {
   return translate(selectLanguage(state()), key, vars)
 }
 
-/** What was last mirrored into the UI slice, so an unchanged map is not re-dispatched. */
 let mirroredRunning = ''
 let mirroredQueue = ''
-
-/**
- * Stage 44 — the live line each project's card shows, kept outside React and
- * mirrored into `ui.autopilotLive` so the board re-renders while the card is
- * still in Doing. Only one run per project exists, so a map keyed by project
- * is enough.
- */
 const liveByProject = new Map<string, AutopilotLive>()
 
 function publishLive(projectId: string, next: AutopilotLive | null): void {
@@ -261,7 +203,6 @@ function publishLive(projectId: string, next: AutopilotLive | null): void {
   store.dispatch(uiActions.patchAutopilotLive({ projectId, live: next }))
 }
 
-/** Stage 46 — tell the dock which card just landed, so it can speak up. */
 function bubble(task: { id: string; title: string }, ok: boolean): void {
   store.dispatch(uiActions.setAutopilotBubble({ taskId: task.id, title: task.title, ok }))
 }
@@ -270,7 +211,6 @@ function failLive(taskId: string, error: string | null): void {
   store.dispatch(uiActions.setAutopilotFailure({ taskId, error }))
 }
 
-/** Mirror the runtime run/queue maps into the UI slice so cards and the header react. */
 function syncAutopilotUi(): void {
   const runningMirror: Record<string, string> = {}
   for (const [projectId, run] of running) runningMirror[projectId] = run.taskId
@@ -288,7 +228,6 @@ function syncAutopilotUi(): void {
   }
 }
 
-/** Start the next queued card for a project whose run just finished (or failed). */
 async function pump(projectId: string): Promise<void> {
   while (!running.has(projectId)) {
     const ids = queues.get(projectId)
@@ -297,8 +236,6 @@ async function pump(projectId: string): Promise<void> {
     if (!next) return
     if (ids.length === 0) queues.delete(projectId)
     syncAutopilotUi()
-    // `maybeStartAutopilot` returns null when the card is no longer startable
-    // (moved out of Doing, deleted, or the seat refused to start) — skip it.
     const started = await maybeStartAutopilot(next)
     if (started) return
   }
@@ -308,126 +245,15 @@ async function pump(projectId: string): Promise<void> {
 export function stopAutopilot(projectId: string): boolean {
   const run = running.get(projectId)
   if (!run) return false
-  // Only a seat has a process to close; an agent call runs to completion.
   if (run.threadKey) void stopSeat(run.threadKey)
   return true
 }
 
-/** Handed in, not done: the card moves to the Doing column's review half. */
 function handIn(taskId: string): void {
   store.dispatch(entitiesActions.taskReviewRequested(taskId))
 }
 
-/**
- * Stage 41 — run an *agent* executor on a card.
- *
- * Unlike a seat, the agent backend writes its own `AgentRun` rows (Stage 11), so
- * this path only mirrors the running state for the UI, posts the prompt, and
- * turns the returned run into the same chat answer + review hand-off the seat
- * path produces. A model call cannot be cancelled mid-flight, so `running` is
- * cleared when the promise settles and nowhere earlier.
- */
-async function startAgentExecutor(input: {
-  project: { id: string; title: string; repo: { kind: string; target: string } | null }
-  task: { id: string; title: string }
-  agentId: string
-  prompt: string
-  label: string
-}): Promise<string | null> {
-  const { project, task, agentId, prompt, label } = input
-  store.dispatch(
-    entitiesActions.chatMessageCreated(
-      makeChatMessage({
-        taskId: task.id,
-        projectId: project.id,
-        content: prompt,
-        meta: { executor: executorId({ kind: 'agent', target: agentId }) },
-      }),
-    ),
-  )
-  running.set(project.id, { taskId: task.id, threadKey: '' })
-  runningTasks.add(task.id)
-  syncAutopilotUi()
-  const startedAt = Date.now()
-  failLive(task.id, null)
-  publishLive(project.id, {
-    taskId: task.id,
-    executor: label,
-    startedAt,
-  })
-
-  let row: AgentRun | null = null
-  let error = ''
-  try {
-    const result = await call<{ runs: AgentRun[]; skipped: { agentId: string; errorCode: string }[] }>(
-      'agents:dispatch',
-      { agentIds: [agentId], prompt, taskId: task.id, projectId: project.id },
-    )
-    row = result?.runs?.[0] ?? null
-    const skip = result?.skipped?.find((item) => item.agentId === agentId)
-    if (skip) error = skip.errorCode
-    else if (!row) error = 'NO_RUN'
-    else if (row.status !== 'ok') error = row.error || row.errorCode || 'MODEL_CALL_FAILED'
-  } catch (caught) {
-    error = caught instanceof Error ? caught.message : String(caught)
-  }
-
-  running.delete(project.id)
-  runningTasks.delete(task.id)
-  syncAutopilotUi()
-  publishLive(project.id, null)
-
-  if (error || !row) {
-    failLive(task.id, error || 'NO_RUN')
-    bubble(task, false)
-    store.dispatch(uiActions.showToast({ message: tr('autopilot.failed', { error: error || '?' }) }))
-    void notifyAgentEvent({
-      kind: 'failed',
-      taskId: task.id,
-      taskTitle: task.title,
-      projectTitle: project.title,
-      detail: error || 'NO_RUN',
-    })
-    offerRunSuggestion({ kind: 'failed', task, project, error: error || 'NO_RUN' })
-    void pump(project.id)
-    return null
-  }
-
-  const answer = row.output.trim()
-  if (answer) {
-    store.dispatch(
-      entitiesActions.chatMessageCreated(
-        makeChatMessage({
-          taskId: task.id,
-          projectId: project.id,
-          sender: 'agent',
-          agentName: label,
-          content: answer,
-          meta: { executor: executorId({ kind: 'agent', target: agentId }), runId: row.id },
-        }),
-      ),
-    )
-  }
-  handIn(task.id)
-  bubble(task, true)
-  store.dispatch(uiActions.showToast({ message: tr('autopilot.done', { executor: label }) }))
-  void notifyAgentEvent({
-    kind: 'done',
-    taskId: task.id,
-    taskTitle: task.title,
-    projectTitle: project.title,
-  })
-  offerRunSuggestion({ kind: 'done', task, project })
-  void pump(project.id)
-  // The page never created this run row, so its id is all the caller gets.
-  void startedAt
-  return row.id
-}
-
-/**
- * Called right after a card's stage changes. Returns the run id when a run was
- * started, so the caller can toast something useful.
- */
+/** Called right after a card's stage changes. Returns the run id when a run started. */
 export async function maybeStartAutopilot(taskId: string): Promise<string | null> {
   const snapshot = state()
   const task = selectTaskById(snapshot, taskId)
@@ -439,12 +265,10 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
   if (!project || project.repo?.kind !== 'local' || !project.repo.target) return null
 
   const queue = queues.get(project.id)
-  const backend = backendOf(config.executor)
-  if (!backend) return null
   // Stage 56 — 统一项目策略：一个项目一档 approval / verification，派单时按它算 guardrails
   const policyPrefs = await seatPolicies()
   const guardrails = guardrailsFor({
-    backend,
+    backend: 'pi',
     projectId: project.id,
     approval: policyPrefs?.policies,
     projectPolicies: policyPrefs?.projectPolicies,
@@ -478,45 +302,23 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
   }
 
   const uri = taskUri(project, task.id)
-  // Stage 57 — 派单 prompt 由卡片生成：目标 + 验收标准 + 项目规则 + 上次退回原因。
-  // 自定义 prompt 仍可覆盖开场话术，但卡片上下文始终跟着走。
   const rules = await projectRules(project)
   const prompt = buildDispatchPrompt({ uri, task, rules, customPrompt: config.prompt })
-  const ref = parseExecutorId(config.executor)
-  if (!ref) return null
-  const agent = ref.kind === 'agent' ? snapshot.entities.agents.entities[ref.target] : undefined
-  const label = ref.kind === 'seat' ? ref.target : (agent?.name ?? ref.target)
-
-  if (ref.kind === 'agent') {
-    return startAgentExecutor({ project, task, agentId: ref.target, prompt, label })
-  }
-
+  const label = 'pi'
   const threadKey = threadKeyWithSeat(
     threadKeyFor({ taskId: task.id, projectId: project.id }),
-    ref.target as SeatId,
+    'pi',
   )
 
   const run = makeAgentRun({
     agentName: label,
     modelId: label,
-    role: 'worker',
-    taskType: 'coding',
     taskId: task.id,
     projectId: project.id,
     prompt,
     status: 'running',
   })
   store.dispatch(entitiesActions.runStarted(run))
-  store.dispatch(
-    entitiesActions.chatMessageCreated(
-      makeChatMessage({
-        taskId: task.id,
-        projectId: project.id,
-        content: prompt,
-        meta: { executor: config.executor },
-      }),
-    ),
-  )
 
   running.set(project.id, { taskId: task.id, threadKey })
   runningTasks.add(task.id)
@@ -531,7 +333,7 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
 
   const result = await sendSeatMessage({
     threadKey,
-    backend: ref.target as SeatId,
+    backend: 'pi',
     cwd: project.repo.target,
     text: prompt,
     projectId: project.id,
@@ -573,7 +375,7 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
 
   const runId = result.runId
   let text = ''
-  const finish = (ok: boolean, error?: string) => {
+  const finish = (ok: boolean, finalText: string, error?: string) => {
     running.delete(project.id)
     runningTasks.delete(task.id)
     syncAutopilotUi()
@@ -585,7 +387,7 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
         patch: {
           status: ok ? 'ok' : 'error',
           error: error ?? '',
-          output: text,
+          output: finalText,
           finishedAt: new Date().toISOString(),
           durationMs: Date.now() - startedAt,
         },
@@ -625,9 +427,6 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     }
     if (event.kind === 'tool' || event.kind === 'status') return
     if (event.kind === 'permission') {
-      // The run is not rendered in a chat bubble, so ask with the native panel:
-      // the gate stays with the human, and the run never hangs on a click that
-      // has nowhere to happen.
       store.dispatch(uiActions.showToast({ message: tr('autopilot.permission', { executor: label }) }))
       void notifyAgentEvent({
         kind: 'confirm',
@@ -644,30 +443,17 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     }
     if (event.kind === 'error') {
       unsubscribe()
-      finish(false, event.message)
+      finish(false, text, event.message)
       return
     }
     if (event.kind === 'done') {
       unsubscribe()
       const answer = (event.text || text).trim()
-      if (answer) {
-        store.dispatch(
-          entitiesActions.chatMessageCreated(
-            makeChatMessage({
-              taskId: task.id,
-              projectId: project.id,
-              sender: 'agent',
-              agentName: label,
-              content: answer,
-              meta: { executor: config.executor, sessionId: event.sessionId ?? undefined },
-            }),
-          ),
-        )
-      }
-      text = answer
-      finish(true)
+      finish(true, answer)
     }
   })
 
   return runId
 }
+
+export type { AgentRun }

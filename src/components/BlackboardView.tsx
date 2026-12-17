@@ -6,7 +6,7 @@
  * 浏览器模式（无桌面后端）下只展示空态，不影响页面打开。
  */
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Activity, Boxes, ListChecks, Plus, RefreshCw, Send, Server, ShieldAlert } from 'lucide-react'
+import { Activity, Boxes, ListChecks, Plus, RefreshCw, Send, ShieldAlert } from 'lucide-react'
 import { call, isDesktop } from '@/lib/bridge'
 import { useT, type TranslateFn } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -19,20 +19,9 @@ import type {
   BlackboardTaskStatus,
 } from '@/shared/blackboard'
 
-interface ResourceView {
-  level: 'ok' | 'warning' | 'critical'
-  usedRatio: number
-  concurrency: number
-  active: number
-  queued: number
-  loaded: { model: string; lastUsedAt: string }[]
-  reading: { rssBytes: number; systemTotalBytes: number; systemFreeBytes: number; at: string }
-}
-
 interface StateResponse {
   ok: boolean
   snapshot: BlackboardSnapshot | null
-  resources: ResourceView | null
 }
 
 const STATUS_TONE: Record<BlackboardTaskStatus, string> = {
@@ -42,24 +31,6 @@ const STATUS_TONE: Record<BlackboardTaskStatus, string> = {
   done: 'bg-success/10 text-success',
   failed: 'bg-danger/10 text-danger',
   canceled: 'bg-hover text-muted',
-}
-
-const LEVEL_TONE: Record<ResourceView['level'], string> = {
-  ok: 'text-success',
-  warning: 'text-warning',
-  critical: 'text-danger',
-}
-
-function formatBytes(value: number): string {
-  if (!value) return '—'
-  const units = ['B', 'KB', 'MB', 'GB', 'TB']
-  let n = value
-  let i = 0
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024
-    i += 1
-  }
-  return `${n.toFixed(n >= 10 || i === 0 ? 0 : 1)} ${units[i]}`
 }
 
 function preview(value: unknown): string {
@@ -103,7 +74,6 @@ function Empty({ label }: { label: string }) {
 export function BlackboardView() {
   const { t } = useT()
   const [snapshot, setSnapshot] = useState<BlackboardSnapshot | null>(null)
-  const [resources, setResources] = useState<ResourceView | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const [title, setTitle] = useState('')
@@ -116,7 +86,6 @@ export function BlackboardView() {
       const res = await call<StateResponse>('blackboard:state', { cursor: 0 })
       if (!res) return
       setSnapshot(res.snapshot)
-      setResources(res.resources)
       setError('')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -133,7 +102,6 @@ export function BlackboardView() {
         const res = await call<StateResponse>('blackboard:state', { cursor: 0 })
         if (!live || !res) return
         setSnapshot(res.snapshot)
-        setResources(res.resources)
         setError('')
       } catch (err) {
         if (live) setError(err instanceof Error ? err.message : String(err))
@@ -259,60 +227,6 @@ export function BlackboardView() {
         </Panel>
 
         <div className="flex min-h-0 flex-col gap-4">
-          <Panel title={t('blackboard.resources')} icon={Server}>
-            {resources ? (
-              <div className="space-y-1.5 px-1 text-[11px]">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted">{t('blackboard.level')}</span>
-                  <span className={cn('font-semibold uppercase', LEVEL_TONE[resources.level])}>
-                    {resources.level}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted">{t('blackboard.progress')}</span>
-                  <span className="tabular-nums">{(resources.usedRatio * 100).toFixed(0)}%</span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-hover">
-                  <div
-                    className={cn(
-                      'h-full rounded-full transition-[width]',
-                      resources.level === 'critical'
-                        ? 'bg-danger'
-                        : resources.level === 'warning'
-                          ? 'bg-warning'
-                          : 'bg-success',
-                    )}
-                    style={{ width: `${Math.min(100, resources.usedRatio * 100)}%` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted">RSS</span>
-                  <span className="tabular-nums">{formatBytes(resources.reading.rssBytes)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted">{t('blackboard.active')}</span>
-                  <span className="tabular-nums">
-                    {resources.active} / {resources.queued} · max {resources.concurrency}
-                  </span>
-                </div>
-                <div className="pt-1 text-muted">{t('blackboard.loaded')}</div>
-                {resources.loaded.length === 0 ? (
-                  <div className="text-muted/70">—</div>
-                ) : (
-                  <ul className="space-y-0.5">
-                    {resources.loaded.map((model) => (
-                      <li key={model.model} className="truncate font-mono text-[10.5px]">
-                        {model.model}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ) : (
-              <Empty label={t('blackboard.empty')} />
-            )}
-          </Panel>
-
           <Panel title={t('blackboard.events')} icon={Activity}>
             {events.length === 0 ? <Empty label={t('blackboard.empty')} /> : null}
             <ul className="space-y-1">

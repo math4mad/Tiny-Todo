@@ -7,7 +7,6 @@ import {
   CornerDownLeft,
   Inbox,
   Layers,
-  MessagesSquare,
   Plus,
   Search,
   Sparkles,
@@ -20,7 +19,6 @@ import {
   selectMemos,
   selectProjects,
   selectProposals,
-  selectRooms,
   selectTags,
   selectTasks,
 } from '@/store/selectors'
@@ -54,7 +52,6 @@ export function CommandPalette() {
   const createTask = useCreateTask()
   const open = useAppSelector((state) => state.ui.paletteOpen)
   const projects = useAppSelector(selectProjects)
-  const rooms = useAppSelector(selectRooms)
   const tags = useAppSelector(selectTags)
   const tasks = useAppSelector(selectTasks)
   const memos = useAppSelector(selectMemos)
@@ -161,23 +158,6 @@ export function CommandPalette() {
         ]
       : []
 
-    const roomItems: Item[] = needle
-      ? rooms
-          .filter((room) => match(room.title))
-          .slice(0, 5)
-          .map((room) => ({
-            id: `room-${room.id}`,
-            label: room.title,
-            hint: t('palette.roomHint'),
-            icon: MessagesSquare,
-            section: t('palette.rooms'),
-            run: () => {
-              dispatch(uiActions.selectRoom(room.id))
-              go(viewUri('rooms'))
-            },
-          }))
-      : []
-
     // 设置分区也进面板：⌘K →「通知 / 快捷键」比在设置里翻侧栏快。
     const settingsItems: Item[] = needle
       ? searchSettings(query, SETTINGS_SECTIONS, t)
@@ -254,13 +234,12 @@ export function CommandPalette() {
       ...assistantItems,
       ...lists,
       ...projectItems,
-      ...roomItems,
       ...taskItems,
       ...skillItems,
       ...tagItems,
       ...settingsItems,
     ]
-  }, [query, projects, rooms, tags, tasks, t, lang, go, close, createTask, dispatch, os])
+  }, [query, projects, tags, tasks, t, lang, go, close, createTask, dispatch, os])
 
   useEffect(() => {
     const el = listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`)

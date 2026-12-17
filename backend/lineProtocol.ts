@@ -1,10 +1,9 @@
 /**
  * The plumbing every stdio transport in the backend shares — and nothing more.
  *
- * The protocols stay apart on purpose (Stage 40): `pi` speaks its own record
- * stream, `opencode` speaks ACP JSON-RPC, and the ChatRoom child is just log
- * text. What they *do* share is how bytes become lines and how a JSON object
- * gets written back, so that part lives here once.
+ * The pi seat speaks its own JSONL record stream. What lives here is how bytes
+ * become lines and how a JSON object gets written back, so that plumbing lives
+ * here once.
  */
 
 const encoder = new TextEncoder()

@@ -33,14 +33,14 @@ describe('setAutopilotPrompt', () => {
   it('keeps the seat and stores the trimmed prompt', async () => {
     loadAutopilot({ proj_a: { seat: 'pi', prompt: '' } })
     const next = await setAutopilotPrompt('proj_a', '  只改文档  ')
-    expect(next).toEqual({ executor: 'seat:pi', prompt: '只改文档' })
+    expect(next).toEqual({ prompt: '只改文档' })
     expect(autopilotFor('proj_a')?.prompt).toBe('只改文档')
   })
 
   it('keeps an empty prompt — that means the default template', async () => {
-    loadAutopilot({ proj_b: { seat: 'opencode', prompt: 'custom' } })
+    loadAutopilot({ proj_b: { seat: 'pi', prompt: 'custom' } })
     await setAutopilotPrompt('proj_b', '   ')
-    expect(autopilotFor('proj_b')).toEqual({ executor: 'seat:opencode', prompt: '' })
+    expect(autopilotFor('proj_b')).toEqual({ prompt: '' })
   })
 
   it('does nothing for a project without a binding', async () => {
@@ -78,20 +78,24 @@ describe('markStaleRuns', () => {
 })
 
 describe('loadAutopilot', () => {
-  it('migrates a Stage 39 seat binding to an executor id', () => {
-    loadAutopilot({ proj_legacy: { seat: 'opencode', prompt: 'keep me' } })
-    expect(autopilotFor('proj_legacy')).toEqual({ executor: 'seat:opencode', prompt: 'keep me' })
+  it('migrates a Stage 39 pi seat binding', () => {
+    loadAutopilot({ proj_legacy: { seat: 'pi', prompt: 'keep me' } })
+    expect(autopilotFor('proj_legacy')).toEqual({ prompt: 'keep me' })
   })
 
-  it('keeps an agent executor and drops a binding it cannot read', () => {
+  it('keeps the pi executor and drops bindings for other providers', () => {
     loadAutopilot({
+      proj_pi: { executor: 'seat:pi', prompt: 'ok' },
+      proj_opencode: { executor: 'seat:opencode', prompt: '' },
       proj_agent: { executor: 'agent:agent_x', prompt: '' },
       proj_bad: { executor: 'nonsense', prompt: '' },
       proj_none: { prompt: 'no executor' },
     })
-    expect(autopilotFor('proj_agent')?.executor).toBe('agent:agent_x')
+    expect(autopilotFor('proj_pi')).toEqual({ prompt: 'ok' })
+    expect(autopilotFor('proj_opencode')).toBeNull()
+    expect(autopilotFor('proj_agent')).toBeNull()
     expect(autopilotFor('proj_bad')).toBeNull()
-    expect(autopilotFor('proj_none')).toBeNull()
+    expect(autopilotFor('proj_none')).toEqual({ prompt: 'no executor' })
   })
 })
 

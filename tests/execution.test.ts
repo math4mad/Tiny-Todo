@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_QUEUE_LIMIT,
   EXECUTION_BACKENDS,
-  agentBlocker,
   blockedOutcome,
   decideAutopilotDrop,
   decideExecution,
@@ -13,9 +12,8 @@ import {
   isTerminal,
   runPhase,
 } from '../src/shared/execution'
-import { makeAgentModel, makeAgentProfile, makeAgentProvider } from './fixtures/agents'
 
-/** Stage 40 — the guardrails every execution backend shares. */
+/** Stage 40 — the guardrails the pi execution backend uses. */
 
 const guard = guardrailsFor({ backend: 'pi', queueLimit: 2 })
 const candidate = {
@@ -27,26 +25,21 @@ const candidate = {
 }
 
 describe('capabilities', () => {
-  it('declares all five backends', () => {
-    expect(Object.keys(EXECUTION_BACKENDS).sort()).toEqual(
-      ['agent', 'chatroom', 'model', 'opencode', 'pi', 'trae'].sort(),
-    )
+  it('declares the pi backend', () => {
+    expect(Object.keys(EXECUTION_BACKENDS)).toEqual(['pi'])
     expect(executionBackend('pi').capabilities).toMatchObject({
       streaming: true,
       permissions: true,
       sessionResume: true,
-    })
-    // an API agent has no gate, no session and no tools
-    expect(executionBackend('agent').capabilities).toMatchObject({
-      streaming: false,
-      permissions: false,
-      sessionResume: false,
-      tools: false,
+      tools: true,
     })
   })
 })
 
 describe('guardrailsFor', () => {
+  const policy = (input: { approval?: Record<string, 'read' | 'confirm' | 'trust'>; projectPolicies?: Record<string, Record<string, 'read' | 'confirm' | 'trust'>>; projectPolicy?: Record<string, { approval?: 'read' | 'confirm' | 'trust'; verification?: string }>; projectId?: string }) =>
+    guardrailsFor({ backend: 'pi', ...input })
+
   it('reads the project override before the global policy', () => {
     const guardrails = guardrailsFor({
       backend: 'pi',
@@ -57,29 +50,23 @@ describe('guardrailsFor', () => {
     expect(guardrails.approval).toEqual({ mode: 'read', enforced: true })
   })
 
-  it('falls back to confirm and marks the guard enforced for seats', () => {
-    expect(guardrailsFor({ backend: 'opencode' }).approval).toEqual({ mode: 'confirm', enforced: true })
+  it('falls back to confirm and marks the guard enforced for pi', () => {
+    expect(guardrailsFor({ backend: 'pi' }).approval).toEqual({ mode: 'confirm', enforced: true })
   })
 
-  it('never pretends a backend without a gate can confirm', () => {
-    const guardrails = guardrailsFor({ backend: 'agent' })
-    expect(guardrails.approval.enforced).toBe(false)
-    // not silently downgraded to trust-and-enforced: it is trust because there
-    // is nothing to ask about
-    expect(guardrails.approval.mode).toBe('trust')
-  })
-
-  it('carries billing and the queue limit', () => {
-    const guardrails = guardrailsFor({ backend: 'agent', billingPolicy: 'strict', queueLimit: 3 })
-    expect(guardrails.billing).toBe('strict')
-    expect(guardrails.concurrency.queueLimit).toBe(3)
+  it('carries the queue limit and has no billing field', () => {
+    expect(guardrailsFor({ backend: 'pi', queueLimit: 3 }).concurrency.queueLimit).toBe(3)
     expect(guardrailsFor({ backend: 'pi' }).concurrency.queueLimit).toBe(DEFAULT_QUEUE_LIMIT)
+    expect('billing' in guardrailsFor({ backend: 'pi' })).toBe(false)
   })
 
-  it('only promises session resume where the backend has it', () => {
+  it('keeps the pi session resumable', () => {
     expect(guardrailsFor({ backend: 'pi' }).recovery.resumeSession).toBe(true)
-    expect(guardrailsFor({ backend: 'trae' }).recovery.resumeSession).toBe(true)
-    expect(guardrailsFor({ backend: 'chatroom' }).recovery.resumeSession).toBe(false)
+  })
+
+  it('prefers the unified project policy', () => {
+    expect(policy({ projectId: 'proj_1', projectPolicy: { proj_1: { approval: 'trust' } }, approval: { pi: 'read' } }).approval.mode).toBe('trust')
+    expect(policy({ projectId: 'proj_1', approval: { pi: 'read' } }).approval.mode).toBe('read')
   })
 })
 
@@ -120,31 +107,6 @@ describe('decideExecution', () => {
     expect(decideAutopilotDrop({ ...candidate, projectRunning: 1 }, guard)).toBe('queue')
     expect(decideAutopilotDrop({ ...candidate, projectRunning: 1, projectQueued: 2 }, guard)).toBe('drop')
     expect(decideAutopilotDrop({ ...candidate, taskQueued: true }, guard)).toBe('skip')
-  })
-})
-
-describe('agentBlocker', () => {
-  const model = makeAgentModel({ billing: 'free' })
-  const provider = makeAgentProvider()
-  const agent = makeAgentProfile({ role: 'worker', taskType: 'coding' })
-
-  it('passes a healthy agent', () => {
-    expect(agentBlocker(agent, model, provider)).toBeNull()
-  })
-
-  it('reports the first blocking reason, in panel order', () => {
-    expect(agentBlocker(agent, null, provider)).toBe('NO_MODEL_BOUND')
-    expect(agentBlocker(agent, { ...model, enabled: false }, provider)).toBe('MODEL_DISABLED')
-    expect(agentBlocker(agent, model, null)).toBe('PROVIDER_MISSING')
-    expect(agentBlocker({ ...agent, role: 'worker', taskType: 'review' }, model, provider)).toBe(
-      'ROLE_TASK_NOT_ALLOWED',
-    )
-  })
-
-  it('respects a strict billing policy for paid models', () => {
-    const paid = makeAgentModel({ billing: 'paid' })
-    expect(agentBlocker(agent, paid, provider, 'any')).toBeNull()
-    expect(agentBlocker(agent, paid, provider, 'strict')).toBe('PAID_MODEL_NOT_ALLOWED_FOR_TASK')
   })
 })
 

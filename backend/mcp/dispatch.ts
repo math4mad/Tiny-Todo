@@ -11,10 +11,8 @@ import { projectsTools, handleProjects } from './tools/projects'
 import { proposalsTools, handleProposals } from './tools/proposals'
 import { memosTools, handleMemos } from './tools/memos'
 import { skillsTools, handleSkills } from './tools/skills'
-import { roomsTools, handleRooms } from './tools/rooms'
 import { seatsTools, handleSeats } from './tools/seats'
-import { agentsTools, handleAgents } from './tools/agents'
-import { chatTools, handleChat } from './tools/chat'
+import { runsTools, handleRuns } from './tools/runs'
 import { nowIso, text } from './present'
 import { RpcToolError, type Json, type McpOptions, type McpStore, type ToolCallContext } from './types'
 
@@ -26,23 +24,19 @@ export const TODO_TOOL_DEFINITIONS = [
   ...memosTools,
   ...skillsTools,
   ...linksTools,
-  ...roomsTools,
   ...seatsTools,
-  ...agentsTools,
-  ...chatTools,
+  ...runsTools,
 ]
 
 const HANDLERS = [
-  handleRooms,
   handleTasks,
   handleProjects,
   handleProposals,
   handleMemos,
   handleSkills,
   handleLinks,
-  handleAgents,
   handleSeats,
-  handleChat,
+  handleRuns,
 ]
 
 /** Tool names the global assistant may call automatically (read-only). */
@@ -65,13 +59,11 @@ export interface TodoToolDispatcher {
 export interface TodoToolDispatcherInput {
   store: McpStore
   options: McpOptions
-  broadcastChat?: (payload: unknown) => void
   log?: (message: string) => void
 }
 
 export function createTodoToolDispatcher(input: TodoToolDispatcherInput): TodoToolDispatcher {
   const { store, options } = input
-  const broadcastChat = input.broadcastChat ?? (() => undefined)
   const log = input.log ?? (() => undefined)
 
   return {
@@ -79,7 +71,6 @@ export function createTodoToolDispatcher(input: TodoToolDispatcherInput): TodoTo
       // Stage 18：黑板与模型能力不读写 library，交给独立 handler。
       if (
         name.startsWith('blackboard_') ||
-        name.startsWith('model_') ||
         name.startsWith('sync_')
       ) {
         if (!options.blackboard) throw new RpcToolError('Blackboard is not available')
@@ -95,7 +86,6 @@ export function createTodoToolDispatcher(input: TodoToolDispatcherInput): TodoTo
         stamp: nowIso(),
         store,
         options,
-        broadcastChat,
         log,
       }
       for (const handler of HANDLERS) {

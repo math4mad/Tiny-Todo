@@ -1,23 +1,12 @@
-// Stage 31 (S2) — the two CLI runtimes a seat can drive.
+// Stage 31 (S2) — the pi CLI runtime.
 //
-// pi:      long-lived `pi --mode rpc` process, strict JSONL, sessions are files.
-// opencode: one `opencode run --format json` process per message, sessions are
-//           server-side ids that `-s` continues.
-//
-// Both stream into the same `SeatRunEvent` vocabulary, so the page does not care
-// which seat answered.
+// pi: long-lived `pi --mode rpc` process, strict JSONL, sessions are files.
+// It streams into the `SeatRunEvent` vocabulary, so the page does not care
+// whether a seat answered.
 import type { SeatRunEvent, SeatThread } from '../src/shared/seatChat'
 import { SEAT_RUN_TIMEOUT_MS } from '../src/shared/execution'
 import { piArgs, type SeatId, type SeatPolicy } from '../src/shared/seats'
 import { JsonLineWriter, readLines } from './lineProtocol'
-import {
-  acpStatus,
-  configureAcp,
-  reapAcp,
-  respondAcpPermission,
-  sendOpencodeAcp,
-  stopAcp,
-} from './opencodeAcp'
 
 /** `TODO_SEAT_TIMEOUT_MS` shortens the wait for tests; production uses 15 min. */
 function seatTimeoutMs(): number {
@@ -76,7 +65,6 @@ export function configureSeatRuntime(input: {
   gatePath = input.gatePath ?? null
   bins = input.bins ?? {}
   log = input.log
-  configureAcp({ bin: bins.opencode, policyFor, log })
 }
 
 function binOf(seat: SeatId): string {
@@ -295,7 +283,7 @@ export function sendPi(input: {
     const text = current.text.trim()
     current.emit(
       text
-        ? { runId: current.runId, kind: 'done', text, tools: current.tools }
+        ? { runId: current.runId, kind: 'done', text, tools: current.tools, sessionId: session.sessionId, sessionPath: session.sessionPath }
         : {
             runId: current.runId,
             kind: 'error',
@@ -310,31 +298,6 @@ export function sendPi(input: {
   return 'started'
 }
 
-/** Stage 34 — opencode goes through ACP (long-lived, permissions, cancel). */
-export function sendOpencode(input: {
-  threadKey: string
-  cwd: string
-  text: string
-  runId: string
-  emit: (event: SeatRunEvent) => void
-  policy?: SeatPolicy
-}): void {
-  const resume = threads[input.threadKey]
-  void sendOpencodeAcp({
-    ...input,
-    resumeSessionId: resume?.sessionId ?? null,
-    model: modelFor('opencode'),
-  })
-    .then(() => undefined)
-    .catch((error) => {
-      input.emit({
-        runId: input.runId,
-        kind: 'error',
-        message: error instanceof Error ? error.message : String(error),
-      })
-    })
-}
-
 /** Answer an extension `confirm` request (Allow / Deny in the chat). */
 export function respondPermission(threadKey: string, requestId: string, allow: boolean): boolean {
   if (!requestId) return false
@@ -343,8 +306,7 @@ export function respondPermission(threadKey: string, requestId: string, allow: b
     writeLine(session, { type: 'extension_ui_response', id: requestId, confirmed: allow })
     return true
   }
-  // Stage 34 — opencode asks through ACP instead
-  return respondAcpPermission(threadKey, requestId, allow)
+  return false
 }
 
 /** Stage 34 — close idle seat processes; sessions stay resumable on disk. */
@@ -364,12 +326,11 @@ export function reapIdleSeats(idleMs: number): number {
     piSessions.delete(key)
     closed += 1
   }
-  return closed + reapAcp(idleMs)
+  return closed
 }
 
 /** Drop a seat's process (the session is on disk, the next run resumes it). */
 export function stopSeat(threadKey?: string): void {
-  stopAcp(threadKey)
   for (const [key, session] of piSessions) {
     if (threadKey && key !== threadKey) continue
     try {
@@ -396,8 +357,5 @@ export function seatStatus(): { sessions: number; active: number } {
   let sessions = piSessions.size
   let active = 0
   for (const session of piSessions.values()) if (session.current) active += 1
-  const acp = acpStatus()
-  sessions += acp.sessions
-  active += acp.active
   return { sessions, active }
 }

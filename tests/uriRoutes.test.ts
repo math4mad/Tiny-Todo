@@ -42,15 +42,12 @@ describe('uri: typed TodoRoute contract', () => {
     { kind: 'view', view: 'kanban' },
     { kind: 'view', view: 'skills' },
     { kind: 'view', view: 'links' },
-    { kind: 'view', view: 'agents' },
     { kind: 'view', view: 'blackboard' },
-    { kind: 'view', view: 'rooms' },
     { kind: 'area', id: 'area_1' },
     { kind: 'tag', id: 'tag_1' },
     { kind: 'project', project: 'tinytodo' },
     { kind: 'project', project: 'tinytodo', tab: 'board' },
     { kind: 'project', project: 'tinytodo', tab: 'proposals' },
-    { kind: 'project', project: 'tinytodo', tab: 'chat' },
     { kind: 'proposal', project: 'tinytodo', proposalId: 'proposal_x' },
     { kind: 'task', project: 'tinytodo', taskId: 'task_1' },
     { kind: 'task', project: null, taskId: 'task_1' },
@@ -203,7 +200,6 @@ describe('uri: typed TodoRoute contract', () => {
           tag: 'tag_1',
         },
       },
-      { kind: 'view', view: 'agents', params: { agents: 'models' } },
       { kind: 'view', view: 'kanban', params: { scope: 'unassigned', date: 'overdue' } },
       { kind: 'project', project: 'tinytodo', tab: 'board', params: { settings: 'general' } },
     ]
@@ -217,23 +213,22 @@ describe('uri: typed TodoRoute contract', () => {
     expect(buildTodoRouteUri(withQuery[0])).toBe(
       'tiny-todo://today?q=road+map&scope=proj_1&date=week&status=open&tag=tag_1',
     )
-    expect(buildTodoRouteUri(withQuery[1])).toBe('tiny-todo://agents?agents=models')
     // Invalid / default query values are dropped on parse.
-    expect(parseTodoRoute('tiny-todo://today?date=nope&agents=providers&scope=all')).toEqual({
+    expect(parseTodoRoute('tiny-todo://today?date=nope&scope=all')).toEqual({
       kind: 'view',
       view: 'today',
     })
     // Query params are part of route identity; stripping them restores the base key.
     expect(todoRouteKey(withQuery[0])).not.toBe(todoRouteKey({ kind: 'view', view: 'today' }))
     expect(routeBaseKey(withQuery[0])).toBe(routeBaseKey({ kind: 'view', view: 'today' }))
-    expect(withoutTodoRouteParam(withQuery[3], 'settings')).toEqual({
+    expect(withoutTodoRouteParam(withQuery[2], 'settings')).toEqual({
       kind: 'project',
       project: 'tinytodo',
       tab: 'board',
     })
     expect(
-      withTodoRouteParams({ kind: 'view', view: 'agents' }, { agents: 'models', settings: 'general' }),
-    ).toEqual({ kind: 'view', view: 'agents', params: { agents: 'models', settings: 'general' } })
+      withTodoRouteParams({ kind: 'view', view: 'kanban' }, { q: 'x', settings: 'general' }),
+    ).toEqual({ kind: 'view', view: 'kanban', params: { q: 'x', settings: 'general' } })
   })
 
   it('keeps the shared project tabs aligned with the ui list', () => {
@@ -291,7 +286,6 @@ describe('router: deriveTodoRoute', () => {
     detailOpen: true,
     searchQuery: '',
     filter: ALL_TASKS,
-    agentsTab: 'providers',
     settingsOpen: false,
     settingsSection: null,
     projects,
@@ -398,7 +392,6 @@ describe('router: deriveTodoRoute', () => {
         status: 'open',
         tagId: 'tag_1',
       },
-      agentsTab: 'models',
       settingsOpen: true,
       settingsSection: 'general',
     })
@@ -410,9 +403,6 @@ describe('router: deriveTodoRoute', () => {
       tag: 'tag_1',
       settings: 'general',
     })
-    expect(
-      deriveTodoRoute({ ...base, view: { kind: 'agents' }, agentsTab: 'models' }),
-    ).toEqual({ kind: 'view', view: 'agents', params: { agents: 'models' } })
     expect(
       deriveTodoRoute({ ...base, settingsOpen: true, settingsSection: null }),
     ).toEqual({ kind: 'view', view: 'today', params: { settings: 'appearance' } })
@@ -439,9 +429,7 @@ describe('router: deriveTodoRoute', () => {
     ).toBe('replace')
     expect(
       routeChangeMode(
-        { kind: 'view', view: 'agents' },
-        { kind: 'view', view: 'agents', params: { agents: 'models' } },
-      ),
+            ),
     ).toBe('push')
     expect(routeChangeMode(today, { kind: 'view', view: 'today', params: { settings: 'general' } })).toBe(
       'push',
@@ -794,7 +782,6 @@ describe('ui: applyRouteQuery', () => {
         date: 'week',
         status: 'done',
         tag: 'tag_9',
-        agents: 'mcp',
         settings: 'general',
       }),
     )
@@ -805,14 +792,12 @@ describe('ui: applyRouteQuery', () => {
       status: 'done',
       tagId: 'tag_9',
     })
-    expect(applied.agentsTab).toBe('mcp')
     expect(applied.settingsOpen).toBe(true)
     expect(applied.settingsSection).toBe('general')
 
     const reset = uiReducer(applied, uiActions.applyRouteQuery(undefined))
     expect(reset.searchQuery).toBe('')
     expect(reset.filter).toEqual(ALL_TASKS)
-    expect(reset.agentsTab).toBe('providers')
     expect(reset.settingsOpen).toBe(false)
     expect(reset.settingsSection).toBeNull()
 

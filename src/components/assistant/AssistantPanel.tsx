@@ -29,10 +29,9 @@ export interface AssistantPanelProps {
   project: Project | null
   queued: number
   bound: number
-  model: string | null
   onOpenTask: () => void
   onStopRun: () => void
-  onOpenAgents: () => void
+  onOpenSettings: () => void
 }
 
 /** The global assistant panel (context bar + answer + action cards + input). */
@@ -47,10 +46,9 @@ export function AssistantPanel({
   project,
   queued,
   bound,
-  model,
   onOpenTask,
   onStopRun,
-  onOpenAgents,
+  onOpenSettings,
 }: AssistantPanelProps) {
   const dispatch = useAppDispatch()
   const { t, lang } = useT()
@@ -188,11 +186,6 @@ export function AssistantPanel({
             >
               <Square className="size-2.5" />
             </button>
-            {model ? (
-              <span className="truncate text-[10px] text-muted" title={model}>
-                {t('dockAgent.model', { model })}
-              </span>
-            ) : null}
           </div>
         </div>
       ) : (
@@ -203,7 +196,7 @@ export function AssistantPanel({
           </span>
           <button
             type="button"
-            onClick={onOpenAgents}
+            onClick={onOpenSettings}
             className="shrink-0 rounded-md bg-hover px-2 py-[2px] text-[10.5px] text-fg transition-colors hover:bg-active"
           >
             {t('dockAgent.openAgents')}

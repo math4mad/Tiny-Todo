@@ -32,10 +32,10 @@ export interface McpStatus {
 }
 
 /**
- * Stage 31 — one row per CLI seat: what the probe found, and the model that
- * session should start with (empty = the CLI's own default).
+ * Stage 31 — the pi CLI seat: what the probe found, its model and its policy.
+ * Only the pi agent is configurable; other providers are configured inside pi.
  */
-function SeatSettings() {
+function PiSeatSettings() {
   const { t } = useT()
   const [state, setState] = useState<SeatState | null>(null)
 
@@ -66,76 +66,78 @@ function SeatSettings() {
 
   return (
     <SettingsSection titleKey="settings.seats" hintKey="settings.seatsHint" scope="host">
-      {state?.seats.map((seat) => {
-        const status = seatStatus(seat)
-        return (
-          <div key={seat.id} className="rounded-xl border border-line bg-hover/40 p-3">
-            <div className="flex items-center gap-2">
-              <span
-                className={cn(
-                  'size-1.5 shrink-0 rounded-full',
-                  status === 'ready'
-                    ? 'bg-success'
-                    : status === 'running'
-                      ? 'bg-accent'
-                      : status === 'login'
-                        ? 'bg-warning'
-                        : 'bg-muted/40',
-                )}
-              />
-              <span className="font-mono text-[12.5px] font-medium">{seat.label}</span>
-              {seat.version ? (
-                <span className="text-[10.5px] text-muted">{seat.version}</span>
-              ) : (
-                <span className="text-[10.5px] text-muted">{t('seat.missing')}</span>
-              )}
-              {status === 'login' ? (
-                <span className="text-[10.5px] text-warning">{t('seat.login')}</span>
-              ) : null}
-            </div>
-            {seat.installed ? (
-              <div className="mt-1.5 space-y-1.5">
-                <div>
-                  <div className="mb-1 text-[10px] uppercase tracking-wide text-muted">
-                    {t('settings.seatPolicy')}
-                  </div>
-                  <div className="flex gap-1">
-                    {SEAT_POLICIES.map((policy) => {
-                      const selected = (state.policies[seat.id] ?? 'confirm') === policy
-                      return (
-                        <button
-                          key={policy}
-                          type="button"
-                          onClick={() => void savePolicy(seat.id, policy)}
-                          aria-pressed={selected}
-                          className={cn(
-                            'h-7 rounded-md border px-2 text-[11.5px] transition-colors',
-                            selected
-                              ? 'border-accent/40 bg-accent-soft font-medium text-accent'
-                              : 'border-line text-soft hover:bg-hover',
-                          )}
-                        >
-                          {t(`seat.policy.${policy}`)}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-                <Input
-                  value={state.models[seat.id] ?? ''}
-                  placeholder={t('settings.seatModelPlaceholder')}
-                  onChange={(event) => void saveModel(seat.id, event.target.value)}
-                  className="h-7 font-mono text-[11px]"
+      {state?.seats
+        .filter((seat) => seat.id === 'pi')
+        .map((seat) => {
+          const status = seatStatus(seat)
+          return (
+            <div key={seat.id} className="rounded-xl border border-line bg-hover/40 p-3">
+              <div className="flex items-center gap-2">
+                <span
+                  className={cn(
+                    'size-1.5 shrink-0 rounded-full',
+                    status === 'ready'
+                      ? 'bg-success'
+                      : status === 'running'
+                        ? 'bg-accent'
+                        : status === 'login'
+                          ? 'bg-warning'
+                          : 'bg-muted/40',
+                  )}
                 />
+                <span className="font-mono text-[12.5px] font-medium">{seat.label}</span>
+                {seat.version ? (
+                  <span className="text-[10.5px] text-muted">{seat.version}</span>
+                ) : (
+                  <span className="text-[10.5px] text-muted">{t('seat.missing')}</span>
+                )}
+                {status === 'login' ? (
+                  <span className="text-[10.5px] text-warning">{t('seat.login')}</span>
+                ) : null}
               </div>
-            ) : (
-              <p className="mt-1 text-[10.5px] text-muted/80">
-                {t('seat.missingHint', { name: seat.label })}
-              </p>
-            )}
-          </div>
-        )
-      })}
+              {seat.installed ? (
+                <div className="mt-1.5 space-y-1.5">
+                  <div>
+                    <div className="mb-1 text-[10px] uppercase tracking-wide text-muted">
+                      {t('settings.seatPolicy')}
+                    </div>
+                    <div className="flex gap-1">
+                      {SEAT_POLICIES.map((policy) => {
+                        const selected = (state.policies[seat.id] ?? 'confirm') === policy
+                        return (
+                          <button
+                            key={policy}
+                            type="button"
+                            onClick={() => void savePolicy(seat.id, policy)}
+                            aria-pressed={selected}
+                            className={cn(
+                              'h-7 rounded-md border px-2 text-[11.5px] transition-colors',
+                              selected
+                                ? 'border-accent/40 bg-accent-soft font-medium text-accent'
+                                : 'border-line text-soft hover:bg-hover',
+                            )}
+                          >
+                            {t(`seat.policy.${policy}`)}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                  <Input
+                    value={state.models[seat.id] ?? ''}
+                    placeholder={t('settings.seatModelPlaceholder')}
+                    onChange={(event) => void saveModel(seat.id, event.target.value)}
+                    className="h-7 font-mono text-[11px]"
+                  />
+                </div>
+              ) : (
+                <p className="mt-1 text-[10.5px] text-muted/80">
+                  {t('seat.missingHint', { name: seat.label })}
+                </p>
+              )}
+            </div>
+          )
+        })}
     </SettingsSection>
   )
 }
@@ -333,7 +335,7 @@ function McpSettings() {
 export function AgentSettings() {
   return (
     <div className="space-y-5">
-      <SeatSettings />
+      <PiSeatSettings />
       <ProjectPolicySettings />
       <McpSettings />
     </div>

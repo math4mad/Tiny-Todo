@@ -1,10 +1,10 @@
 /**
  * P1-1 — production config loader for the T3 Code read-only service.
  *
- * Values come from the same layered env as provider keys (`loadEnv`), plus
+ * Values come from the layered env (`loadEnv`), plus
  * T3's runtime descriptor for the default endpoint. Nothing is hard-coded.
  */
-import { loadEnv } from '../agents'
+import { loadEnv } from '../env'
 import { runtimePathForHome, resolveT3McpConfig, type T3McpConfigResult } from './config'
 import { createT3ReadService, type T3ReadService, type T3ReadServiceOptions } from './service'
 
@@ -24,7 +24,7 @@ export async function loadT3McpConfigForApp(app?: TinyApp): Promise<T3McpConfigR
     try {
       const paths = await app.paths()
       home = paths.home
-      values = (await loadEnv(paths.data, paths.home, app)).values
+      values = (await loadEnv(paths.data, paths.home)).values
     } catch {
       values = processEnv()
     }

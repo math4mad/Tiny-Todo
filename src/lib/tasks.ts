@@ -2,7 +2,6 @@ import {
   createId,
   type AgentRun,
   type Area,
-  type ChatMessage,
   type Memo,
   type Priority,
   type Project,
@@ -72,26 +71,6 @@ export function makeMemo(fields: Partial<Memo> & { taskId: Memo['taskId'] }): Me
   }
   // Stage 50 — the preview the list shows while the body lives in SQLite.
   return { ...memo, excerpt: memo.excerpt || memoExcerpt(memo.body) }
-}
-
-export function makeChatMessage(
-  fields: Partial<ChatMessage> & Pick<ChatMessage, 'content'>,
-): ChatMessage {
-  const stamp = nowIso()
-  return {
-    id: createId('chat'),
-    taskId: null,
-    projectId: null,
-    sender: 'user',
-    agentId: null,
-    agentName: '',
-    action: null,
-    meta: null,
-    createdAt: stamp,
-    updatedAt: stamp,
-    deletedAt: null,
-    ...fields,
-  }
 }
 
 export function makeProject(fields: Partial<Project> & Pick<Project, 'title'>): Project {
@@ -253,22 +232,15 @@ export function parseQuickAdd(
 }
 
 /**
- * Stage 39 — a run row for a seat-driven autopilot pass.
- *
- * `agentId`/`agentName` carry the seat id (`pi` / `opencode`) rather than an
- * Agent Academy profile: the run is the CLI agent, and the Runs list has to say
- * so honestly.
+ * Stage 39 — a run row for a pi-driven autopilot pass.
  */
 export function makeAgentRun(fields: Partial<AgentRun> & Pick<AgentRun, 'prompt'>): AgentRun {
   const stamp = nowIso()
   return {
     id: createId('run'),
-    agentId: 'seat',
-    agentName: 'seat',
-    modelId: '',
-    billing: 'free',
-    role: 'worker',
-    taskType: 'coding',
+    agentId: 'pi',
+    agentName: 'pi',
+    modelId: 'pi',
     taskId: null,
     projectId: null,
     status: 'running',

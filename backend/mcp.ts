@@ -14,21 +14,10 @@
  *
  * This file is the transport + JSON-RPC router. The tools themselves live in
  * `./mcp/tools/*`, one module per domain (tasks, projects, memos, skills,
- * links, rooms, seats, agents, chat); shared helpers are in `./mcp/present.ts`.
+ * links, seats, runs); shared helpers are in `./mcp/present.ts`.
  */
 import { createId, type Library, type RepoRef } from '../src/shared/types'
 import { buildHealth } from '../src/shared/health'
-import { addRoomAgent, createRoom, removeRoomAgent, setRoomPreset, summonRoom } from './rooms'
-import { isRoomPresetArtifactId, isRoomPresetFlow, isRoomPresetId } from '../src/lib/roomPresets'
-import { chatThreadKey, isChatEffort } from '../src/shared/chatModel'
-import { stopChatRun } from './chatRuns'
-import {
-  createRoomTopicSynced,
-  listChatRoomAgents,
-  postRoomPostSynced,
-  resolveRoomTopicSynced,
-  summonChatRoomAgent,
-} from './chatRoomBridge'
 import { parseTodoUri, projectRef } from '../src/shared/uri'
 import { isKnownRepo } from './projectAccess'
 import { apiTokenMatches, isLoopbackHost } from './apiAuth'
@@ -41,14 +30,11 @@ import {
   presentProject,
   presentTask,
 } from './mcp/present'
-import { sendChatToAgents } from './mcp/chat'
 import { TODO_TOOL_DEFINITIONS, createTodoToolDispatcher } from './mcp/dispatch'
 import { RpcToolError, type Json, type McpOptions } from './mcp/types'
 
 export type { McpOptions, McpStore } from './mcp/types'
 export { RpcToolError } from './mcp/types'
-export { splitChatAction, sendChatToAgents } from './mcp/chat'
-export type { ChatSendParams, ChatSendResult } from './mcp/chat'
 
 export const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 
@@ -70,14 +56,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
   const { store, token, apiToken, version } = options
   const log = options.onLog ?? (() => {})
   const sessions = new Map<string, ReadableStreamDefaultController<Uint8Array>>()
-  /** Stage 3: web pages subscribed to chat changes (SSE), one controller each. */
-  const chatClients = new Set<ReadableStreamDefaultController<Uint8Array>>()
   const encoder = new TextEncoder()
-
-  function broadcastChat(payload: unknown) {
-    const data = JSON.stringify(payload)
-    for (const controller of chatClients) send(controller, 'chat', data)
-  }
 
   const authorize = (request: Request): boolean => {
     const header = request.headers.get('authorization') ?? ''
@@ -94,7 +73,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
     }
   }
 
-  const dispatcher = createTodoToolDispatcher({ store, options, broadcastChat, log })
+  const dispatcher = createTodoToolDispatcher({ store, options, log })
   const callTool = (name: string, args: Json): Promise<Json> => dispatcher.callTool(name, args)
 
   async function handleRpc(message: RpcRequest): Promise<Json | null> {
@@ -349,16 +328,6 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
   const fetchHandler = async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
 
-    /** 同源 JSON 路由共用：解析失败返回 null。 */
-    const readJson = async (): Promise<Record<string, unknown> | null> => {
-      try {
-        const parsed = await request.json()
-        return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
-      } catch {
-        return null
-      }
-    }
-
     /** Stage 24: 只允许读库里已经登记过的仓库，避免 /api 变成任意路径读取。 */
     const allowedRepo = async (): Promise<RepoRef | null> => {
       const kind = url.searchParams.get('kind') === 'remote' ? 'remote' : 'local'
@@ -481,314 +450,6 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
       return new Response(bytes, {
         headers: { 'content-type': mime, 'cache-control': 'no-store' },
       })
-    }
-
-    // Stage 3: chat updates without polling. The page only needs the task id;
-    // it then reloads the library through /api/library and merges as usual.
-    if (url.pathname === '/api/chat/events' && request.method === 'GET') {
-      let controllerRef: ReadableStreamDefaultController<Uint8Array> | null = null
-      const stream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          controllerRef = controller
-          chatClients.add(controller)
-          send(controller, 'ready', JSON.stringify({ ok: true }))
-        },
-        cancel() {
-          if (controllerRef) chatClients.delete(controllerRef)
-        },
-      })
-      return new Response(stream, {
-        status: 200,
-        headers: {
-          'content-type': 'text/event-stream',
-          'cache-control': 'no-cache, no-transform',
-          connection: 'keep-alive',
-        },
-      })
-    }
-
-    // Stage 2: one user message → one or more built-in agent replies.
-    if (url.pathname === '/api/chat/send' && request.method === 'POST') {
-      if (!options.dispatch) return json({ error: 'Agent dispatch is not available' }, 503)
-      let body: unknown
-      try {
-        body = await request.json()
-      } catch {
-        return json({ error: 'Parse error' }, 400)
-      }
-      const record = body as {
-        taskId?: unknown
-        task?: unknown
-        projectId?: unknown
-        project?: unknown
-        text?: unknown
-        agentId?: unknown
-        agentIds?: unknown
-      }
-      const taskId = typeof record.taskId === 'string' ? record.taskId : typeof record.task === 'string' ? record.task : ''
-      const projectId =
-        typeof record.projectId === 'string'
-          ? record.projectId
-          : typeof record.project === 'string'
-            ? record.project
-            : ''
-      const text = typeof record.text === 'string' ? record.text : ''
-      const modelId = typeof record.modelId === 'string' && record.modelId ? record.modelId : null
-      const effort = isChatEffort(record.effort) ? record.effort : null
-      const agentIds = [
-        ...(Array.isArray(record.agentIds)
-          ? record.agentIds.filter((id): id is string => typeof id === 'string')
-          : []),
-        ...(typeof record.agentId === 'string' ? [record.agentId] : []),
-      ]
-      try {
-        const result = await sendChatToAgents({
-          store,
-          dispatch: options.dispatch,
-          taskId,
-          projectId,
-          text,
-          agentIds,
-          modelId,
-          effort,
-        })
-        options.onActivity?.({ tool: 'chat_send', at: nowIso() })
-        broadcastChat({
-          type: 'chat',
-          taskId: taskId || null,
-          projectId: projectId || null,
-          source: 'agent',
-          count: result.replies.length,
-        })
-        return json({ ok: true, ...result })
-      } catch (error) {
-        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
-      }
-    }
-
-    // P1-3 — 停止这个线程正在跑的那一轮。线程键与 `chat:send` 一致。
-    if (url.pathname === '/api/chat/stop' && request.method === 'POST') {
-      const body = await readJson()
-      const record = (body ?? {}) as { taskId?: unknown; projectId?: unknown }
-      const taskId = typeof record.taskId === 'string' ? record.taskId : null
-      const projectId = typeof record.projectId === 'string' ? record.projectId : null
-      const stopped = stopChatRun(chatThreadKey({ taskId, projectId }))
-      if (stopped) options.onActivity?.({ tool: 'chat_stop', at: nowIso() })
-      return json({ ok: true, stopped })
-    }
-
-    // Stage 20: 从本机导入 ChatRoom-4-Agent 的黑板镜像。网页端跨设备时
-    // 后端读不到文件，会以 400 + JSON 错误返回，前端可原样展示。
-    if (url.pathname === '/api/rooms/import' && request.method === 'POST') {
-      if (!options.importRooms) return json({ ok: false, error: 'Room import is not available' }, 503)
-      try {
-        const result = await options.importRooms()
-        options.onActivity?.({ tool: 'room_import', at: nowIso() })
-        return json({ ok: true, ...result })
-      } catch (error) {
-        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
-      }
-    }
-
-    // Stage 20：网页端写黑板镜像。与上面的导入一样，只在能读到本地库的
-    // 后端上可用；跨设备失败时以 400 JSON 返回，前端原样展示。
-    if (url.pathname === '/api/rooms/topics' && request.method === 'POST') {
-      const body = await readJson()
-      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
-      try {
-        const result = await createRoomTopicSynced(store, {
-          roomId:
-            typeof body.roomId === 'string'
-              ? body.roomId
-              : typeof body.room === 'string'
-                ? body.room
-                : undefined,
-          title: String(body.title ?? ''),
-          kind: body.kind === 'request' ? 'request' : 'note',
-          body: typeof body.body === 'string' ? body.body : '',
-          createdBy: typeof body.createdBy === 'string' && body.createdBy ? body.createdBy : 'human',
-        }, options.roomService?.() ?? null)
-        options.onActivity?.({ tool: 'room_create_topic', at: nowIso() })
-        return json({ ok: true, ...result })
-      } catch (error) {
-        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
-      }
-    }
-
-    // P1-2：从协作预设新建房间。
-    if (url.pathname === '/api/rooms' && request.method === 'POST') {
-      const body = await readJson()
-      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
-      try {
-        const presetId = isRoomPresetId(body.presetId) ? body.presetId : null
-        const result = await createRoom(store, { title: String(body.title ?? ''), presetId })
-        options.onActivity?.({ tool: 'room_create', at: nowIso() })
-        return json({ ok: true, ...result })
-      } catch (error) {
-        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
-      }
-    }
-
-    // P1-2：切换预设，或一键转自定义（presetId: null）。
-    if (url.pathname === '/api/rooms/preset' && request.method === 'POST') {
-      const body = await readJson()
-      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
-      try {
-        const result = await setRoomPreset(store, {
-          roomId: String(body.roomId ?? body.room ?? ''),
-          presetId:
-            body.presetId === null
-              ? null
-              : isRoomPresetId(body.presetId)
-                ? body.presetId
-                : undefined,
-          seats: typeof body.seats === 'number' ? body.seats : undefined,
-          flow: isRoomPresetFlow(body.flow) ? body.flow : undefined,
-          review: typeof body.review === 'boolean' ? body.review : undefined,
-          artifacts: Array.isArray(body.artifacts)
-            ? body.artifacts.filter(isRoomPresetArtifactId)
-            : undefined,
-        })
-        options.onActivity?.({ tool: 'room_preset', at: nowIso() })
-        return json({ ok: true, ...result })
-      } catch (error) {
-        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
-      }
-    }
-
-    // 外部代理卡：注册与删除。鉴权与上面的 /api/* 完全一致。
-    if (url.pathname === '/api/rooms/agents' && request.method === 'POST') {
-      const body = await readJson()
-      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
-      try {
-        const result = await addRoomAgent(store, {
-          roomId:
-            typeof body.roomId === 'string'
-              ? body.roomId
-              : typeof body.room === 'string'
-                ? body.room
-                : '',
-          name: String(body.name ?? ''),
-          url: String(body.url ?? ''),
-          description: typeof body.description === 'string' ? body.description : '',
-          agentId: typeof body.agentId === 'string' ? body.agentId : null,
-          skillId: typeof body.skillId === 'string' ? body.skillId : null,
-          timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
-        })
-        options.onActivity?.({ tool: 'room_agent_add', at: nowIso() })
-        return json({ ok: true, ...result })
-      } catch (error) {
-        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
-      }
-    }
-
-    const roomAgentPrefix = '/api/rooms/agents/'
-    if (url.pathname.startsWith(roomAgentPrefix) && request.method === 'DELETE') {
-      let id: string
-      try {
-        id = decodeURIComponent(url.pathname.slice(roomAgentPrefix.length))
-      } catch {
-        return json({ ok: false, error: 'Invalid agent id' }, 400)
-      }
-      try {
-        const result = await removeRoomAgent(store, id)
-        options.onActivity?.({ tool: 'room_agent_remove', at: nowIso() })
-        return json({ ok: true, ...result })
-      } catch (error) {
-        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
-      }
-    }
-
-    if (url.pathname === '/api/rooms/posts' && request.method === 'POST') {
-      const body = await readJson()
-      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
-      try {
-        const result = await postRoomPostSynced(store, {
-          topicId: String(body.topicId ?? body.topic ?? ''),
-          body: String(body.body ?? ''),
-          sender: body.sender === 'agent' ? 'agent' : 'human',
-          agentId: typeof body.agentId === 'string' ? body.agentId : undefined,
-          agentName: typeof body.agentName === 'string' ? body.agentName : undefined,
-        }, options.roomService?.() ?? null)
-        options.onActivity?.({ tool: 'room_post', at: nowIso() })
-        return json({ ok: true, ...result })
-      } catch (error) {
-        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
-      }
-    }
-
-    if (url.pathname === '/api/rooms/resolve' && request.method === 'POST') {
-      const body = await readJson()
-      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
-      try {
-        const result = await resolveRoomTopicSynced(store, {
-          topicId: String(body.topicId ?? body.topic ?? ''),
-          resolved: body.resolved !== false,
-        }, options.roomService?.() ?? null)
-        options.onActivity?.({ tool: 'room_resolve', at: nowIso() })
-        return json({ ok: true, ...result })
-      } catch (error) {
-        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
-      }
-    }
-
-    // Stage 25 — ChatRoom 实时名册与「召唤它自己的 Agent」。
-    if (url.pathname === '/api/chatroom/agents' && request.method === 'GET') {
-      const service = options.roomService?.() ?? null
-      if (!service) return json({ ok: true, agents: [] })
-      try {
-        return json({ ok: true, agents: await listChatRoomAgents(service) })
-      } catch (error) {
-        return json(
-          { ok: false, agents: [], error: error instanceof Error ? error.message : String(error) },
-          502,
-        )
-      }
-    }
-
-    if (url.pathname === '/api/chatroom/summon' && request.method === 'POST') {
-      const body = await readJson()
-      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
-      const service = options.roomService?.() ?? null
-      if (!service) return json({ ok: false, error: 'ChatRoom service is not running' }, 503)
-      try {
-        const result = await summonChatRoomAgent(
-          store,
-          {
-            topicId: String(body.topicId ?? body.topic ?? ''),
-            agentId: String(body.agentId ?? ''),
-            agentName: typeof body.agentName === 'string' ? body.agentName : undefined,
-          },
-          service,
-        )
-        options.onActivity?.({ tool: 'room_summon_chatroom', at: nowIso() })
-        return json({ ok: true, ...result })
-      } catch (error) {
-        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
-      }
-    }
-
-    if (url.pathname === '/api/rooms/summon' && request.method === 'POST') {
-      if (!options.dispatch) return json({ ok: false, error: 'Agent dispatch is not available' }, 503)
-      const body = await readJson()
-      if (!body) return json({ ok: false, error: 'Parse error' }, 400)
-      try {
-        const result = await summonRoom(
-          store,
-          {
-            topicId: String(body.topicId ?? body.topic ?? ''),
-            agentIds: Array.isArray(body.agentIds)
-              ? body.agentIds.filter((id): id is string => typeof id === 'string')
-              : [],
-            instruction: typeof body.instruction === 'string' ? body.instruction : undefined,
-          },
-          (params) => options.dispatch!(params),
-        )
-        options.onActivity?.({ tool: 'room_summon', at: nowIso() })
-        return json({ ok: true, ...result })
-      } catch (error) {
-        return json({ ok: false, error: error instanceof Error ? error.message : String(error) }, 400)
-      }
     }
 
     if (!authorize(request)) {

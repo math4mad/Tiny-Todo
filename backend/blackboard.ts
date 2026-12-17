@@ -2,8 +2,7 @@
  * 多 Agent 黑板引擎（纯内存）。
  *
  * 引擎只负责协调：共享数据、任务发布/认领/进度/完成，以及环形事件日志。
- * 不 import `tjs`，因此可以直接在 Node / Vitest 中运行；持久化、模型调用和
- * 资源管控分别由 blackboardEvents、modelGateway、modelResources 负责。
+ * 不 import `tjs`，因此可以直接在 Node / Vitest 中运行；持久化由 blackboardEvents 负责。
  */
 import type {
   BlackboardConfig,

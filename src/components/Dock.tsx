@@ -1,4 +1,4 @@
-import { Bot, BookOpen, Columns3, Folder, Layers, LayoutGrid, Link2, MessagesSquare, Plug, Sparkles, type LucideIcon } from 'lucide-react'
+import { BookOpen, Columns3, Folder, Layers, LayoutGrid, Link2, Sparkles, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
@@ -20,7 +20,6 @@ export function Dock() {
   const dispatch = useAppDispatch()
   const { t } = useT()
   const view = useAppSelector(selectView)
-  const agentsTab = useAppSelector((state) => state.ui.agentsTab)
 
   const reserved = (kind: 'url' | 'folder' | 'book' | 'more') => () =>
     dispatch(uiActions.showToast({ message: t('dock.comingSoon', { kind: t(`dock.${kind}`) }) }))
@@ -41,13 +40,6 @@ export function Dock() {
       onClick: () => dispatch(uiActions.setView({ kind: 'blackboard' })),
     },
     {
-      id: 'rooms',
-      label: t('view.rooms'),
-      icon: MessagesSquare,
-      active: view.kind === 'rooms',
-      onClick: () => dispatch(uiActions.setView({ kind: 'rooms' })),
-    },
-    {
       id: 'skills',
       label: t('dock.skills'),
       icon: Sparkles,
@@ -60,26 +52,6 @@ export function Dock() {
       icon: Link2,
       active: view.kind === 'links',
       onClick: () => dispatch(uiActions.setView({ kind: 'links' })),
-    },
-    {
-      id: 'agents',
-      label: t('dock.agents'),
-      icon: Bot,
-      active: view.kind === 'agents' && agentsTab !== 'mcp',
-      onClick: () => {
-        dispatch(uiActions.setAgentsTab('agents'))
-        dispatch(uiActions.setView({ kind: 'agents' }))
-      },
-    },
-    {
-      id: 'mcp',
-      label: t('dock.mcp'),
-      icon: Plug,
-      active: view.kind === 'agents' && agentsTab === 'mcp',
-      onClick: () => {
-        dispatch(uiActions.setAgentsTab('mcp'))
-        dispatch(uiActions.setView({ kind: 'agents' }))
-      },
     },
     {
       id: 'folders',

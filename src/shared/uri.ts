@@ -78,10 +78,8 @@ export const TODO_VIEW_KINDS = [
   'logbook',
   'kanban',
   'blackboard',
-  'rooms',
   'skills',
   'links',
-  'agents',
 ] as const
 export type TodoViewKind = (typeof TODO_VIEW_KINDS)[number]
 
@@ -96,11 +94,9 @@ export const TODO_PROJECT_TABS = [
   'list',
   'research',
   'proposals',
-  'chat',
   'git',
   'stages',
   'skills',
-  'mcp',
   'snapshots',
   'code',
 ] as const
@@ -113,7 +109,6 @@ export type TodoProjectTab = (typeof TODO_PROJECT_TABS)[number]
  */
 export type TodoRouteDateFilter = 'today' | 'week' | 'overdue'
 export type TodoRouteStatusFilter = 'open' | 'done'
-export type TodoRouteAgentTab = 'providers' | 'models' | 'agents' | 'mcp' | 'runs'
 
 /**
  * Stage 63 (P1-2) — page state carried in the URL query:
@@ -127,8 +122,6 @@ export interface TodoRouteParams {
   date?: TodoRouteDateFilter
   status?: TodoRouteStatusFilter
   tag?: string
-  /** Agent Academy sub-tab (`view: agents`); providers is the default */
-  agents?: TodoRouteAgentTab
   /** Settings section; presence means the settings dialog is open */
   settings?: string
 }
@@ -150,7 +143,6 @@ const VIEW_KIND_SET = new Set<string>(TODO_VIEW_KINDS)
 const PROJECT_TAB_SET = new Set<string>(TODO_PROJECT_TABS)
 const DATE_FILTER_SET = new Set<string>(['today', 'week', 'overdue'])
 const STATUS_FILTER_SET = new Set<string>(['open', 'done'])
-const AGENT_TAB_SET = new Set<string>(['providers', 'models', 'agents', 'mcp', 'runs'])
 
 function parseRouteParams(query: string): TodoRouteParams | undefined {
   if (!query) return undefined
@@ -166,10 +158,6 @@ function parseRouteParams(query: string): TodoRouteParams | undefined {
   if (status && STATUS_FILTER_SET.has(status)) params.status = status as TodoRouteStatusFilter
   const tag = search.get('tag')
   if (tag) params.tag = tag
-  const agents = search.get('agents')
-  if (agents && AGENT_TAB_SET.has(agents) && agents !== 'providers') {
-    params.agents = agents as TodoRouteAgentTab
-  }
   const settings = search.get('settings')
   if (settings) params.settings = settings
   return Object.keys(params).length > 0 ? params : undefined
@@ -188,9 +176,6 @@ export function withTodoRouteParams(
   if (params?.date && DATE_FILTER_SET.has(params.date)) clean.date = params.date
   if (params?.status && STATUS_FILTER_SET.has(params.status)) clean.status = params.status
   if (params?.tag) clean.tag = params.tag
-  if (params?.agents && AGENT_TAB_SET.has(params.agents) && params.agents !== 'providers') {
-    clean.agents = params.agents
-  }
   if (params?.settings) clean.settings = params.settings
   return (Object.keys(clean).length > 0 ? { ...base, params: clean } : base) as TodoRoute
 }
@@ -351,9 +336,6 @@ export function buildTodoRouteUri(route: TodoRoute): string {
   if (route.params.date) search.set('date', route.params.date)
   if (route.params.status) search.set('status', route.params.status)
   if (route.params.tag) search.set('tag', route.params.tag)
-  if (route.params.agents && route.params.agents !== 'providers') {
-    search.set('agents', route.params.agents)
-  }
   if (route.params.settings) search.set('settings', route.params.settings)
   const query = search.toString()
   return query ? `${base}?${query}` : base
