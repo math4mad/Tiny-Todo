@@ -35,8 +35,11 @@ function languageOf(lang?: string): Lang {
   return ALIASES[lang.toLowerCase()] ?? 'other'
 }
 
-const IDENT = /[A-Za-z_$][\w$]*/
-const NUMBER = /\d[\d_.]*(?:e[+-]?\d+)?/i
+// Anchored to the current cursor: `rest` starts at `i`, so an unanchored
+// match would skip whitespace and advance `i` by the wrong amount, duplicating
+// tokens and eating spaces/newlines.
+const IDENT = /^[A-Za-z_$][\w$]*/
+const NUMBER = /^\d[\d_.]*(?:e[+-]?\d+)?/i
 const PUNCT = /[{}()[\];,.:=+\-*/%<>!&|?^~@#]/
 
 function commentPrefix(lang: Lang): string[] {

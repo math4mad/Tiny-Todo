@@ -56,6 +56,14 @@ describe('markdown model (Nib-1)', () => {
     expect('a **phrase** here'.slice(phrase.start, phrase.end)).toBe('phrase')
   })
 
+  it('highlights code without dropping whitespace or duplicating tokens', () => {
+    const code = "export type Kind = 'review-accept' | 'review-return'\nconst n = 42"
+    const html = markdown.render('```ts\n' + code + '\n```')
+    const inside = html.match(/<code[^>]*>([\s\S]*?)<\/code>/)![1]
+    expect(inside.replace(/<[^>]+>/g, '')).toBe(`${code}\n`)
+    expect(html).toContain('<span class="tok-keyword">export</span>')
+  })
+
   it('renders a task list with a disabled checkbox', () => {
     const html = markdown.render('- [x] done')
     expect(html).toContain('memo-task-item')
