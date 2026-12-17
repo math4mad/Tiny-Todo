@@ -26,7 +26,7 @@ export function Checklist({ task }: { task: Task }) {
         <div className={cn('flex items-center gap-2', SECTION_LABEL)}>
           {t('detail.checklist')}
           {task.checklist.length > 0 ? (
-            <span className="text-[10.5px] font-medium normal-case tracking-normal text-muted/80">
+            <span className="text-caption font-medium normal-case tracking-normal text-muted">
               {done}/{task.checklist.length}
             </span>
           ) : null}
@@ -70,7 +70,7 @@ export function Checklist({ task }: { task: Task }) {
                 )
               }
               className={cn(
-                'h-6 min-w-0 flex-1 bg-transparent text-[12.5px] outline-none',
+                'h-6 min-w-0 flex-1 bg-transparent text-ui outline-none',
                 item.done && 'text-muted line-through',
               )}
             />
@@ -89,10 +89,10 @@ export function Checklist({ task }: { task: Task }) {
               aria-pressed={item.required === true}
               title={item.required === true ? t('detail.markSuggested') : t('detail.markRequired')}
               className={cn(
-                'shrink-0 rounded px-1 text-[9.5px] font-semibold uppercase tracking-[0.06em] transition-opacity',
+                'shrink-0 rounded px-1 text-caption font-semibold uppercase tracking-[0.06em] transition-opacity',
                 item.required === true
                   ? 'bg-warning/15 text-warning'
-                  : 'text-muted/60 opacity-0 hover:text-fg group-hover:opacity-100',
+                  : 'text-muted opacity-0 hover:text-fg group-hover:opacity-100',
               )}
             >
               {item.required === true ? t('detail.required') : t('detail.suggested')}
@@ -110,7 +110,7 @@ export function Checklist({ task }: { task: Task }) {
       </div>
 
       <div className="mt-1 flex items-center gap-2 rounded-md px-1">
-        <Plus className="size-3.5 text-muted/70" />
+        <Plus className="size-3.5 text-muted" />
         <input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
@@ -125,7 +125,7 @@ export function Checklist({ task }: { task: Task }) {
             }
           }}
           placeholder={t('detail.addChecklistItem')}
-          className="h-6 min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-muted/60"
+          className="h-6 min-w-0 flex-1 bg-transparent text-ui outline-none placeholder:text-muted"
         />
       </div>
     </div>

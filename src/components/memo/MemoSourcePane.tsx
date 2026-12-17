@@ -53,7 +53,7 @@ export function MemoSourcePane({
         value={title}
         onChange={(event) => onTitleChange(event.target.value)}
         placeholder={t('memo.titlePlaceholder')}
-        className="shrink-0 border-b border-line/60 bg-transparent px-6 pb-2 pt-5 text-[19px] font-semibold tracking-[-0.01em] outline-none placeholder:text-muted/50"
+        className="shrink-0 border-b border-line/60 bg-transparent px-6 pb-2 pt-5 text-heading font-semibold tracking-[-0.01em] outline-none placeholder:text-muted"
       />
       <textarea
         ref={textareaRef}
@@ -69,7 +69,7 @@ export function MemoSourcePane({
         onSelect={onSourceSelect}
         placeholder={t('memo.placeholder')}
         spellCheck
-        className="min-h-0 flex-1 resize-none bg-transparent px-6 py-4 text-[13.5px] leading-[1.85] text-fg outline-none placeholder:text-muted/50"
+        className="min-h-0 flex-1 resize-none bg-transparent px-6 py-4 text-ui leading-[1.85] text-fg outline-none placeholder:text-muted"
       />
     </div>
   )

@@ -133,7 +133,7 @@ export function TaskListBody({ view }: { view: View }) {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto" data-route-scroll="main">
-      <div className="mx-auto w-full max-w-[760px] px-7 pb-24 pt-2">
+      <div className="mx-auto w-full max-w-[820px] px-8 pb-28 pt-4">
         {view.kind === 'logbook' ? null : <QuickAdd />}
 
         {/* Cross-project pages narrow by project; scoped pages already are one. */}
@@ -147,7 +147,7 @@ export function TaskListBody({ view }: { view: View }) {
                 type="button"
                 onClick={exportList}
                 title={t('filter.export')}
-                className="flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg"
+                className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-meta text-muted transition-colors hover:bg-hover hover:text-fg"
               >
                 <Download className="size-3.5" />
                 {t('filter.export')}
@@ -178,18 +178,18 @@ export function TaskListBody({ view }: { view: View }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className={cn(group.label && 'mt-6')}
+              className={cn(group.label && 'mt-7')}
             >
               {group.label ? (
-                <div className="mb-1.5 flex items-baseline gap-2 px-3">
-                  <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted/85">
+                <div className="mb-2 flex items-baseline gap-2 px-3.5">
+                  <h3 className="text-label font-semibold uppercase tracking-[0.07em] text-muted">
                     {group.label}
                   </h3>
-                  <span className="text-[10.5px] tabular-nums text-muted/55">{group.total ?? group.tasks.length}</span>
+                  <span className="text-caption tabular-nums text-muted">{group.total ?? group.tasks.length}</span>
                 </div>
               ) : null}
 
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 <AnimatePresence initial={false}>
                   {group.tasks.map((task, index) => {
                     const project = task.projectId ? projects.find((item) => item.id === task.projectId) : undefined
@@ -226,7 +226,7 @@ export function TaskListBody({ view }: { view: View }) {
           <button
             type="button"
             onClick={() => setLogbookExpanded(true)}
-            className="mt-4 w-full rounded-md px-3 py-2.5 text-[12px] font-medium text-muted transition-colors hover:bg-hover hover:text-fg"
+            className="mt-4 w-full rounded-lg px-3 py-3 text-ui font-medium text-muted transition-colors hover:bg-hover hover:text-fg"
           >
             {t('group.showAllCompleted', { n: total })}
           </button>

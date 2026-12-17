@@ -82,59 +82,68 @@ export function Header() {
   return (
     <header
       data-tiny-drag
-      className="flex h-[62px] shrink-0 items-center gap-4 border-b border-line bg-bg/80 px-6 backdrop-blur-xl"
+      className="flex h-[72px] shrink-0 items-center gap-5 border-b border-line/80 bg-bg/75 px-7 backdrop-blur-xl"
     >
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-[21px] font-bold leading-[1.15] tracking-[-0.035em]">{title}</h1>
+          <h1 className="truncate text-display font-bold leading-tight tracking-[-0.035em]">{title}</h1>
           {/* Stage 31 — the project's agent seats, right beside its name. */}
           {view.kind === 'project' && view.id ? (
             <SeatBar projectId={view.id} compact withAutopilot />
           ) : null}
         </div>
-        <p className="mt-0.5 truncate text-[11px] leading-tight text-muted">{subtitle}</p>
+        <p className="mt-1 truncate text-meta leading-tight text-muted">{subtitle}</p>
       </div>
 
-      <div className="no-drag flex items-center gap-1">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="size-8 rounded-lg text-muted disabled:opacity-30"
-          disabled={!canGoBack}
-          onClick={() => {
-            if (!browserBack()) dispatch(routerActions.back())
-          }}
-          title={t('header.back')}
-          aria-label={t('header.back')}
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="size-8 rounded-lg text-muted disabled:opacity-30"
-          disabled={!canGoForward}
-          onClick={() => {
-            if (!browserForward()) dispatch(routerActions.forward())
-          }}
-          title={t('header.forward')}
-          aria-label={t('header.forward')}
-        >
-          <ArrowRight className="size-4" />
-        </Button>
+      <div className="no-drag flex items-center gap-1.5">
+        <div className="mr-1 flex items-center gap-0.5 rounded-lg border border-line-strong bg-panel p-0.5 elev-control">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 rounded-md text-fg hover:bg-hover disabled:text-muted disabled:opacity-100 disabled:hover:bg-transparent"
+            disabled={!canGoBack}
+            onClick={() => {
+              if (!browserBack()) dispatch(routerActions.back())
+            }}
+            title={t('header.back')}
+            aria-label={t('header.back')}
+          >
+            <ArrowLeft className="size-[18px]" strokeWidth={2.2} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 rounded-md text-fg hover:bg-hover disabled:text-muted disabled:opacity-100 disabled:hover:bg-transparent"
+            disabled={!canGoForward}
+            onClick={() => {
+              if (!browserForward()) dispatch(routerActions.forward())
+            }}
+            title={t('header.forward')}
+            aria-label={t('header.forward')}
+          >
+            <ArrowRight className="size-[18px]" strokeWidth={2.2} />
+          </Button>
+        </div>
         <div className="relative mr-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-[15px] -translate-y-1/2 text-muted/65" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <Input
             id="todo-search"
             value={query}
             onChange={(event) => dispatch(uiActions.setSearch(event.target.value))}
             placeholder={t('header.search')}
-            className="h-8 w-[158px] rounded-lg bg-hover/70 pl-8 text-[12px] shadow-none transition-[width,border-color,background-color] duration-200 focus:w-[210px] focus:border-accent/40 focus:bg-panel focus:ring-[3px] focus:ring-accent/10"
+            className="h-9 w-[168px] rounded-lg bg-panel pl-9 pr-3 text-ui shadow-none transition-[width,background-color,border-color] duration-200 focus:w-[220px]"
           />
         </div>
 
-        <Button variant="ghost" size="icon-sm" className="size-8 rounded-lg text-muted" onClick={focusQuickAdd} title={t('header.newTodo')}>
-          <Plus className="size-[17px]" />
+        <Button
+          variant="default"
+          size="default"
+          onClick={focusQuickAdd}
+          title={t('header.newTodo')}
+          className="gap-1.5 rounded-lg px-3.5 font-semibold"
+        >
+          <Plus className="size-[17px]" strokeWidth={2.5} />
+          <span>{t('header.new')}</span>
         </Button>
 
         <Button

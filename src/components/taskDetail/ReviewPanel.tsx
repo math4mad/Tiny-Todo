@@ -104,17 +104,17 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[12px] font-medium text-warning">{t('detail.reviewTitle')}</span>
+            <span className="text-meta font-medium text-warning">{t('detail.reviewTitle')}</span>
             <span
               className={cn(
-                'rounded-full px-1.5 py-[1px] text-[10.5px] font-medium',
+                'rounded-full px-1.5 py-[1px] text-caption font-medium',
                 GRADE_TONE[verdict.grade],
               )}
             >
               {t(`review.grade.${verdict.grade}`)}
             </span>
           </div>
-          <div className="mt-0.5 text-[11px] leading-relaxed text-muted">{t('detail.reviewBody')}</div>
+          <div className="mt-0.5 text-caption leading-relaxed text-muted">{t('detail.reviewBody')}</div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <Button size="sm" variant="ghost" onClick={onViewDiff}>
@@ -142,7 +142,7 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
               <li
                 key={`${issue.kind}-${index}`}
                 className={cn(
-                  'flex items-start gap-1.5 text-[11px] leading-snug',
+                  'flex items-start gap-1.5 text-caption leading-snug',
                   verdict.canAccept ? 'text-muted' : 'text-danger',
                 )}
               >
@@ -152,7 +152,7 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
             ))}
           </ul>
           {!verdict.canAccept ? (
-            <div className="mt-1 text-[11px] leading-relaxed text-danger">
+            <div className="mt-1 text-caption leading-relaxed text-danger">
               {t('review.acceptBlocked')}
             </div>
           ) : null}
@@ -166,18 +166,18 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
             <span
               className={cn(
                 'tabular-nums tracking-normal',
-                acceptance.unmetRequired > 0 ? 'text-danger' : 'text-muted/80',
+                acceptance.unmetRequired > 0 ? 'text-danger' : 'text-muted',
               )}
             >
               {acceptance.metRequired}/{acceptance.required.length}
             </span>
           </div>
           {acceptance.required.length === 0 ? (
-            <div className="mt-1 text-[11px] text-muted/75">{t('review.noRequired')}</div>
+            <div className="mt-1 text-caption text-muted">{t('review.noRequired')}</div>
           ) : (
             <ul className="mt-1 space-y-0.5">
               {acceptance.required.map((item) => (
-                <li key={item.id} className="flex items-center gap-1.5 text-[11.5px]">
+                <li key={item.id} className="flex items-center gap-1.5 text-meta">
                   {item.done ? (
                     <Check className="size-3 shrink-0 text-accent" />
                   ) : (
@@ -191,7 +191,7 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
             </ul>
           )}
           {acceptance.unmetRequired > 0 ? (
-            <div className="mt-1 text-[11px] text-danger">
+            <div className="mt-1 text-caption text-danger">
               {tn('review.unmet', acceptance.unmetRequired)}
             </div>
           ) : null}
@@ -202,7 +202,7 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
         <div className={cn('flex items-center justify-between', SECTION_LABEL)}>
           <span>{t('review.evidence')}</span>
           {verification ? (
-            <span className="tracking-normal text-muted/70">
+            <span className="tracking-normal text-muted">
               {t(SOURCE_LABEL[verification.source])}
               {verification.recordedAt
                 ? ` · ${formatDateTime(verification.recordedAt, lang)}`
@@ -211,12 +211,12 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
           ) : null}
         </div>
         {!evidence || !verification ? (
-          <div className="mt-1 text-[11px] leading-relaxed text-muted/75">{t('review.noEvidence')}</div>
+          <div className="mt-1 text-caption leading-relaxed text-muted">{t('review.noEvidence')}</div>
         ) : (
-          <div className="mt-1 space-y-1 font-mono text-[11px] leading-snug">
+          <div className="mt-1 space-y-1 font-mono text-caption leading-snug">
             {verification.commands.map((item, index) => (
               <div key={`${item.command}-${index}`} className="flex items-start gap-1.5">
-                <Terminal className="mt-[2px] size-3 shrink-0 text-muted/70" />
+                <Terminal className="mt-[2px] size-3 shrink-0 text-muted" />
                 <span className="min-w-0 flex-1 break-all text-fg">{item.command}</span>
                 <span
                   className={cn(
@@ -234,7 +234,7 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
             ))}
             {verification.tests ? (
               <div className="flex items-start gap-1.5">
-                <FlaskConical className="mt-[2px] size-3 shrink-0 text-muted/70" />
+                <FlaskConical className="mt-[2px] size-3 shrink-0 text-muted" />
                 <span className="min-w-0 flex-1 break-all text-fg">
                   {verification.tests.summary ||
                     t('review.tests', {
@@ -246,7 +246,7 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
             ) : null}
             {verification.diff ? (
               <div className="flex items-start gap-1.5">
-                <GitBranch className="mt-[2px] size-3 shrink-0 text-muted/70" />
+                <GitBranch className="mt-[2px] size-3 shrink-0 text-muted" />
                 <span className="min-w-0 flex-1 text-fg">
                   {t('review.diff', {
                     files: String(verification.diff.files),
@@ -261,8 +261,8 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
       </div>
 
       {task.reviewNote ? (
-        <div className="mt-2 rounded-lg bg-panel/55 px-2 py-1.5 text-[11px] leading-relaxed">
-          <span className="text-muted/80">{t('review.lastRejection')}</span>
+        <div className="mt-2 rounded-lg bg-panel/55 px-2 py-1.5 text-caption leading-relaxed">
+          <span className="text-muted">{t('review.lastRejection')}</span>
           <span className="text-fg">{task.reviewNote}</span>
         </div>
       ) : null}
@@ -275,7 +275,7 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
             rows={2}
             autoFocus
             placeholder={t('review.reasonPlaceholder')}
-            className="w-full resize-none rounded-md border border-line bg-panel px-2 py-1.5 text-[12px] leading-relaxed outline-none transition-colors placeholder:text-muted/55 focus:border-accent/40"
+            className="w-full resize-none rounded-md border border-line bg-panel px-2 py-1.5 text-meta leading-relaxed outline-none transition-colors placeholder:text-muted focus:border-accent/40"
           />
           <div className="mt-1.5 flex justify-end gap-1.5">
             <Button

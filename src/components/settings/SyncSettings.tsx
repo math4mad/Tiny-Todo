@@ -33,7 +33,7 @@ export function SyncSettings() {
   if (!isDesktop) {
     return (
       <SettingsSection titleKey="settings.peerSync" hintKey="settings.peerSyncHint" scope="device">
-        <p className="rounded-xl border border-line bg-hover/40 p-3 text-[11px] text-muted">
+        <p className="rounded-xl border border-line bg-hover/40 p-3 text-caption text-muted">
           {t('settings.browserPreviewDesc')}
         </p>
       </SettingsSection>
@@ -68,10 +68,10 @@ export function SyncSettings() {
     <SettingsSection titleKey="settings.peerSync" hintKey="settings.peerSyncHint" scope="device">
       <div className="space-y-1.5 rounded-xl border border-line bg-hover/40 p-3">
         <div className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2 py-1">
-          <span className="text-[10px] uppercase tracking-wide text-muted">
+          <span className="text-caption uppercase tracking-wide text-muted">
             {t('settings.peerThisDevice')}
           </span>
-          <code className="min-w-0 flex-1 truncate text-[11px]" title={settings?.deviceUrl}>
+          <code className="min-w-0 flex-1 truncate text-caption" title={settings?.deviceUrl}>
             {settings?.deviceUrl || t('settings.peerOffline')}
           </code>
           {settings?.deviceUrl ? (
@@ -79,10 +79,10 @@ export function SyncSettings() {
           ) : null}
         </div>
         <div className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2 py-1">
-          <span className="text-[10px] uppercase tracking-wide text-muted">
+          <span className="text-caption uppercase tracking-wide text-muted">
             {t('settings.mcpToken')}
           </span>
-          <code className="min-w-0 flex-1 truncate text-[11px] text-muted">
+          <code className="min-w-0 flex-1 truncate text-caption text-muted">
             {'•'.repeat(12)}
             {settings?.deviceToken.slice(-4) ?? ''}
           </code>
@@ -92,7 +92,7 @@ export function SyncSettings() {
         </div>
 
         <div className="space-y-1.5 pt-1">
-          <div className="text-[10px] uppercase tracking-wide text-muted">{t('settings.peers')}</div>
+          <div className="text-caption uppercase tracking-wide text-muted">{t('settings.peers')}</div>
           {(settings?.peers ?? []).map((peer) => (
             <div key={peer.id} className="space-y-1 rounded-lg border border-line bg-panel px-2 py-1.5">
               <div className="flex items-center gap-1.5">
@@ -118,7 +118,7 @@ export function SyncSettings() {
                       ),
                     })
                   }
-                  className="h-7 font-mono text-[11px]"
+                  className="h-7 font-mono text-caption"
                 />
                 <button
                   type="button"
@@ -142,11 +142,11 @@ export function SyncSettings() {
                     ),
                   })
                 }
-                className="h-7 font-mono text-[11px]"
+                className="h-7 font-mono text-caption"
               />
               {peer.lastResult ? (
                 <div
-                  className={cn('text-[10px]', peer.lastResult.ok ? 'text-muted' : 'text-danger')}
+                  className={cn('text-caption', peer.lastResult.ok ? 'text-muted' : 'text-danger')}
                 >
                   {peer.lastResult.message}
                 </div>
@@ -177,7 +177,7 @@ export function SyncSettings() {
         </div>
 
         <div className="flex items-center gap-2 pt-1">
-          <label className="flex items-center gap-1.5 text-[11px] text-muted">
+          <label className="flex items-center gap-1.5 text-caption text-muted">
             <input
               type="checkbox"
               checked={settings?.auto ?? false}
@@ -191,9 +191,9 @@ export function SyncSettings() {
             max={180}
             value={settings?.intervalMinutes ?? 15}
             onChange={(event) => void patch({ intervalMinutes: Number(event.target.value) })}
-            className="h-7 w-14 rounded-md border border-line bg-panel px-1.5 text-[11px] tabular-nums outline-none focus:border-accent/60"
+            className="h-7 w-14 rounded-md border border-line bg-panel px-1.5 text-caption tabular-nums outline-none focus:border-accent/60"
           />
-          <span className="text-[10.5px] text-muted">{t('settings.peerMinutes')}</span>
+          <span className="text-caption text-muted">{t('settings.peerMinutes')}</span>
         </div>
 
         <div className="flex items-center gap-1.5 pt-1">
@@ -207,7 +207,7 @@ export function SyncSettings() {
           <Button variant="ghost" size="sm" onClick={() => void run('push')} disabled={busy !== null}>
             {t('settings.peerPush')}
           </Button>
-          <span className="ml-auto text-[10.5px] text-muted">
+          <span className="ml-auto text-caption text-muted">
             {lastAt
               ? new Date(lastAt).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
               : t('settings.peerNever')}
@@ -215,7 +215,7 @@ export function SyncSettings() {
         </div>
 
         {last ? (
-          <div className={cn('text-[10.5px]', last.ok ? 'text-muted' : 'text-danger')}>
+          <div className={cn('text-caption', last.ok ? 'text-muted' : 'text-danger')}>
             {last.message}
           </div>
         ) : null}

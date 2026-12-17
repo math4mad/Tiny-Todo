@@ -74,16 +74,16 @@ export function ProjectSkills({ projectId, projectTitle }: { projectId: string; 
   return (
     <section className="mb-3">
       <div className="mb-1 flex items-baseline gap-2 px-2.5">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">
+        <h3 className="text-caption font-semibold uppercase tracking-[0.07em] text-muted">
           {t('skills.projectSection')}
         </h3>
-        <span className="text-[11px] tabular-nums text-muted/60">{linked.length}</span>
+        <span className="text-caption tabular-nums text-muted">{linked.length}</span>
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <button
               type="button"
               className={cn(
-                'ml-auto inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11.5px] transition-colors',
+                'ml-auto inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-meta transition-colors',
                 open ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-fg',
               )}
             >
@@ -97,11 +97,11 @@ export function ProjectSkills({ projectId, projectTitle }: { projectId: string; 
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t('skills.projectSearch', { n: catalog.skills.length })}
-              className="h-7 text-[12px]"
+              className="h-7 text-meta"
             />
             <div className="mt-1.5 max-h-[260px] overflow-y-auto">
               {candidates.length === 0 ? (
-                <p className="px-1.5 py-2 text-[11.5px] text-muted">{t('skills.projectNoMatch')}</p>
+                <p className="px-1.5 py-2 text-meta text-muted">{t('skills.projectNoMatch')}</p>
               ) : (
                 <ul className="space-y-px">
                   {candidates.map((skill) => (
@@ -111,9 +111,9 @@ export function ProjectSkills({ projectId, projectTitle }: { projectId: string; 
                         onClick={() => attach(skill.id, skill.name)}
                         className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-hover"
                       >
-                        <Sparkles className="size-3 shrink-0 text-accent/70" />
-                        <span className="min-w-0 flex-1 truncate text-[12px]">{skill.name}</span>
-                        <span className="shrink-0 text-[10px] text-muted/70">{skill.categoryLabel}</span>
+                        <Sparkles className="size-3 shrink-0 text-accent" />
+                        <span className="min-w-0 flex-1 truncate text-meta">{skill.name}</span>
+                        <span className="shrink-0 text-caption text-muted">{skill.categoryLabel}</span>
                       </button>
                     </li>
                   ))}
@@ -125,7 +125,7 @@ export function ProjectSkills({ projectId, projectTitle }: { projectId: string; 
       </div>
 
       {linked.length === 0 ? (
-        <p className="px-2.5 text-[11.5px] leading-relaxed text-muted/80">{t('skills.projectEmpty')}</p>
+        <p className="px-2.5 text-meta leading-relaxed text-muted">{t('skills.projectEmpty')}</p>
       ) : (
         <div className="flex flex-wrap gap-1 px-1.5">
           <AnimatePresence initial={false}>
@@ -137,9 +137,9 @@ export function ProjectSkills({ projectId, projectTitle }: { projectId: string; 
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.96 }}
                 transition={{ duration: 0.14 }}
-                className="group/skill inline-flex h-[23px] max-w-[230px] items-center gap-1 rounded-full border border-line bg-panel pl-2 pr-1 text-[11.5px]"
+                className="group/skill inline-flex h-[23px] max-w-[230px] items-center gap-1 rounded-full border border-line bg-panel pl-2 pr-1 text-meta"
               >
-                <Sparkles className="size-3 shrink-0 text-accent/70" />
+                <Sparkles className="size-3 shrink-0 text-accent" />
                 <button
                   type="button"
                   onClick={() => openSkill(skill.id)}

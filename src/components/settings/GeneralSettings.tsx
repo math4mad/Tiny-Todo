@@ -29,7 +29,7 @@ function CreateTaskSetting() {
             onClick={() => dispatch(uiActions.setCreateOpenDetail(option.value))}
             aria-pressed={openDetail === option.value}
             className={cn(
-              'h-7 rounded-md border px-2.5 text-[11.5px] transition-colors',
+              'h-7 rounded-md border px-2.5 text-meta transition-colors',
               openDetail === option.value
                 ? 'border-accent/40 bg-accent-soft font-medium text-accent'
                 : 'border-line text-soft hover:bg-hover',
@@ -64,7 +64,7 @@ function TopTasksPreview() {
   return (
     <SettingsSection titleKey="settings.topTasks" scope="sync">
       {top.length === 0 ? (
-        <p className="rounded-xl border border-line bg-hover/40 p-3 text-[11px] text-muted">
+        <p className="rounded-xl border border-line bg-hover/40 p-3 text-caption text-muted">
           {t('settings.topTasksEmpty')}
         </p>
       ) : (
@@ -76,15 +76,15 @@ function TopTasksPreview() {
                 key={task.id}
                 className="flex items-center gap-2 rounded-lg border border-line bg-hover/40 px-2.5 py-1.5 transition-colors hover:bg-hover"
               >
-                <span className="w-4 text-center text-[10px] font-medium text-muted tabular-nums">
+                <span className="w-4 text-center text-caption font-medium text-muted tabular-nums">
                   {idx + 1}
                 </span>
                 <PriorityFlag value={task.priority} size={13} />
-                <span className="min-w-0 flex-1 truncate text-[12px]">{task.title}</span>
+                <span className="min-w-0 flex-1 truncate text-meta">{task.title}</span>
                 {project ? (
-                  <span className="shrink-0 text-[10px] text-muted">{project.title}</span>
+                  <span className="shrink-0 text-caption text-muted">{project.title}</span>
                 ) : (
-                  <span className="shrink-0 text-[10px] text-muted/70">{t('settings.noProject')}</span>
+                  <span className="shrink-0 text-caption text-muted">{t('settings.noProject')}</span>
                 )}
               </li>
             )

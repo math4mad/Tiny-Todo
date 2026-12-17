@@ -37,27 +37,27 @@ function Card({
       )}
     >
       <div className="flex items-baseline gap-1.5">
-        <h3 className="min-w-0 flex-1 truncate text-[12.5px] font-semibold tracking-[-0.01em]">
+        <h3 className="min-w-0 flex-1 truncate text-ui font-semibold tracking-[-0.01em]">
           {skill.name}
         </h3>
         {skill.source === 'model' ? (
-          <span className="shrink-0 rounded-full bg-accent-soft px-1.5 py-px text-[9.5px] font-medium text-accent">
+          <span className="shrink-0 rounded-full bg-accent-soft px-1.5 py-px text-caption font-medium text-accent">
             AI
           </span>
         ) : null}
         {skill.copyCount > 1 ? (
-          <span className="shrink-0 rounded-full bg-hover px-1.5 py-px text-[9.5px] text-muted">
+          <span className="shrink-0 rounded-full bg-hover px-1.5 py-px text-caption text-muted">
             ×{skill.copyCount}
           </span>
         ) : null}
       </div>
-      <p className="mt-1 line-clamp-2 text-[11.5px] leading-[1.5] text-muted">{skill.description}</p>
+      <p className="mt-1 line-clamp-2 text-meta leading-[1.5] text-muted">{skill.description}</p>
       <div className="mt-auto flex flex-wrap items-center gap-1 pt-2">
-        <span className="truncate font-mono text-[10px] text-muted/70">{skill.relDir}</span>
+        <span className="truncate font-mono text-caption text-muted">{skill.relDir}</span>
         {projectTitles.slice(0, 2).map((title) => (
           <span
             key={title}
-            className="inline-flex items-center gap-0.5 rounded-full bg-accent-soft px-1.5 py-px text-[9.5px] text-accent"
+            className="inline-flex items-center gap-0.5 rounded-full bg-accent-soft px-1.5 py-px text-caption text-accent"
           >
             <Check className="size-2.5" />
             {title}
@@ -148,7 +148,7 @@ export function SkillBrowser() {
   return (
     <div className="flex min-h-0 flex-1">
       <nav className="flex w-[186px] shrink-0 flex-col gap-px overflow-y-auto border-r border-line px-2 py-2.5">
-        <p className="px-2 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted">
+        <p className="px-2 pb-1.5 text-caption font-semibold uppercase tracking-[0.07em] text-muted">
           {t('skills.catalog')}
         </p>
         {navItems.map((item) => {
@@ -160,19 +160,19 @@ export function SkillBrowser() {
               type="button"
               onClick={() => setFilter(item.id)}
               className={cn(
-                'flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] transition-colors',
+                'flex h-7 items-center gap-1.5 rounded-md px-2 text-meta transition-colors',
                 active ? 'bg-accent-soft font-medium text-accent' : 'text-soft hover:bg-hover',
               )}
             >
               {Icon ? <Icon className="size-3.5 shrink-0 opacity-70" /> : null}
               <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
-              <span className={cn('text-[10.5px] tabular-nums', active ? 'text-accent/70' : 'text-muted/70')}>
+              <span className={cn('text-caption tabular-nums', active ? 'text-accent' : 'text-muted')}>
                 {item.count}
               </span>
             </button>
           )
         })}
-        <div className="mt-2 px-2 pt-2 text-[10.5px] leading-relaxed text-muted/70">
+        <div className="mt-2 px-2 pt-2 text-caption leading-relaxed text-muted">
           {t('skills.scannedAt', { when: catalog.scannedAt.slice(0, 16).replace('T', ' ') })}
         </div>
       </nav>
@@ -180,14 +180,14 @@ export function SkillBrowser() {
       <section className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-[42px] shrink-0 items-center gap-2 border-b border-line px-4">
           <Sparkles className="size-3.5 shrink-0 text-accent" />
-          <p className="min-w-0 flex-1 truncate text-[11.5px] text-muted">
+          <p className="min-w-0 flex-1 truncate text-meta text-muted">
             {t('skills.summary', { n: skills.length, total: catalog.skills.length })}
             {query ? ` · ${t('skills.searching', { q: query })}` : ''}
           </p>
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 gap-1 px-2 text-[11.5px] text-soft"
+            className="h-7 gap-1 px-2 text-meta text-soft"
             onClick={() => void refresh()}
             disabled={refreshing}
             title={isDesktop ? t('skills.refreshHint') : t('skills.refreshBundledHint')}
@@ -203,8 +203,8 @@ export function SkillBrowser() {
               <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-hover/80 text-muted">
                 <Search className="size-6" />
               </div>
-              <div className="text-[15px] font-semibold tracking-tight">{t('skills.empty.title')}</div>
-              <p className="mt-1 max-w-[300px] text-[12.5px] leading-relaxed text-muted">
+              <div className="text-title font-semibold tracking-tight">{t('skills.empty.title')}</div>
+              <p className="mt-1 max-w-[300px] text-ui leading-relaxed text-muted">
                 {t('skills.empty.body')}
               </p>
             </div>

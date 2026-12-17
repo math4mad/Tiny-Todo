@@ -85,20 +85,20 @@ function PiSeatSettings() {
                           : 'bg-muted/40',
                   )}
                 />
-                <span className="font-mono text-[12.5px] font-medium">{seat.label}</span>
+                <span className="font-mono text-ui font-medium">{seat.label}</span>
                 {seat.version ? (
-                  <span className="text-[10.5px] text-muted">{seat.version}</span>
+                  <span className="text-caption text-muted">{seat.version}</span>
                 ) : (
-                  <span className="text-[10.5px] text-muted">{t('seat.missing')}</span>
+                  <span className="text-caption text-muted">{t('seat.missing')}</span>
                 )}
                 {status === 'login' ? (
-                  <span className="text-[10.5px] text-warning">{t('seat.login')}</span>
+                  <span className="text-caption text-warning">{t('seat.login')}</span>
                 ) : null}
               </div>
               {seat.installed ? (
                 <div className="mt-1.5 space-y-1.5">
                   <div>
-                    <div className="mb-1 text-[10px] uppercase tracking-wide text-muted">
+                    <div className="mb-1 text-caption uppercase tracking-wide text-muted">
                       {t('settings.seatPolicy')}
                     </div>
                     <div className="flex gap-1">
@@ -111,7 +111,7 @@ function PiSeatSettings() {
                             onClick={() => void savePolicy(seat.id, policy)}
                             aria-pressed={selected}
                             className={cn(
-                              'h-7 rounded-md border px-2 text-[11.5px] transition-colors',
+                              'h-7 rounded-md border px-2 text-meta transition-colors',
                               selected
                                 ? 'border-accent/40 bg-accent-soft font-medium text-accent'
                                 : 'border-line text-soft hover:bg-hover',
@@ -127,11 +127,11 @@ function PiSeatSettings() {
                     value={state.models[seat.id] ?? ''}
                     placeholder={t('settings.seatModelPlaceholder')}
                     onChange={(event) => void saveModel(seat.id, event.target.value)}
-                    className="h-7 font-mono text-[11px]"
+                    className="h-7 font-mono text-caption"
                   />
                 </div>
               ) : (
-                <p className="mt-1 text-[10.5px] text-muted/80">
+                <p className="mt-1 text-caption text-muted">
                   {t('seat.missingHint', { name: seat.label })}
                 </p>
               )}
@@ -171,7 +171,7 @@ function ProjectPolicySettings() {
       scope="host"
     >
       {projects.length === 0 ? (
-        <p className="text-[11px] leading-relaxed text-muted/80">{t('settings.projectPolicyEmpty')}</p>
+        <p className="text-caption leading-relaxed text-muted">{t('settings.projectPolicyEmpty')}</p>
       ) : (
         <div className="space-y-1">
           {projects.map((project) => {
@@ -182,16 +182,16 @@ function ProjectPolicySettings() {
                 key={project.id}
                 className="flex items-center gap-2 rounded-lg border border-line bg-hover/40 px-2 py-1.5"
               >
-                <span className="min-w-0 flex-1 truncate text-[12px]">{project.title}</span>
+                <span className="min-w-0 flex-1 truncate text-meta">{project.title}</span>
                 {!overridden ? (
-                  <span className="text-[10px] uppercase tracking-wide text-muted/60">
+                  <span className="text-caption uppercase tracking-wide text-muted">
                     {t('settings.projectPolicyDefault')}
                   </span>
                 ) : null}
-                <span className="rounded-full bg-accent-soft px-1.5 py-[1px] text-[10.5px] text-accent">
+                <span className="rounded-full bg-accent-soft px-1.5 py-[1px] text-caption text-accent">
                   {t(`seat.policy.${policy.approval}`)}
                 </span>
-                <span className="rounded-full bg-hover px-1.5 py-[1px] text-[10.5px] text-muted">
+                <span className="rounded-full bg-hover px-1.5 py-[1px] text-caption text-muted">
                   {t(`projectPolicy.verification.${policy.verification}`)}
                 </span>
               </div>
@@ -248,13 +248,13 @@ function McpSettings() {
             <Plug className="size-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-[12.5px] font-medium">
+            <div className="flex items-center gap-1.5 text-ui font-medium">
               {status?.running ? t('settings.mcpRunning') : t('settings.mcpStopped')}
               {status?.running ? (
                 <span className="size-1.5 rounded-full bg-[#30d158]" aria-hidden />
               ) : null}
             </div>
-            <div className="truncate text-[11px] text-muted">
+            <div className="truncate text-caption text-muted">
               {status?.error
                 ? status.error
                 : status?.url
@@ -270,17 +270,17 @@ function McpSettings() {
         {status?.running && status.url ? (
           <div className="mt-2.5 space-y-1.5">
             <div className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2 py-1">
-              <span className="text-[10px] uppercase tracking-wide text-muted">
+              <span className="text-caption uppercase tracking-wide text-muted">
                 {t('settings.mcpEndpoint')}
               </span>
-              <code className="min-w-0 flex-1 truncate text-[11px]">{status.url}</code>
+              <code className="min-w-0 flex-1 truncate text-caption">{status.url}</code>
               <CopyButton value={status.url} label={t('settings.mcpCopy')} />
             </div>
             <div className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2 py-1">
-              <span className="text-[10px] uppercase tracking-wide text-muted">
+              <span className="text-caption uppercase tracking-wide text-muted">
                 {t('settings.mcpToken')}
               </span>
-              <code className="min-w-0 flex-1 truncate text-[11px] text-muted">
+              <code className="min-w-0 flex-1 truncate text-caption text-muted">
                 {'•'.repeat(12)}
                 {status.token.slice(-4)}
               </code>
@@ -308,11 +308,11 @@ function McpSettings() {
                 <Copy className="size-3.5" />
                 {t('settings.mcpCopyConfig')}
               </Button>
-              <span className="ml-auto text-[10.5px] text-muted">
+              <span className="ml-auto text-caption text-muted">
                 {status.lastCallAt ? tn('settings.mcpCalls', status.calls) : t('settings.mcpIdle')}
               </span>
             </div>
-            <p className="text-[10.5px] leading-relaxed text-muted/80">
+            <p className="text-caption leading-relaxed text-muted">
               {t('settings.mcpHint')}
               {status.lastCallAt
                 ? ` · ${new Date(status.lastCallAt).toLocaleTimeString(locale, {
@@ -323,7 +323,7 @@ function McpSettings() {
             </p>
           </div>
         ) : (
-          <p className="mt-2 text-[10.5px] leading-relaxed text-muted/80">
+          <p className="mt-2 text-caption leading-relaxed text-muted">
             {t('settings.mcpDesc')}
           </p>
         )}

@@ -8,8 +8,8 @@ import { SCOPE_EXPLAIN_MESSAGES, type SettingScope } from './registry'
 function ExplainRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="grid grid-cols-[76px_minmax(0,1fr)] gap-2 border-t border-line/70 py-1.5 first:border-t-0 first:pt-0 last:pb-0">
-      <span className="text-[10px] uppercase tracking-[0.05em] text-muted/70">{label}</span>
-      <span className="text-[11px] leading-relaxed text-soft">{value}</span>
+      <span className="text-caption uppercase tracking-[0.05em] text-muted">{label}</span>
+      <span className="text-caption leading-relaxed text-soft">{value}</span>
     </div>
   )
 }
@@ -29,8 +29,8 @@ export function ScopeExplain({
   return (
     <div className="space-y-2">
       <div>
-        <div className="text-[11.5px] font-semibold">{title}</div>
-        <div className="text-[10px] text-muted/70">{t('settings.scopeExplainHint')}</div>
+        <div className="text-meta font-semibold">{title}</div>
+        <div className="text-caption text-muted">{t('settings.scopeExplainHint')}</div>
       </div>
       <div className="rounded-lg border border-line bg-hover/40 px-2.5 py-1">
         <ExplainRow label={t('settings.scopeWhere')} value={t(keys.where)} />
@@ -38,7 +38,7 @@ export function ScopeExplain({
         <ExplainRow label={t('settings.scopeSource')} value={t(keys.source)} />
       </div>
       {source ? (
-        <div className="rounded-md bg-accent-soft px-2.5 py-1.5 text-[10.5px] leading-relaxed text-accent">
+        <div className="rounded-md bg-accent-soft px-2.5 py-1.5 text-caption leading-relaxed text-accent">
           {t('settings.scopeCurrentSource', { source })}
         </div>
       ) : null}

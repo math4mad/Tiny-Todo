@@ -64,7 +64,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
       <div
         role="tablist"
         aria-label={t('project.tabs')}
-        className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line/60 px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {TABS.map(({ id, icon: Icon, label }) => {
           const active = id === tab
@@ -76,16 +76,16 @@ export function ProjectView({ projectId }: { projectId: string }) {
               aria-selected={active}
               onClick={() => select(id)}
               className={cn(
-                'relative flex h-10 shrink-0 items-center gap-1.5 px-3 text-[12.5px] transition-colors',
-                active ? 'text-fg' : 'text-muted hover:text-fg/85',
+                'relative flex h-12 shrink-0 items-center gap-2 px-3.5 text-ui transition-colors',
+                active ? 'font-medium text-fg' : 'text-muted hover:text-fg',
               )}
             >
-              <Icon className={cn('size-3.5', active ? 'text-accent' : 'text-muted/70')} />
+              <Icon className={cn('size-4', active ? 'text-accent' : 'text-muted')} />
               {t(label)}
               {active ? (
                 <motion.span
                   layoutId="project-tab-underline"
-                  className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-accent"
+                  className="absolute inset-x-3 -bottom-px h-[2.5px] rounded-full bg-accent"
                   transition={{ type: 'spring', stiffness: 520, damping: 38 }}
                 />
               ) : null}
@@ -106,7 +106,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
         <ProposalsPanel projectId={projectId} />
       ) : tab === 'git' ? (
         <div className="min-h-0 flex-1 overflow-y-auto" data-route-scroll="main">
-          <div className="mx-auto w-full max-w-[760px] px-7 pb-24 pt-4">
+          <div className="mx-auto w-full max-w-[820px] px-8 pb-28 pt-4">
             <GitTree projectId={projectId} variant="page" />
           </div>
         </div>

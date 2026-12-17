@@ -30,7 +30,7 @@ export function TodoCheckbox({
       }}
       style={ringColor ? { borderColor: ringColor } : undefined}
       className={cn(
-        'relative mt-[1px] flex size-[20px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-[border-color,background-color,transform,box-shadow] duration-200 active:scale-90',
+        'relative mt-px flex size-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-[border-color,background-color,transform,box-shadow] duration-200 active:scale-90',
         checked
           ? 'border-accent bg-accent shadow-[0_1px_3px_color-mix(in_oklab,var(--accent)_35%,transparent)]'
           : 'border-[color-mix(in_oklab,var(--fg)_22%,transparent)] bg-transparent hover:border-accent hover:bg-accent-soft',
@@ -42,7 +42,7 @@ export function TodoCheckbox({
           <motion.svg
             key="check"
             viewBox="0 0 18 18"
-            className="size-[14px] text-accent-fg"
+            className="size-[15px] text-accent-fg"
             initial={{ opacity: 0, scale: 0.6 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.6 }}
@@ -90,7 +90,7 @@ export function TagChip({ tag, onRemove }: { tag: Tag; onRemove?: () => void }) 
   const { t } = useT()
   return (
     <span
-      className="group/tag inline-flex h-[20px] items-center gap-1 rounded-md px-1.5 text-[11px] font-medium"
+      className="group/tag inline-flex h-6 items-center gap-1 rounded-md px-2 text-caption font-medium"
       style={{ backgroundColor: `${tag.color}18`, color: tag.color }}
     >
       <span className="size-1.5 rounded-full" style={{ backgroundColor: tag.color }} />
@@ -116,7 +116,7 @@ export function Kbd({ children, className }: { children: React.ReactNode; classN
   return (
     <kbd
       className={cn(
-        'inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-[4px] border border-line bg-panel px-1 font-sans text-[10px] font-medium text-muted',
+        'inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-line bg-panel px-1.5 font-sans text-caption font-medium text-muted elev-control',
         className,
       )}
     >

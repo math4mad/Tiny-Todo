@@ -83,7 +83,7 @@ function LinkTile({
         <div className="flex w-full items-start gap-2">
           {/* A letter tile is always there; the site's icon fades in over it when
               the fetch works (offline / blocked sites keep the letter). */}
-          <span className="relative mt-px flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-hover/70 text-[12px] font-semibold text-muted">
+          <span className="relative mt-px flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-hover/70 text-meta font-semibold text-muted">
             <span aria-hidden>{(link.title || host).slice(0, 1).toUpperCase()}</span>
             {iconFailed ? null : (
               <img
@@ -99,22 +99,22 @@ function LinkTile({
             )}
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="line-clamp-2 text-[12.5px] font-semibold leading-[1.35] tracking-[-0.01em]">
+            <h3 className="line-clamp-2 text-ui font-semibold leading-[1.35] tracking-[-0.01em]">
               {link.title}
             </h3>
-            <p className="mt-0.5 truncate font-mono text-[10.5px] text-muted/80">{host}</p>
+            <p className="mt-0.5 truncate font-mono text-caption text-muted">{host}</p>
           </div>
           {link.pinned ? <Star className="mt-0.5 size-3 shrink-0 fill-accent/80 text-accent" /> : null}
         </div>
         {link.notes ? (
-          <p className="mt-1.5 line-clamp-2 text-[11px] leading-[1.5] text-muted">{link.notes}</p>
+          <p className="mt-1.5 line-clamp-2 text-caption leading-[1.5] text-muted">{link.notes}</p>
         ) : null}
       </button>
 
       <div className="mt-2 flex items-center gap-1">
         {category ? (
           <span
-            className="inline-flex h-[17px] items-center gap-1 rounded-full px-1.5 text-[9.5px] font-medium"
+            className="inline-flex h-[17px] items-center gap-1 rounded-full px-1.5 text-caption font-medium"
             style={{ backgroundColor: `${category.color}18`, color: category.color }}
           >
             {category.title}
@@ -122,7 +122,7 @@ function LinkTile({
         ) : null}
         {/* how an agent may read it */}
         <span
-          className="inline-flex h-[17px] items-center gap-0.5 rounded-full px-1 text-[9.5px] text-muted/80"
+          className="inline-flex h-[17px] items-center gap-0.5 rounded-full px-1 text-caption text-muted"
           title={t(`links.accessHint.${link.accessMode}`)}
         >
           {link.accessMode === 'human-only' ? (
@@ -130,7 +130,7 @@ function LinkTile({
           ) : link.accessMode === 'api-endpoint' ? (
             <Globe className="size-2.5" />
           ) : (
-            <span aria-hidden className="font-mono text-[9px]">{'{}'}</span>
+            <span aria-hidden className="font-mono text-caption">{'{}'}</span>
           )}
           {t(`links.access.${link.accessMode}`)}
         </span>
@@ -295,7 +295,7 @@ export function LinkBoard() {
   return (
     <div className="flex min-h-0 flex-1">
       <nav className="flex w-[186px] shrink-0 flex-col gap-px overflow-y-auto border-r border-line px-2 py-2.5">
-        <p className="px-2 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted">
+        <p className="px-2 pb-1.5 text-caption font-semibold uppercase tracking-[0.07em] text-muted">
           {t('links.categories')}
         </p>
         {navItems.map((item) => {
@@ -307,7 +307,7 @@ export function LinkBoard() {
                 type="button"
                 onClick={() => setFilter(item.id)}
                 className={cn(
-                  'flex h-7 w-full items-center gap-1.5 rounded-md px-2 pr-7 text-[12px] transition-colors',
+                  'flex h-7 w-full items-center gap-1.5 rounded-md px-2 pr-7 text-meta transition-colors',
                   active ? 'bg-accent-soft font-medium text-accent' : 'text-soft hover:bg-hover',
                 )}
               >
@@ -322,8 +322,8 @@ export function LinkBoard() {
                 <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
                 <span
                   className={cn(
-                    'text-[10.5px] tabular-nums group-hover/row:hidden',
-                    active ? 'text-accent/70' : 'text-muted/70',
+                    'text-caption tabular-nums group-hover/row:hidden',
+                    active ? 'text-accent' : 'text-muted',
                   )}
                 >
                   {item.count}
@@ -374,7 +374,7 @@ export function LinkBoard() {
         <button
           type="button"
           onClick={addCategory}
-          className="mt-1 flex h-7 items-center gap-1.5 rounded-md px-2 text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg"
+          className="mt-1 flex h-7 items-center gap-1.5 rounded-md px-2 text-meta text-muted transition-colors hover:bg-hover hover:text-fg"
         >
           <Plus className="size-3.5" />
           {t('links.newCategory')}
@@ -383,7 +383,7 @@ export function LinkBoard() {
         <button
           type="button"
           onClick={startCreate}
-          className="mt-1 flex h-7 items-center gap-1.5 rounded-md px-2 text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg"
+          className="mt-1 flex h-7 items-center gap-1.5 rounded-md px-2 text-meta text-muted transition-colors hover:bg-hover hover:text-fg"
         >
           <Plus className="size-3.5" />
           {t('links.add')}
@@ -393,14 +393,14 @@ export function LinkBoard() {
       <section className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-[42px] shrink-0 items-center gap-2 border-b border-line px-4">
           <Link2 className="size-3.5 shrink-0 text-accent" />
-          <p className="min-w-0 flex-1 truncate text-[11.5px] text-muted">
+          <p className="min-w-0 flex-1 truncate text-meta text-muted">
             {t('links.summary', { n: visible.length, total: links.length })}
             {query ? ` · ${t('links.searching', { q: query })}` : ''}
           </p>
           <Button
             variant="secondary"
             size="sm"
-            className="h-7 gap-1 px-2.5 text-[11.5px]"
+            className="h-7 gap-1 px-2.5 text-meta"
             onClick={startCreate}
           >
             <Plus className="size-3.5" />
@@ -414,10 +414,10 @@ export function LinkBoard() {
               <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-hover/80 text-muted">
                 <Search className="size-6" />
               </div>
-              <div className="text-[15px] font-semibold tracking-tight">
+              <div className="text-title font-semibold tracking-tight">
                 {query ? t('empty.search.title', { q: query }) : t('links.empty.title')}
               </div>
-              <p className="mt-1 max-w-[300px] text-[12.5px] leading-relaxed text-muted">
+              <p className="mt-1 max-w-[300px] text-ui leading-relaxed text-muted">
                 {query ? t('empty.search.body') : t('links.empty.body')}
               </p>
             </div>

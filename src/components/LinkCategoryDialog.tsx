@@ -74,7 +74,7 @@ export function LinkCategoryDialog({
             className="h-9 text-sm"
           />
           {editing ? (
-            <p className="text-[10.5px] leading-relaxed text-muted/80">
+            <p className="text-caption leading-relaxed text-muted">
               {t('links.categoryDeleteHint')}
             </p>
           ) : null}

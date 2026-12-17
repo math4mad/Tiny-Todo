@@ -73,10 +73,10 @@ export function TaskTimeline({ task }: { task: Task }) {
     <div className="mt-5 border-t border-line pt-4">
       <div className="flex items-center justify-between">
         <div className={SECTION_LABEL}>{t('timeline.title')}</div>
-        <History className="size-3.5 text-muted/60" />
+        <History className="size-3.5 text-muted" />
       </div>
       {entries.length === 0 ? (
-        <p className="mt-2 text-[11px] leading-relaxed text-muted/75">{t('timeline.empty')}</p>
+        <p className="mt-2 text-caption leading-relaxed text-muted">{t('timeline.empty')}</p>
       ) : (
         <ol className="mt-2">
           {entries.map((entry, index) => {
@@ -91,26 +91,26 @@ export function TaskTimeline({ task }: { task: Task }) {
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11.5px] font-medium text-fg">
+                    <span className="text-meta font-medium text-fg">
                       {t(ACTION_LABELS[entry.action] ?? 'settings.auditUnknown')}
                     </span>
-                    <span className="rounded bg-hover px-1 py-px text-[9.5px] text-muted">
+                    <span className="rounded bg-hover px-1 py-px text-caption text-muted">
                       {t(SOURCE_LABELS[entry.source ?? ''] ?? 'settings.auditSource.system')}
                     </span>
                     {failed ? (
-                      <span className="rounded bg-danger/15 px-1 py-px text-[9.5px] text-danger">
+                      <span className="rounded bg-danger/15 px-1 py-px text-caption text-danger">
                         {t('settings.auditFailed')}
                       </span>
                     ) : null}
                   </div>
                   {entry.detail ? (
-                    <div className="mt-0.5 truncate font-mono text-[10.5px] text-muted" title={entry.detail}>
+                    <div className="mt-0.5 truncate font-mono text-caption text-muted" title={entry.detail}>
                       {entry.detail}
                     </div>
                   ) : null}
                 </div>
                 <time
-                  className="shrink-0 pt-0.5 text-[10px] tabular-nums text-muted"
+                  className="shrink-0 pt-0.5 text-caption tabular-nums text-muted"
                   dateTime={entry.at}
                 >
                   {formatDateTime(entry.at, lang)}

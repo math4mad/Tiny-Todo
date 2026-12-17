@@ -120,8 +120,8 @@ export function AssistantPanel({
         ) : (
           <span className="size-1.5 rounded-full bg-success" />
         )}
-        <span className="font-mono text-[11px] font-medium">{t('assistant.title')}</span>
-        <span className="text-[10.5px] text-muted">
+        <span className="font-mono text-caption font-medium">{t('assistant.title')}</span>
+        <span className="text-caption text-muted">
           {live ? t('dockAgent.working') : t('dockAgent.idle')}
         </span>
         {assistant.reply && assistant.status === 'ok' ? (
@@ -154,10 +154,10 @@ export function AssistantPanel({
       {/* autopilot status stays visible here: one dock agent, two jobs */}
       {live && task ? (
         <div className="mt-1.5 rounded-lg border border-line/70 bg-hover/35 px-2 py-1.5">
-          <div className="line-clamp-1 text-[11px] font-medium" title={task.title}>
+          <div className="line-clamp-1 text-caption font-medium" title={task.title}>
             {task.title}
           </div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted">
+          <div className="mt-0.5 flex items-center gap-1.5 text-caption text-muted">
             {project ? (
               <span className="flex min-w-0 items-center gap-1">
                 <span
@@ -173,7 +173,7 @@ export function AssistantPanel({
             <button
               type="button"
               onClick={onOpenTask}
-              className="rounded-md bg-hover px-2 py-[2px] text-[10.5px] text-fg transition-colors hover:bg-active"
+              className="rounded-md bg-hover px-2 py-[2px] text-caption text-fg transition-colors hover:bg-active"
             >
               {t('dockAgent.openTask')}
             </button>
@@ -189,7 +189,7 @@ export function AssistantPanel({
           </div>
         </div>
       ) : (
-        <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted">
+        <div className="mt-1.5 flex items-center gap-1.5 text-caption text-muted">
           <span className="min-w-0 flex-1 truncate">
             {bound > 0 ? t('dockAgent.bound', { n: bound }) : t('dockAgent.noBinding')}
             {queued > 0 ? ` · ${t('dockAgent.queue', { n: queued })}` : ''}
@@ -197,7 +197,7 @@ export function AssistantPanel({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="shrink-0 rounded-md bg-hover px-2 py-[2px] text-[10.5px] text-fg transition-colors hover:bg-active"
+            className="shrink-0 rounded-md bg-hover px-2 py-[2px] text-caption text-fg transition-colors hover:bg-active"
           >
             {t('dockAgent.openAgents')}
           </button>
@@ -206,16 +206,16 @@ export function AssistantPanel({
 
       {/* context bar */}
       <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-line/70 pt-2">
-        <span className="rounded-full border border-line bg-hover/50 px-1.5 py-[1px] text-[10px] text-muted">
+        <span className="rounded-full border border-line bg-hover/50 px-1.5 py-[1px] text-caption text-muted">
           {t('assistant.contextView')}: {view.kind}
         </span>
         {contextProject ? (
-          <span className="max-w-[9rem] truncate rounded-full border border-line bg-hover/50 px-1.5 py-[1px] text-[10px] text-muted">
+          <span className="max-w-[9rem] truncate rounded-full border border-line bg-hover/50 px-1.5 py-[1px] text-caption text-muted">
             {t('assistant.contextProject')}: {contextProject.title}
           </span>
         ) : null}
         {context.selection ? (
-          <span className="flex max-w-[13rem] items-center gap-1 rounded-full border border-accent/25 bg-accent-soft px-1.5 py-[1px] text-[10px] text-accent">
+          <span className="flex max-w-[13rem] items-center gap-1 rounded-full border border-accent/25 bg-accent-soft px-1.5 py-[1px] text-caption text-accent">
             <span className="truncate">
               {t('assistant.contextSelection')}: {context.selection.label ?? context.selection.id}
             </span>
@@ -239,7 +239,7 @@ export function AssistantPanel({
             type="button"
             disabled={assistant.status === 'thinking'}
             onClick={() => void askAssistant(item.text)}
-            className="rounded-full border border-line bg-hover/40 px-2 py-[2px] text-[10px] text-soft transition-colors hover:bg-hover disabled:opacity-50"
+            className="rounded-full border border-line bg-hover/40 px-2 py-[2px] text-caption text-soft transition-colors hover:bg-hover disabled:opacity-50"
           >
             {t(item.key)}
           </button>
@@ -248,7 +248,7 @@ export function AssistantPanel({
 
       {/* assistant answer */}
       {assistant.status === 'thinking' ? (
-        <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted">
+        <div className="mt-2 flex items-center gap-1.5 text-caption text-muted">
           <Loader2 className="size-3 animate-spin" />
           <span className="min-w-0 truncate">
             {assistant.activity || t('assistant.thinking')}
@@ -256,17 +256,17 @@ export function AssistantPanel({
         </div>
       ) : null}
       {assistant.error ? (
-        <div className="mt-2 whitespace-pre-wrap text-[11px] leading-[16px] text-danger">
+        <div className="mt-2 whitespace-pre-wrap text-caption leading-[16px] text-danger">
           {assistant.error}
         </div>
       ) : null}
       {assistant.reply ? (
-        <div className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap text-[11px] leading-[16px]">
+        <div className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap text-caption leading-[16px]">
           {assistant.reply}
         </div>
       ) : null}
       {assistant.rejected.length > 0 ? (
-        <div className="mt-1 text-[10px] text-warning">
+        <div className="mt-1 text-caption text-warning">
           {t('assistant.rejected')} ({assistant.rejected.length})
         </div>
       ) : null}
@@ -280,7 +280,7 @@ export function AssistantPanel({
       ) : null}
 
       {assistantHistory.length > 0 ? (
-        <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted/80">
+        <div className="mt-1.5 flex items-center gap-1.5 text-caption text-muted">
           <span className="min-w-0 flex-1 truncate">
             {t('assistant.historyCount', { n: assistantHistory.length })}
           </span>
@@ -290,7 +290,7 @@ export function AssistantPanel({
               clearAssistantHistory()
               dispatch(uiActions.showToast({ message: t('assistant.historyCleared') }))
             }}
-            className="shrink-0 rounded px-1 py-px text-[10px] text-muted transition-colors hover:bg-hover hover:text-fg"
+            className="shrink-0 rounded px-1 py-px text-caption text-muted transition-colors hover:bg-hover hover:text-fg"
           >
             {t('assistant.clearHistory')}
           </button>
@@ -317,7 +317,7 @@ export function AssistantPanel({
           }}
           placeholder={t('assistant.inputPlaceholder')}
           aria-label={t('assistant.title')}
-          className="h-7 min-w-0 flex-1 rounded-md border border-line bg-panel px-2 text-[11px] text-fg outline-none placeholder:text-muted/70 focus:border-accent/50"
+          className="h-7 min-w-0 flex-1 rounded-md border border-line bg-panel px-2 text-caption text-fg outline-none placeholder:text-muted focus:border-accent/50"
         />
         <AssistantMicButton
           lang={lang}

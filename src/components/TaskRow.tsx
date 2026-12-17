@@ -27,8 +27,8 @@ function DeadlineChip({ date, lang }: { date: string; lang: 'en' | 'zh' }) {
   const delta = daysFromToday(date)
   const tone = delta < 0 ? 'text-danger bg-danger/[0.09]' : delta === 0 ? 'text-warning bg-warning/10' : 'text-muted'
   return (
-    <span className={cn('inline-flex h-[20px] items-center gap-1 rounded-md px-1.5 text-[11px] font-medium', tone)}>
-      <CalendarDays className="size-3" />
+    <span className={cn('inline-flex h-[22px] items-center gap-1 rounded-md px-2 text-caption font-medium', tone)}>
+      <CalendarDays className="size-3.5" />
       {formatDay(date, lang)}
     </span>
   )
@@ -51,9 +51,9 @@ function AutopilotStrip({ live, onStop }: { live: AutopilotLive; onStop: () => v
   return (
     <div className="mt-1.5 flex items-center gap-1.5 rounded-md bg-accent/[0.07] px-2 py-1">
       <Loader2 className="size-3 shrink-0 animate-spin text-accent" />
-      <span className="font-mono text-[10.5px] font-medium text-accent">{live.executor}</span>
-      <span className="text-[10.5px] tabular-nums text-muted">{formatElapsed(now - live.startedAt)}</span>
-      <span className="truncate text-[10.5px] text-muted">{t('autopilot.working')}</span>
+      <span className="font-mono text-caption font-medium text-accent">{live.executor}</span>
+      <span className="text-caption tabular-nums text-muted">{formatElapsed(now - live.startedAt)}</span>
+      <span className="truncate text-caption text-muted">{t('autopilot.working')}</span>
       <button
         type="button"
         onClick={(event) => {
@@ -72,8 +72,8 @@ function AutopilotStrip({ live, onStop }: { live: AutopilotLive; onStop: () => v
 
 function WhenChip({ when, lang }: { when: string; lang: 'en' | 'zh' }) {
   return (
-    <span className="inline-flex h-[20px] items-center gap-1 rounded-md bg-hover px-1.5 text-[11px] font-medium text-muted">
-      <CalendarDays className="size-3" />
+    <span className="inline-flex h-[22px] items-center gap-1 rounded-md bg-hover px-2 text-caption font-medium text-muted">
+      <CalendarDays className="size-3.5" />
       {formatDay(when, lang)}
     </span>
   )
@@ -156,7 +156,7 @@ export const TaskRow = memo(function TaskRow({
   const quickActions = (withPin: boolean) => (
     <>
       {task.reviewAt ? (
-        <span className="mr-0.5 rounded-full bg-warning/15 px-1.5 text-[10px] font-medium text-warning">
+        <span className="mr-0.5 rounded-full bg-warning/15 px-1.5 text-caption font-medium text-warning">
           {t('task.reviewBadge')}
         </span>
       ) : null}
@@ -302,10 +302,10 @@ export const TaskRow = memo(function TaskRow({
         <div
           onClick={select}
           className={cn(
-            'group relative flex cursor-default items-start gap-3 rounded-md px-3 py-[8px] text-left outline-none transition-[background-color,box-shadow,opacity] duration-150',
+            'group relative flex min-h-[46px] cursor-default items-start gap-3 rounded-xl border px-3.5 py-2.5 text-left outline-none transition-[background-color,border-color,box-shadow,opacity] duration-150',
             selected
-              ? 'bg-accent-soft/80 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--accent)_12%,transparent)]'
-              : 'hover:bg-hover/65',
+              ? 'border-accent/35 bg-accent-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--accent)_12%,transparent)]'
+              : 'border-transparent hover:border-line hover:bg-hover',
             done && 'opacity-55',
           )}
         >
@@ -325,7 +325,7 @@ export const TaskRow = memo(function TaskRow({
                   select()
                 }}
                 className={cn(
-                  'min-w-0 text-left text-[14px] leading-[22px] tracking-[-0.012em]',
+                  'min-w-0 text-left text-title font-medium tracking-[-0.012em]',
                   // `display` is set explicitly: the clamp only works on a
                   // -webkit-box, and something else in the app's CSS resets it.
                   compact ? 'line-clamp-3 [display:-webkit-box]' : 'truncate',
@@ -336,19 +336,19 @@ export const TaskRow = memo(function TaskRow({
               </button>
               {queued ? (
                 <span
-                  className="inline-flex shrink-0 items-center rounded-full bg-accent/15 px-1.5 text-[10px] font-medium text-accent"
+                  className="inline-flex shrink-0 items-center rounded-full bg-accent/15 px-1.5 text-caption font-medium text-accent"
                   title={t('autopilot.queued')}
                 >
                   {queueIndex ? t('autopilot.queuedAt', { n: queueIndex }) : t('autopilot.queuedBadge')}
                 </span>
               ) : null}
               {task.pinned ? (
-                <Pin className="size-3 shrink-0 text-accent/80" aria-label={t('task.pinned')} />
+                <Pin className="size-3 shrink-0 text-accent" aria-label={t('task.pinned')} />
               ) : null}
               {task.repeat ? <Repeat2 className="size-3 shrink-0 text-muted" /> : null}
             </div>
 
-            <div className="mt-[2px] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted/90">
+            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-meta text-muted">
               <StagePill task={task} />
               {showProject && projectTitle ? (
                 <span className="inline-flex items-center gap-1">
@@ -357,7 +357,7 @@ export const TaskRow = memo(function TaskRow({
                 </span>
               ) : null}
               {task.when && task.when !== 'someday' && !hideWhen ? <WhenChip when={task.when} lang={lang} /> : null}
-              {task.when === 'someday' ? <span className="text-[11px] text-muted">{t('task.someday')}</span> : null}
+              {task.when === 'someday' ? <span className="text-caption text-muted">{t('task.someday')}</span> : null}
               {task.deadline ? <DeadlineChip date={task.deadline} lang={lang} /> : null}
               {task.notes ? <AlignLeft className="size-3" /> : null}
               {task.checklist.length > 0 ? (
@@ -380,7 +380,7 @@ export const TaskRow = memo(function TaskRow({
 
             {!running && stoppedReason ? (
               <div
-                className="mt-1 flex items-start gap-1 text-[10.5px] leading-[15px] text-danger"
+                className="mt-1 flex items-start gap-1 text-caption leading-[15px] text-danger"
                 title={stoppedReason}
               >
                 <AlertCircle className="mt-[1px] size-3 shrink-0" />

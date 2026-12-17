@@ -13,7 +13,7 @@ const SCOPE_META: Record<SettingScope, { key: MessageKey; className: string }> =
     key: 'settings.scope.mixed',
     className: 'border-warning/30 bg-warning/10 text-warning hover:bg-warning/15',
   },
-  none: { key: 'settings.scope.none', className: 'border-dashed border-line text-muted/70 hover:text-fg' },
+  none: { key: 'settings.scope.none', className: 'border-dashed border-line text-muted hover:text-fg' },
 }
 
 /**
@@ -42,7 +42,7 @@ export function ScopeBadge({
           title={`${label} — ${t('settings.scopeExplain')}`}
           aria-label={`${label} — ${t('settings.scopeExplain')}`}
           className={cn(
-            'inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border bg-hover/50 px-1.5 py-0.5 text-[9.5px] leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30',
+            'inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border bg-hover/50 px-1.5 py-0.5 text-caption leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30',
             meta.className,
             className,
           )}

@@ -173,7 +173,7 @@ export function SeatBar({
                   : t('seat.missingHint', { name: piSeat.label })
               }
               className={cn(
-                'flex items-center gap-1.5 rounded-full border px-2 py-[3px] text-[11px] transition-colors',
+                'flex items-center gap-1.5 rounded-full border px-2 py-[3px] text-caption transition-colors',
                 on
                   ? 'border-accent/40 bg-accent-soft font-medium text-accent'
                   : 'border-line text-muted hover:border-line-strong hover:text-fg',
@@ -184,9 +184,9 @@ export function SeatBar({
               <Terminal className="size-3" />
               <span className="font-mono">{piSeat.label}</span>
               {piSeat.version && !compact ? (
-                <span className="text-[10px] text-muted/70">{piSeat.version}</span>
+                <span className="text-caption text-muted">{piSeat.version}</span>
               ) : null}
-              {status === 'login' ? <span className="text-[10px] text-warning">{t('seat.login')}</span> : null}
+              {status === 'login' ? <span className="text-caption text-warning">{t('seat.login')}</span> : null}
             </button>
           )
         })()
@@ -200,7 +200,7 @@ export function SeatBar({
                   <button
                     type="button"
                     title={`${t('projectPolicy.title')} — ${t('projectPolicy.hint')}`}
-                    className="flex items-center gap-1 rounded-full border border-line px-1.5 py-[3px] text-[10.5px] text-muted transition-colors hover:text-fg"
+                    className="flex items-center gap-1 rounded-full border border-line px-1.5 py-[3px] text-caption text-muted transition-colors hover:text-fg"
                   >
                     {t('projectPolicy.badge', {
                       approval: t(`seat.policy.short.${policy.approval}`),
@@ -238,7 +238,7 @@ export function SeatBar({
         : null}
       {withAutopilot && projectId && piSeat ? (
         <div className="flex items-center gap-1 rounded-full border border-line px-1.5 py-[2px]">
-          <span className="text-[10px] uppercase tracking-wide text-muted/70">
+          <span className="text-caption uppercase tracking-wide text-muted">
             {t('autopilot.title')}
           </span>
           <button
@@ -250,7 +250,7 @@ export function SeatBar({
               piSeat.installed ? t('autopilot.hint') : t('autopilot.blocked', { executor: 'pi', reason: 'NO_SEAT' })
             }
             className={cn(
-              'rounded-full px-1.5 text-[10.5px] font-mono transition-colors',
+              'rounded-full px-1.5 text-caption font-mono transition-colors',
               autopilot ? 'bg-accent text-accent-fg' : 'text-muted hover:bg-hover hover:text-fg',
               !piSeat.installed && !autopilot && 'opacity-45',
             )}
@@ -272,14 +272,14 @@ export function SeatBar({
                   aria-label={t('autopilot.promptLabel')}
                   className={cn(
                     'rounded-full p-1 transition-colors hover:bg-hover',
-                    autopilot.prompt ? 'text-accent' : 'text-muted/70 hover:text-fg',
+                    autopilot.prompt ? 'text-accent' : 'text-muted hover:text-fg',
                   )}
                 >
                   <Pencil className="size-2.5" />
                 </button>
               </PopoverTrigger>
               <PopoverContent className="w-80 space-y-2">
-                <span className="block text-[10px] uppercase tracking-wide text-muted/70">
+                <span className="block text-caption uppercase tracking-wide text-muted">
                   {t('autopilot.promptLabel')}
                 </span>
                 <Textarea
@@ -320,7 +320,7 @@ export function SeatBar({
           onClick={() => stopAutopilot(projectId)}
           title={t('autopilot.stop')}
           aria-label={t('autopilot.stop')}
-          className="flex items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2 py-[3px] text-[10.5px] font-medium text-warning transition-colors hover:bg-warning/20"
+          className="flex items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2 py-[3px] text-caption font-medium text-warning transition-colors hover:bg-warning/20"
         >
           <Square className="size-2.5" />
           {t('autopilot.running')}
@@ -330,7 +330,7 @@ export function SeatBar({
         type="button"
         onClick={() => void refresh()}
         title={t('seat.refresh')}
-        className="rounded-full border border-transparent p-1 text-muted/70 transition-colors hover:border-line hover:text-fg"
+        className="rounded-full border border-transparent p-1 text-muted transition-colors hover:border-line hover:text-fg"
       >
         <RefreshCw className={cn('size-3', busy === 'refresh' && 'animate-spin')} />
       </button>

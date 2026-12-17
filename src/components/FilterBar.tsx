@@ -39,7 +39,7 @@ function scopeOf(value: string): FilterScope {
 
 /** Compact trigger shared by the three quick narrowings, so they read as one bar. */
 const TRIGGER =
-  'h-7.5 w-auto gap-1 rounded-lg border-transparent bg-hover/45 px-2 text-[12px] shadow-none hover:bg-hover'
+  'h-7.5 w-auto gap-1 rounded-lg border-transparent bg-hover/45 px-2 text-meta shadow-none hover:bg-hover'
 
 /**
  * Filter for the cross-project pages (Stage 9 follow-up, P1-5).
@@ -89,7 +89,7 @@ export function FilterBar({ className }: { className?: string }) {
         value={value}
         onValueChange={(next) => dispatch(uiActions.setFilterScope(scopeOf(next)))}
       >
-        <SelectTrigger className="h-7.5 w-auto min-w-[132px] max-w-[240px] gap-1.5 rounded-lg border-transparent bg-hover/55 px-2.5 text-[12px] shadow-none hover:bg-hover">
+        <SelectTrigger className="h-7.5 w-auto min-w-[132px] max-w-[240px] gap-1.5 rounded-lg border-transparent bg-hover/55 px-2.5 text-meta shadow-none hover:bg-hover">
           <span className="flex min-w-0 items-center gap-1.5">
             {current?.kind === 'project' ? (
               <span className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: current.color }} />
@@ -114,7 +114,7 @@ export function FilterBar({ className }: { className?: string }) {
                 <span className="flex items-center gap-1.5">
                   <span className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: option.color }} />
                   <span className="min-w-0 truncate">{option.title}</span>
-                  <span className="ml-auto shrink-0 pl-2 tabular-nums text-[11px] text-muted/70">
+                  <span className="ml-auto shrink-0 pl-2 tabular-nums text-caption text-muted">
                     {option.count}
                   </span>
                 </span>
@@ -124,7 +124,7 @@ export function FilterBar({ className }: { className?: string }) {
                 <span className="flex items-center gap-1.5">
                   <Inbox className="size-3 shrink-0 text-muted" />
                   <span className="min-w-0 truncate">{t('filter.unassigned')}</span>
-                  <span className="ml-auto shrink-0 pl-2 tabular-nums text-[11px] text-muted/70">
+                  <span className="ml-auto shrink-0 pl-2 tabular-nums text-caption text-muted">
                     {option.count}
                   </span>
                 </span>
@@ -154,7 +154,7 @@ export function FilterBar({ className }: { className?: string }) {
                 <span className="flex items-center gap-1.5">
                   <span className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: option.color }} />
                   <span className="min-w-0 truncate">{option.title}</span>
-                  <span className="ml-auto shrink-0 pl-2 tabular-nums text-[11px] text-muted/70">
+                  <span className="ml-auto shrink-0 pl-2 tabular-nums text-caption text-muted">
                     {option.count}
                   </span>
                 </span>
@@ -218,7 +218,7 @@ export function FilterBar({ className }: { className?: string }) {
           type="button"
           onClick={() => dispatch(uiActions.clearFilter())}
           title={t('filter.clear')}
-          className="flex h-7 items-center gap-1 rounded-md px-1.5 text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg"
+          className="flex h-7 items-center gap-1 rounded-md px-1.5 text-meta text-muted transition-colors hover:bg-hover hover:text-fg"
         >
           <FolderX className="size-3.5" />
           {t('filter.clear')}

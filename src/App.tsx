@@ -5,12 +5,16 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import type { RootState } from '@/store'
 import {
   ACCENT_INTENSITIES,
+  CONTRAST_MODES,
   MOTION_MODES,
   PALETTES,
+  TEXT_SIZES,
   uiActions,
   type AccentIntensity,
+  type ContrastMode,
   type MotionMode,
   type PaletteId,
+  type TextSize,
 } from '@/store/uiSlice'
 import { Sidebar } from '@/components/Sidebar'
 import { Header } from '@/components/Header'
@@ -91,10 +95,14 @@ export default function App() {
   const palette = useAppSelector((state) => state.ui.palette)
   const motion = useAppSelector((state) => state.ui.motion)
   const accentIntensity = useAppSelector((state) => state.ui.accentIntensity)
+  const textSize = useAppSelector((state) => state.ui.textSize)
+  const contrast = useAppSelector((state) => state.ui.contrast)
   const [themeReady, setThemeReady] = useState(false)
   const [paletteReady, setPaletteReady] = useState(false)
   const [motionReady, setMotionReady] = useState(false)
   const [intensityReady, setIntensityReady] = useState(false)
+  const [textSizeReady, setTextSizeReady] = useState(false)
+  const [contrastReady, setContrastReady] = useState(false)
   const language = useAppSelector((state) => state.ui.language)
   const systemLanguage = useAppSelector((state) => state.ui.systemLanguage)
   const [languageReady, setLanguageReady] = useState(false)
@@ -372,6 +380,49 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.accentIntensity = accentIntensity
   }, [accentIntensity])
+
+  // Stage 75 — readable text size + high contrast are device-level preferences.
+  useEffect(() => {
+    const apply = (value: unknown) => {
+      if (typeof value === 'string' && TEXT_SIZES.includes(value as TextSize)) {
+        dispatch(uiActions.setTextSize(value as TextSize))
+      }
+      setTextSizeReady(true)
+    }
+    if (isDesktop) void tiny.store.get('textSize').then(apply, () => apply(null))
+    else apply(localStorage.getItem('todo.textSize'))
+  }, [dispatch])
+
+  useEffect(() => {
+    if (!textSizeReady) return
+    if (isDesktop) void tiny.store.set('textSize', textSize)
+    else localStorage.setItem('todo.textSize', textSize)
+  }, [textSize, textSizeReady])
+
+  useEffect(() => {
+    document.documentElement.dataset.textSize = textSize
+  }, [textSize])
+
+  useEffect(() => {
+    const apply = (value: unknown) => {
+      if (typeof value === 'string' && CONTRAST_MODES.includes(value as ContrastMode)) {
+        dispatch(uiActions.setContrast(value as ContrastMode))
+      }
+      setContrastReady(true)
+    }
+    if (isDesktop) void tiny.store.get('contrast').then(apply, () => apply(null))
+    else apply(localStorage.getItem('todo.contrast'))
+  }, [dispatch])
+
+  useEffect(() => {
+    if (!contrastReady) return
+    if (isDesktop) void tiny.store.set('contrast', contrast)
+    else localStorage.setItem('todo.contrast', contrast)
+  }, [contrast, contrastReady])
+
+  useEffect(() => {
+    document.documentElement.dataset.contrast = contrast
+  }, [contrast])
 
   // Apply light / dark / system — no persistence here.
   useEffect(() => {

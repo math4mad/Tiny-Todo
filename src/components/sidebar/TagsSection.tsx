@@ -70,7 +70,7 @@ export function TagsSection({
           <button
             type="button"
             onClick={() => onDialog('tag', null)}
-            className="flex h-[26px] items-center gap-1 rounded-md px-2 text-[12px] text-muted/70 transition-colors hover:text-fg"
+            className="flex h-[26px] items-center gap-1 rounded-md px-2 text-meta text-muted transition-colors hover:text-fg"
           >
             <Plus className="size-3" /> {t('sidebar.newTag')}
           </button>

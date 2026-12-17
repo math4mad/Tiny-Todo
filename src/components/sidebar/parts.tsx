@@ -61,28 +61,28 @@ export function NavButton({
       type="button"
       onClick={onClick}
       className={cn(
-        'group relative flex h-[31px] w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-[13px] transition-colors duration-150',
+        'group relative flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-ui transition-colors duration-150',
         active ? 'font-medium text-fg' : 'text-soft hover:bg-hover hover:text-fg',
-        indent && 'pl-[29px]',
-        muted && 'text-muted/85',
+        indent && 'pl-[33px]',
+        muted && 'text-muted',
       )}
     >
       {active ? (
         <motion.span
           layoutId="sidebar-active"
-          className="absolute inset-0 rounded-sm bg-accent-soft ring-1 ring-inset ring-accent/[0.07]"
+          className="absolute inset-0 rounded-lg bg-accent-soft ring-1 ring-inset ring-accent/10"
           transition={{ type: 'spring', stiffness: 520, damping: 38 }}
         />
       ) : null}
       <span className="relative flex min-w-0 items-center gap-2.5 truncate">
         {dotColor ? (
           <span
-            className="ml-[3px] size-[7px] shrink-0 rounded-full shadow-[0_0_0_2px_color-mix(in_oklab,var(--sidebar)_72%,transparent)]"
+            className="ml-[3px] size-2 shrink-0 rounded-full shadow-[0_0_0_2px_color-mix(in_oklab,var(--sidebar)_72%,transparent)]"
             style={{ backgroundColor: dotColor }}
           />
         ) : Icon ? (
           <Icon
-            className={cn('size-[16px] shrink-0 transition-opacity', !active && 'opacity-75 group-hover:opacity-100')}
+            className={cn('size-[18px] shrink-0 transition-opacity', !active && 'opacity-80 group-hover:opacity-100')}
             style={tint ? { color: tint, fill: viewKind === 'today' ? tint : 'none' } : undefined}
           />
         ) : null}
@@ -93,8 +93,8 @@ export function NavButton({
         {count ? (
           <span
             className={cn(
-              'min-w-[15px] text-right text-[11px] tabular-nums',
-              danger ? 'font-semibold text-danger' : active ? 'font-medium text-accent' : 'text-muted/85',
+              'min-w-[16px] text-right text-caption tabular-nums',
+              danger ? 'font-semibold text-danger' : active ? 'font-medium text-accent' : 'text-muted',
             )}
           >
             {count}
@@ -127,13 +127,13 @@ export function RailButton({
       title={label}
       aria-label={label}
       className={cn(
-        'flex h-8 w-full items-center justify-center rounded-md transition-colors',
-        active ? 'bg-accent-soft text-accent' : 'text-soft hover:bg-hover hover:text-fg',
+        'flex h-10 w-full items-center justify-center rounded-lg transition-colors',
+        active ? 'bg-accent-soft text-accent ring-1 ring-inset ring-accent/10' : 'text-soft hover:bg-hover hover:text-fg',
       )}
     >
       {Icon ? (
         <Icon
-          className="size-[17px]"
+          className="size-[19px]"
           style={tint && !active ? { color: tint, fill: viewKind === 'today' ? tint : 'none' } : undefined}
         />
       ) : null}
@@ -156,30 +156,30 @@ export function SectionHeader({
   onToggle?: () => void
 }) {
   return (
-    <div className="mb-1 flex h-6 items-center justify-between px-2.5">
+    <div className="mb-1.5 flex h-7 items-center justify-between px-3">
       {onToggle ? (
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={!collapsed}
-          className="flex min-w-0 items-center gap-1 rounded text-muted/75 transition-colors hover:text-fg"
+          className="flex min-w-0 items-center gap-1 rounded-md text-muted transition-colors hover:text-fg"
         >
           <ChevronRight
-            className={cn('size-3 shrink-0 transition-transform', !collapsed && 'rotate-90')}
+            className={cn('size-3.5 shrink-0 transition-transform', !collapsed && 'rotate-90')}
           />
           <span className={SECTION_LABEL}>{title}</span>
         </button>
       ) : (
-        <span className={cn(SECTION_LABEL, 'text-muted/75')}>{title}</span>
+        <span className={cn(SECTION_LABEL, 'text-muted')}>{title}</span>
       )}
       {onAdd ? (
         <button
           type="button"
           onClick={onAdd}
-          className="rounded p-0.5 text-muted opacity-0 transition-[color,background-color,opacity] hover:bg-hover hover:text-fg group-hover/section:opacity-100"
+          className="rounded-md p-1 text-muted opacity-0 transition-[color,background-color,opacity] hover:bg-hover hover:text-fg group-hover/section:opacity-100"
           aria-label={addLabel ?? title}
         >
-          <Plus className="size-3.5" />
+          <Plus className="size-4" />
         </button>
       ) : null}
     </div>
@@ -273,7 +273,7 @@ export function SyncFooter() {
       <button
         type="button"
         onClick={() => dispatch(uiActions.setSettingsOpen(true))}
-        className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 text-[11px] text-muted transition-colors hover:bg-hover hover:text-fg"
+        className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-caption text-muted transition-colors hover:bg-hover hover:text-fg"
         title={sync.error ?? sync.path ?? label}
       >
         <Icon className={cn('size-3.5 shrink-0', sync.status === 'saving' && 'animate-spin', sync.status === 'error' && 'text-danger')} />

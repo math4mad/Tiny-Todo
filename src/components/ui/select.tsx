@@ -16,7 +16,7 @@ export function SelectTrigger({
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        'flex h-8 w-full items-center justify-between gap-2 rounded-md border border-line bg-panel px-2.5 text-[13px] text-fg outline-none transition-colors hover:bg-hover focus:border-accent/60 focus:ring-2 focus:ring-accent/15 disabled:opacity-50 [&>span]:truncate',
+        'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-line bg-panel px-3 text-ui text-fg outline-none transition-colors hover:bg-hover focus:border-accent focus:ring-[3px] focus:ring-accent/15 disabled:opacity-50 [&>span]:truncate',
         className,
       )}
       {...props}
@@ -61,7 +61,7 @@ export function SelectItem({
   return (
     <SelectPrimitive.Item
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-md py-[6px] pl-7 pr-2 text-[13px] outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-hover',
+        'relative flex cursor-default select-none items-center gap-2 rounded-lg py-2 pl-7 pr-2.5 text-ui outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-hover',
         className,
       )}
       {...props}
@@ -79,7 +79,7 @@ export function SelectItem({
 export function SelectLabel({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Label>) {
   return (
     <SelectPrimitive.Label
-      className={cn('px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-muted', className)}
+      className={cn('px-2 py-1 text-caption font-medium uppercase tracking-wide text-muted', className)}
       {...props}
     />
   )

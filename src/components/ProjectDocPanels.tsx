@@ -49,7 +49,7 @@ export function DocBody({ doc, limit }: { doc: ProjectDoc; limit?: number }) {
     <div className="memo-prose max-w-none">
       <div dangerouslySetInnerHTML={{ __html: html }} />
       {doc.truncated || (limit && doc.text.length > limit) ? (
-        <p className="mt-2 text-[11.5px] text-muted/70">
+        <p className="mt-2 text-meta text-muted">
           {t('overview.truncated', { n: Math.round(doc.bytes / 1024) })}
         </p>
       ) : null}
@@ -93,7 +93,7 @@ export function DocDialog({
 
 export function Missing({ note }: { note: MessageKey }) {
   const { t } = useT()
-  return <p className="text-[12px] leading-relaxed text-muted/75">{t(note)}</p>
+  return <p className="text-meta leading-relaxed text-muted">{t(note)}</p>
 }
 
 interface DocsContext {
@@ -122,12 +122,12 @@ export function ProjectDocsPage({
   return (
     <PageShell width={width}>
       <header className="flex items-center gap-2 px-0.5 pb-1">
-        <FolderOpen className="size-3.5 shrink-0 text-muted/70" />
-        <span className="min-w-0 truncate font-mono text-[11.5px] text-muted" title={repo?.target}>
+        <FolderOpen className="size-3.5 shrink-0 text-muted" />
+        <span className="min-w-0 truncate font-mono text-meta text-muted" title={repo?.target}>
           {repo ? repoLabel(repo) : t('overview.noRepo')}
         </span>
         {project.key ? (
-          <span className="shrink-0 rounded-full border border-line px-1.5 text-[10px] leading-[16px] text-muted/70">
+          <span className="shrink-0 rounded-full border border-line px-1.5 text-caption leading-[16px] text-muted">
             {project.key}
           </span>
         ) : null}
@@ -147,18 +147,18 @@ export function ProjectDocsPage({
         <SuspendedNotice projectId={projectId} since={project.suspendedAt} />
       ) : !repo ? (
         <Panel>
-          <p className="text-[12px] leading-relaxed text-muted">{t('overview.noRepo')}</p>
+          <p className="text-meta leading-relaxed text-muted">{t('overview.noRepo')}</p>
         </Panel>
       ) : !docs ? (
-        <p className="flex items-center gap-1.5 px-1 pt-1 text-[12px] text-muted">
+        <p className="flex items-center gap-1.5 px-1 pt-1 text-meta text-muted">
           <Loader2 className="size-3.5 animate-spin" />
           {t('overview.loading')}
         </p>
       ) : (
         <>
           {docs.error && !docs.ok ? (
-            <p className="flex items-start gap-1.5 rounded-xl border border-line/80 bg-panel/50 px-3.5 py-3 text-[12px] leading-relaxed text-muted">
-              <TriangleAlert className="mt-px size-3.5 shrink-0 text-danger/70" />
+            <p className="flex items-start gap-1.5 rounded-xl border border-line/80 bg-panel/50 px-3.5 py-3 text-meta leading-relaxed text-muted">
+              <TriangleAlert className="mt-px size-3.5 shrink-0 text-danger" />
               <span className="min-w-0 break-words">{docs.error}</span>
             </p>
           ) : null}
@@ -186,10 +186,10 @@ function SuspendedNotice({ projectId, since }: { projectId: string; since: strin
   return (
     <Panel>
       <div className="flex items-start gap-2.5">
-        <Moon className="mt-0.5 size-4 shrink-0 text-muted/70" />
+        <Moon className="mt-0.5 size-4 shrink-0 text-muted" />
         <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="text-[13px] font-medium">{t('overview.suspendedTitle')}</div>
-          <p className="text-[12px] leading-relaxed text-muted">
+          <div className="text-ui font-medium">{t('overview.suspendedTitle')}</div>
+          <p className="text-meta leading-relaxed text-muted">
             {t('overview.suspendedBody')}
             {suspendedFor > 0 ? ` · ${suspendedFor}d` : ''}
           </p>
@@ -264,12 +264,12 @@ function SnapshotTile({
             className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
           />
         ) : failed ? (
-          <TriangleAlert className="size-4 text-danger/70" />
+          <TriangleAlert className="size-4 text-danger" />
         ) : (
-          <Loader2 className="size-4 animate-spin text-muted/60" />
+          <Loader2 className="size-4 animate-spin text-muted" />
         )}
       </button>
-      <figcaption className="truncate px-2 py-1 font-mono text-[10.5px] text-muted/70" title={shot.rel}>
+      <figcaption className="truncate px-2 py-1 font-mono text-caption text-muted" title={shot.rel}>
         {shot.name}
       </figcaption>
     </figure>
@@ -289,8 +289,8 @@ function SnapshotLightbox({ shot, src, onClose }: { shot: ProjectSnapshot; src: 
           <div className="flex min-h-0 items-center justify-center overflow-auto bg-bg/60 p-2">
             <img src={src} alt={shot.name} className="max-h-[80vh] w-auto max-w-full object-contain" />
           </div>
-          <figcaption className="flex items-center gap-2 border-t border-line/60 px-3 py-1.5 font-mono text-[11px] text-muted/70">
-            <ImageIcon className="size-3 shrink-0 text-accent/70" />
+          <figcaption className="flex items-center gap-2 border-t border-line/60 px-3 py-1.5 font-mono text-caption text-muted">
+            <ImageIcon className="size-3 shrink-0 text-accent" />
             <span className="min-w-0 flex-1 truncate" title={shot.rel}>
               {shot.rel}
             </span>

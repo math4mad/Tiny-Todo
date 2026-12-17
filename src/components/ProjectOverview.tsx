@@ -33,8 +33,8 @@ function DocCard({
     return (
       <div className="rounded-xl border border-line/80 bg-panel/50 px-3.5 py-3">
         <div className="mb-1 flex items-center gap-2">
-          <Icon className="size-3.5 shrink-0 text-muted/70" />
-          <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">{title}</span>
+          <Icon className="size-3.5 shrink-0 text-muted" />
+          <span className="text-meta font-semibold uppercase tracking-[0.06em] text-muted">{title}</span>
         </div>
         <Missing note={hint} />
       </div>
@@ -48,17 +48,17 @@ function DocCard({
         onClick={() => setOpen(true)}
         className="flex w-full items-center gap-2.5 rounded-xl border border-line/80 bg-panel/50 px-3.5 py-3 text-left transition-colors hover:bg-hover/60"
       >
-        <Icon className="size-4 shrink-0 text-accent/80" />
+        <Icon className="size-4 shrink-0 text-accent" />
         <span className="min-w-0 flex-1">
-          <span className="block text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">
+          <span className="block text-meta font-semibold uppercase tracking-[0.06em] text-muted">
             {title}
           </span>
-          <span className="block truncate text-[12.5px] text-fg/90">{doc.heading}</span>
+          <span className="block truncate text-ui text-fg">{doc.heading}</span>
         </span>
-        <span className="shrink-0 font-mono text-[10.5px] text-muted/60">
+        <span className="shrink-0 font-mono text-caption text-muted">
           {doc.name} · {Math.max(1, Math.round(doc.bytes / 1024))} KB
         </span>
-        <span className="shrink-0 text-[10.5px] text-muted/60">{t('overview.openDoc')}</span>
+        <span className="shrink-0 text-caption text-muted">{t('overview.openDoc')}</span>
       </button>
       <DocDialog doc={doc} title={title} open={open} onOpenChange={setOpen} limit={200_000} />
     </>

@@ -27,12 +27,12 @@ export function ProjectsSection({
   return (
     <div className="group/section mt-5">
       <div className="mb-1 flex h-6 items-center justify-between px-2.5">
-        <span className={cn(SECTION_LABEL, 'text-muted/75')}>{t('sidebar.projects')}</span>
+        <span className={cn(SECTION_LABEL, 'text-muted')}>{t('sidebar.projects')}</span>
         {/* Stage 33 — a real button: adding a project now initialises its folder. */}
         <button
           type="button"
           onClick={() => onInit()}
-          className="flex items-center gap-1 rounded-md bg-accent-soft px-1.5 py-[2px] text-[11px] font-medium text-accent transition-colors hover:bg-accent/15"
+          className="flex items-center gap-1 rounded-md bg-accent-soft px-1.5 py-[2px] text-caption font-medium text-accent transition-colors hover:bg-accent/15"
           title={t('init.title')}
         >
           <Plus className="size-3" />
@@ -55,7 +55,7 @@ export function ProjectsSection({
           <button
             type="button"
             onClick={() => onDialog('project', null)}
-            className="flex h-[26px] items-center gap-1 rounded-md px-2 text-[12px] text-muted/70 transition-colors hover:text-fg"
+            className="flex h-[26px] items-center gap-1 rounded-md px-2 text-meta text-muted transition-colors hover:text-fg"
           >
             <Plus className="size-3" /> {t('sidebar.newProject')}
           </button>

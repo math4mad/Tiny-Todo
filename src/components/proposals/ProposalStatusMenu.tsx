@@ -68,7 +68,7 @@ export function ProposalStatusMenu({
         <button
           type="button"
           title={t(settled ? 'proposal.statusMenuHint' : 'proposal.closeHint')}
-          className="flex items-center gap-0.5 rounded-md border border-line px-1.5 py-px text-[10px] text-muted transition-colors hover:border-line-strong hover:text-fg"
+          className="flex items-center gap-0.5 rounded-md border border-line px-1.5 py-px text-caption text-muted transition-colors hover:border-line-strong hover:text-fg"
         >
           {t(settled ? 'proposal.statusMenu' : 'proposal.close')}
           <ChevronDown className="size-2.5" />

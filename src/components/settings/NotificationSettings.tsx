@@ -55,8 +55,8 @@ function KindRow({
   return (
     <div className="flex items-center gap-2.5 rounded-lg border border-line bg-hover/30 px-2.5 py-2">
       <div className="min-w-0 flex-1">
-        <div className="text-[12px] font-medium">{t(`settings.notify.${kind}` as const)}</div>
-        <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">
+        <div className="text-meta font-medium">{t(`settings.notify.${kind}` as const)}</div>
+        <p className="mt-0.5 text-caption leading-relaxed text-muted">
           {t(`settings.notify.${kind}Hint` as const)}
         </p>
       </div>
@@ -79,13 +79,13 @@ function ClockField({
   onChange: (next: string) => void
 }) {
   return (
-    <label className="flex items-center gap-1.5 text-[10.5px] text-muted">
+    <label className="flex items-center gap-1.5 text-caption text-muted">
       {label}
       <input
         type="time"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-7 rounded-md border border-line bg-panel px-1.5 text-[11.5px] text-fg tabular-nums outline-none focus:border-accent/50"
+        className="h-7 rounded-md border border-line bg-panel px-1.5 text-meta text-fg tabular-nums outline-none focus:border-accent/50"
       />
     </label>
   )
@@ -122,11 +122,11 @@ export function NotificationSettings() {
             <BellRing className="size-3.5 shrink-0 text-muted" />
           )}
           <div className="min-w-0 flex-1">
-            <div className="text-[12px] font-medium">
+            <div className="text-meta font-medium">
               {prefs.quiet.enabled ? t('settings.quietOn') : t('settings.quietOff')}
             </div>
             {prefs.quiet.enabled && quietNow ? (
-              <p className="mt-0.5 text-[10.5px] text-accent/90">{t('settings.quietNow')}</p>
+              <p className="mt-0.5 text-caption text-accent">{t('settings.quietNow')}</p>
             ) : null}
           </div>
           <ClockField
@@ -153,7 +153,7 @@ export function NotificationSettings() {
         scope="device"
       >
         <div className="flex items-center gap-2.5 rounded-lg border border-line bg-hover/30 px-2.5 py-2">
-          <div className="min-w-0 flex-1 text-[12px]">
+          <div className="min-w-0 flex-1 text-meta">
             {prefs.hideDetails ? t('settings.hideDetailsOn') : t('settings.hideDetailsOff')}
           </div>
           <Toggle

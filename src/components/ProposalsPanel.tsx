@@ -73,11 +73,11 @@ export function ProposalsPanel({ projectId }: { projectId: string }) {
           <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-xl bg-hover text-muted">
             <Waypoints className="size-5" />
           </div>
-          <p className="text-[13px] font-medium">{t('proposal.empty')}</p>
-          <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
+          <p className="text-ui font-medium">{t('proposal.empty')}</p>
+          <p className="mt-1.5 text-meta leading-relaxed text-muted">
             {t('proposal.emptyHint')}
           </p>
-          <code className="mt-3 block rounded-lg bg-hover/60 px-3 py-2 text-left text-[10.5px] leading-relaxed text-muted">
+          <code className="mt-3 block rounded-lg bg-hover/60 px-3 py-2 text-left text-caption leading-relaxed text-muted">
             create_proposal {'{'} title, goal, project {'}'}
             <br />
             update_task {'{'} id, proposalId {'}'}
@@ -124,10 +124,10 @@ export function ProposalsPanel({ projectId }: { projectId: string }) {
                   showClosing && 'rotate-90',
                 )}
               />
-              <span className="text-[12px] font-medium">
+              <span className="text-meta font-medium">
                 {t('proposal.closing', { n: closing.length })}
               </span>
-              <span className="text-[10.5px] text-muted/70">
+              <span className="text-caption text-muted">
                 {t('proposal.closingHint')}
               </span>
             </button>

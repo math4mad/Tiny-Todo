@@ -11,7 +11,7 @@ const ALL_TAGS = 'all'
 
 /** Same compact trigger as the task filter bar, so the two bars read alike. */
 const TRIGGER =
-  'h-7.5 w-auto gap-1 rounded-lg border-transparent bg-hover/45 px-2 text-[12px] shadow-none hover:bg-hover'
+  'h-7.5 w-auto gap-1 rounded-lg border-transparent bg-hover/45 px-2 text-meta shadow-none hover:bg-hover'
 
 export interface ResearchFilterBarProps {
   range: MemoRange
@@ -105,7 +105,7 @@ export function ResearchFilterBar({
         onClick={onExport}
         disabled={memoCount === 0 || exporting}
         title={t('research.filter.export')}
-        className="flex h-7 items-center gap-1 rounded-lg px-2 text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg disabled:opacity-40"
+        className="flex h-7 items-center gap-1 rounded-lg px-2 text-meta text-muted transition-colors hover:bg-hover hover:text-fg disabled:opacity-40"
       >
         <Download className="size-3.5" />
         {t('research.filter.export')}

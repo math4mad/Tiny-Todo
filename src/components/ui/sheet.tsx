@@ -22,10 +22,10 @@ export function SheetContent({
 }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/25 backdrop-blur-[2px] data-[state=closed]:opacity-0 data-[state=open]:animate-[fade-in_140ms_ease-out]" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/25 backdrop-blur-[4px] data-[state=closed]:opacity-0 data-[state=open]:animate-[fade-in_140ms_ease-out]" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed inset-y-0 right-0 z-50 flex w-full flex-col overflow-hidden border-l border-line bg-panel shadow-[-18px_0_50px_hsl(var(--shadow-color)/0.18)] outline-none sm:w-[560px]',
+          'fixed inset-y-0 right-0 z-50 flex w-full flex-col overflow-hidden border-l border-line bg-panel shadow-[-20px_0_60px_hsl(var(--shadow-color)/0.22)] outline-none sm:w-[600px]',
           'data-[state=closed]:translate-x-full data-[state=open]:translate-x-0',
           'data-[state=closed]:animate-[sheet-out_180ms_ease-in] data-[state=open]:animate-[sheet-in_220ms_cubic-bezier(0.22,1,0.36,1)]',
           'motion-reduce:animate-none',

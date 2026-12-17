@@ -10,9 +10,11 @@ import {
   PALETTES,
   uiActions,
   type AccentIntensity,
+  type ContrastMode,
   type LanguageMode,
   type MotionMode,
   type PaletteId,
+  type TextSize,
   type ThemeMode,
 } from '@/store/uiSlice'
 import { PALETTE_PREVIEW } from '@/lib/palettes'
@@ -53,7 +55,7 @@ function PalettePicker({
                   aria-hidden
                 >
                   <span
-                    className="text-[9px] font-semibold leading-none"
+                    className="text-caption font-semibold leading-none"
                     style={{ color: preview[tone].fg }}
                   >
                     Aa
@@ -66,8 +68,8 @@ function PalettePicker({
               ))}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[12px] font-medium">{t(preview.labelKey)}</span>
-              <span className="block text-[9.5px] text-muted/65">
+              <span className="block truncate text-meta font-medium">{t(preview.labelKey)}</span>
+              <span className="block text-caption text-muted">
                 {t('settings.paletteLightDark')}
               </span>
             </span>
@@ -95,7 +97,7 @@ function Segmented<T extends string>({
   onChange: (value: T) => void
 }) {
   return (
-    <div className="flex rounded-lg bg-hover p-0.5 dark:bg-black/25">
+    <div className="flex rounded-xl bg-hover p-1 dark:bg-black/25">
       {options.map((option) => (
         <button
           key={option.value}
@@ -103,7 +105,7 @@ function Segmented<T extends string>({
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            'flex flex-1 items-center justify-center gap-1.5 rounded-[7px] px-2 py-1 text-[11.5px] font-medium transition-colors',
+            'flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-ui font-medium transition-colors',
             value === option.value ? 'bg-panel text-fg shadow-sm' : 'text-muted hover:text-fg',
           )}
         >
@@ -128,7 +130,7 @@ function ThemeSegment({
     { value: 'dark', label: t('settings.dark'), icon: Moon },
   ]
   return (
-    <div className="flex rounded-lg bg-hover p-0.5 dark:bg-black/25">
+    <div className="flex rounded-xl bg-hover p-1 dark:bg-black/25">
       {options.map((option) => {
         const Icon = option.icon
         return (
@@ -137,7 +139,7 @@ function ThemeSegment({
             type="button"
             onClick={() => onChange(option.value)}
             className={cn(
-              'flex flex-1 items-center justify-center gap-1.5 rounded-[7px] px-2 py-1 text-[11.5px] font-medium transition-colors',
+              'flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-ui font-medium transition-colors',
               value === option.value ? 'bg-panel text-fg shadow-sm' : 'text-muted hover:text-fg',
             )}
           >
@@ -164,14 +166,14 @@ function LanguageSegment({
     { value: 'zh', label: t('settings.langChinese') },
   ]
   return (
-    <div className="flex rounded-lg bg-hover p-0.5 dark:bg-black/25">
+    <div className="flex rounded-xl bg-hover p-1 dark:bg-black/25">
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
           onClick={() => onChange(option.value)}
           className={cn(
-            'flex flex-1 items-center justify-center gap-1.5 rounded-[7px] px-2 py-1 text-[11.5px] font-medium transition-colors',
+            'flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-ui font-medium transition-colors',
             value === option.value ? 'bg-panel text-fg shadow-sm' : 'text-muted hover:text-fg',
           )}
         >
@@ -189,6 +191,8 @@ export function AppearanceSettings() {
   const palette = useAppSelector((state) => state.ui.palette)
   const motion = useAppSelector((state) => state.ui.motion)
   const accentIntensity = useAppSelector((state) => state.ui.accentIntensity)
+  const textSize = useAppSelector((state) => state.ui.textSize)
+  const contrast = useAppSelector((state) => state.ui.contrast)
 
   return (
     <div className="space-y-5">
@@ -206,6 +210,37 @@ export function AppearanceSettings() {
         scope="device"
       >
         <PalettePicker value={palette} onChange={(value) => dispatch(uiActions.setPalette(value))} />
+      </SettingsSection>
+
+      <SettingsSection
+        titleKey="settings.textSize"
+        hintKey="settings.textSizeHint"
+        scope="device"
+      >
+        <Segmented<TextSize>
+          value={textSize}
+          onChange={(value) => dispatch(uiActions.setTextSize(value))}
+          options={[
+            { value: 'default', label: t('settings.textSizeDefault') },
+            { value: 'large', label: t('settings.textSizeLarge') },
+            { value: 'xlarge', label: t('settings.textSizeXLarge') },
+          ]}
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        titleKey="settings.contrast"
+        hintKey="settings.contrastHint"
+        scope="device"
+      >
+        <Segmented<ContrastMode>
+          value={contrast}
+          onChange={(value) => dispatch(uiActions.setContrast(value))}
+          options={[
+            { value: 'standard', label: t('settings.contrastStandard') },
+            { value: 'high', label: t('settings.contrastHigh') },
+          ]}
+        />
       </SettingsSection>
 
       <SettingsSection

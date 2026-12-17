@@ -30,10 +30,10 @@ function CapabilityHead({
 }) {
   return (
     <div className="mb-2 flex items-baseline gap-2 border-b border-line/60 pb-1.5">
-      <span className="text-[12.5px] font-medium text-fg/90">{title}</span>
-      <span className="text-[10.5px] text-muted/70">{counts}</span>
+      <span className="text-ui font-medium text-fg">{title}</span>
+      <span className="text-caption text-muted">{counts}</span>
       {hint ? (
-        <span className="min-w-0 flex-1 truncate text-right text-[10px] text-muted/50" title={hint}>
+        <span className="min-w-0 flex-1 truncate text-right text-caption text-muted" title={hint}>
           {hint}
         </span>
       ) : null}
@@ -100,13 +100,13 @@ export function ProjectSkillsPanel({ projectId }: { projectId: string }) {
                   onClick={() => open(skill.id)}
                   className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-hover"
                 >
-                  <Sparkles className="size-3 shrink-0 text-accent/70" />
-                  <span className="min-w-0 shrink truncate text-[12px] text-fg/90">{skill.name}</span>
+                  <Sparkles className="size-3 shrink-0 text-accent" />
+                  <span className="min-w-0 shrink truncate text-meta text-fg">{skill.name}</span>
                   {skill.categoryLabel ? (
-                    <span className="shrink-0 text-[10.5px] text-muted/60">{skill.categoryLabel}</span>
+                    <span className="shrink-0 text-caption text-muted">{skill.categoryLabel}</span>
                   ) : null}
                   <span
-                    className="min-w-0 flex-1 truncate text-right font-mono text-[10px] text-muted/45"
+                    className="min-w-0 flex-1 truncate text-right font-mono text-caption text-muted"
                     title={`${skill.rootId}/${skill.relDir}`}
                   >
                     {skill.rootId}/{skill.relDir}
@@ -122,14 +122,14 @@ export function ProjectSkillsPanel({ projectId }: { projectId: string }) {
         {summary.available.length ? (
           <div className="mt-2 border-t border-line/50 pt-2">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] text-muted/75">{t('cap.skills.availableTitle')}</span>
-              <span className="text-[10.5px] text-muted/50">{summary.available.length}</span>
+              <span className="text-caption text-muted">{t('cap.skills.availableTitle')}</span>
+              <span className="text-caption text-muted">{summary.available.length}</span>
               <div className="flex-1" />
               {summary.available.length > 6 ? (
                 <button
                   type="button"
                   onClick={() => setShowAvailable((value) => !value)}
-                  className="rounded px-1.5 py-0.5 text-[10.5px] text-muted transition-colors hover:bg-hover hover:text-fg"
+                  className="rounded px-1.5 py-0.5 text-caption text-muted transition-colors hover:bg-hover hover:text-fg"
                 >
                   {showAvailable ? t('cap.collapse') : t('cap.showAll')}
                 </button>
@@ -137,7 +137,7 @@ export function ProjectSkillsPanel({ projectId }: { projectId: string }) {
               <button
                 type="button"
                 onClick={() => dispatch(uiActions.setView({ kind: 'skills' }))}
-                className="rounded px-1.5 py-0.5 text-[10.5px] text-accent/80 transition-colors hover:bg-hover hover:text-accent"
+                className="rounded px-1.5 py-0.5 text-caption text-accent transition-colors hover:bg-hover hover:text-accent"
               >
                 {t('cap.skills.browse')}
               </button>
@@ -146,10 +146,10 @@ export function ProjectSkillsPanel({ projectId }: { projectId: string }) {
               {preview.map((skill) => (
                 <li key={skill.id} className="flex items-center gap-2 px-1.5 py-0.5">
                   <span className="size-1 shrink-0 rounded-full bg-muted/35" />
-                  <span className="min-w-0 shrink truncate text-[11.5px] text-fg/75">{skill.name}</span>
-                  <span className="shrink-0 text-[10px] text-muted/45">{skill.categoryLabel}</span>
+                  <span className="min-w-0 shrink truncate text-meta text-fg">{skill.name}</span>
+                  <span className="shrink-0 text-caption text-muted">{skill.categoryLabel}</span>
                   <span
-                    className="min-w-0 flex-1 truncate text-right font-mono text-[10px] text-muted/35"
+                    className="min-w-0 flex-1 truncate text-right font-mono text-caption text-muted"
                     title={`${skill.rootId}/${skill.relDir}`}
                   >
                     {skill.rootId}
@@ -159,7 +159,7 @@ export function ProjectSkillsPanel({ projectId }: { projectId: string }) {
             </ul>
           </div>
         ) : null}
-        <p className="mt-2 text-[10px] text-muted/45">{t('cap.readOnly')}</p>
+        <p className="mt-2 text-caption text-muted">{t('cap.readOnly')}</p>
       </Panel>
     </PageShell>
   )

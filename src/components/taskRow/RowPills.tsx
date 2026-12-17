@@ -35,7 +35,7 @@ export function StagePill({ task }: { task: Task }) {
         <button
           type="button"
           onClick={stop}
-          className="inline-flex h-[20px] items-center gap-1 rounded-full px-1.5 text-[11px] font-medium transition-colors"
+          className="inline-flex h-6 items-center gap-1 rounded-full px-2 text-caption font-medium transition-colors"
           style={{
             backgroundColor: `color-mix(in oklab, ${STAGE_DOT[stage]} 14%, transparent)`,
             color: STAGE_DOT[stage],
@@ -85,7 +85,7 @@ export function TagMenuPill({ task, tag }: { task: Task; tag: Tag }) {
         <button
           type="button"
           onClick={stop}
-          className="inline-flex h-[20px] items-center gap-1 rounded-full px-1.5 text-[11px] font-medium transition-opacity hover:opacity-80"
+          className="inline-flex h-6 items-center gap-1 rounded-full px-2 text-caption font-medium transition-colors hover:brightness-110"
           style={{ backgroundColor: `${tag.color}18`, color: tag.color }}
         >
           <span className="size-1.5 rounded-full" style={{ backgroundColor: tag.color }} />
@@ -109,7 +109,7 @@ export function TagMenuPill({ task, tag }: { task: Task; tag: Tag }) {
             </button>
           ))}
           {tags.length === 0 ? (
-            <div className="px-2 py-2 text-[12px] text-muted">{t('detail.noTags')}</div>
+            <div className="px-2 py-2 text-meta text-muted">{t('detail.noTags')}</div>
           ) : null}
         </div>
       </PopoverContent>

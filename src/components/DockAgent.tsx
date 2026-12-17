@@ -190,7 +190,7 @@ export function DockAgent() {
             aria-expanded={open}
             onClick={toggle}
             className={cn(
-              'relative flex size-[34px] items-center justify-center rounded-lg transition-[background-color,color,box-shadow] duration-150',
+              'relative flex size-10 items-center justify-center rounded-xl transition-[background-color,color,box-shadow] duration-150',
               live ? 'text-accent' : 'text-soft hover:bg-hover hover:text-fg',
               open && !live && 'bg-hover',
               draggedId &&
@@ -201,7 +201,7 @@ export function DockAgent() {
             {live ? (
               <span className="absolute inset-1 animate-ping rounded-full bg-accent/20 [animation-duration:2.4s]" />
             ) : null}
-            <Bot className="relative size-[17px]" />
+            <Bot className="relative size-[19px]" />
             <span
               className={cn(
                 'absolute bottom-[6px] right-[6px] size-1.5 rounded-full ring-2 ring-[color-mix(in_oklab,var(--panel)_80%,transparent)]',
@@ -220,8 +220,8 @@ export function DockAgent() {
                 >
                   <Sparkles className="mt-[1px] size-3.5 shrink-0 text-accent" />
                   <span className="min-w-0">
-                    <span className="block text-[11px] font-medium">{suggestion.title}</span>
-                    <span className="mt-0.5 line-clamp-2 block text-[10.5px] leading-[14px] text-muted">
+                    <span className="block text-caption font-medium">{suggestion.title}</span>
+                    <span className="mt-0.5 line-clamp-2 block text-caption leading-[14px] text-muted">
                       {suggestion.detail}
                     </span>
                   </span>
@@ -249,10 +249,10 @@ export function DockAgent() {
                   <AlertCircle className="mt-[1px] size-3.5 shrink-0 text-danger" />
                 )}
                 <span className="min-w-0">
-                  <span className="block text-[11px] font-medium">
+                  <span className="block text-caption font-medium">
                     {bubble.ok ? t('dockAgent.bubbleOk') : t('dockAgent.bubbleFailed')}
                   </span>
-                  <span className="mt-0.5 block truncate text-[10.5px] text-muted" title={bubble.title}>
+                  <span className="mt-0.5 block truncate text-caption text-muted" title={bubble.title}>
                     {bubble.title}
                   </span>
                 </span>
@@ -261,7 +261,7 @@ export function DockAgent() {
           ) : null}
 
           {draggedId && !open ? (
-            <div className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-accent px-2 py-[3px] text-[10.5px] font-medium text-accent-fg shadow-lg">
+            <div className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-accent px-2 py-[3px] text-caption font-medium text-accent-fg shadow-lg">
               {t('dockAgent.dropHint')}
             </div>
           ) : null}

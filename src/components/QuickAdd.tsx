@@ -46,19 +46,19 @@ export function QuickAdd() {
   return (
     <div
       className={cn(
-        'mb-1 mt-1 flex h-10 items-center gap-2.5 rounded-md px-2.5 transition-[background-color,box-shadow] duration-200',
+        'mb-2 mt-1.5 flex min-h-[48px] items-center gap-3 rounded-xl border bg-panel px-3.5 transition-[background-color,border-color,box-shadow] duration-200 elev-card',
         focused
-          ? 'bg-panel shadow-[0_0_0_1px_color-mix(in_oklab,var(--accent)_30%,transparent),0_2px_10px_hsl(var(--shadow-color)/0.07)]'
-          : 'hover:bg-hover/55',
+          ? 'border-accent/60 ring-[3px] ring-accent/15'
+          : 'border-line hover:border-line-strong',
       )}
     >
       <span
         className={cn(
-          'flex size-[20px] shrink-0 items-center justify-center rounded-full border border-dashed transition-colors',
-          focused ? 'border-accent/50 bg-accent-soft text-accent' : 'border-line-strong text-muted/70',
+          'flex size-[22px] shrink-0 items-center justify-center rounded-full border border-dashed transition-colors',
+          focused ? 'border-accent/60 bg-accent-soft text-accent' : 'border-line-strong text-muted',
         )}
       >
-        <Plus className="size-3.5" strokeWidth={2.2} />
+        <Plus className="size-3.5" strokeWidth={2.3} />
       </span>
       <input
         ref={inputRef}
@@ -78,10 +78,10 @@ export function QuickAdd() {
             inputRef.current?.blur()
           }
         }}
-        className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] text-fg outline-none placeholder:text-muted/65"
+        className="h-full min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-muted"
       />
       {focused || value ? (
-        <span className="flex items-center gap-1 text-[10px] text-muted/80">
+        <span className="flex items-center gap-1 text-caption text-muted">
           <CornerDownLeft className="size-3" />
           <span>{t('quickAdd.hintAdd')}</span>
         </span>

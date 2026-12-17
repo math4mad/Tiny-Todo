@@ -35,14 +35,14 @@ function MentionRow({
       }}
       onMouseEnter={onHover}
       className={cn(
-        'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px] transition-colors',
+        'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-meta transition-colors',
         active ? 'bg-hover text-fg' : 'text-soft hover:bg-hover',
       )}
     >
       <Icon className="size-3.5 shrink-0 text-muted" />
       <span className="min-w-0 flex-1 truncate">{title}</span>
       {option.kind !== 'create' && option.subtitle ? (
-        <span className="max-w-[45%] shrink-0 truncate text-[10px] text-muted">
+        <span className="max-w-[45%] shrink-0 truncate text-caption text-muted">
           {option.subtitle}
         </span>
       ) : null}
@@ -81,7 +81,7 @@ export function MentionMenu({
     >
       {groups.map((group) => (
         <div key={group.kind}>
-          <div className="px-2.5 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted/70">
+          <div className="px-2.5 pb-0.5 pt-1.5 text-caption font-semibold uppercase tracking-wide text-muted">
             {t(`mention.group.${group.kind}`)}
           </div>
           {group.items.map((item) => {

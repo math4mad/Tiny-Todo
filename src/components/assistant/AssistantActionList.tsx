@@ -49,7 +49,7 @@ export function AssistantActionList() {
           {assistant.actions.map((action, index) => (
             <div
               key={`${action.kind}-${index}`}
-              className="rounded-lg border border-line bg-hover/45 px-2 py-1.5 text-[10.5px] leading-[15px] text-soft"
+              className="rounded-lg border border-line bg-hover/45 px-2 py-1.5 text-caption leading-[15px] text-soft"
             >
               {summarize(action, tasks, t)}
             </div>
@@ -59,7 +59,7 @@ export function AssistantActionList() {
               type="button"
               onClick={() => void applyAssistantPending()}
               className={cn(
-                'rounded-md px-2 py-[3px] text-[10.5px] font-medium transition-colors',
+                'rounded-md px-2 py-[3px] text-caption font-medium transition-colors',
                 assistant.needsConfirm
                   ? 'bg-accent text-accent-fg hover:opacity-90'
                   : 'bg-hover text-fg hover:bg-active',
@@ -70,7 +70,7 @@ export function AssistantActionList() {
             <button
               type="button"
               onClick={dismissAssistantActions}
-              className="flex items-center gap-1 rounded-md bg-hover px-2 py-[3px] text-[10.5px] text-soft transition-colors hover:bg-active"
+              className="flex items-center gap-1 rounded-md bg-hover px-2 py-[3px] text-caption text-soft transition-colors hover:bg-active"
             >
               <X className="size-2.5" /> {t('assistant.dismiss')}
             </button>
@@ -78,19 +78,19 @@ export function AssistantActionList() {
         </div>
       ) : null}
       {assistant.applied && !assistant.canUndo ? (
-        <div className="flex items-center gap-1 text-[10px] text-success">
+        <div className="flex items-center gap-1 text-caption text-success">
           <Check className="size-2.5" /> {t('assistant.appliedDone')}
         </div>
       ) : null}
       {assistant.canUndo ? (
         <div className="flex items-center gap-2">
-          <span className="flex items-center gap-1 text-[10px] text-success">
+          <span className="flex items-center gap-1 text-caption text-success">
             <Check className="size-2.5" /> {t('assistant.appliedDone')}
           </span>
           <button
             type="button"
             onClick={() => void undoAssistantActions()}
-            className="flex items-center gap-1 rounded-md bg-hover px-2 py-[3px] text-[10.5px] text-fg transition-colors hover:bg-active"
+            className="flex items-center gap-1 rounded-md bg-hover px-2 py-[3px] text-caption text-fg transition-colors hover:bg-active"
           >
             <Undo2 className="size-2.5" /> {t('assistant.undo')}
           </button>

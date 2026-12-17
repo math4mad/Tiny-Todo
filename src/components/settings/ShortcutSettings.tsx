@@ -29,7 +29,7 @@ export function ShortcutSettings() {
           if (rows.length === 0) return null
           return (
             <div key={group} className="space-y-1">
-              <div className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted/70">
+              <div className="px-0.5 text-caption font-semibold uppercase tracking-[0.06em] text-muted">
                 {t(`settings.shortcutGroup.${group}` as const)}
               </div>
               <div className="overflow-hidden rounded-lg border border-line">
@@ -43,12 +43,12 @@ export function ShortcutSettings() {
                     }
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="text-[12px] font-medium">{t(`shortcut.${def.id}` as const)}</div>
-                      <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">
+                      <div className="text-meta font-medium">{t(`shortcut.${def.id}` as const)}</div>
+                      <p className="mt-0.5 text-caption leading-relaxed text-muted">
                         {t(`shortcut.${def.id}Hint` as const)}
                       </p>
                     </div>
-                    <kbd className="shrink-0 rounded border border-line bg-panel px-1.5 py-[1px] font-mono text-[10.5px] text-soft">
+                    <kbd className="shrink-0 rounded border border-line bg-panel px-1.5 py-[1px] font-mono text-caption text-soft">
                       {formatShortcut(def, os)}
                     </kbd>
                   </div>
@@ -57,7 +57,7 @@ export function ShortcutSettings() {
             </div>
           )
         })}
-        <p className="px-0.5 text-[10px] leading-relaxed text-muted/70">
+        <p className="px-0.5 text-caption leading-relaxed text-muted">
           {t('settings.shortcutsPaletteHint')}
         </p>
       </div>

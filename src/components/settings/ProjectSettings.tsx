@@ -82,7 +82,7 @@ export function ProjectSettings() {
     >
       <div className="space-y-1">
         {roots.length === 0 ? (
-          <p className="rounded-lg border border-line bg-hover/40 px-2.5 py-2 text-[11px] text-muted">
+          <p className="rounded-lg border border-line bg-hover/40 px-2.5 py-2 text-caption text-muted">
             {t('settings.projectFoldersEmpty')}
           </p>
         ) : (
@@ -92,7 +92,7 @@ export function ProjectSettings() {
               className="flex items-center gap-2 rounded-lg border border-line bg-hover/40 px-2.5 py-1.5"
             >
               <FolderOpen className="size-3.5 shrink-0 text-muted" />
-              <span className="min-w-0 flex-1 truncate font-mono text-[11px]" title={root}>
+              <span className="min-w-0 flex-1 truncate font-mono text-caption" title={root}>
                 {root.replace(/^\/Users\/[^/]+/, '~')}
               </span>
               <Button
@@ -128,9 +128,9 @@ export function ProjectSettings() {
       </div>
 
       {summary?.error ? (
-        <p className="text-[10.5px] text-danger">{summary.error}</p>
+        <p className="text-caption text-danger">{summary.error}</p>
       ) : summary ? (
-        <p className="text-[10.5px] text-muted">
+        <p className="text-caption text-muted">
           {t('settings.projectFoldersResult', {
             visited: summary.result?.visited ?? 0,
             created: summary.created,
@@ -142,13 +142,13 @@ export function ProjectSettings() {
 
       {candidates.length > 0 ? (
         <div className="space-y-1 rounded-lg border border-dashed border-line p-2">
-          <div className="text-[10.5px] text-muted">
+          <div className="text-caption text-muted">
             {t('settings.projectFoldersCandidates')}
           </div>
           {candidates.slice(0, 6).map((folder) => (
             <div key={folder.path} className="flex items-center gap-2">
               <span
-                className="min-w-0 flex-1 truncate font-mono text-[10.5px]"
+                className="min-w-0 flex-1 truncate font-mono text-caption"
                 title={folder.path}
               >
                 {folder.path.replace(/^\/Users\/[^/]+/, '~')}
@@ -163,7 +163,7 @@ export function ProjectSettings() {
             </div>
           ))}
           {candidates.length > 6 ? (
-            <div className="text-[10px] text-muted/70">+{candidates.length - 6}</div>
+            <div className="text-caption text-muted">+{candidates.length - 6}</div>
           ) : null}
         </div>
       ) : null}

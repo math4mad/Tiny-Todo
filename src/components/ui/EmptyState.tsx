@@ -49,19 +49,19 @@ export function EmptyState({ icon: Icon, title, body, action, help, compact = fa
     >
       {Icon ? (
         compact ? (
-          <Icon className="size-6 text-muted/50" />
+          <Icon className="size-6 text-muted" />
         ) : (
-          <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-hover/80 text-muted">
-            <Icon className="size-6" />
+          <div className="mb-5 flex size-16 items-center justify-center rounded-2xl bg-hover text-muted">
+            <Icon className="size-7" />
           </div>
         )
       ) : null}
 
-      <div className={cn('font-semibold tracking-tight', compact ? 'text-[12px] font-medium' : 'text-[15px]')}>
+      <div className={cn('font-semibold tracking-tight', compact ? 'text-meta font-medium' : 'text-heading')}>
         {title}
       </div>
       {body ? (
-        <p className={cn('mt-1 max-w-[300px] leading-relaxed text-muted', compact ? 'text-[11px]' : 'text-[12.5px]')}>
+        <p className={cn('mt-1.5 max-w-[320px] leading-relaxed text-muted', compact ? 'text-caption' : 'text-ui')}>
           {body}
         </p>
       ) : null}
@@ -83,7 +83,7 @@ export function EmptyState({ icon: Icon, title, body, action, help, compact = fa
         </Button>
       ) : null}
 
-      {help ? <p className="mt-2 text-[11px] text-muted/70">{help}</p> : null}
+      {help ? <p className="mt-2 text-caption text-muted">{help}</p> : null}
     </div>
   )
 }

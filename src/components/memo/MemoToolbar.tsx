@@ -118,7 +118,7 @@ export function MemoToolbar({
         title={t('memo.editablePreview')}
         aria-label={t('memo.editablePreview')}
         className={cn(
-          'flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors',
+          'flex h-6 items-center gap-1 rounded-md px-1.5 text-caption font-medium transition-colors',
           editablePreview ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-fg',
         )}
       >
@@ -133,7 +133,7 @@ export function MemoToolbar({
         title={t('memo.syncScroll')}
         aria-label={t('memo.syncScroll')}
         className={cn(
-          'flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors',
+          'flex h-6 items-center gap-1 rounded-md px-1.5 text-caption font-medium transition-colors',
           syncScroll ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-fg',
         )}
       >
@@ -155,7 +155,7 @@ export function MemoToolbar({
             aria-label={item.label}
             aria-pressed={mode === item.key}
             className={cn(
-              'flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors',
+              'flex h-6 items-center gap-1 rounded-md px-1.5 text-caption font-medium transition-colors',
               mode === item.key ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-fg',
             )}
           >

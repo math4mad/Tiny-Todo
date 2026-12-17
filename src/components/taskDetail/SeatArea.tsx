@@ -26,12 +26,12 @@ export function SeatArea({ task }: { task: Task }) {
       {running || run ? (
         <div className="space-y-1.5 rounded-lg border border-line/70 bg-hover/30 px-2.5 py-2">
           {running ? (
-            <div className="text-[11px] font-medium text-accent">{t('autopilot.working')}</div>
+            <div className="text-caption font-medium text-accent">{t('autopilot.working')}</div>
           ) : null}
           {run ? (
             <>
-              <div className="flex items-center gap-1.5 text-[10.5px] text-muted">
-                <span className="font-mono text-fg/85">{run.agentName || 'pi'}</span>
+              <div className="flex items-center gap-1.5 text-caption text-muted">
+                <span className="font-mono text-fg">{run.agentName || 'pi'}</span>
                 <span className="rounded bg-hover px-1 py-px uppercase tracking-wide">
                   {run.status}
                 </span>
@@ -40,12 +40,12 @@ export function SeatArea({ task }: { task: Task }) {
                 ) : null}
               </div>
               {run.error ? (
-                <div className="whitespace-pre-wrap text-[11px] leading-[16px] text-danger">
+                <div className="whitespace-pre-wrap text-caption leading-[16px] text-danger">
                   {run.error}
                 </div>
               ) : null}
               {run.output ? (
-                <div className="max-h-56 overflow-y-auto whitespace-pre-wrap text-[11px] leading-[16px] text-soft">
+                <div className="max-h-56 overflow-y-auto whitespace-pre-wrap text-caption leading-[16px] text-soft">
                   {run.output}
                 </div>
               ) : null}
@@ -53,7 +53,7 @@ export function SeatArea({ task }: { task: Task }) {
           ) : null}
         </div>
       ) : (
-        <p className="text-[11px] leading-relaxed text-muted/70">{t('seat.noRun')}</p>
+        <p className="text-caption leading-relaxed text-muted">{t('seat.noRun')}</p>
       )}
     </div>
   )

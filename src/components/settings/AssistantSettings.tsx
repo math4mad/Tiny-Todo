@@ -65,8 +65,8 @@ function Row({
   return (
     <div className="flex items-start gap-3 rounded-xl border border-line bg-hover/40 p-3">
       <div className="min-w-0 flex-1">
-        <div className="text-[12px] font-medium">{title}</div>
-        <div className="text-[10.5px] text-muted/80">{hint}</div>
+        <div className="text-meta font-medium">{title}</div>
+        <div className="text-caption text-muted">{hint}</div>
       </div>
       {children}
     </div>
@@ -120,7 +120,7 @@ export function AssistantSettings() {
         hintKey="settings.assistantHint"
         scope="host"
       >
-        <p className="text-[11px] text-muted">{t('assistant.thinking')}</p>
+        <p className="text-caption text-muted">{t('assistant.thinking')}</p>
       </SettingsSection>
     )
   }
@@ -182,10 +182,10 @@ export function AssistantSettings() {
         <div className="rounded-xl border border-line bg-hover/40 p-3">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <div className="text-[12px] font-medium">{t('settings.assistantHotkey')}</div>
-              <div className="text-[10.5px] text-muted/80">{t('settings.assistantHotkeyHint')}</div>
+              <div className="text-meta font-medium">{t('settings.assistantHotkey')}</div>
+              <div className="text-caption text-muted">{t('settings.assistantHotkeyHint')}</div>
             </div>
-            <span className="shrink-0 rounded-md bg-panel px-2 py-1 font-mono text-[11px] text-fg">
+            <span className="shrink-0 rounded-md bg-panel px-2 py-1 font-mono text-caption text-fg">
               {formatHotkey(settings.hotkey, os)}
             </span>
           </div>
@@ -203,7 +203,7 @@ export function AssistantSettings() {
                 if (event.key === 'Enter') event.currentTarget.blur()
               }}
               aria-label={t('settings.assistantHotkey')}
-              className="h-7 w-44 rounded-md border border-line bg-panel px-2 font-mono text-[11px] text-fg outline-none focus:border-accent/50 disabled:opacity-50"
+              className="h-7 w-44 rounded-md border border-line bg-panel px-2 font-mono text-caption text-fg outline-none focus:border-accent/50 disabled:opacity-50"
             />
             <datalist id="assistant-hotkey-presets">
               {ASSISTANT_HOTKEY_PRESETS.map((preset) => (
@@ -218,12 +218,12 @@ export function AssistantSettings() {
                 setHotkeyInvalid(false)
                 update({ hotkey: DEFAULT_ASSISTANT_HOTKEY })
               }}
-              className="rounded-md bg-hover px-2 py-[4px] text-[10.5px] text-soft transition-colors hover:bg-active hover:text-fg disabled:opacity-40"
+              className="rounded-md bg-hover px-2 py-[4px] text-caption text-soft transition-colors hover:bg-active hover:text-fg disabled:opacity-40"
             >
               {t('settings.assistantHotkeyDefault')}
             </button>
           </div>
-          <p className="mt-1.5 text-[10px] text-muted/80">
+          <p className="mt-1.5 text-caption text-muted">
             {hotkeyInvalid
               ? t('settings.assistantHotkeyInvalid')
               : !settings.enabled || !settings.hotkeyEnabled
@@ -243,7 +243,7 @@ export function AssistantSettings() {
             label={t('settings.assistantProactive')}
           />
         </Row>
-        <p className="px-1 text-[10px] text-muted/80">
+        <p className="px-1 text-caption text-muted">
           {settings.proactive
             ? t('settings.assistantProactiveOn')
             : t('settings.assistantProactiveOff')}

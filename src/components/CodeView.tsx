@@ -101,9 +101,9 @@ export function CodeView({ projectId }: { projectId: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b border-line/60 px-4 py-2">
-        <FileCode2 className="size-4 shrink-0 text-muted/70" />
-        <span className="truncate font-mono text-[11.5px] text-muted">{repo.target}</span>
-        <span className="ml-auto shrink-0 text-[11px] text-muted/70">
+        <FileCode2 className="size-4 shrink-0 text-muted" />
+        <span className="truncate font-mono text-meta text-muted">{repo.target}</span>
+        <span className="ml-auto shrink-0 text-caption text-muted">
           {t('code.entries', { n: files.length })}
         </span>
         <Button
@@ -120,12 +120,12 @@ export function CodeView({ projectId }: { projectId: string }) {
       <div className="flex min-h-0 flex-1">
         <div className="w-[248px] shrink-0 overflow-y-auto border-r border-line/60 px-1.5 py-2 [scrollbar-width:thin]">
           {tree && !tree.ok ? (
-            <p className={cn('px-2 py-1 text-[11.5px]', tree.error === STALE_BACKEND ? 'text-warning' : 'text-danger')}>
+            <p className={cn('px-2 py-1 text-meta', tree.error === STALE_BACKEND ? 'text-warning' : 'text-danger')}>
               {tree.error === STALE_BACKEND ? t('code.staleBackend') : tree.error}
             </p>
           ) : null}
           {loadingTree ? (
-            <p className="px-2 py-1 text-[11.5px] text-muted">{t('code.loading')}</p>
+            <p className="px-2 py-1 text-meta text-muted">{t('code.loading')}</p>
           ) : null}
           {!loadingTree && tree?.ok && rows.length === 0 ? (
             <EmptyState
@@ -146,13 +146,13 @@ export function CodeView({ projectId }: { projectId: string }) {
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => setExpanded((state) => ({ ...state, [entry.rel]: !isOpen }))}
-                  className="flex h-[24px] w-full items-center gap-1 rounded-sm pr-1.5 text-left text-[12px] text-soft transition-colors hover:bg-hover hover:text-fg"
+                  className="flex h-[24px] w-full items-center gap-1 rounded-sm pr-1.5 text-left text-meta text-soft transition-colors hover:bg-hover hover:text-fg"
                   style={{ paddingLeft: 6 + depth * INDENT }}
                 >
                   <ChevronRight
                     className={cn('size-3 shrink-0 transition-transform', isOpen && 'rotate-90')}
                   />
-                  <FolderOpen className="size-3.5 shrink-0 text-muted/70" />
+                  <FolderOpen className="size-3.5 shrink-0 text-muted" />
                   <span className="truncate">{entry.name}</span>
                 </button>
               )
@@ -165,7 +165,7 @@ export function CodeView({ projectId }: { projectId: string }) {
                 onClick={() => select(entry.rel)}
                 title={entry.rel}
                 className={cn(
-                  'flex h-[24px] w-full items-center gap-1.5 rounded-sm pr-1.5 text-left text-[12px] transition-colors',
+                  'flex h-[24px] w-full items-center gap-1.5 rounded-sm pr-1.5 text-left text-meta transition-colors',
                   active ? 'bg-accent-soft font-medium text-accent' : 'text-soft hover:bg-hover hover:text-fg',
                 )}
                 style={{ paddingLeft: 6 + depth * INDENT + 16 }}
@@ -176,7 +176,7 @@ export function CodeView({ projectId }: { projectId: string }) {
             )
           })}
           {tree?.truncated ? (
-            <p className="px-2 py-1 text-[10.5px] text-muted/70">…</p>
+            <p className="px-2 py-1 text-caption text-muted">…</p>
           ) : null}
         </div>
 
@@ -197,24 +197,24 @@ export function CodeView({ projectId }: { projectId: string }) {
               }
             />
           ) : loadingFile || !file ? (
-            <p className="px-4 py-3 text-[12px] text-muted">{t('code.loading')}</p>
+            <p className="px-4 py-3 text-meta text-muted">{t('code.loading')}</p>
           ) : !file.ok ? (
             <div className="flex items-start gap-2 px-4 py-3">
               <TriangleAlert
                 className={cn('mt-0.5 size-4 shrink-0', file.error === STALE_BACKEND ? 'text-warning' : 'text-danger')}
               />
-              <p className={cn('text-[12px]', file.error === STALE_BACKEND ? 'text-warning' : 'text-danger')}>
+              <p className={cn('text-meta', file.error === STALE_BACKEND ? 'text-warning' : 'text-danger')}>
                 {file.error === STALE_BACKEND ? t('code.staleBackend') : file.error}
               </p>
             </div>
           ) : (
             <>
               <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-line/60 bg-bg/90 px-4 py-1.5 backdrop-blur">
-                <span className="truncate font-mono text-[11.5px]">{file.rel}</span>
-                <span className="shrink-0 rounded bg-hover px-1.5 text-[10px] uppercase text-muted">
+                <span className="truncate font-mono text-meta">{file.rel}</span>
+                <span className="shrink-0 rounded bg-hover px-1.5 text-caption uppercase text-muted">
                   {file.language}
                 </span>
-                <span className="ml-auto shrink-0 text-[11px] text-muted/70">
+                <span className="ml-auto shrink-0 text-caption text-muted">
                   {sizeLabel(file.bytes)}
                   {lineCount ? ` · ${t('code.lines', { n: lineCount })}` : ''}
                 </span>
@@ -230,12 +230,12 @@ export function CodeView({ projectId }: { projectId: string }) {
               </div>
 
               {file.binary ? (
-                <p className="px-4 py-3 text-[12px] text-muted">{t('code.binary')}</p>
+                <p className="px-4 py-3 text-meta text-muted">{t('code.binary')}</p>
               ) : file.bytes === 0 ? (
-                <p className="px-4 py-3 text-[12px] text-muted">{t('code.emptyFile')}</p>
+                <p className="px-4 py-3 text-meta text-muted">{t('code.emptyFile')}</p>
               ) : (
                 <Suspense
-                  fallback={<p className="px-4 py-3 text-[12px] text-muted">{t('code.loading')}</p>}
+                  fallback={<p className="px-4 py-3 text-meta text-muted">{t('code.loading')}</p>}
                 >
                   <CodePane
                     text={file.text}
@@ -245,7 +245,7 @@ export function CodeView({ projectId }: { projectId: string }) {
                 </Suspense>
               )}
               {file.truncated ? (
-                <p className="px-4 py-2 text-[11px] text-muted/70">
+                <p className="px-4 py-2 text-caption text-muted">
                   {t('code.truncated', { n: Math.round(file.bytes / 1024) })}
                 </p>
               ) : null}

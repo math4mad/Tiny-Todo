@@ -70,12 +70,12 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
       {filtered.open.length === 0 && filtered.done.length === 0 ? (
         <Panel>
           <div className="flex items-start gap-2.5">
-            <FlaskConical className="mt-0.5 size-4 shrink-0 text-muted/70" />
+            <FlaskConical className="mt-0.5 size-4 shrink-0 text-muted" />
             <div className="min-w-0 space-y-1">
-              <div className="text-[12.5px] font-medium">
+              <div className="text-ui font-medium">
                 {hasItems ? t('research.filter.emptyTitle') : t('research.emptyTitle')}
               </div>
-              <p className="text-[11.5px] leading-relaxed text-muted">
+              <p className="text-meta leading-relaxed text-muted">
                 {hasItems ? t('research.filter.emptyBody') : t('research.emptyBody')}
               </p>
             </div>
@@ -85,7 +85,7 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
 
       {filtered.open.length > 0 ? (
         <section className="space-y-1.5">
-          <h2 className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+          <h2 className="px-0.5 text-caption font-semibold uppercase tracking-[0.06em] text-muted">
             {t('research.digging')} · {filtered.open.length}
           </h2>
           {filtered.open.map((item) => (
@@ -97,10 +97,10 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
       {filtered.done.length > 0 ? (
         <section className="space-y-1.5">
           <div className="px-0.5">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+            <h2 className="text-caption font-semibold uppercase tracking-[0.06em] text-muted">
               {t('research.findings')} · {filtered.done.length}
             </h2>
-            <p className="mt-0.5 text-[10.5px] text-muted/70">{t('research.findingsHint')}</p>
+            <p className="mt-0.5 text-caption text-muted">{t('research.findingsHint')}</p>
           </div>
           {filtered.done.map((item) => (
             <ResearchCard key={item.task.id} item={item} projectId={projectId} />
@@ -109,7 +109,7 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
       ) : null}
 
       {groups.open.length > 0 || groups.done.length > 0 ? (
-        <p className="px-0.5 pt-1 text-[10.5px] text-muted/70">
+        <p className="px-0.5 pt-1 text-caption text-muted">
           {t('research.tagHint')} · {formatDateTime(renderedAt, lang)}
         </p>
       ) : null}
@@ -171,11 +171,11 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
         >
           <div className="flex items-center gap-1.5">
             <ChevronRight
-              className={cn('size-3 shrink-0 text-muted/60 transition-transform', open && 'rotate-90')}
+              className={cn('size-3 shrink-0 text-muted transition-transform', open && 'rotate-90')}
             />
             <span
               className={cn(
-                'min-w-0 truncate text-[12.5px] font-medium',
+                'min-w-0 truncate text-ui font-medium',
                 done && 'text-muted line-through decoration-1',
               )}
             >
@@ -183,7 +183,7 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
             </span>
             {item.task.pinned ? <Pin className="size-2.5 shrink-0 text-accent" /> : null}
           </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 pl-[18px] text-[10.5px] text-muted/75">
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 pl-[18px] text-caption text-muted">
             <span>
               {item.memos.length > 0
                 ? t('research.memoCount', { n: item.memos.length })
@@ -223,26 +223,26 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
       {open ? (
         <div className="space-y-1 border-t border-line/70 px-3 py-2">
           {item.memos.length === 0 ? (
-            <p className="px-1 py-1 text-[11px] text-muted/80">{t('research.noMemoHint')}</p>
+            <p className="px-1 py-1 text-caption text-muted">{t('research.noMemoHint')}</p>
           ) : (
             item.memos.map((memo) => (
               <div
                 key={memo.id}
                 className="flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-hover/60"
               >
-                <NotebookPen className="mt-[3px] size-3.5 shrink-0 text-muted/70" />
+                <NotebookPen className="mt-[3px] size-3.5 shrink-0 text-muted" />
                 <button
                   type="button"
                   onClick={() => dispatch(uiActions.openMemo(memo.id))}
                   className="min-w-0 flex-1 text-left"
                 >
                   <div className="flex items-center gap-1.5">
-                    <span className="truncate text-[12px] font-medium">
+                    <span className="truncate text-meta font-medium">
                       {memo.title.trim() || t('memo.untitled')}
                     </span>
                     {memo.pinned ? <Pin className="size-2.5 shrink-0 text-accent" /> : null}
                   </div>
-                  <div className="mt-0.5 line-clamp-2 text-[11px] leading-[1.45] text-muted">
+                  <div className="mt-0.5 line-clamp-2 text-caption leading-[1.45] text-muted">
                     {memo.excerpt || t('memo.noContent')}
                   </div>
                 </button>
@@ -256,7 +256,7 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
                         dispatch(uiActions.setDetailOpen(true))
                       }}
                       title={existing.title}
-                      className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-accent transition-colors hover:bg-accent-soft"
+                      className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-caption text-accent transition-colors hover:bg-accent-soft"
                     >
                       <Check className="size-3" /> {t('research.followUpDone')}
                     </button>
@@ -264,7 +264,7 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="shrink-0 text-[11px] text-accent hover:bg-accent-soft"
+                      className="shrink-0 text-caption text-accent hover:bg-accent-soft"
                       onClick={() => void createFollowUp(memo.id)}
                       title={t('research.followUpHint')}
                     >
@@ -286,17 +286,17 @@ function ResearchCard({ item, projectId }: { item: ResearchItem; projectId: stri
                     dispatch(uiActions.selectTask(followUp.id))
                     dispatch(uiActions.setDetailOpen(true))
                   }}
-                  className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg"
+                  className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-meta text-muted transition-colors hover:bg-hover hover:text-fg"
                 >
                   <Sparkles className="size-3 shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{followUp.title}</span>
-                  <span className="shrink-0 font-mono text-[10px]">{followUp.stage}</span>
+                  <span className="shrink-0 font-mono text-caption">{followUp.stage}</span>
                 </button>
               ))}
             </div>
           ) : done ? (
             <div className="mt-1 flex items-center gap-2 border-t border-line/60 pt-2">
-              <span className="min-w-0 flex-1 text-[10.5px] text-muted/75">
+              <span className="min-w-0 flex-1 text-caption text-muted">
                 {t('research.noFollowUp')}
               </span>
               <Button

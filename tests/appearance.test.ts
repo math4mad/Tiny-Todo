@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { PALETTES, uiActions, uiReducer } from '../src/store/uiSlice'
+import {
+  CONTRAST_MODES,
+  PALETTES,
+  TEXT_SIZES,
+  uiActions,
+  uiReducer,
+} from '../src/store/uiSlice'
 import { PALETTE_PREVIEW } from '../src/lib/palettes'
 import { translate } from '../src/i18n/translations'
 
@@ -84,5 +90,57 @@ describe('Stage 61 appearance', () => {
     const strong = uiReducer(reduced, uiActions.setAccentIntensity('strong'))
     expect(strong.accentIntensity).toBe('strong')
     expect(strong.palette).toBe('violet')
+  })
+
+  it('scales typography through the semantic type tokens', () => {
+    expect(TEXT_SIZES).toEqual(['default', 'large', 'xlarge'])
+    expect(css).toContain(":root[data-text-size='large']")
+    expect(css).toContain(":root[data-text-size='xlarge']")
+    expect(css).toContain('--font-scale: 1.1')
+    expect(css).toContain('--font-scale: 1.2')
+    for (const token of ['--text-caption', '--text-label', '--text-meta', '--text-ui', '--text-body', '--text-title', '--text-heading', '--text-display']) {
+      expect(css, token).toContain(`${token}: calc(`)
+      expect(css, token).toContain('var(--font-scale)')
+    }
+  })
+
+  it('offers a high-contrast mode with token overrides for both tones', () => {
+    expect(CONTRAST_MODES).toEqual(['standard', 'high'])
+    expect(css).toContain(":root[data-contrast='high']")
+    expect(css).toContain(":root.dark[data-contrast='high']")
+    for (const selector of [":root[data-contrast='high']", ":root.dark[data-contrast='high']"]) {
+      const rules = block(selector)
+      for (const token of ['fg', 'fg-soft', 'muted', 'line', 'line-strong', 'hover', 'active']) {
+        expect(rules, `${selector} --${token}`).toContain(`--${token}:`)
+      }
+    }
+    expect(css).toContain(":root[data-contrast='high'] :focus-visible")
+  })
+
+  it('stores text size and contrast and translates their settings labels', () => {
+    const fresh = uiReducer(undefined, { type: '@@init' })
+    expect(fresh.textSize).toBe('default')
+    expect(fresh.contrast).toBe('standard')
+    const big = uiReducer(fresh, uiActions.setTextSize('xlarge'))
+    expect(big.textSize).toBe('xlarge')
+    const high = uiReducer(big, uiActions.setContrast('high'))
+    expect(high.contrast).toBe('high')
+    expect(high.textSize).toBe('xlarge')
+    const keys = [
+      'settings.textSize',
+      'settings.textSizeHint',
+      'settings.textSizeDefault',
+      'settings.textSizeLarge',
+      'settings.textSizeXLarge',
+      'settings.contrast',
+      'settings.contrastHint',
+      'settings.contrastStandard',
+      'settings.contrastHigh',
+      'header.new',
+    ] as const
+    for (const key of keys) {
+      expect(translate('en', key), `en:${key}`).not.toBe(key)
+      expect(translate('zh', key), `zh:${key}`).not.toBe(key)
+    }
   })
 })

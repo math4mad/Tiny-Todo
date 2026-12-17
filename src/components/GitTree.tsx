@@ -175,16 +175,16 @@ export function GitTree({
       )}
     >
       <header className="flex h-9 items-center gap-1.5 px-2.5">
-        <GitBranch className="size-3.5 shrink-0 text-accent/80" />
-        <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">{t('git.title')}</span>
+        <GitBranch className="size-3.5 shrink-0 text-accent" />
+        <span className="text-caption font-semibold uppercase tracking-[0.07em] text-muted">{t('git.title')}</span>
 
         {repo ? (
           <>
-            <span className="min-w-0 truncate text-[12px] text-fg/90" title={repo.target}>
+            <span className="min-w-0 truncate text-meta text-fg" title={repo.target}>
               {repoLabel(repo)}
             </span>
             {graph?.branch ? (
-              <span className="shrink-0 rounded-full border border-accent/35 px-1.5 text-[10.5px] leading-[16px] text-accent">
+              <span className="shrink-0 rounded-full border border-accent/35 px-1.5 text-caption leading-[16px] text-accent">
                 {graph.branch}
               </span>
             ) : null}
@@ -204,7 +204,7 @@ export function GitTree({
                         tree.prunable ? ' · prunable' : ''
                       }`}
                       className={cn(
-                        'flex items-center gap-1 rounded-full border px-1.5 text-[10.5px] leading-[16px] transition-colors',
+                        'flex items-center gap-1 rounded-full border px-1.5 text-caption leading-[16px] transition-colors',
                         active
                           ? 'border-accent/40 bg-accent-soft text-accent'
                           : 'border-line text-muted hover:text-fg',
@@ -219,13 +219,13 @@ export function GitTree({
               </span>
             ) : null}
             {graph?.ok ? (
-              <span className="shrink-0 tabular-nums text-[10.5px] text-muted/70">
+              <span className="shrink-0 tabular-nums text-caption text-muted">
                 {t('git.commits', { n: graph.commits.length })}
               </span>
             ) : null}
           </>
         ) : (
-          <span className="truncate text-[12px] text-muted">{t('git.connect')}</span>
+          <span className="truncate text-meta text-muted">{t('git.connect')}</span>
         )}
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
@@ -295,12 +295,12 @@ export function GitTree({
             className="overflow-hidden border-t border-line/70"
           >
             {graph && !graph.ok ? (
-              <p className="flex items-start gap-1.5 px-2.5 py-2 text-[11.5px] leading-relaxed text-danger/90">
+              <p className="flex items-start gap-1.5 px-2.5 py-2 text-meta leading-relaxed text-danger">
                 <TriangleAlert className="mt-px size-3.5 shrink-0" />
                 <span className="min-w-0 break-words">{graph.error}</span>
               </p>
             ) : layout.nodes.length === 0 ? (
-              <p className="px-2.5 py-2 text-[11.5px] text-muted">{loading ? t('git.loading') : t('git.empty')}</p>
+              <p className="px-2.5 py-2 text-meta text-muted">{loading ? t('git.loading') : t('git.empty')}</p>
             ) : (
               <div className={cn('overflow-y-auto overflow-x-hidden', page ? 'max-h-[62vh]' : 'max-h-[330px]')}>
                 <div className="relative py-1.5">
@@ -364,15 +364,15 @@ export function GitTree({
                           style={{ paddingLeft: gutter + 10 }}
                           title={`${node.commit.hash}\n${node.commit.author} · ${new Date(node.commit.time * 1000).toLocaleString()}\n\n${node.commit.subject}`}
                         >
-                          <span className="shrink-0 font-mono text-[10.5px] text-muted/70">
+                          <span className="shrink-0 font-mono text-caption text-muted">
                             {node.commit.hash.slice(0, 7)}
                           </span>
-                          <span className="min-w-0 truncate text-[12px] text-fg/90">{node.commit.subject}</span>
+                          <span className="min-w-0 truncate text-meta text-fg">{node.commit.subject}</span>
                           {node.commit.refs.slice(0, 3).map((ref) => (
                             <span
                               key={`${ref.kind}-${ref.name}`}
                               className={cn(
-                                'shrink-0 truncate rounded-full px-1.5 text-[10px] leading-[15px]',
+                                'shrink-0 truncate rounded-full px-1.5 text-caption leading-[15px]',
                                 ref.kind === 'head' && 'bg-accent text-accent-fg',
                                 ref.kind === 'branch' && 'border border-accent/40 text-accent',
                                 ref.kind === 'remote' && 'border border-line text-muted',
@@ -382,7 +382,7 @@ export function GitTree({
                               {ref.name}
                             </span>
                           ))}
-                          <span className="ml-auto shrink-0 text-[10.5px] tabular-nums text-muted/55">
+                          <span className="ml-auto shrink-0 text-caption tabular-nums text-muted">
                             {commitAge(node.commit.time)}
                           </span>
                         </button>
@@ -393,7 +393,7 @@ export function GitTree({
               </div>
             )}
             {graph?.ok && graph.commits.length >= MAX_COMMITS ? (
-              <p className="border-t border-line/60 px-2.5 py-1 text-[10.5px] text-muted/70">
+              <p className="border-t border-line/60 px-2.5 py-1 text-caption text-muted">
                 {t('git.truncated', { n: MAX_COMMITS })}
               </p>
             ) : null}
@@ -466,7 +466,7 @@ function RepoForm({
                 type="button"
                 onClick={() => setKind(option)}
                 className={cn(
-                  'h-6 whitespace-nowrap rounded px-2 text-[11.5px] transition-colors',
+                  'h-6 whitespace-nowrap rounded px-2 text-meta transition-colors',
                   kind === option ? 'bg-accent-soft text-accent' : 'text-muted hover:text-fg',
                 )}
               >
@@ -483,7 +483,7 @@ function RepoForm({
             }}
             spellCheck={false}
             placeholder={t(kind === 'local' ? 'git.localPlaceholder' : 'git.remotePlaceholder')}
-            className="h-7 font-mono text-[12px]"
+            className="h-7 font-mono text-meta"
           />
           {kind === 'local' ? (
             <Button variant="secondary" size="icon-sm" title={t('git.browse')} onClick={() => void pickFolder()}>
@@ -492,7 +492,7 @@ function RepoForm({
           ) : null}
         </div>
         <div className="flex items-center gap-1">
-          <p className="min-w-0 flex-1 truncate text-[11px] text-muted/80">{t('git.hint')}</p>
+          <p className="min-w-0 flex-1 truncate text-caption text-muted">{t('git.hint')}</p>
           {repo ? (
             <Button variant="danger" size="sm" onClick={disconnect}>
               <X className="size-3" />

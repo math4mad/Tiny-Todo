@@ -27,7 +27,7 @@ export function Toast() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-            className="pointer-events-auto flex items-center gap-2 rounded-full border border-line bg-panel/95 py-1.5 pl-3.5 pr-1.5 text-[12px] shadow-xl backdrop-blur-xl"
+            className="pointer-events-auto flex items-center gap-2 rounded-full border border-line bg-panel/95 py-1.5 pl-3.5 pr-1.5 text-meta shadow-xl backdrop-blur-xl"
           >
             <span className="max-w-[320px] truncate text-soft">{toast.message}</span>
             {toast.taskId || toast.memoId ? (
@@ -38,7 +38,7 @@ export function Toast() {
                   if (toast.memoId) dispatch(entitiesActions.memoRestored(toast.memoId))
                   dispatch(uiActions.dismissToast())
                 }}
-                className="flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft"
+                className="flex items-center gap-1 rounded-full px-2 py-1 text-meta font-medium text-accent transition-colors hover:bg-accent-soft"
               >
                 <Undo2 className="size-3" /> {t('common.undo')}
               </button>

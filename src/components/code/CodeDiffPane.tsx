@@ -60,7 +60,7 @@ export default function CodeDiffPane({
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-3 border-b border-line/60 px-3 py-1 text-[10.5px] text-muted">
+      <div className="flex shrink-0 items-center gap-3 border-b border-line/60 px-3 py-1 text-caption text-muted">
         <span className={missingBefore ? 'opacity-50' : undefined}>before</span>
         <span className="opacity-40">→</span>
         <span className={missingAfter ? 'opacity-50' : undefined}>after</span>

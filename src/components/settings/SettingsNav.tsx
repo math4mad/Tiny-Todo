@@ -28,7 +28,7 @@ function NavItem({
       aria-current={selected ? 'page' : undefined}
       onClick={onSelect}
       className={cn(
-        'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] transition-colors',
+        'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-meta transition-colors',
         selected ? 'bg-accent-soft font-medium text-accent' : 'text-soft hover:bg-hover hover:text-fg',
       )}
     >
@@ -110,7 +110,7 @@ export function SettingsNav({
             }}
             placeholder={t('settings.searchPlaceholder')}
             spellCheck={false}
-            className="h-7 w-full min-w-0 rounded-md border border-line bg-panel pl-7 pr-6 text-[11.5px] text-fg outline-none transition-colors placeholder:text-muted/80 focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
+            className="h-7 w-full min-w-0 rounded-md border border-line bg-panel pl-7 pr-6 text-meta text-fg outline-none transition-colors placeholder:text-muted focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
           />
           <Kbd className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2">/</Kbd>
         </div>
@@ -130,7 +130,7 @@ export function SettingsNav({
               ))}
             </div>
           ) : (
-            <p className="px-2 py-3 text-[11.5px] leading-relaxed text-muted/80">
+            <p className="px-2 py-3 text-meta leading-relaxed text-muted">
               {t('settings.searchEmpty')}
             </p>
           )
@@ -141,7 +141,7 @@ export function SettingsNav({
               if (sections.length === 0) return null
               return (
                 <div key={group.id} className="space-y-0.5">
-                  <div className="px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.07em] text-muted/60">
+                  <div className="px-2 pb-0.5 text-caption font-semibold uppercase tracking-[0.07em] text-muted">
                     {t(group.labelKey)}
                   </div>
                   {sections.map((section) => (

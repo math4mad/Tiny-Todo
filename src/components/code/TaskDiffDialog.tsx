@@ -136,12 +136,12 @@ export function TaskDiffDialog({
       >
         {/* room for the dialog's own close button */}
         <div className="flex h-[46px] shrink-0 items-center gap-2 border-b border-line pl-4 pr-12">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">
+          <span className="text-caption font-semibold uppercase tracking-[0.07em] text-muted">
             {t('diff.title')}
           </span>
-          <span className="truncate font-mono text-[11.5px] text-muted/80">{hash || '—'}</span>
+          <span className="truncate font-mono text-meta text-muted">{hash || '—'}</span>
           {detail?.ok ? (
-            <span className="ml-auto shrink-0 text-[11px] text-muted/70">
+            <span className="ml-auto shrink-0 text-caption text-muted">
               {t('diff.files', { n: detail.files.length })} ·{' '}
               <span className="text-success">+{detail.additions}</span>{' '}
               <span className="text-danger">−{detail.deletions}</span>
@@ -150,17 +150,17 @@ export function TaskDiffDialog({
         </div>
 
         {!hash ? (
-          <p className="px-5 py-6 text-[12px] leading-relaxed text-muted">{t('diff.noCommit')}</p>
+          <p className="px-5 py-6 text-meta leading-relaxed text-muted">{t('diff.noCommit')}</p>
         ) : !repo ? (
-          <p className="px-5 py-6 text-[12px] leading-relaxed text-muted">{t('diff.noRepo')}</p>
+          <p className="px-5 py-6 text-meta leading-relaxed text-muted">{t('diff.noRepo')}</p>
         ) : loading ? (
-          <p className="flex items-center gap-2 px-5 py-6 text-[12px] text-muted">
+          <p className="flex items-center gap-2 px-5 py-6 text-meta text-muted">
             <Loader2 className="size-3.5 animate-spin" /> {t('diff.loading')}
           </p>
         ) : detail && !detail.ok ? (
           <div className="flex items-start gap-2 px-5 py-6">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" />
-            <p className="text-[12px] text-danger">
+            <p className="text-meta text-danger">
               {detail.error === 'DESKTOP_ONLY' ? t('diff.needDesktop') : (detail.error ?? '?')}
             </p>
           </div>
@@ -176,16 +176,16 @@ export function TaskDiffDialog({
                     onClick={() => setSelected(file.path)}
                     title={file.path}
                     className={cn(
-                      'flex h-[26px] w-full items-center gap-1.5 px-2.5 text-left text-[12px] transition-colors',
+                      'flex h-[26px] w-full items-center gap-1.5 px-2.5 text-left text-meta transition-colors',
                       active ? 'bg-accent-soft font-medium text-accent' : 'text-soft hover:bg-hover hover:text-fg',
                     )}
                   >
-                    <span className={cn('w-3 shrink-0 text-center font-mono text-[10.5px]', STATUS_TONE[file.status])}>
+                    <span className={cn('w-3 shrink-0 text-center font-mono text-caption', STATUS_TONE[file.status])}>
                       {STATUS_LETTER[file.status]}
                     </span>
                     <FileText className="size-3.5 shrink-0 opacity-60" />
                     <span className="truncate">{file.path}</span>
-                    <span className="ml-auto shrink-0 font-mono text-[10px] text-muted/70">
+                    <span className="ml-auto shrink-0 font-mono text-caption text-muted">
                       {file.binary ? 'bin' : `+${file.additions} −${file.deletions}`}
                     </span>
                   </button>
@@ -195,20 +195,20 @@ export function TaskDiffDialog({
 
             <div className="min-w-0 flex-1 overflow-hidden">
               {!selected ? (
-                <p className="px-4 py-3 text-[12px] text-muted">{t('diff.pickFile')}</p>
+                <p className="px-4 py-3 text-meta text-muted">{t('diff.pickFile')}</p>
               ) : loadingDiff || !diff ? (
-                <p className="px-4 py-3 text-[12px] text-muted">{t('diff.loading')}</p>
+                <p className="px-4 py-3 text-meta text-muted">{t('diff.loading')}</p>
               ) : !diff.ok ? (
                 <div className="flex items-start gap-2 px-4 py-3">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" />
-                  <p className="text-[12px] text-danger">{diff.error}</p>
+                  <p className="text-meta text-danger">{diff.error}</p>
                 </div>
               ) : diff.before?.binary || diff.after?.binary ? (
-                <p className="px-4 py-3 text-[12px] text-muted">{t('diff.binary')}</p>
+                <p className="px-4 py-3 text-meta text-muted">{t('diff.binary')}</p>
               ) : (
                 <div className="flex h-full min-h-0 flex-col">
                   <Suspense
-                    fallback={<p className="px-4 py-3 text-[12px] text-muted">{t('diff.loading')}</p>}
+                    fallback={<p className="px-4 py-3 text-meta text-muted">{t('diff.loading')}</p>}
                   >
                     <CodeDiffPane
                       before={side(diff.before)}
@@ -219,7 +219,7 @@ export function TaskDiffDialog({
                     />
                   </Suspense>
                   {diff.truncated ? (
-                    <p className="shrink-0 px-4 py-1.5 text-[11px] text-muted/70">
+                    <p className="shrink-0 px-4 py-1.5 text-caption text-muted">
                       {t('code.truncated', {
                         n: Math.round(((diff.after?.bytes ?? diff.before?.bytes) || 0) / 1024),
                       })}

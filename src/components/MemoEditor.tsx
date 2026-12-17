@@ -270,16 +270,16 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
           <span className="max-w-[220px] truncate">{task ? task.title : t('memo.memos')}</span>
         </Button>
         {task && project ? (
-          <span className="hidden items-center gap-1.5 text-[11px] text-muted sm:flex">
+          <span className="hidden items-center gap-1.5 text-caption text-muted sm:flex">
             <span className="size-1.5 rounded-full" style={{ backgroundColor: project.color }} />
             {project.title}
           </span>
         ) : task ? null : (
-          <span className="text-[11px] text-muted">{t('memo.detached')}</span>
+          <span className="text-caption text-muted">{t('memo.detached')}</span>
         )}
 
         <div className="ml-auto flex items-center gap-1">
-          <span className="mr-1 flex items-center gap-1 text-[10.5px] text-muted">
+          <span className="mr-1 flex items-center gap-1 text-caption text-muted">
             {saving ? (
               <>
                 <span className="size-1.5 animate-pulse rounded-full bg-accent" />
@@ -361,19 +361,19 @@ function MemoEditorInner({ memo }: { memo: Memo }) {
                     onSelect={selection.onRenderedSelect}
                   />
                 ) : (
-                  <div className="text-[13px] text-muted/70">{t('memo.noContent')}</div>
+                  <div className="text-ui text-muted">{t('memo.noContent')}</div>
                 )}
               </div>
             ) : null}
           </div>
         ) : (
-          <div className="flex h-full items-center justify-center text-[12px] text-muted">
+          <div className="flex h-full items-center justify-center text-meta text-muted">
             {t('memo.loading')}
           </div>
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-3 border-t border-line bg-panel/40 px-4 py-1.5 text-[10.5px] text-muted">
+      <div className="flex shrink-0 items-center gap-3 border-t border-line bg-panel/40 px-4 py-1.5 text-caption text-muted">
         <span>{t('memo.hint')}</span>
         <span className="ml-auto">{t('memo.updated', { date: updated })}</span>
         <span className="tabular-nums">{tn('memo.words', countUnits(body))}</span>

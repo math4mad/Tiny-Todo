@@ -164,7 +164,7 @@ export function PromptInputTextarea({
         }
       }}
       className={cn(
-        'max-h-[112px] min-h-[36px] w-full resize-none rounded-lg border border-transparent bg-hover/45 py-2 pl-2.5 pr-10 text-[12.5px] leading-[1.5] outline-none transition-colors placeholder:text-muted/60 focus:border-accent/25 focus:bg-panel',
+        'max-h-[112px] min-h-[36px] w-full resize-none rounded-lg border border-transparent bg-hover/45 py-2 pl-2.5 pr-10 text-ui leading-[1.5] outline-none transition-colors placeholder:text-muted focus:border-accent/25 focus:bg-panel',
         className,
       )}
     />
@@ -188,7 +188,7 @@ export function PromptInputButton({
     <button
       type="button"
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium transition-colors',
+        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-caption font-medium transition-colors',
         active
           ? 'border-accent/30 bg-accent-soft text-accent'
           : 'border-line bg-panel/60 text-soft hover:border-line-strong hover:bg-hover',

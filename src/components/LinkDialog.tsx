@@ -88,7 +88,7 @@ export function LinkDialog({
       >
         <div className="space-y-3.5 px-5 pb-5 pt-2">
           <div className="space-y-1.5">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted">
+            <div className="text-caption font-medium uppercase tracking-wide text-muted">
               {t('links.url')}
             </div>
             <Input
@@ -102,17 +102,17 @@ export function LinkDialog({
               onKeyDown={(event) => {
                 if (event.key === 'Enter') save()
               }}
-              className={cn('h-9 font-mono text-[12.5px]', !valid && 'border-danger/60')}
+              className={cn('h-9 font-mono text-ui', !valid && 'border-danger/60')}
             />
             {!valid ? (
-              <p className="text-[11px] text-danger">{t('links.invalidUrl')}</p>
+              <p className="text-caption text-danger">{t('links.invalidUrl')}</p>
             ) : (
-              <p className="text-[10.5px] text-muted/80">{t('links.urlHint')}</p>
+              <p className="text-caption text-muted">{t('links.urlHint')}</p>
             )}
           </div>
 
           <div className="space-y-1.5">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted">
+            <div className="text-caption font-medium uppercase tracking-wide text-muted">
               {t('links.name')}
             </div>
             <Input
@@ -122,12 +122,12 @@ export function LinkDialog({
               onKeyDown={(event) => {
                 if (event.key === 'Enter') save()
               }}
-              className="h-8 text-[13px]"
+              className="h-8 text-ui"
             />
           </div>
 
           <div className="space-y-1.5">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted">
+            <div className="text-caption font-medium uppercase tracking-wide text-muted">
               {t('links.category')}
             </div>
             <div className="max-h-[124px] space-y-px overflow-y-auto rounded-lg border border-line bg-panel p-1">
@@ -141,7 +141,7 @@ export function LinkDialog({
                       onClick={() => setCategoryId(item.id)}
                       aria-pressed={selected}
                       className={cn(
-                        'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[12.5px] transition-colors',
+                        'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-ui transition-colors',
                         selected ? 'bg-accent-soft font-medium text-accent' : 'text-soft hover:bg-hover',
                       )}
                     >
@@ -159,7 +159,7 @@ export function LinkDialog({
           </div>
 
           <div className="space-y-1.5">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted">
+            <div className="text-caption font-medium uppercase tracking-wide text-muted">
               {t('links.agentAccess')}
             </div>
             <div className="grid grid-cols-3 gap-1">
@@ -170,7 +170,7 @@ export function LinkDialog({
                   onClick={() => setAccessMode(mode)}
                   aria-pressed={accessMode === mode}
                   className={cn(
-                    'rounded-md border px-1.5 py-1 text-[11px] transition-colors',
+                    'rounded-md border px-1.5 py-1 text-caption transition-colors',
                     accessMode === mode
                       ? 'border-accent/60 bg-accent-soft font-medium text-accent'
                       : 'border-line text-soft hover:bg-hover',
@@ -180,13 +180,13 @@ export function LinkDialog({
                 </button>
               ))}
             </div>
-            <p className="text-[10.5px] leading-relaxed text-muted/80">
+            <p className="text-caption leading-relaxed text-muted">
               {t(`links.accessHint.${accessMode}`)}
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted">
+            <div className="text-caption font-medium uppercase tracking-wide text-muted">
               {t('links.notes')}
             </div>
             <Textarea
@@ -194,7 +194,7 @@ export function LinkDialog({
               placeholder={t('links.notesPlaceholder')}
               onChange={(event) => setNotes(event.target.value)}
               rows={2}
-              className="resize-none text-[12.5px]"
+              className="resize-none text-ui"
             />
           </div>
 

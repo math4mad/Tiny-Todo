@@ -89,10 +89,10 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
     <aside className="flex w-[352px] shrink-0 flex-col border-l border-line bg-panel/40">
       <header className="flex items-start gap-2 border-b border-line px-4 pb-3 pt-3.5">
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[14px] font-semibold leading-tight tracking-[-0.01em]">
+          <h2 className="truncate text-body font-semibold leading-tight tracking-[-0.01em]">
             {skill.name}
           </h2>
-          <p className="mt-0.5 truncate text-[11px] text-muted">
+          <p className="mt-0.5 truncate text-caption text-muted">
             {skill.categoryLabel}
             {skill.source === 'model' ? t('skills.modelTag') : t('skills.ruleTag')}
           </p>
@@ -108,12 +108,12 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-        <p className="text-[12.5px] leading-relaxed text-soft">{skill.description || t('skills.noDescription')}</p>
+        <p className="text-ui leading-relaxed text-soft">{skill.description || t('skills.noDescription')}</p>
 
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="secondary" size="sm" className="h-7 gap-1 px-2.5 text-[11.5px]">
+              <Button variant="secondary" size="sm" className="h-7 gap-1 px-2.5 text-meta">
                 <Plus className="size-3.5" />
                 {t('skills.addToProject')}
               </Button>
@@ -121,7 +121,7 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
             <DropdownMenuContent align="start" className="w-[228px]">
               <DropdownMenuLabel>{t('skills.chooseProject')}</DropdownMenuLabel>
               {projects.length === 0 ? (
-                <div className="px-2 py-1.5 text-[12px] text-muted">{t('skills.noProjects')}</div>
+                <div className="px-2 py-1.5 text-meta text-muted">{t('skills.noProjects')}</div>
               ) : null}
               {projects.map((project) => {
                 const linked = links.find((link) => link.projectId === project.id)
@@ -148,7 +148,7 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 gap-1 px-2 text-[11.5px] text-soft"
+            className="h-7 gap-1 px-2 text-meta text-soft"
             onClick={() => {
               copy(skillUri(skill.id))
               dispatch(uiActions.showToast({ message: t('skills.linkCopied', { uri: skillUri(skill.id) }) }))
@@ -162,7 +162,7 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 gap-1 px-2 text-[11.5px] text-soft"
+              className="h-7 gap-1 px-2 text-meta text-soft"
               onClick={() => void call('skills:reveal', { path: skill.path }).catch(() => {})}
             >
               <FolderOpen className="size-3.5" />
@@ -172,11 +172,11 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
         </div>
 
         <section className="mt-4">
-          <h3 className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted">
+          <h3 className="mb-1 text-caption font-semibold uppercase tracking-[0.07em] text-muted">
             {t('skills.projects')}
           </h3>
           {linkedProjects.length === 0 ? (
-            <p className="text-[12px] leading-relaxed text-muted">{t('skills.notLinked')}</p>
+            <p className="text-meta leading-relaxed text-muted">{t('skills.notLinked')}</p>
           ) : (
             <ul className="space-y-1">
               {linkedProjects.map((project) => {
@@ -190,7 +190,7 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
                     <button
                       type="button"
                       onClick={() => dispatch(uiActions.setView({ kind: 'project', id: project.id }))}
-                      className="min-w-0 flex-1 truncate text-left text-[12.5px] hover:text-accent"
+                      className="min-w-0 flex-1 truncate text-left text-ui hover:text-accent"
                     >
                       {project.title}
                     </button>
@@ -211,7 +211,7 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
 
         <section className="mt-4">
           <div className="mb-1.5 flex items-center gap-1">
-            <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted">
+            <h3 className="text-caption font-semibold uppercase tracking-[0.07em] text-muted">
               {t('skills.content')}
             </h3>
             <div className="ml-auto flex rounded-md bg-hover/70 p-0.5">
@@ -221,7 +221,7 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
                   type="button"
                   onClick={() => setView(mode)}
                   className={cn(
-                    'rounded px-1.5 py-0.5 text-[10.5px] transition-colors',
+                    'rounded px-1.5 py-0.5 text-caption transition-colors',
                     view === mode ? 'bg-panel text-fg shadow-sm' : 'text-muted hover:text-fg',
                   )}
                 >
@@ -234,14 +234,14 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
           {view === 'outline' ? (
             <ul className="space-y-0.5">
               {skill.headings.length === 0 ? (
-                <li className="text-[12px] text-muted">{t('skills.noHeadings')}</li>
+                <li className="text-meta text-muted">{t('skills.noHeadings')}</li>
               ) : null}
               {skill.headings.map((heading, index) => (
                 <li
                   key={`${heading}-${index}`}
-                  className="flex items-start gap-1.5 text-[12px] leading-relaxed text-soft"
+                  className="flex items-start gap-1.5 text-meta leading-relaxed text-soft"
                 >
-                  <ChevronRight className="mt-[3px] size-3 shrink-0 text-muted/70" />
+                  <ChevronRight className="mt-[3px] size-3 shrink-0 text-muted" />
                   <span className="min-w-0">{heading}</span>
                 </li>
               ))}
@@ -257,21 +257,21 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
               <div dangerouslySetInnerHTML={{ __html: html }} />
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-line px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
+            <div className="rounded-lg border border-dashed border-line px-3 py-2.5 text-meta leading-relaxed text-muted">
               {doc.error ?? t('skills.noPreview')}
             </div>
           )}
         </section>
 
         <section className="mt-4 border-t border-line pt-3">
-          <h3 className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted">
+          <h3 className="mb-1 text-caption font-semibold uppercase tracking-[0.07em] text-muted">
             {t('skills.details')}
           </h3>
-          <dl className="space-y-0.5 text-[11.5px] text-soft">
+          <dl className="space-y-0.5 text-meta text-soft">
             <div className="flex gap-2">
               <dt className="w-[62px] shrink-0 text-muted">{t('skills.id')}</dt>
               <dd className="flex min-w-0 items-center gap-1">
-                <code className="truncate font-mono text-[10.5px]">{skill.id}</code>
+                <code className="truncate font-mono text-caption">{skill.id}</code>
                 <button
                   type="button"
                   onClick={() => copy(skill.id)}
@@ -284,7 +284,7 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
             </div>
             <div className="flex gap-2">
               <dt className="w-[62px] shrink-0 text-muted">{t('skills.folder')}</dt>
-              <dd className="min-w-0 break-all font-mono text-[10.5px]">{skill.relDir || '—'}</dd>
+              <dd className="min-w-0 break-all font-mono text-caption">{skill.relDir || '—'}</dd>
             </div>
             <div className="flex gap-2">
               <dt className="w-[62px] shrink-0 text-muted">{t('skills.size')}</dt>
@@ -294,7 +294,7 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
             </div>
             <div className="flex gap-2">
               <dt className="w-[62px] shrink-0 text-muted">{t('skills.hash')}</dt>
-              <dd className="font-mono text-[10.5px]">{skill.hash || '—'}</dd>
+              <dd className="font-mono text-caption">{skill.hash || '—'}</dd>
             </div>
             {skill.copyCount > 1 ? (
               <div className="flex gap-2">
@@ -310,7 +310,7 @@ export function SkillDetail({ skill }: { skill: SkillEntry }) {
               copy(skill.path)
               dispatch(uiActions.showToast({ message: t('skills.pathCopied') }))
             }}
-            className="mt-2 inline-flex items-center gap-1 text-[11.5px] text-accent hover:underline"
+            className="mt-2 inline-flex items-center gap-1 text-meta text-accent hover:underline"
           >
             <Copy className="size-3" />
             {t('skills.copyPath')}

@@ -171,7 +171,7 @@ export function TaskDetail() {
                       type="button"
                       title={currentProject.title}
                       onClick={goProject}
-                      className="flex min-w-0 shrink-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted transition-colors hover:text-fg"
+                      className="flex min-w-0 shrink-0 items-center gap-1.5 text-caption font-semibold uppercase tracking-[0.07em] text-muted transition-colors hover:text-fg"
                     >
                       <span
                         className="size-[7px] shrink-0 rounded-full"
@@ -179,14 +179,14 @@ export function TaskDetail() {
                       />
                       <span className="max-w-[150px] truncate">{currentProject.title}</span>
                     </button>
-                    <ChevronRight className="size-3 shrink-0 text-muted/50" />
+                    <ChevronRight className="size-3 shrink-0 text-muted" />
                   </>
                 ) : (
-                  <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">
+                  <span className="shrink-0 text-caption font-semibold uppercase tracking-[0.07em] text-muted">
                     {t('detail.inbox')}
                   </span>
                 )}
-                <span className="min-w-0 truncate text-[12px] font-medium text-fg/90">{task.title}</span>
+                <span className="min-w-0 truncate text-meta font-medium text-fg">{task.title}</span>
               </div>
               <div className="ml-auto flex shrink-0 items-center gap-1">
                 {/* 有 commit 的卡片，无论停留态 / 待验收 / 已完成都保留查看改动入口 */}
@@ -250,7 +250,7 @@ export function TaskDetail() {
                   onClick={() => patch({ pinned: !task.pinned })}
                   className={cn(
                     'mt-[3px] rounded p-0.5 transition-colors',
-                    task.pinned ? 'text-accent' : 'text-muted/60 hover:text-fg',
+                    task.pinned ? 'text-accent' : 'text-muted hover:text-fg',
                   )}
                 >
                   {task.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
@@ -273,7 +273,7 @@ export function TaskDetail() {
                     }
                   }}
                   className={cn(
-                    'min-h-[26px] w-full resize-none bg-transparent text-[18px] font-bold leading-[25px] tracking-[-0.028em] outline-none',
+                    'min-h-[26px] w-full resize-none bg-transparent text-heading font-bold leading-[25px] tracking-[-0.028em] outline-none',
                     task.status !== 'open' && 'text-muted line-through',
                   )}
                 />
@@ -358,7 +358,7 @@ export function TaskDetail() {
 
               <TaskTimeline task={task} />
 
-              <div className="mt-6 space-y-1 border-t border-line pt-3 text-[10.5px] text-muted/80">
+              <div className="mt-6 space-y-1 border-t border-line pt-3 text-caption text-muted">
                 <div>{t('detail.created', { date: formatDateTime(task.createdAt, lang) })}</div>
                 <div>{t('detail.updated', { date: formatDateTime(task.updatedAt, lang) })}</div>
                 {task.completedAt ? <div>{t('detail.completedAt', { date: formatDateTime(task.completedAt, lang) })}</div> : null}

@@ -128,11 +128,11 @@ export function CommitDetail() {
         >
           <div className="flex h-full w-[360px] flex-col">
             <div className="flex h-[62px] shrink-0 items-center gap-2 border-b border-line/80 px-5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">
+              <span className="text-caption font-semibold uppercase tracking-[0.07em] text-muted">
                 {t('commit.title')}
               </span>
-              <span className="truncate font-mono text-[11.5px] text-accent">{short}</span>
-              {project ? <span className="min-w-0 truncate text-[11px] text-muted/80">{project.title}</span> : null}
+              <span className="truncate font-mono text-meta text-accent">{short}</span>
+              {project ? <span className="min-w-0 truncate text-caption text-muted">{project.title}</span> : null}
               <div className="ml-auto flex shrink-0 items-center gap-0.5">
                 <Button
                   variant="ghost"
@@ -158,12 +158,12 @@ export function CommitDetail() {
 
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
               {!detail ? (
-                <p className="flex items-center gap-1.5 text-[12px] text-muted">
+                <p className="flex items-center gap-1.5 text-meta text-muted">
                   <Loader2 className="size-3.5 animate-spin" />
                   {t('commit.loading')}
                 </p>
               ) : !detail.ok || !commit ? (
-                <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-danger/90">
+                <p className="flex items-start gap-1.5 text-meta leading-relaxed text-danger">
                   <TriangleAlert className="mt-px size-3.5 shrink-0" />
                   <span className="min-w-0 break-words">
                     {detail.error || (loading ? t('commit.loading') : t('commit.empty'))}
@@ -176,7 +176,7 @@ export function CommitDetail() {
                       <span
                         key={`${ref.kind}-${ref.name}`}
                         className={cn(
-                          'rounded-full px-1.5 text-[10px] leading-[16px]',
+                          'rounded-full px-1.5 text-caption leading-[16px]',
                           ref.kind === 'head' && 'bg-accent text-accent-fg',
                           ref.kind === 'branch' && 'border border-accent/40 text-accent',
                           ref.kind === 'remote' && 'border border-line text-muted',
@@ -187,41 +187,41 @@ export function CommitDetail() {
                       </span>
                     ))}
                     {commit.parents.length > 1 ? (
-                      <span className="rounded-full border border-line px-1.5 text-[10px] leading-[16px] text-muted">
+                      <span className="rounded-full border border-line px-1.5 text-caption leading-[16px] text-muted">
                         {t('commit.merge')}
                       </span>
                     ) : null}
                   </div>
 
-                  <h2 className="mt-2 text-[15px] font-semibold leading-snug text-fg">{commit.subject}</h2>
+                  <h2 className="mt-2 text-title font-semibold leading-snug text-fg">{commit.subject}</h2>
 
-                  <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-[11.5px] text-muted">
+                  <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-meta text-muted">
                     <span className="text-soft">{commit.author}</span>
-                    <span className="text-muted/50">·</span>
+                    <span className="text-muted">·</span>
                     <span>{new Date(commit.time * 1000).toLocaleString(locale)}</span>
-                    <span className="text-muted/50">·</span>
+                    <span className="text-muted">·</span>
                     <span className="font-mono">{commit.hash.slice(0, 7)}</span>
                   </p>
 
                   {detail.body ? (
-                    <p className="mt-3 whitespace-pre-wrap text-[12.5px] leading-relaxed text-soft">
+                    <p className="mt-3 whitespace-pre-wrap text-ui leading-relaxed text-soft">
                       {detail.body}
                     </p>
                   ) : null}
 
                   <div className="mt-4 flex items-center gap-2 border-t border-line/70 pt-3">
-                    <GitCommitHorizontal className="size-3.5 shrink-0 text-muted/70" />
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+                    <GitCommitHorizontal className="size-3.5 shrink-0 text-muted" />
+                    <span className="text-caption font-semibold uppercase tracking-[0.06em] text-muted">
                       {t('commit.changes', { n: detail.files.length })}
                     </span>
-                    <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums">
+                    <span className="ml-auto shrink-0 font-mono text-caption tabular-nums">
                       <span className="text-success">+{detail.additions}</span>{' '}
                       <span className="text-danger">−{detail.deletions}</span>
                     </span>
                   </div>
 
                   {detail.files.length === 0 ? (
-                    <p className="mt-1.5 text-[11.5px] text-muted/80">{t('commit.noFiles')}</p>
+                    <p className="mt-1.5 text-meta text-muted">{t('commit.noFiles')}</p>
                   ) : (
                     <ul className="mt-1.5 space-y-px">
                       {detail.files.map((file) => {
@@ -234,20 +234,20 @@ export function CommitDetail() {
                           >
                             <span
                               className={cn(
-                                'w-2.5 shrink-0 text-center font-mono text-[10.5px]',
+                                'w-2.5 shrink-0 text-center font-mono text-caption',
                                 STATUS_STYLE[file.status],
                               )}
                             >
                               {STATUS_LETTER[file.status]}
                             </span>
-                            <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-fg/85">
-                              <span className="text-muted/60">{dir}</span>
+                            <span className="min-w-0 flex-1 truncate font-mono text-meta text-fg">
+                              <span className="text-muted">{dir}</span>
                               {name}
                             </span>
                             {file.binary ? (
-                              <span className="shrink-0 text-[10px] text-muted/60">{t('commit.binary')}</span>
+                              <span className="shrink-0 text-caption text-muted">{t('commit.binary')}</span>
                             ) : (
-                              <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-muted/70">
+                              <span className="shrink-0 font-mono text-caption tabular-nums text-muted">
                                 {file.additions ? `+${file.additions}` : ''}
                                 {file.additions && file.deletions ? ' ' : ''}
                                 {file.deletions ? `−${file.deletions}` : ''}
@@ -260,17 +260,17 @@ export function CommitDetail() {
                   )}
 
                   <div className="mt-4 flex items-center gap-2 border-t border-line/70 pt-3">
-                    <GitBranch className="size-3.5 shrink-0 text-muted/70" />
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+                    <GitBranch className="size-3.5 shrink-0 text-muted" />
+                    <span className="text-caption font-semibold uppercase tracking-[0.06em] text-muted">
                       {t('commit.todos')}
                     </span>
-                    <span className="ml-auto shrink-0 text-[11px] tabular-nums text-muted/70">
+                    <span className="ml-auto shrink-0 text-caption tabular-nums text-muted">
                       {related.length}
                     </span>
                   </div>
 
                   {related.length === 0 ? (
-                    <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted/80">{t('git.commitEmpty')}</p>
+                    <p className="mt-1.5 text-meta leading-relaxed text-muted">{t('git.commitEmpty')}</p>
                   ) : (
                     <ul className="mt-1.5 space-y-0.5">
                       {related.map((task) => (
@@ -291,19 +291,19 @@ export function CommitDetail() {
                             />
                             <span
                               className={cn(
-                                'min-w-0 flex-1 truncate text-[12px]',
-                                task.status === 'open' ? 'text-fg/90' : 'text-muted line-through',
+                                'min-w-0 flex-1 truncate text-meta',
+                                task.status === 'open' ? 'text-fg' : 'text-muted line-through',
                               )}
                             >
                               {task.title}
                             </span>
                             {task.model ? (
-                              <span className="shrink-0 truncate rounded-full border border-line px-1.5 text-[10px] leading-[15px] text-muted">
+                              <span className="shrink-0 truncate rounded-full border border-line px-1.5 text-caption leading-[15px] text-muted">
                                 {task.model}
                               </span>
                             ) : null}
                             {task.machine ? (
-                              <span className="flex shrink-0 items-center gap-0.5 text-[10px] text-muted/70">
+                              <span className="flex shrink-0 items-center gap-0.5 text-caption text-muted">
                                 <Monitor className="size-2.5" />
                                 {task.machine}
                               </span>

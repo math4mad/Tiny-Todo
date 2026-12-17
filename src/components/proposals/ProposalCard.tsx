@@ -32,7 +32,7 @@ const STATUS_CLASS: Record<ProposalStatus, string> = {
   drafting: 'bg-hover text-muted',
   active: 'bg-accent-soft text-accent',
   done: 'bg-[#30d158]/15 text-[#2aa84a]',
-  archived: 'bg-hover text-muted/70',
+  archived: 'bg-hover text-muted',
 }
 
 const STATUS_KEY: Record<ProposalStatus, MessageKey> = {
@@ -166,17 +166,17 @@ export function ProposalCard({
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h3 className="text-[13.5px] font-semibold tracking-tight">{proposal.title}</h3>
+            <h3 className="text-ui font-semibold tracking-tight">{proposal.title}</h3>
             <span
               className={cn(
-                'rounded px-1.5 py-px text-[9.5px] font-medium uppercase tracking-wide',
+                'rounded px-1.5 py-px text-caption font-medium uppercase tracking-wide',
                 STATUS_CLASS[status],
               )}
             >
               {t(STATUS_KEY[status])}
             </span>
             {ready ? (
-              <span className="rounded bg-[#30d158]/15 px-1.5 py-px text-[9.5px] text-[#2aa84a]">
+              <span className="rounded bg-[#30d158]/15 px-1.5 py-px text-caption text-[#2aa84a]">
                 {t('proposal.readyToClose')}
               </span>
             ) : null}
@@ -187,7 +187,7 @@ export function ProposalCard({
             />
           </div>
           {parent ? (
-            <div className="mt-1 text-[10.5px] leading-relaxed text-muted/75">
+            <div className="mt-1 text-caption leading-relaxed text-muted">
               <span aria-hidden>↳ </span>
               {t('proposal.parentOf')}
               <button
@@ -201,7 +201,7 @@ export function ProposalCard({
             </div>
           ) : null}
           {proposal.goal ? (
-            <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{proposal.goal}</p>
+            <p className="mt-1 text-meta leading-relaxed text-muted">{proposal.goal}</p>
           ) : null}
         </div>
         <div className="flex shrink-0 items-start gap-1">
@@ -227,10 +227,10 @@ export function ProposalCard({
             </DropdownMenuContent>
           </DropdownMenu>
           <div className="min-w-[54px] text-right">
-            <div className="text-[15px] font-semibold tabular-nums leading-tight">
+            <div className="text-title font-semibold tabular-nums leading-tight">
               {progress.percent}%
             </div>
-            <div className="text-[10px] text-muted">
+            <div className="text-caption text-muted">
               {t('proposal.progress', { done: progress.done, total: progress.total })}
             </div>
           </div>
@@ -246,7 +246,7 @@ export function ProposalCard({
 
       {proposal.sourceLinks.length > 0 ? (
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className={cn(SECTION_LABEL, 'text-muted/70')}>{t('proposal.source')}</span>
+          <span className={cn(SECTION_LABEL, 'text-muted')}>{t('proposal.source')}</span>
           {proposal.sourceLinks.map((href) => {
             const clickable = /^(https?:|tiny-todo:)/i.test(href)
             return (
@@ -257,10 +257,10 @@ export function ProposalCard({
                 onClick={() => openLink(href)}
                 title={href}
                 className={cn(
-                  'flex max-w-full items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[10px]',
+                  'flex max-w-full items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-caption',
                   clickable
                     ? 'text-muted transition-colors hover:bg-hover hover:text-fg'
-                    : 'text-muted/70',
+                    : 'text-muted',
                 )}
               >
                 <Link2 className="size-2.5 shrink-0" />
@@ -272,12 +272,12 @@ export function ProposalCard({
       ) : null}
 
       <div className="mt-3 border-t border-line/70 pt-2.5">
-        <div className={cn(SECTION_LABEL, 'mb-1 flex items-center gap-1.5 text-muted/70')}>
+        <div className={cn(SECTION_LABEL, 'mb-1 flex items-center gap-1.5 text-muted')}>
           {t('proposal.cards')}
-          <span className="tabular-nums text-muted/55">{tasks.length}</span>
+          <span className="tabular-nums text-muted">{tasks.length}</span>
         </div>
         {tasks.length === 0 ? (
-          <p className="text-[11px] text-muted/80">{t('proposal.noTasks')}</p>
+          <p className="text-caption text-muted">{t('proposal.noTasks')}</p>
         ) : (
           <ul className="space-y-0.5">
             {ordered.map((task) => (
@@ -323,17 +323,17 @@ function ProposalTaskRow({
         {completed ? (
           <CircleCheck className="size-3.5 shrink-0 text-[#30d158]" />
         ) : (
-          <Circle className="size-3.5 shrink-0 text-muted/60" />
+          <Circle className="size-3.5 shrink-0 text-muted" />
         )}
         <span
           className={cn(
-            'min-w-0 flex-1 truncate text-[12px]',
+            'min-w-0 flex-1 truncate text-meta',
             completed && 'text-muted line-through decoration-muted/40',
           )}
         >
           {task.title}
         </span>
-        <span className="shrink-0 text-[10px] text-muted/70">
+        <span className="shrink-0 text-caption text-muted">
           {t(`proposal.stage.${task.stage}` as MessageKey)}
         </span>
       </button>
@@ -343,7 +343,7 @@ function ProposalTaskRow({
           onClick={badge.onClick}
           title={badge.title}
           className={cn(
-            'shrink-0 rounded-md border px-1.5 py-px text-[9.5px] font-medium tabular-nums transition-colors',
+            'shrink-0 rounded-md border px-1.5 py-px text-caption font-medium tabular-nums transition-colors',
             badge.ready
               ? 'border-accent/30 bg-accent-soft text-accent hover:bg-accent/15'
               : 'border-line-strong bg-hover/50 text-muted hover:bg-hover hover:text-fg',

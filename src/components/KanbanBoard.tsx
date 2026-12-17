@@ -62,12 +62,12 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
     <div className="flex min-h-0 flex-1 flex-col">
       {/* The cross-project board is the only one that needs the project filter. */}
       {projectId ? null : (
-        <div className="flex shrink-0 items-center gap-2 px-4 pt-2">
+        <div className="flex shrink-0 items-center gap-2 px-5 pt-3">
           <FilterBar className="mb-0" />
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden" data-route-scroll="main">
-        <div className="flex h-full min-w-max gap-3 px-4 pb-24 pt-2">
+        <div className="flex h-full min-w-max gap-4 px-5 pb-28 pt-3">
         {columns.map((column) => {
           const active = over === column.stage
           const capped = column.stage === 'done' && !doneExpanded && column.tasks.length > DONE_PREVIEW
@@ -84,30 +84,30 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
               }}
               onDrop={(event) => drop(column.stage, event)}
               className={cn(
-                'group flex h-full w-[268px] shrink-0 flex-col rounded-lg border border-line/60 bg-sidebar/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-colors duration-150',
-                active && 'border-accent/40 bg-accent-soft/60',
+                'group flex h-full w-[296px] shrink-0 flex-col rounded-2xl border border-line/80 bg-sidebar/65 transition-colors duration-150',
+                active && 'border-accent/50 bg-accent-soft/60',
               )}
             >
-              <header className="flex h-10 shrink-0 items-center gap-2 px-3">
+              <header className="flex h-12 shrink-0 items-center gap-2 px-4">
                 <span
-                  className="size-[7px] rounded-full"
+                  className="size-2 rounded-full"
                   style={{ backgroundColor: STAGE_DOT[column.stage] }}
                 />
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">
+                <h3 className="text-label font-semibold uppercase tracking-[0.07em] text-muted">
                   {t(STAGE_LABEL[column.stage])}
                 </h3>
-                <span className="text-[11px] tabular-nums text-muted/60">{column.tasks.length}</span>
+                <span className="text-caption tabular-nums text-muted">{column.tasks.length}</span>
                 <button
                   type="button"
-                  className="ml-auto rounded p-0.5 text-muted opacity-0 transition-all hover:bg-hover hover:text-fg group-hover:opacity-100"
+                  className="ml-auto rounded-lg p-1.5 text-muted opacity-0 transition-all hover:bg-hover hover:text-fg group-hover:opacity-100"
                   aria-label={t('kanban.add', { stage: t(STAGE_LABEL[column.stage]) })}
                   onClick={() => createTask('', { stage: column.stage })}
                 >
-                  <Plus className="size-3.5" />
+                  <Plus className="size-4" />
                 </button>
               </header>
 
-              <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-1.5 pb-4">
+              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-2 pb-4">
                 <AnimatePresence initial={false}>
                   {(column.stage === 'doing'
                     ? splitDoing(column.tasks).active
@@ -137,8 +137,8 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
                   (() => {
                     const split = splitDoing(column.tasks)
                     return (
-                      <div className="mt-2 space-y-1 border-t border-line/70 pt-2">
-                        <div className="flex items-center gap-1.5 px-1 text-[10px] font-semibold uppercase tracking-[0.07em] text-muted/70">
+                      <div className="mt-3 space-y-2 border-t border-line/80 pt-3">
+                        <div className="flex items-center gap-1.5 px-1.5 text-label font-semibold uppercase tracking-[0.07em] text-muted">
                           {t('kanban.review')}
                           <span className="tabular-nums">{split.review.length}</span>
                         </div>
@@ -162,7 +162,7 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
                           />
                         ))}
                         {split.review.length === 0 ? (
-                          <div className="px-1 py-2 text-[10.5px] leading-relaxed text-muted/60">
+                          <div className="px-1 py-2 text-caption leading-relaxed text-muted">
                             {t('kanban.reviewEmpty')}
                           </div>
                         ) : null}
@@ -175,14 +175,14 @@ export function KanbanBoard({ projectId }: { projectId?: string }) {
                   <button
                     type="button"
                     onClick={() => setDoneExpanded(true)}
-                    className="mt-1 w-full rounded-md px-3 py-2 text-[11px] font-medium text-muted transition-colors hover:bg-hover hover:text-fg"
+                    className="mt-1 w-full rounded-lg px-3 py-2.5 text-ui font-medium text-muted transition-colors hover:bg-hover hover:text-fg"
                   >
                     {t('group.showAllCompleted', { n: column.tasks.length })}
                   </button>
                 ) : null}
 
                 {column.tasks.length === 0 ? (
-                  <div className="px-3 py-8 text-center text-[11.5px] leading-relaxed text-muted/70">
+                  <div className="px-3 py-8 text-center text-meta leading-relaxed text-muted">
                     {t('kanban.empty')}
                   </div>
                 ) : null}
@@ -230,7 +230,7 @@ function KanbanCard({
           delay: Math.min(index * 0.012, 0.12),
           layout: { type: 'spring', stiffness: 500, damping: 40 },
         }}
-        className="rounded-lg border border-line/70 bg-panel shadow-[0_1px_2px_hsl(var(--shadow-color)/0.05),0_3px_10px_hsl(var(--shadow-color)/0.035)] transition-shadow duration-150 hover:shadow-[0_2px_5px_hsl(var(--shadow-color)/0.07),0_6px_16px_hsl(var(--shadow-color)/0.05)]"
+        className="rounded-xl border border-line bg-panel elev-card transition-[border-color,box-shadow] duration-150 hover:border-line-strong"
       >
         <TaskRow
           task={task}

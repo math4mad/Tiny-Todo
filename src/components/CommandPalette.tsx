@@ -280,14 +280,14 @@ export function CommandPalette() {
               }
             }}
             placeholder={t('palette.placeholder')}
-            className="h-6 min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted/70"
+            className="h-6 min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted"
           />
           <Kbd>esc</Kbd>
         </div>
 
         <div ref={listRef} className="max-h-[380px] overflow-y-auto p-1.5">
           {items.length === 0 ? (
-            <div className="px-3 py-8 text-center text-[12.5px] text-muted">{t('palette.nothing')}</div>
+            <div className="px-3 py-8 text-center text-ui text-muted">{t('palette.nothing')}</div>
           ) : null}
           {items.map((item, itemIndex) => {
             const Icon = item.icon
@@ -296,7 +296,7 @@ export function CommandPalette() {
             return (
               <div key={item.id}>
                 {showSection ? (
-                  <div className="px-2 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted/80">
+                  <div className="px-2 pb-1 pt-2 text-caption font-semibold uppercase tracking-[0.07em] text-muted">
                     {item.section}
                   </div>
                 ) : null}
@@ -306,14 +306,14 @@ export function CommandPalette() {
                   onMouseEnter={() => setIndex(itemIndex)}
                   onClick={item.run}
                   className={cn(
-                    'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors',
+                    'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-ui transition-colors',
                     itemIndex === index ? 'bg-accent-soft text-fg' : 'text-soft hover:bg-hover',
                   )}
                 >
                   <Icon className={cn('size-4 shrink-0', itemIndex === index ? 'text-accent' : 'text-muted')} />
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
                   {item.keys ? <Kbd>{item.keys}</Kbd> : null}
-                  {item.hint ? <span className="text-[10.5px] text-muted">{item.hint}</span> : null}
+                  {item.hint ? <span className="text-caption text-muted">{item.hint}</span> : null}
                   {itemIndex === index ? (
                     <CornerDownLeft className="size-3 text-muted" />
                   ) : (

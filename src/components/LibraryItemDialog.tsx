@@ -144,7 +144,7 @@ export function LibraryItemDialog({
 
           {kind === 'project' && areas.length > 0 ? (
             <div className="space-y-1.5">
-              <div className="text-[11px] font-medium uppercase tracking-wide text-muted">{t('dialog.area')}</div>
+              <div className="text-caption font-medium uppercase tracking-wide text-muted">{t('dialog.area')}</div>
               {/* Inline list instead of a portalled Select: a popper inside the
                   modal dialog swallows its own clicks, so the choice never landed. */}
               <div className="max-h-[132px] space-y-px overflow-y-auto rounded-lg border border-line bg-panel p-1">
@@ -157,7 +157,7 @@ export function LibraryItemDialog({
                       onClick={() => setAreaId(item.id)}
                       aria-pressed={selected}
                       className={cn(
-                        'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[12.5px] transition-colors',
+                        'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-ui transition-colors',
                         selected ? 'bg-accent-soft font-medium text-accent' : 'text-soft hover:bg-hover',
                       )}
                     >
@@ -176,16 +176,16 @@ export function LibraryItemDialog({
 
           {kind === 'project' ? (
             <div className="space-y-1.5">
-              <div className="text-[11px] font-medium uppercase tracking-wide text-muted">
+              <div className="text-caption font-medium uppercase tracking-wide text-muted">
                 {t('dialog.linkKey')}
               </div>
               <Input
                 value={key}
                 placeholder={slugify(title) || t('dialog.linkKeyPlaceholder')}
                 onChange={(event) => setKey(event.target.value)}
-                className="h-8 font-mono text-[12px]"
+                className="h-8 font-mono text-meta"
               />
-              <p className="text-[10.5px] leading-relaxed text-muted/80">
+              <p className="text-caption leading-relaxed text-muted">
                 {t('dialog.linkKeyHint', {
                   uri: projectUri({
                     id: existing?.id ?? '',
@@ -198,7 +198,7 @@ export function LibraryItemDialog({
 
           {kind === 'project' ? (
             <div className="space-y-1.5">
-              <div className="text-[11px] font-medium uppercase tracking-wide text-muted">
+              <div className="text-caption font-medium uppercase tracking-wide text-muted">
                 {t('dialog.suspendAfter')}
               </div>
               <div className="flex flex-wrap gap-1">
@@ -222,7 +222,7 @@ export function LibraryItemDialog({
                       onClick={() => setSuspendAfterDays(option.days)}
                       aria-pressed={selected}
                       className={cn(
-                        'h-7 rounded-md border px-2 text-[12px] transition-colors',
+                        'h-7 rounded-md border px-2 text-meta transition-colors',
                         selected
                           ? 'border-accent/40 bg-accent-soft font-medium text-accent'
                           : 'border-line text-soft hover:bg-hover',
@@ -237,7 +237,7 @@ export function LibraryItemDialog({
           ) : null}
 
           <div className="space-y-1.5">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted">{t('dialog.color')}</div>
+            <div className="text-caption font-medium uppercase tracking-wide text-muted">{t('dialog.color')}</div>
             <div className="flex gap-2">
               {PROJECT_COLORS.map((swatch) => (
                 <button

@@ -59,7 +59,7 @@ function Panel({
     <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-panel">
       <header className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-2.5">
         <Icon className="size-4 text-muted" />
-        <h3 className="text-[13px] font-semibold">{title}</h3>
+        <h3 className="text-ui font-semibold">{title}</h3>
         <div className="ml-auto flex items-center gap-1">{actions}</div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2" data-route-scroll="main">{children}</div>
@@ -68,7 +68,7 @@ function Panel({
 }
 
 function Empty({ label }: { label: string }) {
-  return <p className="px-2 py-6 text-center text-[12px] text-muted">{label}</p>
+  return <p className="px-2 py-6 text-center text-meta text-muted">{label}</p>
 }
 
 export function BlackboardView() {
@@ -158,8 +158,8 @@ export function BlackboardView() {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg">
       <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-6 py-3">
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold tracking-[-0.02em]">{t('view.blackboard')}</h2>
-          <p className="truncate text-[11px] text-muted">{t('blackboard.subtitle')}</p>
+          <h2 className="text-title font-semibold tracking-[-0.02em]">{t('view.blackboard')}</h2>
+          <p className="truncate text-caption text-muted">{t('blackboard.subtitle')}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <form onSubmit={publish} className="flex items-center gap-1.5">
@@ -167,7 +167,7 @@ export function BlackboardView() {
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               placeholder={t('blackboard.publish')}
-              className="h-8 w-44 rounded-md border border-line bg-panel px-2.5 text-[12px] outline-none focus:border-accent"
+              className="h-8 w-44 rounded-md border border-line bg-panel px-2.5 text-meta outline-none focus:border-accent"
             />
             <Button type="submit" size="sm" disabled={!title.trim() || Boolean(busy)}>
               <Plus className="size-3.5" />
@@ -181,10 +181,10 @@ export function BlackboardView() {
       </div>
 
       {!isDesktop ? (
-        <p className="px-6 py-3 text-[12px] text-muted">黑板需要桌面后端；浏览器预览模式下只读空态。</p>
+        <p className="px-6 py-3 text-meta text-muted">黑板需要桌面后端；浏览器预览模式下只读空态。</p>
       ) : null}
       {error ? (
-        <p className="flex items-center gap-1.5 px-6 py-2 text-[12px] text-danger">
+        <p className="flex items-center gap-1.5 px-6 py-2 text-meta text-danger">
           <ShieldAlert className="size-3.5" />
           {error}
         </p>
@@ -206,13 +206,13 @@ export function BlackboardView() {
               value={entryKey}
               onChange={(event) => setEntryKey(event.target.value)}
               placeholder={t('blackboard.key')}
-              className="h-7 min-w-0 flex-1 rounded-md border border-line bg-panel px-2 text-[11px] outline-none focus:border-accent"
+              className="h-7 min-w-0 flex-1 rounded-md border border-line bg-panel px-2 text-caption outline-none focus:border-accent"
             />
             <input
               value={entryValue}
               onChange={(event) => setEntryValue(event.target.value)}
               placeholder={t('blackboard.value')}
-              className="h-7 min-w-0 flex-1 rounded-md border border-line bg-panel px-2 text-[11px] outline-none focus:border-accent"
+              className="h-7 min-w-0 flex-1 rounded-md border border-line bg-panel px-2 text-caption outline-none focus:border-accent"
             />
             <Button type="submit" size="icon-sm" variant="ghost" disabled={!entryKey.trim()} title={t('blackboard.write')}>
               <Send className="size-3.5" />
@@ -255,17 +255,17 @@ function TaskItem({
   return (
     <li className="rounded-lg border border-line/60 px-2.5 py-2">
       <div className="flex items-center gap-2">
-        <span className={cn('rounded px-1.5 py-0.5 text-[10px] font-semibold', STATUS_TONE[task.status])}>
+        <span className={cn('rounded px-1.5 py-0.5 text-caption font-semibold', STATUS_TONE[task.status])}>
           {task.status}
         </span>
-        <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{task.title}</span>
-        <span className="shrink-0 text-[10px] text-muted">{task.assignee ?? '—'}</span>
+        <span className="min-w-0 flex-1 truncate text-meta font-medium">{task.title}</span>
+        <span className="shrink-0 text-caption text-muted">{task.assignee ?? '—'}</span>
       </div>
       <div className="mt-1.5 flex items-center gap-2">
         <div className="h-1 flex-1 overflow-hidden rounded-full bg-hover">
           <div className="h-full rounded-full bg-accent" style={{ width: `${task.progress}%` }} />
         </div>
-        <span className="w-8 shrink-0 text-right text-[10px] tabular-nums text-muted">{task.progress}%</span>
+        <span className="w-8 shrink-0 text-right text-caption tabular-nums text-muted">{task.progress}%</span>
       </div>
       <div className="mt-1.5 flex items-center gap-1.5">
         {task.status === 'open' ? (
@@ -296,11 +296,11 @@ function EntryItem({ entry }: { entry: BlackboardEntry }) {
   return (
     <li className="rounded-lg border border-line/60 px-2.5 py-2">
       <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate font-mono text-[11px] font-medium">{entry.key}</span>
-        <span className="shrink-0 text-[10px] text-muted">v{entry.version}</span>
+        <span className="min-w-0 flex-1 truncate font-mono text-caption font-medium">{entry.key}</span>
+        <span className="shrink-0 text-caption text-muted">v{entry.version}</span>
       </div>
-      <p className="mt-0.5 truncate font-mono text-[10.5px] text-muted">{preview(entry.value)}</p>
-      <div className="mt-0.5 flex items-center gap-2 text-[10px] text-muted/80">
+      <p className="mt-0.5 truncate font-mono text-caption text-muted">{preview(entry.value)}</p>
+      <div className="mt-0.5 flex items-center gap-2 text-caption text-muted">
         <span className="truncate">{entry.writer}</span>
         {entry.tags.length ? <span className="truncate">#{entry.tags.join(' #')}</span> : null}
       </div>
@@ -310,17 +310,17 @@ function EntryItem({ entry }: { entry: BlackboardEntry }) {
 
 function EventItem({ event }: { event: BlackboardEvent }) {
   return (
-    <li className="flex items-start gap-2 px-1 py-0.5 text-[10.5px]">
+    <li className="flex items-start gap-2 px-1 py-0.5 text-caption">
       <span className="mt-1 size-1.5 shrink-0 rounded-full bg-accent/70" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <span className="font-medium">{event.type}</span>
           <span className="truncate text-muted">{event.actor}</span>
-          <span className="ml-auto shrink-0 tabular-nums text-muted/70">
+          <span className="ml-auto shrink-0 tabular-nums text-muted">
             {event.at.slice(11, 19)}
           </span>
         </div>
-        <p className="truncate font-mono text-muted/80">{preview(event.data)}</p>
+        <p className="truncate font-mono text-muted">{preview(event.data)}</p>
       </div>
     </li>
   )

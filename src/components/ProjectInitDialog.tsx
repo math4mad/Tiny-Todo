@@ -145,13 +145,13 @@ export function ProjectInitDialog({
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-5 pt-1">
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="space-y-1">
-              <span className="text-[10.5px] uppercase tracking-wide text-muted">{t('init.path')}</span>
+              <span className="text-caption uppercase tracking-wide text-muted">{t('init.path')}</span>
               <div className="flex gap-1.5">
                 <Input
                   value={path}
                   onChange={(event) => setPath(event.target.value)}
                   placeholder="~/Programming/my-project"
-                  className="h-8 font-mono text-[11.5px]"
+                  className="h-8 font-mono text-meta"
                 />
                 <Button
                   variant="secondary"
@@ -165,50 +165,50 @@ export function ProjectInitDialog({
               </div>
             </label>
             <label className="space-y-1">
-              <span className="text-[10.5px] uppercase tracking-wide text-muted">{t('init.name')}</span>
+              <span className="text-caption uppercase tracking-wide text-muted">{t('init.name')}</span>
               <Input
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 placeholder={t('init.namePlaceholder')}
-                className="h-8 text-[12px]"
+                className="h-8 text-meta"
               />
             </label>
           </div>
 
           <label className="block space-y-1">
-            <span className="text-[10.5px] uppercase tracking-wide text-muted">{t('init.key')}</span>
+            <span className="text-caption uppercase tracking-wide text-muted">{t('init.key')}</span>
             <Input
               value={key}
               onChange={(event) => setKey(event.target.value)}
               placeholder={shownPlan?.key ?? t('init.keyPlaceholder')}
-              className="h-8 font-mono text-[11.5px]"
+              className="h-8 font-mono text-meta"
             />
           </label>
 
           <label className="block space-y-1">
-            <span className="text-[10.5px] uppercase tracking-wide text-muted">{t('init.readme')}</span>
+            <span className="text-caption uppercase tracking-wide text-muted">{t('init.readme')}</span>
             <textarea
               value={readme}
               onChange={(event) => setReadme(event.target.value)}
               rows={4}
               placeholder={t('init.readmePlaceholder')}
-              className="w-full resize-y rounded-md border border-line bg-panel px-2.5 py-2 text-[12px] leading-relaxed outline-none focus:border-accent/60"
+              className="w-full resize-y rounded-md border border-line bg-panel px-2.5 py-2 text-meta leading-relaxed outline-none focus:border-accent/60"
             />
           </label>
 
           <label className="block space-y-1">
-            <span className="text-[10.5px] uppercase tracking-wide text-muted">{t('init.stack')}</span>
+            <span className="text-caption uppercase tracking-wide text-muted">{t('init.stack')}</span>
             <textarea
               value={stack}
               onChange={(event) => setStack(event.target.value)}
               rows={4}
               placeholder={t('init.stackPlaceholder')}
-              className="w-full resize-y rounded-md border border-line bg-panel px-2.5 py-2 text-[12px] leading-relaxed outline-none focus:border-accent/60"
+              className="w-full resize-y rounded-md border border-line bg-panel px-2.5 py-2 text-meta leading-relaxed outline-none focus:border-accent/60"
             />
-            <span className="text-[10px] text-muted/70">{t('init.stackHint')}</span>
+            <span className="text-caption text-muted">{t('init.stackHint')}</span>
           </label>
 
-          <label className="flex items-center gap-2 text-[12px] text-soft">
+          <label className="flex items-center gap-2 text-meta text-soft">
             <input type="checkbox" checked={git} onChange={(event) => setGit(event.target.checked)} />
             {t('init.git')}
           </label>
@@ -217,17 +217,17 @@ export function ProjectInitDialog({
           {shownPlan ? (
             <div className="space-y-2 rounded-xl border border-line bg-hover/40 p-3">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+                <span className="text-caption font-semibold uppercase tracking-[0.06em] text-muted">
                   {t('init.preview')}
                 </span>
-                <span className="font-mono text-[10.5px] text-muted/80">{shownPlan.path}</span>
+                <span className="font-mono text-caption text-muted">{shownPlan.path}</span>
                 {shownPlan.isGitRepo ? (
-                  <span className="rounded-full border border-line px-1.5 text-[10px] text-muted">
+                  <span className="rounded-full border border-line px-1.5 text-caption text-muted">
                     git
                   </span>
                 ) : null}
               </div>
-              <pre className="overflow-x-auto whitespace-pre font-mono text-[11px] leading-[1.6] text-soft">
+              <pre className="overflow-x-auto whitespace-pre font-mono text-caption leading-[1.6] text-soft">
                 {[
                   `${shownPlan.title}/`,
                   ...shownPlan.files.map((file) => `├── ${file.rel}`),
@@ -239,7 +239,7 @@ export function ProjectInitDialog({
                     <li
                       key={`${conflict.kind}-${conflict.message}`}
                       className={cn(
-                        'flex items-start gap-1.5 text-[11px]',
+                        'flex items-start gap-1.5 text-caption',
                         conflict.severity === 'block' ? 'text-danger' : 'text-warning',
                       )}
                     >
@@ -249,7 +249,7 @@ export function ProjectInitDialog({
                   ))}
                 </ul>
               ) : (
-                <div className="flex items-center gap-1.5 text-[11px] text-muted">
+                <div className="flex items-center gap-1.5 text-caption text-muted">
                   <Check className="size-3" /> {t('init.noConflicts')}
                 </div>
               )}
@@ -263,13 +263,13 @@ export function ProjectInitDialog({
                 result.ok ? 'border-line bg-panel' : 'border-danger/40 bg-danger/5',
               )}
             >
-              <div className="flex items-center gap-2 text-[12px] font-medium">
+              <div className="flex items-center gap-2 text-meta font-medium">
                 {result.ok ? <Check className="size-3.5 text-success" /> : <AlertTriangle className="size-3.5 text-danger" />}
                 {result.ok ? t('init.done', { n: result.created.length }) : result.error ?? t('init.failed')}
               </div>
               {result.ok ? (
                 <>
-                  <div className="flex flex-wrap gap-1 font-mono text-[10.5px] text-muted">
+                  <div className="flex flex-wrap gap-1 font-mono text-caption text-muted">
                     {result.created.map((rel) => (
                       <span key={rel} className="rounded border border-line px-1.5 py-[1px]">
                         {rel}
@@ -277,15 +277,15 @@ export function ProjectInitDialog({
                     ))}
                   </div>
                   {result.skipped.length > 0 ? (
-                    <div className="text-[10.5px] text-warning">
+                    <div className="text-caption text-warning">
                       {t('init.skipped', { n: result.skipped.length })}
                     </div>
                   ) : null}
                   <div className="space-y-1">
-                    <div className="text-[10.5px] uppercase tracking-wide text-muted">
+                    <div className="text-caption uppercase tracking-wide text-muted">
                       {t('init.prompt')}
                     </div>
-                    <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-app px-2 py-1.5 font-mono text-[10.5px] leading-relaxed text-soft">
+                    <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-app px-2 py-1.5 font-mono text-caption leading-relaxed text-soft">
                       {result.prompt}
                     </pre>
                     <div className="flex flex-wrap items-center gap-1.5">

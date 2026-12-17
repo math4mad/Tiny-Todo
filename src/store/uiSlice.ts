@@ -54,6 +54,12 @@ export type MotionMode = 'full' | 'reduced'
 export const MOTION_MODES: MotionMode[] = ['full', 'reduced']
 export type AccentIntensity = 'soft' | 'standard' | 'strong'
 export const ACCENT_INTENSITIES: AccentIntensity[] = ['soft', 'standard', 'strong']
+
+/** Stage 75 — readable text scale + high-contrast option (device-level). */
+export type TextSize = 'default' | 'large' | 'xlarge'
+export const TEXT_SIZES: TextSize[] = ['default', 'large', 'xlarge']
+export type ContrastMode = 'standard' | 'high'
+export const CONTRAST_MODES: ContrastMode[] = ['standard', 'high']
 export type LanguageMode = 'system' | Lang
 
 /** Panels on a project's page, remembered *per project* (Stage 9). */
@@ -118,6 +124,8 @@ export interface UiState {
   palette: PaletteId
   motion: MotionMode
   accentIntensity: AccentIntensity
+  textSize: TextSize
+  contrast: ContrastMode
   isDark: boolean
   language: LanguageMode
   systemLanguage: Lang
@@ -245,6 +253,8 @@ const initialState: UiState = {
   palette: 'violet',
   motion: 'full',
   accentIntensity: 'standard',
+  textSize: 'default',
+  contrast: 'standard',
   isDark: false,
   language: 'system',
   systemLanguage: typeof navigator === 'undefined' ? 'en' : detectLang(navigator.language),
@@ -435,6 +445,12 @@ const uiSlice = createSlice({
     },
     setAccentIntensity(state, action: PayloadAction<AccentIntensity>) {
       state.accentIntensity = action.payload
+    },
+    setTextSize(state, action: PayloadAction<TextSize>) {
+      state.textSize = action.payload
+    },
+    setContrast(state, action: PayloadAction<ContrastMode>) {
+      state.contrast = action.payload
     },
     setLanguage(state, action: PayloadAction<LanguageMode>) {
       state.language = action.payload

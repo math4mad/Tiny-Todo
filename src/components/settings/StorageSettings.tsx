@@ -72,15 +72,15 @@ export function StorageSettings() {
               <HardDrive className="size-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-[12.5px] font-medium">
+              <div className="flex items-center gap-1.5 text-ui font-medium">
                 {sync.mode === 'local' ? t('settings.localStorage') : t('settings.browserPreview')}
                 <ScopeBadge scope="device" className="ml-1" />
               </div>
-              <div className="truncate text-[11px] text-muted" title={sync.path ?? undefined}>
+              <div className="truncate text-caption text-muted" title={sync.path ?? undefined}>
                 {sync.path ?? t('settings.browserPreviewDesc')}
               </div>
               {db ? (
-                <div className="mt-0.5 truncate text-[10.5px] text-muted/80" title={db.path}>
+                <div className="mt-0.5 truncate text-caption text-muted" title={db.path}>
                   {t('settings.dbLine', {
                     rows: Object.values(db.rows).reduce((sum, n) => sum + n, 0),
                     kb: Math.max(1, Math.round(db.sizeBytes / 1024)),
@@ -98,7 +98,7 @@ export function StorageSettings() {
               <FolderOpen className="size-3.5" />
               {t('settings.showInFinder')}
             </Button>
-            <span className="ml-auto text-[10.5px] text-muted">
+            <span className="ml-auto text-caption text-muted">
               {sync.lastSavedAt
                 ? t('settings.synced', {
                     time: new Date(sync.lastSavedAt).toLocaleTimeString(locale, {
@@ -110,7 +110,7 @@ export function StorageSettings() {
             </span>
           </div>
           {sync.remoteUpdates > 0 ? (
-            <div className="mt-1.5 text-[10.5px] text-muted">
+            <div className="mt-1.5 text-caption text-muted">
               {tn('settings.merged', sync.remoteUpdates)}
             </div>
           ) : null}
@@ -121,8 +121,8 @@ export function StorageSettings() {
         <div className="grid grid-cols-2 gap-2">
           {stats.map((stat) => (
             <div key={stat.label} className="rounded-lg border border-line bg-panel px-2.5 py-2">
-              <div className="text-[16px] font-semibold tabular-nums leading-tight">{stat.value}</div>
-              <div className="text-[10.5px] text-muted">{stat.label}</div>
+              <div className="text-title font-semibold tabular-nums leading-tight">{stat.value}</div>
+              <div className="text-caption text-muted">{stat.label}</div>
             </div>
           ))}
         </div>

@@ -20,11 +20,11 @@ export function AssistantQuickCommand() {
 
   return (
     <div className="mt-2 border-t border-line/70 pt-2">
-      <div className="flex items-center gap-1 text-[10.5px] text-muted">
+      <div className="flex items-center gap-1 text-caption text-muted">
         {quick.status === 'running' ? <Loader2 className="size-2.5 shrink-0 animate-spin" /> : null}
         <span className="truncate">{t(`dockAgent.cmd.${quick.id}`)}</span>
         {quick.status === 'running' ? (
-          <span className="truncate text-muted/70">{t('dockAgent.cmdRunning')}</span>
+          <span className="truncate text-muted">{t('dockAgent.cmdRunning')}</span>
         ) : null}
         {quick.text ? (
           <button
@@ -51,12 +51,12 @@ export function AssistantQuickCommand() {
         </button>
       </div>
       {quick.error ? (
-        <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-[10.5px] leading-[15px] text-danger">
+        <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-caption leading-[15px] text-danger">
           {quick.error}
         </div>
       ) : null}
       {quick.text ? (
-        <div className="mt-1 max-h-44 overflow-y-auto whitespace-pre-wrap text-[11px] leading-[16px]">
+        <div className="mt-1 max-h-44 overflow-y-auto whitespace-pre-wrap text-caption leading-[16px]">
           {quick.text}
         </div>
       ) : null}

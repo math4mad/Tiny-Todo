@@ -142,7 +142,7 @@ export function NotesField({
             aria-label={t('notes.write')}
             aria-pressed={mode === 'write'}
             className={cn(
-              'flex h-[22px] items-center gap-1 rounded px-1.5 text-[10.5px] font-medium transition-colors',
+              'flex h-[22px] items-center gap-1 rounded px-1.5 text-caption font-medium transition-colors',
               mode === 'write' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-fg',
             )}
           >
@@ -155,7 +155,7 @@ export function NotesField({
             aria-label={t('notes.preview')}
             aria-pressed={mode === 'preview'}
             className={cn(
-              'flex h-[22px] items-center gap-1 rounded px-1.5 text-[10.5px] font-medium transition-colors',
+              'flex h-[22px] items-center gap-1 rounded px-1.5 text-caption font-medium transition-colors',
               mode === 'preview' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-fg',
             )}
           >
@@ -186,19 +186,19 @@ export function NotesField({
             onKeyDown={handleKeyDown}
             placeholder={t('detail.notesPlaceholder')}
             rows={4}
-            className="rounded-md border-transparent bg-hover/45 px-3 py-2.5 text-[13px] leading-[1.65] shadow-none focus:border-accent/25 focus:bg-panel focus:ring-[3px] focus:ring-accent/[0.08]"
+            className="rounded-md border-transparent bg-hover/45 px-3 py-2.5 text-ui leading-[1.65] shadow-none focus:border-accent/25 focus:bg-panel focus:ring-[3px] focus:ring-accent/[0.08]"
           />
         </div>
       ) : (
         draft.trim() ? (
           <div
             onClick={onPreviewClick}
-            className="rounded-md border border-line/50 bg-panel/40 px-3 py-2.5 text-[13px]"
+            className="rounded-md border border-line/50 bg-panel/40 px-3 py-2.5 text-ui"
           >
             <div className="memo-prose" dangerouslySetInnerHTML={{ __html: previewHtml }} />
           </div>
         ) : (
-          <div className="rounded-md border border-line/30 bg-hover/25 px-3 py-2.5 text-[12.5px] text-muted/60">
+          <div className="rounded-md border border-line/30 bg-hover/25 px-3 py-2.5 text-ui text-muted">
             {t('detail.notesPlaceholder')}
           </div>
         )

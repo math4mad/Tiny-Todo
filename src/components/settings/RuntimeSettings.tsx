@@ -34,8 +34,8 @@ function clock(at: string, locale: string): string {
 function Card({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="rounded-xl border border-line bg-hover/40 px-3 py-2.5">
-      <div className="text-[10px] font-medium uppercase tracking-[0.07em] text-muted/80">{label}</div>
-      <div className="mt-1.5 space-y-1 text-[11.5px]">{children}</div>
+      <div className="text-caption font-medium uppercase tracking-[0.07em] text-muted">{label}</div>
+      <div className="mt-1.5 space-y-1 text-meta">{children}</div>
     </div>
   )
 }
@@ -43,8 +43,8 @@ function Card({ label, children }: { label: string; children: ReactNode }) {
 function Row({ label, value, mono }: { label: string; value: ReactNode; mono?: boolean }) {
   return (
     <div className="flex items-baseline gap-2">
-      <span className="shrink-0 text-[10.5px] text-muted">{label}</span>
-      <span className={cn('min-w-0 flex-1 truncate text-right', mono && 'font-mono text-[10.5px]')}>
+      <span className="shrink-0 text-caption text-muted">{label}</span>
+      <span className={cn('min-w-0 flex-1 truncate text-right', mono && 'font-mono text-caption')}>
         {value}
       </span>
     </div>
@@ -96,7 +96,7 @@ export function RuntimeSettings() {
   }, [reloads])
 
   if (!isDesktop) {
-    return <p className="text-[11px] text-muted">{t('settings.runtimeUnavailable')}</p>
+    return <p className="text-caption text-muted">{t('settings.runtimeUnavailable')}</p>
   }
 
   const rowsTotal = status ? Object.values(status.database.rows).reduce((sum, n) => sum + n, 0) : 0
@@ -122,7 +122,7 @@ export function RuntimeSettings() {
       }
     >
       {failed && !status ? (
-        <p className="text-[11px] text-danger">{t('settings.runtimeError')}</p>
+        <p className="text-caption text-danger">{t('settings.runtimeError')}</p>
       ) : null}
 
       {status ? (
@@ -192,7 +192,7 @@ export function RuntimeSettings() {
             </Card>
 
             <Card label={t('settings.runtimeSeats')}>
-              <p className="text-[11.5px]">
+              <p className="text-meta">
                 {t('settings.runtimeSeatsLine', {
                   sessions: status.seats.sessions,
                   active: status.seats.active,
@@ -201,7 +201,7 @@ export function RuntimeSettings() {
             </Card>
 
             <Card label={t('settings.runtimeTasks')}>
-              <p className="text-[11.5px]">
+              <p className="text-meta">
                 {t('settings.runtimeTasksLine', {
                   open: status.tasks.open,
                   doing: status.tasks.doing,
@@ -213,13 +213,13 @@ export function RuntimeSettings() {
 
           <div className="rounded-xl border border-line bg-hover/40">
             <div className="flex items-center justify-between border-b border-line px-3 py-1.5">
-              <span className="text-[10px] font-medium uppercase tracking-[0.07em] text-muted/80">
+              <span className="text-caption font-medium uppercase tracking-[0.07em] text-muted">
                 {t('settings.runtimeLogs')}
               </span>
-              <span className="text-[10px] text-muted/60">{t('settings.runtimeAuto')}</span>
+              <span className="text-caption text-muted">{t('settings.runtimeAuto')}</span>
             </div>
             {status.logs.length === 0 ? (
-              <p className="px-3 py-3 text-[11px] text-muted">{t('settings.runtimeLogsEmpty')}</p>
+              <p className="px-3 py-3 text-caption text-muted">{t('settings.runtimeLogsEmpty')}</p>
             ) : (
               <ul className="max-h-56 divide-y divide-line overflow-y-auto overscroll-contain">
                 {status.logs.map((line, index) => (
@@ -228,17 +228,17 @@ export function RuntimeSettings() {
                     className="flex items-baseline gap-2 px-3 py-1.5"
                   >
                     <time
-                      className="shrink-0 text-[10px] tabular-nums text-muted/70"
+                      className="shrink-0 text-caption tabular-nums text-muted"
                       dateTime={line.at}
                     >
                       {clock(line.at, locale)}
                     </time>
-                    <span className="w-14 shrink-0 truncate text-[10px] text-muted" title={line.scope}>
+                    <span className="w-14 shrink-0 truncate text-caption text-muted" title={line.scope}>
                       {line.scope}
                     </span>
                     <span
                       className={cn(
-                        'min-w-0 flex-1 break-words text-[11px]',
+                        'min-w-0 flex-1 break-words text-caption',
                         line.level === 'error'
                           ? 'text-danger'
                           : line.level === 'warn'

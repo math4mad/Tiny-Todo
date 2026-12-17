@@ -56,7 +56,7 @@ export function MemoSection({ task }: { task: Task }) {
         <div className={cn('flex items-center gap-2', SECTION_LABEL)}>
           {t('memo.memos')}
           {memos.length > 0 ? (
-            <span className="text-[10.5px] font-medium normal-case tracking-normal text-muted/80">
+            <span className="text-caption font-medium normal-case tracking-normal text-muted">
               {tn('memo.count', memos.length)}
             </span>
           ) : null}
@@ -64,7 +64,7 @@ export function MemoSection({ task }: { task: Task }) {
         <button
           type="button"
           onClick={create}
-          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft"
+          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-caption font-medium text-accent transition-colors hover:bg-accent-soft"
         >
           <Plus className="size-3" /> {t('memo.new')}
         </button>
@@ -76,10 +76,10 @@ export function MemoSection({ task }: { task: Task }) {
           onClick={create}
           className="flex w-full flex-col items-start gap-1 rounded-lg border border-dashed border-line px-3 py-2.5 text-left transition-colors hover:border-accent/40 hover:bg-accent-soft/40"
         >
-          <span className="flex items-center gap-1.5 text-[12px] font-medium text-soft">
+          <span className="flex items-center gap-1.5 text-meta font-medium text-soft">
             <NotebookPen className="size-3.5 text-muted" /> {t('memo.empty')}
           </span>
-          <span className="text-[11px] text-muted">{t('memo.emptyHint')}</span>
+          <span className="text-caption text-muted">{t('memo.emptyHint')}</span>
         </button>
       ) : (
         <div className="space-y-1">
@@ -95,18 +95,18 @@ export function MemoSection({ task }: { task: Task }) {
                   onClick={() => dispatch(uiActions.openMemo(memo.id))}
                   className="flex w-full min-w-0 items-start gap-2 px-2.5 py-2 text-left"
                 >
-                  <NotebookPen className="mt-[2px] size-3.5 shrink-0 text-muted/70 group-hover:text-accent" />
+                  <NotebookPen className="mt-[2px] size-3.5 shrink-0 text-muted group-hover:text-accent" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
-                      <span className="truncate text-[12.5px] font-medium text-fg">
+                      <span className="truncate text-ui font-medium text-fg">
                         {memo.title.trim() || t('memo.untitled')}
                       </span>
                       {memo.pinned ? <Pin className="size-2.5 shrink-0 text-accent" /> : null}
                     </span>
-                    <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-[1.45] text-muted">
+                    <span className="mt-0.5 line-clamp-2 block text-meta leading-[1.45] text-muted">
                       {excerpt || t('memo.noContent')}
                     </span>
-                    <span className="mt-0.5 block text-[10px] text-muted/70">
+                    <span className="mt-0.5 block text-caption text-muted">
                       {formatDateTime(memo.updatedAt, lang)}
                     </span>
                   </span>

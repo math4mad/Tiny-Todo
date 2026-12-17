@@ -25,7 +25,7 @@ export function AssistantMemoSave({
             setTaskId(selectedTaskId ?? tasks[0]?.id ?? '')
             setOpen(true)
           }}
-          className="flex items-center gap-1 text-[10px] text-muted transition-colors hover:text-fg"
+          className="flex items-center gap-1 text-caption text-muted transition-colors hover:text-fg"
         >
           <Save className="size-2.5" /> {t('assistant.saveMemo')}
         </button>
@@ -35,7 +35,7 @@ export function AssistantMemoSave({
             value={taskId}
             onChange={(event) => setTaskId(event.target.value)}
             aria-label={t('assistant.pickTask')}
-            className="h-6 min-w-0 flex-1 rounded-md border border-line bg-panel px-1.5 text-[10.5px] text-fg outline-none focus:border-accent/50"
+            className="h-6 min-w-0 flex-1 rounded-md border border-line bg-panel px-1.5 text-caption text-fg outline-none focus:border-accent/50"
           >
             <option value="">{t('assistant.pickTask')}</option>
             {tasks.slice(0, 80).map((item) => (
@@ -50,7 +50,7 @@ export function AssistantMemoSave({
             onClick={() => {
               if (saveAssistantReplyAsMemo(taskId)) setOpen(false)
             }}
-            className="rounded-md bg-hover px-2 py-[3px] text-[10px] text-fg transition-colors hover:bg-active disabled:opacity-40"
+            className="rounded-md bg-hover px-2 py-[3px] text-caption text-fg transition-colors hover:bg-active disabled:opacity-40"
           >
             {t('assistant.saveMemo')}
           </button>

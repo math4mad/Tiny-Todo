@@ -16,12 +16,12 @@ export function AboutSettings() {
   return (
     <div className="space-y-5">
       <SettingsSection titleKey="settings.navAbout" hintKey="settings.hintAbout" scope="none">
-        <div className="rounded-xl border border-line bg-hover/40 p-3 text-[11px] text-muted">
+        <div className="rounded-xl border border-line bg-hover/40 p-3 text-caption text-muted">
           {t('settings.builtWith', { version })}
         </div>
       </SettingsSection>
 
-      <section className="flex items-center justify-between border-t border-line pt-3 text-[11px] text-muted">
+      <section className="flex items-center justify-between border-t border-line pt-3 text-caption text-muted">
         <span>Tiny-Todo</span>
         <button
           type="button"

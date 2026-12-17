@@ -142,13 +142,13 @@ export function BackupSettings() {
       }
     >
       <div className="rounded-xl border border-line bg-hover/40 p-3">
-        <div className="flex items-center gap-2 text-[11px]">
+        <div className="flex items-center gap-2 text-caption">
           <span className="text-muted">{t('settings.backupRetention')}</span>
           <select
             value={retention}
             disabled={busy !== null}
             onChange={(event) => changeRetention(Number(event.target.value))}
-            className="h-6 rounded-md border border-line bg-panel px-1.5 text-[11px] outline-none disabled:opacity-60"
+            className="h-6 rounded-md border border-line bg-panel px-1.5 text-caption outline-none disabled:opacity-60"
           >
             {choices.map((days) => (
               <option key={days} value={days}>
@@ -156,13 +156,13 @@ export function BackupSettings() {
               </option>
             ))}
           </select>
-          <span className="ml-auto text-[10.5px] text-muted">
+          <span className="ml-auto text-caption text-muted">
             {tn('settings.backupCount', snapshots.length)}
           </span>
         </div>
 
         {snapshots.length === 0 ? (
-          <p className="mt-2 text-[11px] text-muted">{t('settings.backupEmpty')}</p>
+          <p className="mt-2 text-caption text-muted">{t('settings.backupEmpty')}</p>
         ) : (
           <ul className="mt-2 space-y-1">
             {snapshots.map((snapshot) => (
@@ -173,12 +173,12 @@ export function BackupSettings() {
                 <History className="size-3.5 shrink-0 text-muted" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="truncate text-[11.5px] tabular-nums">
+                    <span className="truncate text-meta tabular-nums">
                       {snapshot.date}
                       {snapshot.time ? ` ${snapshot.time}` : ''}
                     </span>
                     {snapshot.label ? (
-                      <span className="shrink-0 rounded bg-hover px-1 py-px text-[9.5px] text-muted">
+                      <span className="shrink-0 rounded bg-hover px-1 py-px text-caption text-muted">
                         {t(
                           snapshot.label === 'before-rebuild'
                             ? 'settings.backupBeforeRebuild'
@@ -187,12 +187,12 @@ export function BackupSettings() {
                       </span>
                     ) : null}
                     {snapshot.date === today ? (
-                      <span className="shrink-0 rounded bg-accent-soft px-1 py-px text-[9.5px] text-accent">
+                      <span className="shrink-0 rounded bg-accent-soft px-1 py-px text-caption text-accent">
                         {t('settings.backupToday')}
                       </span>
                     ) : null}
                   </div>
-                  <div className="truncate text-[10px] text-muted" title={snapshot.name}>
+                  <div className="truncate text-caption text-muted" title={snapshot.name}>
                     {snapshot.name} ·{' '}
                     {t('settings.backupSize', {
                       kb: Math.max(1, Math.round(snapshot.sizeBytes / 1024)),

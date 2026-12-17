@@ -58,7 +58,7 @@ export function DropdownMenuCheckboxItem({
     <DropdownMenuPrimitive.CheckboxItem
       checked={checked}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-md py-[6px] pl-7 pr-2 text-[13px] outline-none data-[highlighted]:bg-hover',
+        'relative flex cursor-default select-none items-center gap-2 rounded-lg py-2 pl-7 pr-2.5 text-ui outline-none data-[highlighted]:bg-hover',
         className,
       )}
       {...props}
@@ -81,7 +81,7 @@ export function DropdownMenuRadioItem({
   return (
     <DropdownMenuPrimitive.RadioItem
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-md py-[6px] pl-7 pr-2 text-[13px] outline-none data-[highlighted]:bg-hover',
+        'relative flex cursor-default select-none items-center gap-2 rounded-lg py-2 pl-7 pr-2.5 text-ui outline-none data-[highlighted]:bg-hover',
         className,
       )}
       {...props}
@@ -99,7 +99,7 @@ export function DropdownMenuRadioItem({
 export function DropdownMenuLabel({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Label>) {
   return (
     <DropdownMenuPrimitive.Label
-      className={cn('px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-muted', className)}
+      className={cn('px-2 py-1 text-caption font-medium uppercase tracking-wide text-muted', className)}
       {...props}
     />
   )
@@ -113,5 +113,5 @@ export function DropdownMenuSeparator({
 }
 
 export function DropdownMenuShortcut({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
-  return <span className={cn('ml-auto pl-6 text-[11px] tracking-wide text-muted', className)} {...props} />
+  return <span className={cn('ml-auto pl-6 text-caption tracking-wide text-muted', className)} {...props} />
 }

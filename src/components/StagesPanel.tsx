@@ -22,12 +22,12 @@ export function StageRow({ doc }: { doc: ProjectDoc }) {
         onClick={() => setOpen(true)}
         className="flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors hover:bg-hover/50"
       >
-        <FileText className="size-3.5 shrink-0 text-muted/50" />
-        <span className="w-6 shrink-0 text-right font-mono text-[10.5px] tabular-nums text-muted/50">
+        <FileText className="size-3.5 shrink-0 text-muted" />
+        <span className="w-6 shrink-0 text-right font-mono text-caption tabular-nums text-muted">
           {ordinal ?? '—'}
         </span>
-        <span className="min-w-0 flex-1 truncate text-[12.5px] text-fg/90">{doc.heading}</span>
-        <span className="shrink-0 font-mono text-[10.5px] text-muted/60">{doc.name}</span>
+        <span className="min-w-0 flex-1 truncate text-ui text-fg">{doc.heading}</span>
+        <span className="shrink-0 font-mono text-caption text-muted">{doc.name}</span>
       </button>
       <DocDialog
         doc={doc}
@@ -56,7 +56,7 @@ export function ProjectStagesPanel({ projectId }: { projectId: string }) {
             {docs.stages.length ? (
               <>
                 <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+                  <span className="text-caption font-semibold uppercase tracking-[0.06em] text-muted">
                     {t('overview.stages', { n: docs.stages.length })}
                   </span>
                   <div
@@ -75,7 +75,7 @@ export function ProjectStagesPanel({ projectId }: { projectId: string }) {
                           aria-pressed={active}
                           onClick={() => setSort(mode)}
                           className={cn(
-                            'flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] transition-colors',
+                            'flex items-center gap-1 rounded px-1.5 py-0.5 text-caption transition-colors',
                             active ? 'bg-accent-soft text-accent' : 'text-muted hover:text-fg',
                           )}
                         >
@@ -95,7 +95,7 @@ export function ProjectStagesPanel({ projectId }: { projectId: string }) {
                   <button
                     type="button"
                     onClick={() => setExpanded((value) => !value)}
-                    className="mt-1 flex w-full items-center justify-center gap-1 border-t border-line/60 px-2 py-1.5 text-[11px] text-muted transition-colors hover:bg-hover/50 hover:text-fg"
+                    className="mt-1 flex w-full items-center justify-center gap-1 border-t border-line/60 px-2 py-1.5 text-caption text-muted transition-colors hover:bg-hover/50 hover:text-fg"
                   >
                     {expanded ? (
                       <>

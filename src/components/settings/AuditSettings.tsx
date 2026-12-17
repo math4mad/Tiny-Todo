@@ -115,7 +115,7 @@ export function AuditSettings() {
     >
       <div className="rounded-xl border border-line bg-hover/40">
         {entries.length === 0 ? (
-          <p className="px-3 py-3 text-[11px] text-muted">{t('settings.auditEmpty')}</p>
+          <p className="px-3 py-3 text-caption text-muted">{t('settings.auditEmpty')}</p>
         ) : (
           <ul className="divide-y divide-line">
             {entries.map((entry, index) => (
@@ -126,30 +126,30 @@ export function AuditSettings() {
                 <ScrollText className="mt-0.5 size-3.5 shrink-0 text-muted" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11.5px] font-medium">
+                    <span className="text-meta font-medium">
                       {t(ACTION_LABELS[entry.action] ?? 'settings.auditUnknown')}
                     </span>
-                    <span className="rounded bg-hover px-1 py-px text-[9.5px] text-muted">
+                    <span className="rounded bg-hover px-1 py-px text-caption text-muted">
                       {t(SOURCE_LABELS[entry.source ?? ''] ?? 'settings.auditSource.system')}
                     </span>
                     {entry.result && entry.result !== 'ok' ? (
-                      <span className="rounded bg-[#ff453a]/15 px-1 py-px text-[9.5px] text-[#ff453a]">
+                      <span className="rounded bg-[#ff453a]/15 px-1 py-px text-caption text-[#ff453a]">
                         {t('settings.auditFailed')}
                       </span>
                     ) : null}
                   </div>
                   <div
-                    className="mt-0.5 truncate text-[10.5px] text-muted"
+                    className="mt-0.5 truncate text-caption text-muted"
                     title={[entry.detail, entry.target].filter(Boolean).join(' · ')}
                   >
                     {entry.detail ?? t('settings.auditUnknown')}
                     {entry.detail && entry.target ? (
-                      <span className="text-muted/60"> · {entry.target}</span>
+                      <span className="text-muted"> · {entry.target}</span>
                     ) : null}
                   </div>
                 </div>
                 <time
-                  className="shrink-0 pt-0.5 text-[10px] tabular-nums text-muted"
+                  className="shrink-0 pt-0.5 text-caption tabular-nums text-muted"
                   dateTime={entry.at}
                 >
                   {formatAt(entry.at, locale)}

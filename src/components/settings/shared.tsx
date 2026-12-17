@@ -27,13 +27,13 @@ export function SettingsSection({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+            <h3 className="text-label font-semibold uppercase tracking-[0.06em] text-muted">
               {t(titleKey)}
             </h3>
             <ScopeBadge scope={scope} />
           </div>
           {hintKey ? (
-            <p className="mt-1 text-[10.5px] leading-relaxed text-muted/80">{t(hintKey)}</p>
+            <p className="mt-1 text-meta leading-relaxed text-muted">{t(hintKey)}</p>
           ) : null}
         </div>
         {action}
@@ -55,7 +55,7 @@ export function SettingLabel({
 }) {
   return (
     <div className={cn('flex items-center gap-1.5', className)}>
-      <span className="text-[10.5px] text-muted">{children}</span>
+      <span className="text-caption text-muted">{children}</span>
       {scope ? <ScopeBadge scope={scope} /> : null}
     </div>
   )
@@ -75,7 +75,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
           setTimeout(() => setCopied(false), 1400)
         })
       }}
-      className="rounded p-1 text-muted transition-colors hover:bg-hover hover:text-fg"
+      className="rounded-lg p-1.5 text-muted transition-colors hover:bg-hover hover:text-fg"
     >
       {copied ? <Check className="size-3.5 text-[#30d158]" /> : <Copy className="size-3.5" />}
     </button>
