@@ -3,19 +3,17 @@ import { Cpu, GitBranch, Monitor, Waypoints } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { selectProposalById, selectProposals, selectProjectById, selectProjects } from '@/store/selectors'
+import { selectProposalById, selectProposals, selectProjects } from '@/store/selectors'
 import { uiActions } from '@/store/uiSlice'
 import { type Task } from '@/shared/types'
 import { currentMachine } from '@/lib/env'
 import { useT } from '@/i18n'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
-import { CommitPicker } from './CommitPicker'
 
 /**
- * Stage 12 — where the work landed. Three free-text fields, not pickers: the
- * commit is whatever hash the tree shows, the model may be one this machine has
- * never configured, and the machine may be another Mac. `本机` fills this one.
+ * Stage 12 — where the work landed. The commit is written only by the MCP
+ * submit path so the audit trail stays intact; the UI shows it read-only.
  */
 export function WorkSection({
   task,
@@ -30,7 +28,6 @@ export function WorkSection({
   const dispatch = useAppDispatch()
   const { t } = useT()
   const proposal = useAppSelector((state) => selectProposalById(state, task.proposalId))
-  const project = useAppSelector((state) => selectProjectById(state, task.projectId))
   const proposals = useAppSelector(selectProposals)
   const projects = useAppSelector(selectProjects)
   // P0-6 — “添加到提案”选择器：同项目的提案优先；任务还没有项目时放开全部。
@@ -57,16 +54,13 @@ export function WorkSection({
       <div className="space-y-1">
         <div className="flex items-center gap-1.5">
           <GitBranch className="size-3.5 shrink-0 text-muted/70" />
-          <Input
-            value={task.commit}
-            onChange={(event) => patch({ commit: event.target.value.trim() })}
-            placeholder={t('detail.commitPlaceholder')}
-            spellCheck={false}
-            className={cn(field, 'font-mono')}
-          />
-          {project?.repo ? (
-            <CommitPicker repo={project.repo} onPick={(hash) => patch({ commit: hash })} />
-          ) : null}
+          <div
+            title={task.commit || t('detail.commitPlaceholder')}
+            aria-label={t('detail.commitPlaceholder')}
+            className={cn(field, 'flex items-center font-mono', !task.commit && 'text-muted/60')}
+          >
+            {task.commit || t('detail.commitPlaceholder')}
+          </div>
           {task.commit.trim() && onViewDiff ? (
             <Button variant="secondary" size="sm" onClick={onViewDiff}>
               {t('diff.open')}

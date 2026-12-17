@@ -3,9 +3,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Check, Copy, GitBranch, GitCommitHorizontal, Loader2, Monitor, TriangleAlert, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
-import { selectProjectById, selectProjectTasksByCommit, selectTaskById } from '@/store/selectors'
+import { selectProjectById, selectProjectTasksByCommit } from '@/store/selectors'
 import type { GitCommitDetail, GitCommitFile } from '@/shared/git'
 import type { Task } from '@/shared/types'
 import { call, isDesktop } from '@/lib/bridge'
@@ -53,9 +52,6 @@ export function CommitDetail() {
   const related = useAppSelector((state) =>
     picked ? selectProjectTasksByCommit(state, picked.projectId, picked.hash) : EMPTY_TASKS,
   )
-  /** a to-do left open before the commit was picked — one click links it */
-  const openTask = useAppSelector((state) => selectTaskById(state, state.ui.selectedTaskId))
-
   const repo = project?.repo ?? null
   const key = picked && repo ? `${picked.hash}:${repo.kind}:${repo.target}` : ''
   const [loaded, setLoaded] = useState<{ key: string; detail: GitCommitDetail } | null>(null)
@@ -110,19 +106,6 @@ export function CommitDetail() {
   const loading = Boolean(key) && !detail
   const commit = detail?.commit ?? null
   const short = picked ? picked.hash.slice(0, 7) : ''
-  const linkable = commit && openTask && openTask.commit !== commit.hash.slice(0, 7) ? openTask : null
-
-  const link = () => {
-    if (!commit || !linkable) return
-    dispatch(
-      entitiesActions.taskUpdated({ id: linkable.id, patch: { commit: commit.hash.slice(0, 7) } }),
-    )
-    dispatch(
-      uiActions.showToast({
-        message: t('git.commitLinked', { task: linkable.title, commit: commit.hash.slice(0, 7) }),
-      }),
-    )
-  }
 
   const copySha = () => {
     if (!commit) return
@@ -331,16 +314,6 @@ export function CommitDetail() {
                     </ul>
                   )}
 
-                  {linkable ? (
-                    <button
-                      type="button"
-                      onClick={link}
-                      className="mt-2 flex items-center gap-1 rounded-md border border-line bg-panel px-2 py-1 text-[11px] text-muted transition-colors hover:border-accent/40 hover:text-accent"
-                    >
-                      <GitBranch className="size-3" />
-                      {t('git.commitLinkTask', { task: linkable.title })}
-                    </button>
-                  ) : null}
                 </>
               )}
             </div>
