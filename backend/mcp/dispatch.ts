@@ -55,6 +55,8 @@ export const ASSISTANT_READ_ONLY_TOOLS = new Set([
   'list_memos',
   'get_memo',
   'list_tags',
+  'route_skills',
+  'read_skill',
 ])
 
 export interface TodoToolDispatcher {

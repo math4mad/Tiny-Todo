@@ -92,7 +92,7 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           capabilities: { tools: { listChanged: false }, resources: { subscribe: false } },
           serverInfo: { name: 'todo', title: 'Todo', version },
           instructions:
-            'Todo is a local task manager with a kanban board, markdown memos, a Skill browser and a link shelf. Read with list_tasks/board/get_task/list_memos/list_skills/list_links, write with create_task/update_task/complete_task/move_task/delete_task, create_memo/update_memo/delete_memo, add_skill_to_project/remove_skill_from_project and add_link/delete_link. Dates are local YYYY-MM-DD keys; `when` accepts today, tomorrow, someday or a date. Memos are markdown and addressable as tiny-todo://memos/<id>; skills as tiny-todo://skills/<skill-id>; shelf links open in an app window by URL.',
+            'Todo is a local task manager with a kanban board, markdown memos, a Skill browser and a link shelf. Read with list_tasks/board/get_task/list_memos/list_skills/list_links/route_skills/read_skill, write with create_task/update_task/complete_task/move_task/delete_task, create_memo/update_memo/delete_memo, add_skill_to_project/remove_skill_from_project and add_link/delete_link. Dates are local YYYY-MM-DD keys; `when` accepts today, tomorrow, someday or a date. Memos are markdown and addressable as tiny-todo://memos/<id>; skills as tiny-todo://skills/<skill-id>; shelf links open in an app window by URL.',
         })
       }
       case 'notifications/initialized':

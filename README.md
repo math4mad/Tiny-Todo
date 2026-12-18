@@ -138,6 +138,8 @@ back to the human.
 | `get_alignment` | read stage ① GLOSSARY / ADR / Open Questions memos and report readiness (`task` or `proposal`) |
 | `list_skills` | search the skill catalog; `project: <ref>` lists only that project's skills |
 | `get_skill` | one skill: description, category, headings, path, hash, attached projects |
+| `route_skills` | route a query or `task` to a compact top-K of skills + matched SKILL.md sections (default `k=3`, max 5; deterministic keyword + category scoring, no model call). `project` boosts attached skills; `scope: "project"` searches only attached skills |
+| `read_skill` | read a SKILL.md from the scan roots: whole body without frontmatter, or one `section` matched by heading; returns `stale: true` when the file hash differs from the skill map |
 | `add_skill_to_project`, `remove_skill_from_project` | attach/detach a catalog skill (idempotent, tombstoned) |
 
 Resources: `todo://library` (everything), `todo://board`, per project
@@ -302,6 +304,17 @@ npm run skills:sync     # node scripts/sync-skills.mjs [--from <SKILL-ROUTE dir>
 
 The skill catalog is *not* copied into the library — only the attachment is — so
 `todo.json` stays small even with hundreds of skills on disk.
+
+### Skill Map routing (agents)
+
+`node src/cli.mjs scan` in SKILL-ROUTE also writes `data/skill-map.json`
+(`version: 1`, `hashAlgorithm: "sha1-12"`): skill metadata, section
+heading/line anchors and source hash (SHA-1 hex, first 12 chars).
+Tiny-Todo reads it live for the MCP `route_skills` / `read_skill` tools — a
+`js.map`-like layer that routes a task to a few candidate skills and
+`SKILL.md` sections instead of putting the whole catalog in context. If the map
+is missing, run `node src/cli.mjs scan` in SKILL-ROUTE first; existing
+`list_skills` / `get_skill` keep working off `data/skills.json`.
 
 ## Links (Stage 6)
 

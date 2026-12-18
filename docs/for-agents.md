@@ -446,3 +446,65 @@ curl -s -X POST "$TODO_URL" -H "Authorization: Bearer $TODO_TOKEN" \
   -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{
         "name":"get_alignment","arguments":{"proposal":"<proposal id or title>"}}}'
 ```
+
+## 9. Skill Map routing (MCP `route_skills` / `read_skill`)
+
+SKILL-ROUTE `scan` writes a derived `data/skill-map.json` (`version: 1`,
+`hashAlgorithm: "sha1-12"`) next to `data/skills.json`: each skill's metadata,
+category, source `hash` (SHA-1 hex of the UTF-8 SKILL.md, first 12 chars — the
+same convention as the scanner's existing `hash` field), and `sections`
+(`title`, `level`, 1-based `line` / `endLine` anchors in the original
+`SKILL.md`). Both sides must keep that hash convention in sync; an unknown
+`hashAlgorithm` makes `normalizeSkillMap` reject the map instead of silently
+reporting `stale: false`. `data/skills.json` keeps its old shape. The map is
+local to each machine and is **not** copied into the library or the bundled
+snapshot.
+
+Two read-only MCP tools consume the live map (both are in
+`ASSISTANT_READ_ONLY_TOOLS` and never write the library):
+
+- `route_skills { query?, task?, project?, scope?, k? }` — on-demand top-K,
+  default `k=3`, clamped to 1–5. Query scoring is deterministic keyword +
+  category scoring (no model call); `task` accepts a to-do id or
+  `tiny-todo://` link and uses its title + first 500 chars of notes. Every
+  result has `id / name / category / categoryLabel / path / attached / score /
+  reason / sections` (up to 3 matched sections) and never includes the full
+  `description` or body. With `project`, live `SkillLink` attachments get an
+  `attached: true` boost while global candidates stay visible; `scope:
+  "project"` restricts results to attached skills (empty list when none).
+- `read_skill { skill, section? }` — resolve a skill from the map (`id`, exact
+  `name` or `relDir`) and read only that skill's `.md` inside the scan roots.
+  No `path` input is accepted. Without `section` it returns the body with YAML
+  frontmatter stripped; with `section` it matches the heading case-insensitively
+  (exact, then unique substring) and returns that current-file slice with line
+  anchors, `stale` (current file hash != map `hash`, content still returned),
+  `truncated` and `body`.
+
+If `data/skill-map.json` is missing, corrupt or not version 1, both tools throw
+`RpcToolError` telling you to run `node src/cli.mjs scan` in SKILL-ROUTE;
+`list_skills` / `get_skill` are unaffected. The `path` in a `route_skills`
+result can also be read directly by a local agent with filesystem access.
+
+```sh
+MCP_JSON="$HOME/Library/Application Support/com.todo.desktop/mcp.json"
+TODO_TOKEN=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['token'])" "$MCP_JSON")
+TODO_URL=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['url'])" "$MCP_JSON")
+
+curl -s -X POST "$TODO_URL" -H "Authorization: Bearer $TODO_TOKEN" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+        "name":"route_skills",
+        "arguments":{"query":"test-driven development","project":"tinytodo"}}}'
+
+curl -s -X POST "$TODO_URL" -H "Authorization: Bearer $TODO_TOKEN" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{
+        "name":"read_skill",
+        "arguments":{"skill":"<skill id from route_skills>","section":"<section title>"}}}'
+```
+
+## 10. MCP write scripts & scoring tests
+
+- **Check before write, read back after write.** Stage cards, child proposals and tickets are not idempotent on the MCP side: before creating, list with `status: "all"` and skip what already exists. After a timeout or server restart, run a read-only state check before continuing — never replay a whole write script. Write responses (`create_memo`, `create_task`, …) may not carry the new id; read `list_memos { task }` / `list_tasks` back before writing the id into notes or cross-links.
+- **Pin weights with a non-tie baseline.** When testing a soft score/boost and the sort has secondary keys, assert the score delta on a non-tie pair (or mutate the weight and watch the test go red); a tie flattened by `attached` / name order does not prove the weight exists.
+- **Acceptance criteria use live invariants.** Specs must not hard-code snapshot counts (e.g. “265 skills”); assert the map is non-empty and consistent with the current scan output.

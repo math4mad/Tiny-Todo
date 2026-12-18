@@ -5,7 +5,7 @@
 import { createMcpServer, PROTOCOL_VERSIONS, type McpServerHandle } from './mcp'
 import { ensureBlackboard } from './blackboardService'
 import { currentLibrary, mutateLibrary, recordAudit } from './storage'
-import { readSkillCatalog } from './skillRoute'
+import { readSkillCatalog, readSkillMap } from './skillRoute'
 import { currentScanRoots } from './projectRoots'
 import { projectDocs, projectImage } from './docs'
 import { listRepoFiles, readRepoFile } from './codeView'
@@ -194,6 +194,7 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         onLog: (message) => console.log(`todo mcp: ${message}`),
         tokenHint: `${(await app.paths()).data}/mcp.json`,
         catalog: async () => (await readSkillCatalog()).catalog,
+        skillMap: async () => (await readSkillMap()).map,
         // Stage 26：项目文件夹自带的 .ProjectTask/project.json。
         projectScan: async (roots) => {
           const paths = await app.paths()

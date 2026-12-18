@@ -2,7 +2,16 @@
  * SKILL-ROUTE: the folder whose `data/skills.json` feeds the Skills browser and
  * the MCP `list_skills` catalog.
  */
-import { normalizeCatalog } from '../src/shared/skills'
+import {
+  hashSkillContent,
+  normalizeCatalog,
+  normalizeSkillMap,
+  skillSectionSlice,
+  type SkillMap,
+  type SkillMapEntry,
+  type SkillMapRoot,
+  type SkillReadResult,
+} from '../src/shared/skills'
 import { decode } from './fsutil'
 
 /** Where SKILL-ROUTE lives; overridable through the app store. */
@@ -52,7 +61,73 @@ export async function readSkillCatalog() {
   }
 }
 
+/**
+ * Read SKILL-ROUTE's derived `data/skill-map.json` (Agent routing map). Missing,
+ * malformed or unsupported maps return `map: null` plus a readable error.
+ */
+export async function readSkillMap() {
+  const file = `${skillRouteDir}/data/skill-map.json`
+  try {
+    const raw = JSON.parse(decode(await tjs.readFile(file)))
+    const map = normalizeSkillMap(raw)
+    return { map, path: file, root: skillRouteDir, error: null as string | null }
+  } catch (error) {
+    return {
+      map: null as SkillMap | null,
+      path: file,
+      root: skillRouteDir,
+      error: error instanceof Error ? error.message : String(error),
+    }
+  }
+}
+
 const DOC_LIMIT = 400_000
+
+function pathInside(file: string, root: string): boolean {
+  if (!root) return false
+  const base = root.endsWith('/') ? root.slice(0, -1) : root
+  return file === base || file.startsWith(`${base}/`)
+}
+
+/**
+ * Read one SKILL.md (or one heading section) for MCP `read_skill`. Only paths
+ * listed in the map roots / SKILL-ROUTE root are allowed; the current content
+ * is hashed and compared with the map's source hash to report `stale`.
+ */
+export async function readSkillSection(
+  skill: SkillMapEntry,
+  roots: SkillMapRoot[],
+  sectionTitle?: string,
+): Promise<SkillReadResult> {
+  const file = skill.path
+  if (!file || !file.endsWith('.md')) throw new Error('Not a markdown file')
+  const allowed = [...roots.map((root) => root.path), skillRouteDir].filter(Boolean)
+  if (!allowed.some((root) => pathInside(file, root))) {
+    throw new Error('Outside the scanned roots')
+  }
+  let bytes: Uint8Array
+  try {
+    bytes = await tjs.readFile(file)
+  } catch (error) {
+    throw new Error(
+      `Cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
+  const truncated = bytes.byteLength > DOC_LIMIT
+  const fullRaw = decode(bytes)
+  const raw = truncated ? decode(bytes.slice(0, DOC_LIMIT)) : fullRaw
+  const fileHash = hashSkillContent(fullRaw)
+  const sliced = skillSectionSlice(raw, sectionTitle)
+  return {
+    skill: { id: skill.id, name: skill.name, path: file },
+    section: sliced.section,
+    stale: fileHash !== skill.hash,
+    hash: { map: skill.hash, file: fileHash },
+    truncated,
+    body: sliced.body,
+    bytes: bytes.byteLength,
+  }
+}
 
 /** Read one SKILL.md for the preview pane (bounded — skills can be huge). */
 export async function readSkillDoc(path: string, home: string) {

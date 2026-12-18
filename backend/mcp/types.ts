@@ -1,6 +1,6 @@
 /** Shared contracts for the MCP server modules. */
 import type { Library } from '../../src/shared/types'
-import type { SkillCatalog } from '../../src/shared/skills'
+import type { SkillCatalog, SkillMap, SkillMapEntry, SkillReadResult } from '../../src/shared/skills'
 import type { ProjectDocs } from '../../src/shared/docs'
 import type { GitCommitDetail, GitGraph } from '../../src/shared/git'
 import type { CodeDiff, CodeFile, CodeTree } from '../../src/shared/code'
@@ -39,6 +39,10 @@ export interface McpOptions {
   onLog?: (message: string) => void
   /** Live SKILL-ROUTE catalog; absent = skill tools report an empty catalog. */
   catalog?: () => Promise<SkillCatalog | null>
+  /** Live SKILL-ROUTE routing map (`data/skill-map.json`); null = missing/invalid. */
+  skillMap?: () => Promise<SkillMap | null>
+  /** Test hook: override the on-disk reader; production uses readSkillSection(map.roots). */
+  readSkill?: (skill: SkillMapEntry, section?: string) => Promise<SkillReadResult>
   /** Stage 18: blackboard tools, backed by the shared handler. */
   blackboard?: (tool: string, args: Json) => Promise<unknown>
   /** Stage 24: project docs / git graph / snapshot bytes for the web build. */
