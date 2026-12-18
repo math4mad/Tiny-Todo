@@ -41,6 +41,8 @@ import {
   browserForward,
   browserHistoryState,
   captureRouteScroll,
+  pushHistoryState,
+  replaceHistoryState,
   restoreRouteScroll,
   saveBrowserScroll,
   type RouteScrollPosition,
@@ -643,7 +645,7 @@ export default function App() {
       // First sync (boot / deep link / reload): replace the entry the browser
       // opened us on, preserving its saved scroll if it belongs to this route.
       const scroll = state?.key === currentKey ? state.scroll : undefined
-      window.history.replaceState(makeState(state?.key ?? null, scroll), '', hash)
+      replaceHistoryState(makeState(state?.key ?? null, scroll), hash)
       restoreRouteScroll(scroll)
       browserSyncedRef.current = true
       return
@@ -651,12 +653,12 @@ export default function App() {
 
     if (nav === 'back' || nav === 'forward' || nav === 'pop') {
       if (!state) {
-        window.history.replaceState(makeState(null, captureRouteScroll()), '', hash)
+        replaceHistoryState(makeState(null, captureRouteScroll()), hash)
         return
       }
       if (state.index !== routerIndex) return // the cursor-move effect calls history.go
       if (state.key !== currentKey || !sameHash) {
-        window.history.replaceState(makeState(state.from, undefined), '', hash)
+        replaceHistoryState(makeState(state.from, undefined), hash)
         restoreRouteScroll([])
       }
       return
@@ -665,19 +667,19 @@ export default function App() {
     if (nav === 'sync') {
       if (!state || state.index !== routerIndex || state.key !== currentKey || !sameHash) {
         const scroll = state?.scroll ?? captureRouteScroll()
-        window.history.replaceState(makeState(state?.from ?? null, scroll), '', hash)
+        replaceHistoryState(makeState(state?.from ?? null, scroll), hash)
       }
       restoreRouteScroll(state?.scroll)
       return
     }
 
     if (nav === 'replace') {
-      window.history.replaceState(makeState(state?.from ?? null, state?.scroll), '', hash)
+      replaceHistoryState(makeState(state?.from ?? null, state?.scroll), hash)
       return
     }
 
     if (nav === 'redirect') {
-      window.history.replaceState(makeState(state?.from ?? null, undefined), '', hash)
+      replaceHistoryState(makeState(state?.from ?? null, undefined), hash)
       restoreRouteScroll([])
       return
     }
@@ -690,14 +692,14 @@ export default function App() {
       // The browser already changed URL (hand-edited hash / boot deep link /
       // link navigation): adopt that entry instead of pushing a duplicate.
       const scroll = state?.key === currentKey ? state.scroll : undefined
-      window.history.replaceState(makeState(state?.key ?? null, scroll), '', hash)
+      replaceHistoryState(makeState(state?.key ?? null, scroll), hash)
       restoreRouteScroll(scroll)
     } else {
       // Task details (sheet) and Settings (modal) sit over the current page:
       // keep the background scroll instead of snapping it to the top.
       const overlay = currentRoute.kind === 'task' || Boolean(currentRoute.params?.settings)
       const scroll = overlay ? captureRouteScroll() : undefined
-      window.history.pushState(makeState(state?.key ?? null, scroll), '', hash)
+      pushHistoryState(makeState(state?.key ?? null, scroll), hash)
       if (!overlay) restoreRouteScroll([])
     }
   }, [routerBooted, routerTarget, currentRoute, routerLastNav, routerIndex])
@@ -737,7 +739,7 @@ export default function App() {
           from: null,
         } satisfies TodoHistoryState)
       if (window.location.hash !== fallback || !historyState) {
-        window.history.replaceState(nextState, '', fallback)
+        replaceHistoryState(nextState, fallback)
       }
     }
     const handleLocation = () => {
@@ -811,7 +813,7 @@ export default function App() {
         saveBrowserScroll()
       })
     }
-    const onPageHide = () => saveBrowserScroll()
+    const onPageHide = () => saveBrowserScroll(true)
     document.addEventListener('scroll', schedule, true)
     window.addEventListener('pagehide', onPageHide)
     return () => {

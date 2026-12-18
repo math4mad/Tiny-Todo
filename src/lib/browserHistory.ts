@@ -103,13 +103,85 @@ export function restoreRouteScroll(
   }
 }
 
+let historyWriteFailureLogged = false
+
+function warnHistoryWriteFailure(method: string, error: unknown): void {
+  if (historyWriteFailureLogged) return
+  historyWriteFailureLogged = true
+  console.warn(`todo: history.${method} failed:`, error)
+}
+
+/** Safe replaceState: WebKit throws SecurityError when a burst exceeds its rate limit. */
+export function replaceHistoryState(state: unknown, url: string): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    window.history.replaceState(state, '', url)
+    return true
+  } catch (error) {
+    warnHistoryWriteFailure('replaceState', error)
+    return false
+  }
+}
+
+/** Safe pushState: an uncaught SecurityError inside an effect would unmount the app. */
+export function pushHistoryState(state: unknown, url: string): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    window.history.pushState(state, '', url)
+    return true
+  } catch (error) {
+    warnHistoryWriteFailure('pushState', error)
+    return false
+  }
+}
+
 /** Persist the current scroll snapshot onto the active browser entry. */
-export function saveBrowserScroll(): void {
-  const state = browserHistoryState()
-  if (!state || typeof window === 'undefined') return
-  window.history.replaceState(
-    { ...state, scroll: captureRouteScroll() },
-    '',
-    window.location.href,
+let lastScrollWriteAt = 0
+let pendingScrollTimer: ReturnType<typeof setTimeout> | null = null
+const SCROLL_WRITE_INTERVAL_MS = 250
+
+function sameScroll(
+  a: RouteScrollPosition[] | undefined,
+  b: RouteScrollPosition[] | undefined,
+): boolean {
+  if (!a || !b) return (a?.length ?? 0) === (b?.length ?? 0)
+  if (a.length !== b.length) return false
+  return a.every(
+    (item, index) =>
+      item.key === b[index].key &&
+      item.top === b[index].top &&
+      item.left === b[index].left,
   )
+}
+
+export function saveBrowserScroll(force = false): void {
+  if (typeof window === 'undefined') return
+  const state = browserHistoryState()
+  if (!state) return
+  const positions = captureRouteScroll()
+  if (sameScroll(state.scroll, positions)) return
+
+  const write = () => {
+    const current = browserHistoryState()
+    if (!current) return
+    const latest = captureRouteScroll()
+    if (sameScroll(current.scroll, latest)) return
+    lastScrollWriteAt = Date.now()
+    replaceHistoryState({ ...current, scroll: latest }, window.location.href)
+  }
+
+  const elapsed = Date.now() - lastScrollWriteAt
+  if (force || elapsed >= SCROLL_WRITE_INTERVAL_MS) {
+    if (pendingScrollTimer !== null) {
+      clearTimeout(pendingScrollTimer)
+      pendingScrollTimer = null
+    }
+    write()
+    return
+  }
+  if (pendingScrollTimer !== null) return
+  pendingScrollTimer = setTimeout(() => {
+    pendingScrollTimer = null
+    write()
+  }, SCROLL_WRITE_INTERVAL_MS - elapsed)
 }
