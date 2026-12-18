@@ -437,10 +437,17 @@ export async function handleTasks(ctx: ToolCallContext): Promise<Json | null> {
     case 'list_tags': {
       const tags = library.tags
         .filter((tag) => !tag.deletedAt)
+        .sort(
+          (a, b) =>
+            Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
+            a.order - b.order ||
+            a.title.localeCompare(b.title),
+        )
         .map((tag) => ({
           id: tag.id,
           title: tag.title,
           color: tag.color,
+          pinned: tag.pinned,
           openTasks: library.tasks.filter((task) => task.tagIds.includes(tag.id) && isOpen(task))
             .length,
         }))

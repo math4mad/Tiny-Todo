@@ -336,6 +336,8 @@ export interface Tag {
    * relabels it instead of leaving “Research” in a Chinese sidebar.
    */
   preset: string | null
+  /** Pinned tags sort at the top of the sidebar and every tag picker. */
+  pinned: boolean
   order: number
   createdAt: string
   updatedAt: string

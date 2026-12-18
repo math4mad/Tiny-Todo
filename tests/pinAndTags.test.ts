@@ -8,7 +8,10 @@ import {
   TAG_PRESETS,
 } from '../src/lib/tagPresets'
 import { translate } from '../src/i18n/translations'
-import type { Task } from '../src/shared/types'
+import { byTagOrder, searchTags } from '../src/shared/tags'
+import { tagsAdapter } from '../src/store/librarySlice'
+import { makeTag } from '../src/lib/tasks'
+import type { Tag, Task } from '../src/shared/types'
 
 const task = (overrides: Partial<Task> = {}): Task => ({
   id: 'task_1',
@@ -139,12 +142,23 @@ describe('starter tags', () => {
     })
     expect(library.tasks[0].pinned).toBe(true)
     expect(library.tags[0].preset).toBe('docs')
+    expect(library.tags[0].pinned).toBe(true)
   })
 
-  it('defaults old rows to unpinned / no preset', () => {
-    const library = normalizeLibrary({ version: 12, tasks: [{ id: 't', title: 't' }], tags: [{ id: 'x', title: 'x' }] })
+  it('defaults old rows to unpinned / no preset and honours an explicit unpin', () => {
+    const library = normalizeLibrary({
+      version: 12,
+      tasks: [{ id: 't', title: 't' }],
+      tags: [
+        { id: 'x', title: 'x' },
+        { id: 'u', title: '📄 Docs', preset: 'docs', pinned: false },
+        { id: 'p', title: 'my pinned', pinned: true },
+      ],
+    })
     expect(library.tasks[0].pinned).toBe(false)
-    expect(library.tags[0].preset).toBeNull()
+    expect(library.tags.find((tag) => tag.id === 'x')).toMatchObject({ preset: null, pinned: false })
+    expect(library.tags.find((tag) => tag.id === 'u')?.pinned).toBe(false)
+    expect(library.tags.find((tag) => tag.id === 'p')?.pinned).toBe(true)
     expect(library.tagsSeededAt).toBeNull()
   })
 
@@ -153,5 +167,49 @@ describe('starter tags', () => {
     const back = presetTagRelabels(zh, t)
     expect(back.every((item) => item.title.includes(' '))).toBe(true)
     expect(back.map((item) => item.id)).toEqual(zh.map((tag) => tag.id))
+  })
+})
+
+describe('pinned tags & search', () => {
+  const tag = (title: string, overrides: Partial<Tag> = {}) =>
+    makeTag({ id: `tag_${title}`, title, order: 1, ...overrides })
+
+  it('pins the default preset tags when the starter set is created', () => {
+    const t = (key: Parameters<typeof translate>[1]) => translate('en', key)
+    expect(makeStarterTags(t).every((item) => item.pinned)).toBe(true)
+    expect(makeStarterTags(t, ['Research']).every((item) => item.pinned)).toBe(true)
+  })
+
+  it('sorts pinned tags first, then manual order, then title', () => {
+    const tags = [
+      tag('zebra', { order: 1 }),
+      tag('alpha', { order: 2 }),
+      tag('pinned-b', { order: 9, pinned: true }),
+      tag('pinned-a', { order: 3, pinned: true }),
+    ]
+    expect([...tags].sort(byTagOrder).map((item) => item.title)).toEqual([
+      'pinned-a',
+      'pinned-b',
+      'zebra',
+      'alpha',
+    ])
+    const state = tagsAdapter.setAll(tagsAdapter.getInitialState(), tags)
+    expect(state.ids).toEqual(['tag_pinned-a', 'tag_pinned-b', 'tag_zebra', 'tag_alpha'])
+  })
+
+  it('searches tags by case, emoji and Chinese label', () => {
+    const tags = [
+      tag('💻 Research', { pinned: true }),
+      tag('✨ Feature', { pinned: true }),
+      tag('TinyJS'),
+      tag('💻 调研'),
+      tag('数据可靠性'),
+    ]
+    expect(searchTags(tags, 'research').map((item) => item.title)).toEqual(['💻 Research'])
+    expect(searchTags(tags, '💻').map((item) => item.title)).toEqual(['💻 Research', '💻 调研'])
+    expect(searchTags(tags, '调研').map((item) => item.title)).toEqual(['💻 调研'])
+    expect(searchTags(tags, 'tiny').map((item) => item.title)).toEqual(['TinyJS'])
+    expect(searchTags(tags, '   ').map((item) => item.title)).toEqual(tags.map((item) => item.title))
+    expect(searchTags(tags, 'nothing')).toEqual([])
   })
 })

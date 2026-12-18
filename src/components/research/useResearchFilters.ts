@@ -3,6 +3,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { uiActions } from '@/store/uiSlice'
 import { selectWorkspaceIndex } from '@/store/selectors'
 import type { ResearchItem } from '@/shared/research'
+import { byTagOrder } from '@/shared/tags'
 import { ensureMemoBody } from '@/lib/memoBodies'
 import { downloadMarkdown, markdownFileName, memosToMarkdown } from '@/lib/export'
 import { useT } from '@/i18n'
@@ -44,7 +45,7 @@ export function useResearchFilters(
     return [...ids]
       .map((id) => index.tagById.get(id))
       .filter((tag): tag is NonNullable<typeof tag> => Boolean(tag))
-      .sort((a, b) => a.title.localeCompare(b.title))
+      .sort(byTagOrder)
   }, [allItems, index])
 
   const filtered = useMemo(() => {

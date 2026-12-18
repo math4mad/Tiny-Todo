@@ -75,6 +75,7 @@ export function makeStarterTags(
       color: item.color,
       order: stamp + index,
       preset: item.preset,
+      pinned: true,
     }),
   )
 }

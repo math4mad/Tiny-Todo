@@ -10,6 +10,7 @@ import { dayKey, formatDay } from '@/shared/dates'
 import { makeTag } from '@/lib/tasks'
 import { useT, type MessageKey } from '@/i18n'
 import { PriorityFlag } from '../bits'
+import { TagMenuList } from '../tags/TagMenuList'
 import { Button } from '../ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 
@@ -258,22 +259,8 @@ export function TagPicker({ task }: { task: Task }) {
           <ChevronDown className="size-3 opacity-60" />
         </Pill>
       </PopoverTrigger>
-      <PopoverContent className="w-[210px] p-1.5">
-        <div className="max-h-52 overflow-y-auto">
-          {tags.map((tag) => (
-            <button
-              key={tag.id}
-              type="button"
-              onClick={() => toggle(tag.id)}
-              className={POPOVER_ITEM}
-            >
-              <span className="size-2 rounded-full" style={{ backgroundColor: tag.color }} />
-              {tag.title}
-              {task.tagIds.includes(tag.id) ? <Check className="ml-auto size-3.5 text-accent" /> : null}
-            </button>
-          ))}
-          {tags.length === 0 ? <div className="px-2 py-2 text-meta text-muted">{t('detail.noTags')}</div> : null}
-        </div>
+      <PopoverContent className="w-[230px] p-1.5">
+        <TagMenuList tags={tags} selectedIds={task.tagIds} onToggle={toggle} />
         <div className="mt-1 flex items-center gap-1 border-t border-line pt-1.5">
           <input
             value={draft}

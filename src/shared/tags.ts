@@ -12,6 +12,30 @@ export function tagKey(title: string): string {
     .toLowerCase()
 }
 
+/** Pinned tags sort above the rest; within each group keep manual order then title. */
+export function byTagOrder(
+  a: Pick<Tag, 'pinned' | 'order' | 'title'>,
+  b: Pick<Tag, 'pinned' | 'order' | 'title'>,
+): number {
+  return Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || a.order - b.order || a.title.localeCompare(b.title)
+}
+
+/**
+ * Filter tags by a human query (case / emoji-insensitive). The input order is
+ * preserved so callers can pass `selectTags` (already pinned-first).
+ */
+export function searchTags<T extends Pick<Tag, 'title'>>(tags: T[], query: string): T[] {
+  const raw = query.trim()
+  if (!raw) return tags
+  const needle = raw.toLowerCase()
+  const key = tagKey(raw)
+  return tags.filter(
+    (tag) =>
+      tag.title.toLowerCase().includes(needle) ||
+      (key.length > 0 && tagKey(tag.title).includes(key)),
+  )
+}
+
 /** The research label in either language, emoji-free and lowercased. */
 const RESEARCH_KEYS = new Set(['research', '调研'])
 

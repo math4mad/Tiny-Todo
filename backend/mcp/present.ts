@@ -402,6 +402,7 @@ export function ensureTags(library: Library, titles: string[], stamp: string) {
       title,
       color: '#30b0c7',
       preset: null,
+      pinned: false,
       order: Date.now(),
       createdAt: stamp,
       updatedAt: stamp,

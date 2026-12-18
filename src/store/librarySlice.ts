@@ -47,7 +47,10 @@ export const areasAdapter = createEntityAdapter<Area, string>({
 
 export const tagsAdapter = createEntityAdapter<Tag, string>({
   selectId: (tag) => tag.id,
-  sortComparer: byOrderThenTitle,
+  sortComparer: (a, b) =>
+    Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
+    a.order - b.order ||
+    a.title.localeCompare(b.title),
 })
 
 export const memosAdapter = createEntityAdapter<Memo, string>({

@@ -202,7 +202,7 @@ export default function App() {
     // A tag the user made before presets existed is adopted, not duplicated:
     // it gains the preset key, so the relabel below keeps it in sync too.
     for (const adopt of presetTagAdoptions(tags)) {
-      dispatch(entitiesActions.tagUpdated({ id: adopt.id, patch: { preset: adopt.preset } }))
+      dispatch(entitiesActions.tagUpdated({ id: adopt.id, patch: { preset: adopt.preset, pinned: true } }))
     }
     for (const relabel of presetTagRelabels(tags, translate)) {
       dispatch(entitiesActions.tagUpdated({ id: relabel.id, patch: { title: relabel.title } }))

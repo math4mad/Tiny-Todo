@@ -14,6 +14,7 @@ import {
   type TaskFilter,
 } from '@/shared/filters'
 import { selectProjects, selectTasks } from './entities'
+import { byTagOrder } from '@/shared/tags'
 import { isOpenTask } from '../predicates'
 import { selectWorkspaceIndex } from './workspace'
 
@@ -31,15 +32,15 @@ export type TagFilterOption = { id: string; title: string; color: string; count:
  * something (a tag with no open to-do is a dead option, not a filter).
  */
 export const selectTagFilterOptions = createSelector([selectWorkspaceIndex], (index): TagFilterOption[] =>
-  index.tags
+  [...index.tags]
+    .sort(byTagOrder)
     .map((tag) => ({
       id: tag.id,
       title: tag.title,
       color: tag.color,
       count: (index.tasksByTag.get(tag.id) ?? []).filter(isOpenTask).length,
     }))
-    .filter((option) => option.count > 0)
-    .sort((a, b) => a.title.localeCompare(b.title)),
+    .filter((option) => option.count > 0),
 )
 
 /** The project the filter points at, for the bar's label and the quick-add default. */

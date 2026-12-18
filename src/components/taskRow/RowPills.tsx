@@ -9,6 +9,7 @@ import type { KanbanStage, Tag, Task } from '@/shared/types'
 import { STAGE_DOT, STAGE_LABEL } from '@/lib/stages'
 import { useT } from '@/i18n'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
+import { TagMenuList } from '../tags/TagMenuList'
 
 const STAGES: KanbanStage[] = ['inbox', 'todo', 'doing', 'done']
 
@@ -68,7 +69,6 @@ export function StagePill({ task }: { task: Task }) {
 /** Tag pill: click to toggle the card's tags in place. */
 export function TagMenuPill({ task, tag }: { task: Task; tag: Tag }) {
   const dispatch = useAppDispatch()
-  const { t } = useT()
   const tags = useAppSelector(selectTags)
   const [open, setOpen] = useState(false)
 
@@ -92,26 +92,8 @@ export function TagMenuPill({ task, tag }: { task: Task; tag: Tag }) {
           {tag.title}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[190px] p-1" onClick={stop}>
-        <div className="max-h-52 overflow-y-auto">
-          {tags.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => toggle(item.id)}
-              className={POPOVER_ITEM}
-            >
-              <span className="size-2 rounded-full" style={{ backgroundColor: item.color }} />
-              {item.title}
-              {task.tagIds.includes(item.id) ? (
-                <Check className="ml-auto size-3.5 text-accent" />
-              ) : null}
-            </button>
-          ))}
-          {tags.length === 0 ? (
-            <div className="px-2 py-2 text-meta text-muted">{t('detail.noTags')}</div>
-          ) : null}
-        </div>
+      <PopoverContent align="start" className="w-[210px] p-1.5" onClick={stop}>
+        <TagMenuList tags={tags} selectedIds={task.tagIds} onToggle={toggle} />
       </PopoverContent>
     </Popover>
   )

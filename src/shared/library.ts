@@ -420,11 +420,15 @@ export function normalizeArea(raw: AnyRecord, index = 0): Area {
 }
 
 export function normalizeTag(raw: AnyRecord, index = 0): Tag {
+  const preset = nullableStr(raw.preset)
   return {
     id: str(raw.id),
     title: str(raw.title, 'tag'),
     color: str(raw.color, '#30b0c7'),
-    preset: nullableStr(raw.preset),
+    preset,
+    // Old preset tags predate pinning: keep them pinned by default; an explicit
+    // stored false (user unpinned) still wins.
+    pinned: typeof raw.pinned === 'boolean' ? raw.pinned : Boolean(preset),
     order: num(raw.order, index),
     createdAt: isoOrNow(raw.createdAt),
     updatedAt: isoOrNow(raw.updatedAt),

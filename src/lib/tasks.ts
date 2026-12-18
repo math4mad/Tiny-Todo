@@ -117,6 +117,7 @@ export function makeTag(fields: Partial<Tag> & Pick<Tag, 'title'>): Tag {
     id: createId('tag'),
     color: '#30b0c7',
     preset: null,
+    pinned: false,
     order: Date.now(),
     createdAt: stamp,
     updatedAt: stamp,
