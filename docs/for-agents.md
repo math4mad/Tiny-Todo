@@ -349,3 +349,100 @@ npm run site:preview    # preview the built site (port 4180)
   gitignored, never appear in a push event, and listing them is a dead filter.
 - Do not add external CDNs or web fonts to `site/`: the landing page uses the
   system font stack and self-contained assets only.
+
+## 8. Six-step alignment write-back contract (stage ① `/grill-with-docs`)
+
+When an external Agent CLI runs `/grill-with-docs` for a six-step proposal, the
+alignment result is a **decision asset, not a chat log**. Write it back from the
+CLI through MCP into **pinned memos on the stage ① card** (title starts with
+`/grill-with-docs` or `①`):
+
+| Artifact | Title prefix | Required structure | Scope |
+| --- | --- | --- | --- |
+| GLOSSARY | `GLOSSARY · <topic>` | Markdown table `\| 本项目叫法 \| 含义 \| 明确不用的叫法 \|` | Project-level shared; stage ① creates / updates it |
+| ADR | `ADR · <topic>` (one or more memos allowed) | `## ADR-1 <title>` (or `## D1 <title>`), then `- 决策：` / `- 备选：` (or `- 被否方案：`) / `- 代价：` / `- 状态：` | Proposal-level; attached to stage ① |
+| Open Questions | `Open Questions · <topic>` | Table `\| # \| 问题 \| 是否阻塞 ② \| 建议处理 \|`; keep the memo even when the answer is “无阻塞项” | Attached to stage ①; mark blocking vs deferred |
+
+Write-back sequence (MCP, no manual copy-paste):
+
+1. Locate the stage ① card with `list_tasks { proposal: "<proposal id or title>" }`
+   or `get_proposal`.
+2. Write each artifact with `create_memo { task, title, body, pinned: true }`
+   (use `update_memo` when revising; keep the same title prefix and stable IDs).
+3. Hand in for human confirmation with `update_task { id: "<stage ① task>", review: true }`.
+   The card enters `reviewAt` (To review) and does **not** jump to Done. A human
+   accepts in the app → `done`, writes a `ResolutionRecord`; or sends it back with
+   `reviewNote`, which the next agent pass reads as context. No new approval flow
+   or confirmation field is needed.
+4. Stage ② `/to-spec` calls `get_alignment { proposal }` (or `{ task }`) and must
+   see `ready: true`. The Spec memo cites the returned memo URIs (`tiny-todo://memos/<id>`)
+   and decision IDs (`ADR-1`, `D1`…). It does not re-ask or re-open decisions.
+
+`get_alignment` is read-only and returns:
+
+```json
+{
+  "task": { "id": "task_…", "title": "① 澄清与决策（/grill-with-docs）", "uri": "tiny-todo://…" },
+  "ready": true,
+  "missing": [],
+  "blockingQuestions": 0,
+  "artifacts": {
+    "glossary": [{ "memoId": "memo_…", "title": "GLOSSARY · …", "pinned": true, "uri": "tiny-todo://memos/memo_…" }],
+    "adr": [{ "memoId": "memo_…", "title": "ADR · …", "pinned": true, "uri": "tiny-todo://memos/memo_…" }],
+    "openQuestions": [{ "memoId": "memo_…", "title": "Open Questions · …", "pinned": true, "uri": "tiny-todo://memos/memo_…" }]
+  },
+  "glossary": [{ "term": "…", "meaning": "…", "avoid": "…" }],
+  "decisions": [{ "id": "ADR-1", "title": "…", "decision": "…", "alternatives": "…", "cost": "…", "status": "accepted", "memoId": "memo_…" }],
+  "openQuestions": [{ "id": "Q1", "question": "…", "blocking": false, "note": "…", "memoId": "memo_…" }]
+}
+```
+
+`ready` is true only when a pinned GLOSSARY memo has at least one term, a pinned
+ADR memo has at least one decision, a pinned Open Questions memo exists, and no
+open question is marked blocking. Missing labels are returned in `missing`
+(`GLOSSARY` / `ADR` / `Open Questions`). The Proposal card shows the same
+presence check on the stage ① row from memo titles/pins only (the page receives
+memo summaries, not bodies).
+
+### Gate
+
+- Stage ① `ready` + human accept → stage ② may start; ② Spec only consumes the
+  stage ① memos and `get_alignment` output.
+- This is a **contract + soft hint**, not a hard MCP gate: there is no `checklist`
+  field on `create_task` / `update_task`, and no `glossary[]` / `decisions[]`
+  schema fields exist. Do not add schema fields unless a concrete consumer needs
+  querying beyond memo parsing (revisit then).
+- A hard hand-in check (`review: true`) is still recommended: do not call
+  `complete_task` on the stage ① card before the human accepts.
+
+### curl fallback (when the CLI has no MCP client configured)
+
+The token and live URL live in
+`~/Library/Application Support/com.todo.desktop/mcp.json` (the port can change,
+especially under `npm run dev`).
+
+```sh
+MCP_JSON="$HOME/Library/Application Support/com.todo.desktop/mcp.json"
+TODO_TOKEN=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['token'])" "$MCP_JSON")
+TODO_URL=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['url'])" "$MCP_JSON")
+
+# Write one pinned memo (repeat for GLOSSARY / ADR / Open Questions, or update_memo)
+curl -s -X POST "$TODO_URL" \
+  -H "Authorization: Bearer $TODO_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+        "name":"create_memo",
+        "arguments":{"task":"<stage ① task id or tiny-todo:// link>","title":"GLOSSARY · <topic>","body":"...","pinned":true}}}'
+
+# Hand in for review / read readiness
+curl -s -X POST "$TODO_URL" -H "Authorization: Bearer $TODO_TOKEN" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{
+        "name":"update_task","arguments":{"id":"<stage ① task id>","review":true}}}'
+
+curl -s -X POST "$TODO_URL" -H "Authorization: Bearer $TODO_TOKEN" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{
+        "name":"get_alignment","arguments":{"proposal":"<proposal id or title>"}}}'
+```

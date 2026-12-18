@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { normalizeLibrary } from '../src/shared/library'
 import type { Library } from '../src/shared/types'
 import { RpcToolError, type McpOptions, type McpStore, type ToolCallContext } from '../backend/mcp/types'
+import { alignmentTools, handleAlignment } from '../backend/mcp/tools/alignment'
 import { linksTools, handleLinks } from '../backend/mcp/tools/links'
 import { memosTools, handleMemos } from '../backend/mcp/tools/memos'
 import { projectsTools, handleProjects } from '../backend/mcp/tools/projects'
@@ -20,6 +21,7 @@ import { tasksTools, handleTasks } from '../backend/mcp/tools/tasks'
 const modules = [
   { domain: 'tasks', tools: tasksTools, handle: handleTasks },
   { domain: 'projects', tools: projectsTools, handle: handleProjects },
+  { domain: 'alignment', tools: alignmentTools, handle: handleAlignment },
   { domain: 'memos', tools: memosTools, handle: handleMemos },
   { domain: 'skills', tools: skillsTools, handle: handleSkills },
   { domain: 'links', tools: linksTools, handle: handleLinks },

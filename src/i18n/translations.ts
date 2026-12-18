@@ -1171,6 +1171,11 @@ const en = {
   'proposal.childBadge': 'child {{done}}/{{total}}',
   'proposal.childBadgeReady': 'Every child card is done — ④ can go to review',
   'proposal.childBadgeBlocked': 'Child cards are not all done — ④ does not advance yet',
+  'proposal.alignmentReady':
+    'Stage ① alignment artifacts present: GLOSSARY / ADR / Open Questions',
+  'proposal.alignmentReadyShort': 'alignment ready',
+  'proposal.alignmentMissing': 'Stage ① is missing pinned alignment memo(s): {{items}}',
+  'proposal.alignmentMissingShort': 'missing {{items}}',
   'proposal.status.backlog': 'long-term',
   'proposal.status.drafting': 'drafting',
   'proposal.status.active': 'active',
@@ -2467,6 +2472,11 @@ const zh: Record<MessageKey, string> = {
   'proposal.childBadge': '子层 {{done}}/{{total}}',
   'proposal.childBadgeReady': '子卡已全部完成，④ 可进入验收',
   'proposal.childBadgeBlocked': '子卡未全部完成，④ 暂不推进',
+  'proposal.alignmentReady':
+    '阶段 ① 对齐产物齐全：GLOSSARY / ADR / Open Questions',
+  'proposal.alignmentReadyShort': '对齐产物齐',
+  'proposal.alignmentMissing': '阶段 ① 缺少置顶对齐 memo：{{items}}',
+  'proposal.alignmentMissingShort': '缺 {{items}}',
   'proposal.status.backlog': '中长期',
   'proposal.status.drafting': '草稿',
   'proposal.status.active': '进行中',

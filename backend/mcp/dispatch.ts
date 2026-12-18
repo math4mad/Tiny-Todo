@@ -5,6 +5,7 @@
 // stay identical without the assistant opening an HTTP connection back into
 // the app's own MCP port.
 import { blackboardTools } from '../blackboardApi'
+import { alignmentTools, handleAlignment } from './tools/alignment'
 import { linksTools, handleLinks } from './tools/links'
 import { tasksTools, handleTasks } from './tools/tasks'
 import { projectsTools, handleProjects } from './tools/projects'
@@ -21,6 +22,7 @@ export const TODO_TOOL_DEFINITIONS = [
   ...tasksTools,
   ...projectsTools,
   ...proposalsTools,
+  ...alignmentTools,
   ...memosTools,
   ...skillsTools,
   ...linksTools,
@@ -32,6 +34,7 @@ const HANDLERS = [
   handleTasks,
   handleProjects,
   handleProposals,
+  handleAlignment,
   handleMemos,
   handleSkills,
   handleLinks,
@@ -47,6 +50,7 @@ export const ASSISTANT_READ_ONLY_TOOLS = new Set([
   'list_projects',
   'list_proposals',
   'get_proposal',
+  'get_alignment',
   'list_resolutions',
   'list_memos',
   'get_memo',

@@ -207,6 +207,19 @@ export function handoffTask(tasks: Task[]): Task | null {
 }
 
 /**
+ * 六步流程的 ① /grill-with-docs 节点：对齐产物（GLOSSARY / ADR / Open
+ * Questions）挂在它的置顶 memo 上。先认标题里的 `/grill-with-docs`，再退回
+ * 序号「①」；都没有就不给提示。
+ */
+export function alignmentTask(tasks: Task[]): Task | null {
+  return (
+    tasks.find((task) => /grill-with-docs\b/i.test(task.title)) ??
+    tasks.find((task) => /^\s*①/.test(task.title)) ??
+    null
+  )
+}
+
+/**
  * 六步流程的 ④ /implement 节点：它的完成态由子提案的卡片聚合推导，
  * 面板在这一行挂 `↳ 子层 n/m` 徽标。识别方式与 `handoffTask` 一致。
  */

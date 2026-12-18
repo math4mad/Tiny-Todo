@@ -8,10 +8,12 @@ import { uiActions } from '@/store/uiSlice'
 import {
   effectiveProposalStatus,
   implementTask,
+  alignmentTask,
   proposalProgress,
   proposalReadyToClose,
   proposalTasks,
 } from '@/shared/proposals'
+import { alignmentPresence, type AlignmentPresence } from '@/shared/alignment'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +28,7 @@ import { openExternal } from '@/lib/bridge'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { ProposalStatusMenu } from './ProposalStatusMenu'
+import { AlignmentHint } from './AlignmentHint'
 
 /** 状态徽标的颜色，和看板的语气一致：草稿灰、进行中蓝、完成绿、归档淡。 */
 const STATUS_CLASS: Record<ProposalStatus, string> = {
@@ -80,6 +83,11 @@ export function ProposalCard({
       ...tasks.filter((task) => task.status !== 'open'),
     ],
     [tasks],
+  )
+  const alignment = useMemo(() => alignmentTask(tasks), [tasks])
+  const alignmentHint = useMemo(
+    () => (alignment ? alignmentPresence(alignment, library.memos) : null),
+    [alignment, library.memos],
   )
 
   const openLink = (href: string) => {
@@ -291,6 +299,9 @@ export function ProposalCard({
                   registerTask ? (element) => registerTask(task, element) : undefined
                 }
                 badge={implement?.id === task.id ? childBadge : null}
+                alignmentHint={
+                  alignment && task.id === alignment.id ? alignmentHint : null
+                }
               />
             ))}
           </ul>
@@ -305,12 +316,15 @@ function ProposalTaskRow({
   onOpen,
   register,
   badge,
+  alignmentHint,
 }: {
   task: Task
   onOpen: () => void
   register?: (element: HTMLButtonElement | null) => void
   /** ④ 行右侧的 `↳ 子层 n/m`：点击定位到右列子提案 */
   badge?: { label: string; title: string; ready: boolean; onClick: () => void } | null
+  /** ① 行的对齐产物软提示（只读 memo 摘要） */
+  alignmentHint?: AlignmentPresence | null
 }) {
   const { t } = useT()
   const completed = task.status !== 'open'
@@ -335,6 +349,7 @@ function ProposalTaskRow({
         >
           {task.title}
         </span>
+        {alignmentHint ? <AlignmentHint presence={alignmentHint} /> : null}
         <span className="shrink-0 text-caption text-muted">
           {t(`proposal.stage.${task.stage}` as MessageKey)}
         </span>

@@ -52,3 +52,15 @@ task in that project instead of keeping a parallel list.
   完成态走 needs_review 门禁。
 - 非嵌套 Proposal 单列渲染，不画扇形线、不显示空右列。
 - 术语统一：`Part of` / `child n/m`。
+
+## 六步法对齐写回契约（阶段 ① /grill-with-docs）
+
+外部 Agent CLI 跑完 `/grill-with-docs` 后，对齐产物必须经 MCP 写回阶段卡 ① 的**置顶 memo**，不要把聊天记录当成果：
+
+- `GLOSSARY · <主题>`：Markdown 表格 `| 本项目叫法 | 含义 | 明确不用的叫法 |`；项目级共享，由 ① 创建 / 更新。
+- `ADR · <主题>`：每条决策用 `## ADR-1 <标题>`（或 `## D1 <标题>`），下面写 `- 决策：`、`- 备选：`（或被否方案）、`- 代价：`、`- 状态：`；可拆成多条 ADR memo。
+- `Open Questions · <主题>`：表格 `| # | 问题 | 是否阻塞 ② | 建议处理 |`；无阻塞项时也保留该 memo（正文写明“无阻塞项”）。
+
+写回顺序：`create_memo` / `update_memo`（`pinned: true`）→ `update_task { review: true }` 交为待验收 → 人在 App 通过（或退回写 `reviewNote`，复用 `ResolutionRecord`）。
+读取：`get_alignment { task | proposal }` 返回 `{ ready, missing, blockingQuestions, artifacts, glossary, decisions, openQuestions }`；② `/to-spec` 只读 ① 的置顶 memo / `get_alignment`，并在 Spec 里引用 memo URI 与 D 编号。
+门禁：① `ready` 且人确认后才推进 ②；这只是契约与 Proposal 软提示，不是 MCP 硬校验（当前 MCP 没有 `checklist` 字段，也不新增 schema 字段）。

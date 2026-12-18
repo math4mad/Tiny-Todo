@@ -135,6 +135,7 @@ back to the human.
 | `board` | the four kanban columns as JSON |
 | `list_memos` | memos by to-do, project or text query |
 | `get_memo`, `create_memo`, `update_memo`, `delete_memo` | read and write markdown memos (`task: null` detaches one) |
+| `get_alignment` | read stage ① GLOSSARY / ADR / Open Questions memos and report readiness (`task` or `proposal`) |
 | `list_skills` | search the skill catalog; `project: <ref>` lists only that project's skills |
 | `get_skill` | one skill: description, category, headings, path, hash, attached projects |
 | `add_skill_to_project`, `remove_skill_from_project` | attach/detach a catalog skill (idempotent, tombstoned) |
