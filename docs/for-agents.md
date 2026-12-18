@@ -508,3 +508,81 @@ curl -s -X POST "$TODO_URL" -H "Authorization: Bearer $TODO_TOKEN" \
 - **Check before write, read back after write.** Stage cards, child proposals and tickets are not idempotent on the MCP side: before creating, list with `status: "all"` and skip what already exists. After a timeout or server restart, run a read-only state check before continuing — never replay a whole write script. Write responses (`create_memo`, `create_task`, …) may not carry the new id; read `list_memos { task }` / `list_tasks` back before writing the id into notes or cross-links.
 - **Pin weights with a non-tie baseline.** When testing a soft score/boost and the sort has secondary keys, assert the score delta on a non-tie pair (or mutate the weight and watch the test go red); a tie flattened by `attached` / name order does not prove the weight exists.
 - **Acceptance criteria use live invariants.** Specs must not hard-code snapshot counts (e.g. “265 skills”); assert the map is non-empty and consistent with the current scan output.
+
+
+## 11. MCP tool policy & capabilities
+
+Tiny-Todo's MCP server exposes a machine-local tool governance layer for
+external MCP clients. It is stored in `app.store` under `mcp.toolPolicy` and is
+**not synced** with the library; there is no MCP write tool for the policy — a
+human changes it in **Settings → MCP · AI agents → MCP tools**.
+
+Policy shape (all fields optional; normalized server-side):
+
+```json
+{
+  "families": { "links": false, "tasks": true },
+  "tools": { "delete_task": false, "list_links": true },
+  "descriptions": { "list_tasks": "Custom description (max 2000 chars)" }
+}
+```
+
+- **Families (9):** `tasks` (includes `board`, `list_tags`, `delete_tag`),
+  `projects`, `proposals` (includes `get_alignment`), `memos`, `skills`,
+  `links`, `seats`, `runs`, `blackboard`. `capabilities` is always enabled and
+  cannot be disabled.
+- **Precedence:** a single-tool switch (`tools[name]`) beats the family switch
+  (`families[family]`), which beats the default (on). A tool switch can
+  re-enable one tool inside a disabled family.
+- **Disabled tools:** removed from `tools/list` and from the dynamic
+  `initialize.instructions`; a direct `tools/call` returns an error:
+  `Tool "<name>" is disabled in Settings → MCP → MCP tools. Enable it there to use it.`
+  Unknown tools still answer `Unknown tool: <name>`. Changes apply on the next
+  request without restarting the server.
+- **Description overrides:** `descriptions[name]` replaces only the tool's
+  `description` (not `title`, schema or family label). Trimmed empty values are
+  ignored/reset; values are clamped to 2000 characters. Effective in
+  `tools/list`; `capabilities` reports `descriptionOverridden: true/false`.
+- **Access & annotations:** an explicit registry maps every tool to `access:
+  read | write | destructive` and standard MCP annotations:
+  `readOnlyHint = access === "read"`, `destructiveHint = access ===
+  "destructive"`, `idempotentHint = explicit ?? (access === "read")`,
+  `openWorldHint = explicit ?? false` (`fetch_link_content`, `seat_send` are
+  open-world). `tools/list` returns the effective tool objects with
+  `annotations`.
+- **`capabilities` (always-on, read-only):** call with `{}` to get compact JSON:
+  `server { version, schema, protocol }`,
+  `policy { scope: "global", storage: "machine-local", totalTools, enabledTools,
+  disabledTools, overriddenDescriptions }`,
+  `longTask { convention: "finished:false + waitSec", supported: false }`,
+  9 `families` with every tool's `access`, `enabled`, `disabledBy` (`"tool"` /
+  `"family"` / `null`) and `descriptionOverridden`, plus
+  `alwaysEnabled: [{ name: "capabilities", access: "read" }]`. No tokens, URLs,
+  paths or bodies are returned.
+- **Health summary:** `/health` (`mcp.tools`) and `mcpStatus().tools` carry only
+  `{ total, enabled, families }`; the full catalog is in `capabilities`.
+- **Deferred:** project-level overrides (a shared endpoint has no session →
+  project binding), per-client config snippets (generic `Copy config` remains),
+  offline/stale caching, shared host / per-session tokens, and the actual
+  `finished:false + waitSec` long-running implementation. Long-task convention
+  is registered in `capabilities` with `supported: false`.
+
+```sh
+MCP_JSON="$HOME/Library/Application Support/com.todo.desktop/mcp.json"
+TODO_TOKEN=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['token'])" "$MCP_JSON")
+TODO_URL=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['url'])" "$MCP_JSON")
+
+curl -s -X POST "$TODO_URL" -H "Authorization: Bearer $TODO_TOKEN" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"capabilities","arguments":{}}}'
+```
+
+### Implementation note (testability)
+
+`app.store`-backed policy/settings state lives in `backend/mcpPolicy.ts`, which
+imports nothing from `tjs:*` / SQLite, so `tests/mcpGovernance.test.ts` can
+exercise storage + normalization in plain Node. Keep `backend/mcpService.ts`
+as the thin wrapper (server lifecycle, `mcp:status` events, injection); importing
+it into vitest drags `tjs:sqlite` (`backend/db.ts`) and fails. New backend
+modules that read `app.store` should follow the same split: state in a tjs-free
+module, wiring in the service.

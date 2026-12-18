@@ -1,6 +1,7 @@
 /** Shared contracts for the MCP server modules. */
 import type { Library } from '../../src/shared/types'
 import type { SkillCatalog, SkillMap, SkillMapEntry, SkillReadResult } from '../../src/shared/skills'
+import type { McpToolPolicy } from '../../src/shared/mcpTools'
 import type { ProjectDocs } from '../../src/shared/docs'
 import type { GitCommitDetail, GitGraph } from '../../src/shared/git'
 import type { CodeDiff, CodeFile, CodeTree } from '../../src/shared/code'
@@ -43,6 +44,8 @@ export interface McpOptions {
   skillMap?: () => Promise<SkillMap | null>
   /** Test hook: override the on-disk reader; production uses readSkillSection(map.roots). */
   readSkill?: (skill: SkillMapEntry, section?: string) => Promise<SkillReadResult>
+  /** Effective machine-local MCP tool policy (absent = all tools enabled, default descriptions). */
+  toolPolicy?: () => Promise<McpToolPolicy> | McpToolPolicy
   /** Stage 18: blackboard tools, backed by the shared handler. */
   blackboard?: (tool: string, args: Json) => Promise<unknown>
   /** Stage 24: project docs / git graph / snapshot bytes for the web build. */

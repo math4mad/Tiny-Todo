@@ -80,7 +80,12 @@ describe('buildHealth', () => {
       schema: 7,
       database: { path: '/db', sizeBytes: 2048, rows: { tasks: 3 } },
       peer: { url: 'http://100.64.0.2:7318', port: 7318, peers: 2, lastAt: '2026-01-01T00:00:00.000Z', lastOk: false },
-      mcp: { enabled: true, running: true, port: 7317 },
+      mcp: {
+        enabled: true,
+        running: true,
+        port: 7317,
+        tools: { total: 54, enabled: 53, families: 9 },
+      },
       seats: { sessions: 2, active: 1 },
       tasks: { open: 9, doing: 2, running: 1 },
       queue: { writes: 4 },
@@ -93,7 +98,12 @@ describe('buildHealth', () => {
     })
     expect(payload.peer.port).toBe(7318)
     expect(payload.peer.lastOk).toBe(false)
-    expect(payload.mcp).toEqual({ enabled: true, running: true, port: 7317 })
+    expect(payload.mcp).toEqual({
+      enabled: true,
+      running: true,
+      port: 7317,
+      tools: { total: 54, enabled: 53, families: 9 },
+    })
     expect(payload.seats).toEqual({ sessions: 2, active: 1 })
     expect(payload.tasks).toEqual({ open: 9, doing: 2, running: 1 })
     expect(payload.queue).toEqual({ writes: 4 })
@@ -121,6 +131,12 @@ describe('buildHealth', () => {
   it('defaults the optional counters to zeros rather than undefined', () => {
     const payload = buildHealth({ role: 'mcp', version: '1' })
     expect(payload.database.rows).toEqual({})
+    expect(payload.mcp).toEqual({
+      enabled: false,
+      running: false,
+      port: null,
+      tools: { total: 0, enabled: 0, families: 0 },
+    })
     expect(payload.peer).toEqual({ url: null, port: null, peers: 0, lastAt: null, lastOk: null })
     expect(payload.seats).toEqual({ sessions: 0, active: 0 })
     expect(payload.tasks).toEqual({ open: 0, doing: 0, running: 0 })

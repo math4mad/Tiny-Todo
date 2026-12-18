@@ -9,6 +9,7 @@ import { projectsTools, handleProjects } from '../backend/mcp/tools/projects'
 import { runsTools, handleRuns } from '../backend/mcp/tools/runs'
 import { seatsTools, handleSeats } from '../backend/mcp/tools/seats'
 import { skillsTools, handleSkills } from '../backend/mcp/tools/skills'
+import { capabilitiesTools, handleCapabilities } from '../backend/mcp/tools/capabilities'
 import { tasksTools, handleTasks } from '../backend/mcp/tools/tasks'
 
 /**
@@ -27,6 +28,7 @@ const modules = [
   { domain: 'links', tools: linksTools, handle: handleLinks },
   { domain: 'runs', tools: runsTools, handle: handleRuns },
   { domain: 'seats', tools: seatsTools, handle: handleSeats },
+  { domain: 'capabilities', tools: capabilitiesTools, handle: handleCapabilities },
 ]
 
 const names = (tools: { name: string }[]) => tools.map((tool) => tool.name)

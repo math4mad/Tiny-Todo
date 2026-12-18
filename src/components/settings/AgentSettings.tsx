@@ -16,7 +16,9 @@ import {
 } from '@/shared/seats'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
+import type { HealthMcpTools } from '@/shared/health'
 import { CopyButton, SettingsSection } from './shared'
+import { McpToolsPanel } from './mcp/McpToolsPanel'
 
 export interface McpStatus {
   enabled: boolean
@@ -28,6 +30,7 @@ export interface McpStatus {
   calls: number
   lastCallAt: string | null
   error: string | null
+  tools: HealthMcpTools
   config: { mcpServers: Record<string, unknown> } | null
 }
 
@@ -312,15 +315,23 @@ function McpSettings() {
                 {status.lastCallAt ? tn('settings.mcpCalls', status.calls) : t('settings.mcpIdle')}
               </span>
             </div>
-            <p className="text-caption leading-relaxed text-muted">
-              {t('settings.mcpHint')}
-              {status.lastCallAt
-                ? ` · ${new Date(status.lastCallAt).toLocaleTimeString(locale, {
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}`
-                : ''}
-            </p>
+            <div className="space-y-0.5">
+              <p className="text-caption text-muted">
+                {t('settings.mcpToolsCount', {
+                  enabled: status.tools.enabled,
+                  total: status.tools.total,
+                })}
+              </p>
+              <p className="text-caption leading-relaxed text-muted">
+                {t('settings.mcpHint')}
+                {status.lastCallAt
+                  ? ` · ${new Date(status.lastCallAt).toLocaleTimeString(locale, {
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })}`
+                  : ''}
+              </p>
+            </div>
           </div>
         ) : (
           <p className="mt-2 text-caption leading-relaxed text-muted">
@@ -338,6 +349,7 @@ export function AgentSettings() {
       <PiSeatSettings />
       <ProjectPolicySettings />
       <McpSettings />
+      <McpToolsPanel />
     </div>
   )
 }

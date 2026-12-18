@@ -32,10 +32,18 @@ export interface HealthPeer {
   lastOk: boolean | null
 }
 
+export interface HealthMcpTools {
+  total: number
+  enabled: number
+  families: number
+}
+
 export interface HealthMcp {
   enabled: boolean
   running: boolean
   port: number | null
+  /** MCP tool governance summary (no full catalog). */
+  tools: HealthMcpTools
 }
 
 export interface HealthSeats {
@@ -104,7 +112,7 @@ export interface HealthInput {
   schema?: number
   database?: Partial<HealthDatabase>
   peer?: Partial<HealthPeer>
-  mcp?: Partial<HealthMcp>
+  mcp?: Partial<Omit<HealthMcp, 'tools'>> & { tools?: Partial<HealthMcpTools> }
   seats?: Partial<HealthSeats>
   tasks?: Partial<HealthTasks>
   queue?: Partial<HealthQueue>
@@ -140,6 +148,11 @@ export function buildHealth(input: HealthInput): HealthPayload {
     enabled: input.mcp?.enabled ?? false,
     running: input.mcp?.running ?? false,
     port: input.mcp?.port ?? null,
+    tools: {
+      total: input.mcp?.tools?.total ?? 0,
+      enabled: input.mcp?.tools?.enabled ?? 0,
+      families: input.mcp?.tools?.families ?? 0,
+    },
   }
   const seats: HealthSeats = {
     sessions: input.seats?.sessions ?? 0,

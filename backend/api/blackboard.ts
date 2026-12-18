@@ -1,6 +1,8 @@
 /** tiny API handlers: blackboard panel + MCP server controls. */
 import { blackboardStatus, ensureBlackboard } from '../blackboardService'
-import { mcpStatus, rotateMcpTokens, setMcpEnabled } from '../mcpService'
+import { getMcpToolPolicy, mcpStatus, rotateMcpTokens, setMcpEnabled, setMcpToolPolicy } from '../mcpService'
+import { TODO_TOOL_DEFINITIONS } from '../mcp/dispatch'
+import { buildMcpToolPolicySnapshot } from '../../src/shared/mcpTools'
 
 export const blackboardApi: Record<string, TinyApiHandler> = {
   'blackboard:state': async ({ cursor }: { cursor?: number }, app: TinyApp) => {
@@ -23,4 +25,14 @@ export const blackboardApi: Record<string, TinyApiHandler> = {
     setMcpEnabled(app, enabled),
 
   mcpRotateToken: async (_params: unknown, app: TinyApp) => rotateMcpTokens(app),
+
+  /** Machine-local MCP tool governance snapshot (families/tools/effective descriptions). */
+  mcpToolPolicy: async () =>
+    buildMcpToolPolicySnapshot(getMcpToolPolicy(), TODO_TOOL_DEFINITIONS),
+
+  /** Save the policy (normalized server-side) and return the refreshed snapshot. */
+  mcpSetToolPolicy: async ({ policy }: { policy?: unknown }, app: TinyApp) => {
+    const saved = await setMcpToolPolicy(app, policy)
+    return buildMcpToolPolicySnapshot(saved, TODO_TOOL_DEFINITIONS)
+  },
 }

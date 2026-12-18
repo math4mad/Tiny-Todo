@@ -14,6 +14,14 @@ import { memosTools, handleMemos } from './tools/memos'
 import { skillsTools, handleSkills } from './tools/skills'
 import { seatsTools, handleSeats } from './tools/seats'
 import { runsTools, handleRuns } from './tools/runs'
+import { capabilitiesTools, handleCapabilities } from './tools/capabilities'
+import {
+  effectiveToolDescription,
+  isToolEnabled,
+  MCP_TOOL_METADATA,
+  normalizeMcpToolPolicy,
+  toolAnnotations,
+} from '../../src/shared/mcpTools'
 import { nowIso, text } from './present'
 import { RpcToolError, type Json, type McpOptions, type McpStore, type ToolCallContext } from './types'
 
@@ -28,7 +36,24 @@ export const TODO_TOOL_DEFINITIONS = [
   ...linksTools,
   ...seatsTools,
   ...runsTools,
+  ...capabilitiesTools,
 ]
+
+/** Effective tools/list for a policy: disabled tools removed, descriptions/annotations applied. */
+export function effectiveToolDefinitions(rawPolicy?: unknown) {
+  const policy = normalizeMcpToolPolicy(rawPolicy)
+  return TODO_TOOL_DEFINITIONS.filter((tool) => isToolEnabled(tool.name, policy)).map((tool) => {
+    const meta = MCP_TOOL_METADATA[tool.name]
+    const annotations = meta
+      ? toolAnnotations(meta)
+      : { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+    return {
+      ...tool,
+      description: effectiveToolDescription(tool.name, tool.description, policy),
+      annotations,
+    }
+  })
+}
 
 const HANDLERS = [
   handleTasks,
@@ -40,6 +65,7 @@ const HANDLERS = [
   handleLinks,
   handleSeats,
   handleRuns,
+  handleCapabilities,
 ]
 
 /** Tool names the global assistant may call automatically (read-only). */

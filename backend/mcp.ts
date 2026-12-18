@@ -30,7 +30,12 @@ import {
   presentProject,
   presentTask,
 } from './mcp/present'
-import { TODO_TOOL_DEFINITIONS, createTodoToolDispatcher } from './mcp/dispatch'
+import { createTodoToolDispatcher, effectiveToolDefinitions } from './mcp/dispatch'
+import {
+  buildMcpInstructions,
+  normalizeMcpToolPolicy,
+  toolDisabledError,
+} from '../src/shared/mcpTools'
 import { RpcToolError, type Json, type McpOptions } from './mcp/types'
 
 export type { McpOptions, McpStore } from './mcp/types'
@@ -91,8 +96,9 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           protocolVersion,
           capabilities: { tools: { listChanged: false }, resources: { subscribe: false } },
           serverInfo: { name: 'todo', title: 'Todo', version },
-          instructions:
-            'Todo is a local task manager with a kanban board, markdown memos, a Skill browser and a link shelf. Read with list_tasks/board/get_task/list_memos/list_skills/list_links/route_skills/read_skill, write with create_task/update_task/complete_task/move_task/delete_task, create_memo/update_memo/delete_memo, add_skill_to_project/remove_skill_from_project and add_link/delete_link. Dates are local YYYY-MM-DD keys; `when` accepts today, tomorrow, someday or a date. Memos are markdown and addressable as tiny-todo://memos/<id>; skills as tiny-todo://skills/<skill-id>; shelf links open in an app window by URL.',
+          instructions: buildMcpInstructions(
+            normalizeMcpToolPolicy(await options.toolPolicy?.()),
+          ),
         })
       }
       case 'notifications/initialized':
@@ -101,12 +107,17 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
         return null
       case 'ping':
         return respond({})
-      case 'tools/list':
-        return respond({ tools: TODO_TOOL_DEFINITIONS })
+      case 'tools/list': {
+        const policy = normalizeMcpToolPolicy(await options.toolPolicy?.())
+        return respond({ tools: effectiveToolDefinitions(policy) })
+      }
       case 'tools/call': {
         const name = String(message.params?.name ?? '')
         const args = (message.params?.arguments ?? {}) as Json
         try {
+          const policy = normalizeMcpToolPolicy(await options.toolPolicy?.())
+          const blocked = toolDisabledError(name, policy)
+          if (blocked) throw new RpcToolError(blocked)
           const result = await callTool(name, args)
           return respond(result)
         } catch (error) {

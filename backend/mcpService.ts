@@ -18,6 +18,13 @@ import { saveSeatThreads } from './seatPrefs'
 import { runtimeHealth } from './runtime'
 import { logRuntime } from './runtimeLog'
 import type { SeatRunEvent } from '../src/shared/seatChat'
+import {
+  getMcpToolPolicy,
+  loadMcpToolPolicy,
+  mcpToolCounts,
+  saveMcpToolPolicy,
+} from './mcpPolicy'
+import type { McpToolPolicy } from '../src/shared/mcpTools'
 
 /** Default localhost port for the MCP endpoint. */
 const MCP_PORT = 7317
@@ -52,6 +59,7 @@ export function mcpStatus() {
     calls: mcpCalls,
     lastCallAt: mcpLastCallAt,
     error: mcpError,
+    tools: mcpToolCounts(),
     config: url
       ? {
           mcpServers: {
@@ -64,6 +72,15 @@ export function mcpStatus() {
         }
       : null,
   }
+}
+
+export { getMcpToolPolicy, mcpToolCounts }
+
+/** Save a normalized tool policy in the local app store and notify listeners. */
+export async function setMcpToolPolicy(app: TinyApp, raw: unknown): Promise<McpToolPolicy> {
+  const next = await saveMcpToolPolicy(app.store, raw)
+  app.push('mcp:status', mcpStatus())
+  return next
 }
 
 /**
@@ -177,7 +194,12 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
             version,
             role: 'mcp',
             protocol: PROTOCOL_VERSIONS[0],
-            mcp: { enabled: mcpEnabled, running: Boolean(mcp), port: mcp ? mcp.port : mcpPort },
+            mcp: {
+              enabled: mcpEnabled,
+              running: Boolean(mcp),
+              port: mcp ? mcp.port : mcpPort,
+              tools: mcpToolCounts(),
+            },
           }),
         store: {
           read: currentLibrary,
@@ -193,6 +215,7 @@ export async function startMcp(app: TinyApp): Promise<McpServerHandle | null> {
         },
         onLog: (message) => console.log(`todo mcp: ${message}`),
         tokenHint: `${(await app.paths()).data}/mcp.json`,
+        toolPolicy: () => getMcpToolPolicy(),
         catalog: async () => (await readSkillCatalog()).catalog,
         skillMap: async () => (await readSkillMap()).map,
         // Stage 26：项目文件夹自带的 .ProjectTask/project.json。
@@ -305,6 +328,7 @@ export async function initMcpSettings(app: TinyApp): Promise<void> {
     if (savedPort > 0) mcpPort = savedPort
     const savedEnabled = await app.store.get('mcp.enabled')
     mcpEnabled = savedEnabled !== false
+    await loadMcpToolPolicy(app.store)
   } catch {
     mcpToken = mcpToken || makeToken()
     apiToken = apiToken || makeToken()

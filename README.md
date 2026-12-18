@@ -141,6 +141,17 @@ back to the human.
 | `route_skills` | route a query or `task` to a compact top-K of skills + matched SKILL.md sections (default `k=3`, max 5; deterministic keyword + category scoring, no model call). `project` boosts attached skills; `scope: "project"` searches only attached skills |
 | `read_skill` | read a SKILL.md from the scan roots: whole body without frontmatter, or one `section` matched by heading; returns `stale: true` when the file hash differs from the skill map |
 | `add_skill_to_project`, `remove_skill_from_project` | attach/detach a catalog skill (idempotent, tombstoned) |
+| `capabilities` | always-on read-only self-check: version / schema / protocol, 9 tool families with read/write/destructive `access`, enabled/disabled state + reasons, description-override flags, and the `finished:false + waitSec` convention (registered only, not implemented) |
+
+### MCP tool governance
+
+**Settings → MCP · AI agents → MCP tools** controls what external MCP clients see on this machine (stored locally in `app.store` key `mcp.toolPolicy`, not synced):
+
+- 9 tool families (`tasks`, `projects`, `proposals` including `get_alignment`, `memos`, `skills`, `links`, `seats`, `runs`, `blackboard`), with a family switch and a per-tool switch (single-tool override wins over the family toggle). `capabilities` is always enabled.
+- Disabled tools disappear from `tools/list` and the dynamic `initialize.instructions`; calling one directly via `tools/call` returns a clear "disabled in Settings → MCP → MCP tools" error. Changes apply on the next request without restarting the MCP server.
+- Per-tool description overrides (max 2000 chars; empty/reset restores the default) apply to `tools/list` and show `descriptionOverridden` in `capabilities`.
+- Every tool carries standard MCP `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) derived from an explicit registry; `capabilities` is the compact catalog for agents (no tokens, paths or bodies).
+- `/health` (`mcp.tools`) and `mcpStatus` expose only a summary `{ total, enabled, families }`. Long-running tools (`finished:false + waitSec`) are a registered convention only, not implemented yet. Project-level overrides and per-client config snippets are deferred; the generic **Copy config** stays.
 
 Resources: `todo://library` (everything), `todo://board`, per project
 `tiny-todo://projects/<key>/tasks` / `.../<task-id>`, and memos as
