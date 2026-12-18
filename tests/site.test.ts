@@ -103,6 +103,39 @@ describe('项目主页站点契约', () => {
     }
   })
 
+  it('工作流静态页存在、进入站点构建，并被主页导航与落地页链接', () => {
+    const workflowPath = path.join(SITE, 'workflow.html')
+    expect(existsSync(workflowPath), '缺少 site/workflow.html').toBe(true)
+    const workflow = readFileSync(workflowPath, 'utf8')
+    for (const text of [
+      '核心闭环',
+      '聚合问题',
+      '附属上下文',
+      '编码过程',
+      '写回结果报告',
+      '提交信息',
+      'Task · 任务卡片',
+      'Proposal · 总卡片',
+      '问题拷问（对齐',
+      '/grill-with-docs',
+      '/to-tickets',
+      '/implement',
+      '↳ Part of',
+      'child n/m',
+    ]) {
+      expect(workflow, `工作流页缺少「${text}」`).toContain(text)
+    }
+    const viteConfig = readFileSync(path.join(SITE, 'vite.config.ts'), 'utf8')
+    expect(viteConfig).toContain("workflow: path.resolve(SITE_ROOT, 'workflow.html')")
+    const landing = [...readTree(path.join(SITE, 'src/landing')).values()].join('\n')
+    expect(landing).toContain('./workflow.html')
+    for (const text of ['从问题到提交', '聚合问题', '附属上下文', '外部 Agent 编码', '结果报告', '提交信息']) {
+      expect(landing, `落地页缺少工作流说明「${text}」`).toContain(text)
+    }
+    const nav = readFileSync(path.join(SITE, 'src/components/Nav.tsx'), 'utf8')
+    expect(nav).toContain('./workflow.html')
+  })
+
   it('README 与 docs/for-agents.md 记录主页与 TypeDoc 站点入口', () => {
     const readme = readFileSync(path.join(ROOT, 'README.md'), 'utf8')
     expect(readme).toContain('https://math4mad.github.io/Tiny-Todo/')

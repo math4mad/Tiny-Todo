@@ -12,6 +12,7 @@ interface NavLink {
 }
 
 const LINKS: NavLink[] = [
+  { label: '工作流', href: './workflow.html' },
   { label: '功能', href: './index.html#features' },
   { label: '界面', href: './index.html#showcase' },
   { label: '快速开始', href: './index.html#quickstart' },

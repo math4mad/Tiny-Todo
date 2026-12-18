@@ -1,6 +1,7 @@
 import { Nav } from '../components/Nav'
 import { Footer } from '../components/Footer'
 import { Hero } from './Hero'
+import { Workflow } from './Workflow'
 import { Features } from './Features'
 import { Showcase } from './Showcase'
 import { QuickStart } from './QuickStart'
@@ -13,6 +14,7 @@ export function Landing() {
       <Nav active="home" />
       <main>
         <Hero />
+        <Workflow />
         <Features />
         <Showcase />
         <QuickStart />

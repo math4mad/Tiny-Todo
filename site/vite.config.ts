@@ -52,6 +52,7 @@ export default defineConfig({
       input: {
         main: path.resolve(SITE_ROOT, 'index.html'),
         tutorial: path.resolve(SITE_ROOT, 'tutorial.html'),
+        workflow: path.resolve(SITE_ROOT, 'workflow.html'),
       },
     },
   },

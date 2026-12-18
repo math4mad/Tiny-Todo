@@ -7,6 +7,7 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
     title: '站点',
     links: [
       { label: '项目主页', href: './index.html' },
+      { label: '工作流图解', href: './workflow.html' },
       { label: '使用教程', href: './tutorial.html' },
       { label: '快捷键', href: './tutorial.html#shortcuts' },
       { label: 'API 文档（TypeDoc）', href: './api/index.html' },
