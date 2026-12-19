@@ -26,6 +26,7 @@ const RESOLUTION_KIND: Record<string, MessageKey> = {
   'proposal-close': 'resolution.kind.proposalClose',
   'divergence-accepted': 'resolution.kind.divergenceAccepted',
   'human-intervention': 'resolution.kind.humanIntervention',
+  'consult-answered': 'resolution.kind.consultAnswered',
 }
 
 function durationText(ms: number | null): string | null {

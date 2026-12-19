@@ -23,6 +23,7 @@ const RESOLUTION_KIND: Record<string, MessageKey> = {
   'proposal-close': 'resolution.kind.proposalClose',
   'divergence-accepted': 'resolution.kind.divergenceAccepted',
   'human-intervention': 'resolution.kind.humanIntervention',
+  'consult-answered': 'resolution.kind.consultAnswered',
 }
 
 export function ProposalPackView({

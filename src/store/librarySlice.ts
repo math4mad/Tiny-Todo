@@ -3,6 +3,7 @@ import {
   createId,
   type AgentRun,
   type Area,
+  type Consultation,
   type KanbanStage,
   type InterventionRecord,
   type Library,
@@ -20,11 +21,13 @@ import {
 import { addDays, addMonths, addYears, dayKey } from '@/shared/dates'
 import { gradeTask, latestRunForTask } from '@/shared/rubric'
 import { canTransitionProposalStatus, proposalProgressFromTasks } from '@/shared/proposals'
+import { answerConsultation } from '@/shared/consultations'
 import { createResolutionRecord, snapshotForTask } from '@/shared/resolutions'
 import {
   byLinkOrder,
   byResolutionThenCreated,
   byReviewCommentThenCreated,
+  byConsultationThenCreated,
   byRunThenCreated,
   byMemoOrder,
   byOrderThenCreated,
@@ -97,6 +100,11 @@ export const reviewCommentsAdapter = createEntityAdapter<ReviewComment, string>(
   sortComparer: byReviewCommentThenCreated,
 })
 
+export const consultationsAdapter = createEntityAdapter<Consultation, string>({
+  selectId: (consultation) => consultation.id,
+  sortComparer: byConsultationThenCreated,
+})
+
 export interface EntitiesState {
   tasks: EntityState<Task, string>
   memos: EntityState<Memo, string>
@@ -110,6 +118,7 @@ export interface EntitiesState {
   agentRuns: EntityState<AgentRun, string>
   resolutions: EntityState<ResolutionRecord, string>
   reviewComments: EntityState<ReviewComment, string>
+  consultations: EntityState<Consultation, string>
   linksSeededAt: string | null
   tagsSeededAt: string | null
   loaded: boolean
@@ -129,6 +138,7 @@ const initialState: EntitiesState = {
   agentRuns: agentRunsAdapter.getInitialState(),
   resolutions: resolutionsAdapter.getInitialState(),
   reviewComments: reviewCommentsAdapter.getInitialState(),
+  consultations: consultationsAdapter.getInitialState(),
   linksSeededAt: null,
   tagsSeededAt: null,
   loaded: false,
@@ -151,6 +161,10 @@ function applyLibrary(state: EntitiesState, raw: Library) {
   state.reviewComments = reviewCommentsAdapter.setAll(
     state.reviewComments,
     library.reviewComments,
+  )
+  state.consultations = consultationsAdapter.setAll(
+    state.consultations,
+    library.consultations,
   )
   state.linksSeededAt = library.linksSeededAt
   state.tagsSeededAt = library.tagsSeededAt
@@ -428,6 +442,43 @@ const librarySlice = createSlice({
     /** Stage 81 — M6: anchored review comment created from the UI. */
     reviewCommentCreated(state, action: PayloadAction<ReviewComment>) {
       reviewCommentsAdapter.addOne(state.reviewComments, action.payload)
+      touch(state)
+    },
+    consultationCreated(state, action: PayloadAction<Consultation>) {
+      consultationsAdapter.addOne(state.consultations, action.payload)
+      touch(state)
+    },
+    /** Stage 82 — answer a consultation: status → answered + write consult-answered resolution. */
+    consultationAnswered(
+      state,
+      action: PayloadAction<{ id: string; optionId: string; note?: string }>,
+    ) {
+      const current = state.consultations.entities[action.payload.id]
+      if (!current) return
+      const stamp = nowIso()
+      const option = current.options.find((item) => item.id === action.payload.optionId)
+      if (!option) return
+      const note = (action.payload.note ?? '').trim()
+      const resolution = createResolutionRecord({
+        kind: 'consult-answered',
+        projectId: current.projectId,
+        taskId: current.taskId,
+        proposalId: current.proposalId,
+        note: note ? `${option.label} — ${note}` : option.label,
+        at: stamp,
+      })
+      const answered = answerConsultation(current, {
+        optionId: option.id,
+        note,
+        at: stamp,
+        resolutionId: resolution.id,
+      })
+      if (!answered) return
+      consultationsAdapter.updateOne(state.consultations, {
+        id: current.id,
+        changes: answered,
+      })
+      resolutionsAdapter.addOne(state.resolutions, resolution)
       touch(state)
     },
     reviewCommentUpdated(

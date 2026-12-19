@@ -7,7 +7,7 @@
  */
 
 /** 当前库文件格式版本；迁移逻辑按它判断是否需要升级。 */
-export const LIBRARY_VERSION = 18
+export const LIBRARY_VERSION = 19
 
 /** 实体主键：带前缀的短随机串（如 `task_…`）。 */
 export type Id = string
@@ -526,16 +526,17 @@ export interface Proposal {
  * 只保存决定、原因与当时证据的元数据快照（不复制命令输出正文 / memo 正文）。
  */
 
-/** 决议来源类型：验收通过 / 验收退回 / 提案收尾 / 偏差接受 / 人工介入。 */
+/** 决议来源类型：验收通过 / 验收退回 / 提案收尾 / 偏差接受 / 人工介入 / 咨询回答。 */
 export type ResolutionKind =
   | 'review-accept'
   | 'review-return'
   | 'proposal-close'
   | 'divergence-accepted'
   | 'human-intervention'
+  | 'consult-answered'
 
 /** 决议结果。 */
-export type ResolutionDecision = 'accepted' | 'returned' | 'closed'
+export type ResolutionDecision = 'accepted' | 'returned' | 'closed' | 'answered'
 
 /** 与 rubric.DoneGrade 同形，避免 types ↔ rubric 的运行时循环依赖。 */
 export type ResolutionGrade = 'complete' | 'mostly-complete' | 'needs-rework' | 'needs-human'
@@ -630,6 +631,45 @@ export interface ReviewCommentResolution {
 /** Stage 81 — 评论状态。 */
 export type ReviewCommentStatus = 'open' | 'resolved' | 'wontfix'
 
+/** Stage 82 — 咨询请求状态：待回答 / 已回答 / 已取消。 */
+export type ConsultationStatus = 'open' | 'answered' | 'canceled'
+
+/** Stage 82 — 咨询请求的一个选项。 */
+export interface ConsultationOption {
+  id: Id
+  label: string
+  tradeoff: string
+  recommended: boolean
+}
+
+/** Stage 82 — 人对咨询请求的回答（选项 + 备注 + 时间）。 */
+export interface ConsultationAnswer {
+  optionId: Id
+  note: string
+  decidedAt: string
+}
+
+/** Stage 82 — Agent 异步向人提问的结构化咨询请求（Inbox not interrupt）。 */
+export interface Consultation {
+  id: Id
+  projectId: Id | null
+  taskId: Id | null
+  proposalId: Id | null
+  question: string
+  options: ConsultationOption[]
+  recommendation: string
+  riskNote: string
+  blocking: boolean
+  /** tiny-todo:// or http(s) links the human can inspect before answering */
+  evidenceLinks: string[]
+  status: ConsultationStatus
+  answer: ConsultationAnswer | null
+  resolutionId: Id | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 /** Stage 81 — 可寻址评审评论：有状态、有解决记录，Agent 回复必须回链 delta。 */
 export interface ReviewComment {
   id: Id
@@ -665,6 +705,8 @@ export interface Library {
   resolutions: ResolutionRecord[]
   /** Stage 81 — 可寻址评审评论 */
   reviewComments: ReviewComment[]
+  /** Stage 82 — 结构化咨询请求（Agent 异步向人提问） */
+  consultations: Consultation[]
   /** set once the starter catalog has been laid down; null = never seeded */
   linksSeededAt: string | null
   /** Stage 29 — set once the starter tags have been laid down */
@@ -717,6 +759,7 @@ export function emptyLibrary(): Library {
     proposals: [],
     resolutions: [],
     reviewComments: [],
+    consultations: [],
     linksSeededAt: null,
     tagsSeededAt: null,
     updatedAt: new Date().toISOString(),

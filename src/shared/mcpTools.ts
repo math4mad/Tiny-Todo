@@ -13,6 +13,7 @@ export const MCP_TOOL_FAMILIES = [
   'tasks',
   'projects',
   'proposals',
+  'consultations',
   'memos',
   'skills',
   'links',
@@ -115,6 +116,12 @@ export const MCP_TOOL_METADATA: Record<string, McpToolMeta> = {
   list_review_comments: { family: 'comments', access: 'read' },
   add_review_comment: { family: 'comments', access: 'write' },
   resolve_review_comment: { family: 'comments', access: 'write' },
+
+  // consultations (Stage 82)
+  ask_human: { family: 'consultations', access: 'write' },
+  list_consultations: { family: 'consultations', access: 'read' },
+  get_consultation: { family: 'consultations', access: 'read' },
+  answer_consultation: { family: 'consultations', access: 'write' },
 
   // blackboard
   blackboard_read: { family: 'blackboard', access: 'read' },

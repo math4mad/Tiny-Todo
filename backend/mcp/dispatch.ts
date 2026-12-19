@@ -7,6 +7,7 @@
 import { blackboardTools } from '../blackboardApi'
 import { alignmentTools, handleAlignment } from './tools/alignment'
 import { commentsTools, handleComments } from './tools/comments'
+import { consultationsTools, handleConsultations } from './tools/consultations'
 import { linksTools, handleLinks } from './tools/links'
 import { tasksTools, handleTasks } from './tools/tasks'
 import { projectsTools, handleProjects } from './tools/projects'
@@ -31,6 +32,7 @@ export const TODO_TOOL_DEFINITIONS = [
   ...tasksTools,
   ...projectsTools,
   ...proposalsTools,
+  ...consultationsTools,
   ...alignmentTools,
   ...memosTools,
   ...skillsTools,
@@ -61,6 +63,7 @@ const HANDLERS = [
   handleTasks,
   handleProjects,
   handleProposals,
+  handleConsultations,
   handleAlignment,
   handleMemos,
   handleSkills,
@@ -83,6 +86,8 @@ export const ASSISTANT_READ_ONLY_TOOLS = new Set([
   'list_resolutions',
   'get_plan_ledger',
   'list_review_comments',
+  'list_consultations',
+  'get_consultation',
   'list_memos',
   'get_memo',
   'list_tags',

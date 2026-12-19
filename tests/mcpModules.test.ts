@@ -4,6 +4,7 @@ import type { Library } from '../src/shared/types'
 import { RpcToolError, type McpOptions, type McpStore, type ToolCallContext } from '../backend/mcp/types'
 import { alignmentTools, handleAlignment } from '../backend/mcp/tools/alignment'
 import { commentsTools, handleComments } from '../backend/mcp/tools/comments'
+import { consultationsTools, handleConsultations } from '../backend/mcp/tools/consultations'
 import { linksTools, handleLinks } from '../backend/mcp/tools/links'
 import { memosTools, handleMemos } from '../backend/mcp/tools/memos'
 import { projectsTools, handleProjects } from '../backend/mcp/tools/projects'
@@ -29,6 +30,7 @@ const modules = [
   { domain: 'links', tools: linksTools, handle: handleLinks },
   { domain: 'runs', tools: runsTools, handle: handleRuns },
   { domain: 'comments', tools: commentsTools, handle: handleComments },
+  { domain: 'consultations', tools: consultationsTools, handle: handleConsultations },
   { domain: 'seats', tools: seatsTools, handle: handleSeats },
   { domain: 'capabilities', tools: capabilitiesTools, handle: handleCapabilities },
 ]
@@ -68,6 +70,7 @@ describe('mcp tool modules', () => {
     expect(all).toContain('record_verification')
     expect(all).toContain('add_review_comment')
     expect(all).toContain('get_plan_ledger')
+    expect(all).toContain('ask_human')
   })
 
   it('only claims the tools of its own domain', async () => {

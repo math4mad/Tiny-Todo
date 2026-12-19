@@ -35,6 +35,7 @@ export interface ResolutionInput {
 export function decisionForKind(kind: ResolutionKind): ResolutionDecision {
   if (kind === 'review-return') return 'returned'
   if (kind === 'proposal-close') return 'closed'
+  if (kind === 'consult-answered') return 'answered'
   return 'accepted'
 }
 

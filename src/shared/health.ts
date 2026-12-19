@@ -76,6 +76,8 @@ export interface HealthDecisions {
   runFailed: number
   /** Active proposals whose cards are all done. */
   proposalReady: number
+  /** Stage 82 — open structured consultation requests. */
+  consult: number
 }
 
 export interface HealthPayload {
@@ -181,6 +183,7 @@ export function buildHealth(input: HealthInput): HealthPayload {
     review: input.decisions?.review ?? 0,
     runFailed: input.decisions?.runFailed ?? 0,
     proposalReady: input.decisions?.proposalReady ?? 0,
+    consult: input.decisions?.consult ?? 0,
   }
   const queue: HealthQueue = { writes: input.queue?.writes ?? 0 }
   const startedAt = input.startedAt ?? new Date(input.now ?? Date.now()).toISOString()

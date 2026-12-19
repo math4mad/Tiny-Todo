@@ -2,17 +2,25 @@
 //
 // 不新增表：每一项都是现有实体（待验收卡片 / 失败运行 / 可收尾提案）的
 // 只读投影，处理动作仍落回原来的 reducer。排序把最需要判断的放前面。
-import { hasRunEvidence, type AgentRun, type Library, type Priority, type RunVerification, type Task } from './types'
+import { hasRunEvidence } from './types'
+import type {
+  AgentRun,
+  Consultation,
+  Library,
+  Priority,
+  RunVerification,
+  Task,
+} from './types'
 import type { HealthDecisions } from './health'
 import { gradeTask, type DoneGrade } from './rubric'
 import { splitAcceptance } from './review'
 import { proposalProgress, proposalReadyToClose } from './proposals'
-import { proposalUri, taskUri } from './uri'
+import { projectUri, proposalUri, taskUri } from './uri'
 
-export type DecisionKind = 'review' | 'run-failed' | 'proposal-ready'
+export type DecisionKind = 'review' | 'run-failed' | 'proposal-ready' | 'consult'
 
 /** The concrete action behind a choice shown on a decision card. */
-export type DecisionChoiceId = 'accept' | 'review' | 'open' | 'open-proposal'
+export type DecisionChoiceId = 'accept' | 'review' | 'open' | 'open-proposal' | 'answer'
 
 export interface DecisionChoice {
   id: DecisionChoiceId
@@ -40,6 +48,9 @@ export interface DecisionItem {
   /** 项目策略是否要求证据（验收动作必须用同一个口径回放门禁）。 */
   requireEvidence: boolean
   uri: string
+  /** Stage 82 — structured consultation request for kind 'consult' */
+  consultationId: string | null
+  consultation: Consultation | null
 }
 
 export interface DecisionOptions {
@@ -101,6 +112,8 @@ export function collectDecisionItems(
         reviewNote: task.reviewNote,
         requireEvidence: requireFor(task),
         uri: taskUri(project ?? null, task.id),
+        consultationId: null,
+        consultation: null,
       })
       continue
     }
@@ -126,6 +139,8 @@ export function collectDecisionItems(
         reviewNote: task.reviewNote,
         requireEvidence: requireFor(task),
         uri: taskUri(project ?? null, task.id),
+        consultationId: null,
+        consultation: null,
       })
     }
   }
@@ -160,6 +175,49 @@ export function collectDecisionItems(
       reviewNote: '',
       requireEvidence: true,
       uri: proposalUri(project ?? proposal.projectId, proposal.id),
+      consultationId: null,
+      consultation: null,
+    })
+  }
+
+  for (const consultation of library.consultations) {
+    if (consultation.deletedAt || consultation.status !== 'open') continue
+    const project = consultation.projectId
+      ? projectById.get(consultation.projectId)
+      : undefined
+    const task = consultation.taskId
+      ? library.tasks.find((item) => item.id === consultation.taskId && !item.deletedAt)
+      : undefined
+    const linkedProjectId = consultation.projectId ?? task?.projectId ?? null
+    const linkedProject = linkedProjectId ? projectById.get(linkedProjectId) : project
+    const run = consultation.taskId ? (runs.get(consultation.taskId) ?? null) : null
+    const uri = task
+      ? taskUri(linkedProject ?? null, task.id)
+      : consultation.proposalId
+        ? proposalUri(linkedProject ?? consultation.projectId ?? '', consultation.proposalId)
+        : linkedProject
+          ? projectUri(linkedProject)
+          : 'tiny-todo://decisions'
+    items.push({
+      id: `consult:${consultation.id}`,
+      kind: 'consult',
+      projectId: linkedProjectId,
+      taskId: consultation.taskId,
+      proposalId: consultation.proposalId,
+      runId: run?.id ?? null,
+      title: consultation.question,
+      waitingSince: consultation.createdAt,
+      priority: consultation.blocking ? 3 : 1,
+      deadline: null,
+      grade: null,
+      canAccept: false,
+      evidence: evidenceOf(run),
+      unmetRequired: 0,
+      reviewNote: consultation.riskNote,
+      requireEvidence: true,
+      uri,
+      consultationId: consultation.id,
+      consultation,
     })
   }
 
@@ -178,6 +236,7 @@ export function decisionChoices(item: Pick<DecisionItem, 'kind' | 'canAccept'>):
     ]
   }
   if (item.kind === 'run-failed') return [{ id: 'open', recommended: true }]
+  if (item.kind === 'consult') return [{ id: 'answer', recommended: true }]
   return [{ id: 'open-proposal', recommended: true }]
 }
 
@@ -188,20 +247,23 @@ export function countDecisionItems(items: Pick<DecisionItem, 'kind'>[]): HealthD
     review: 0,
     runFailed: 0,
     proposalReady: 0,
+    consult: 0,
   }
   for (const item of items) {
     if (item.kind === 'review') counts.review += 1
     else if (item.kind === 'run-failed') counts.runFailed += 1
+    else if (item.kind === 'consult') counts.consult += 1
     else counts.proposalReady += 1
   }
   return counts
 }
 
-/** 排序：先看紧迫度（返工/失败 > 待验收 > 提案收尾），再优先级、等待时长。 */
+/** 排序：先看紧迫度（返工 > 失败 > 咨询 > 待验收 > 提案收尾），再优先级、等待时长。 */
 export function decisionRank(item: Pick<DecisionItem, 'kind' | 'grade'>): number {
-  if (item.kind === 'review') return item.grade === 'needs-rework' ? 0 : 2
+  if (item.kind === 'review') return item.grade === 'needs-rework' ? 0 : 3
   if (item.kind === 'run-failed') return 1
-  return 3
+  if (item.kind === 'consult') return 2
+  return 4
 }
 
 export function compareDecisionItems(a: DecisionItem, b: DecisionItem): number {

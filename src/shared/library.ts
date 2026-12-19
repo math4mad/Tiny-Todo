@@ -4,6 +4,7 @@ import {
   type AgentErrorCode,
   type AgentRun,
   type Area,
+  type Consultation,
   type KanbanStage,
   type Library,
   type LinkCategory,
@@ -35,6 +36,7 @@ import { normalizeSuspendDays } from './suspend'
 import { normalizeRunManifest } from './runManifest'
 import { normalizeRunProgress } from './runProgress'
 import { normalizeReviewComment } from './reviewComments'
+import { normalizeConsultation } from './consultations'
 
 const TOMBSTONE_TTL_DAYS = 60
 
@@ -69,6 +71,10 @@ export const byResolutionThenCreated = (a: ResolutionRecord, b: ResolutionRecord
 
 /** Review comments in thread order; ties broken by id. */
 export const byReviewCommentThenCreated = (a: ReviewComment, b: ReviewComment) =>
+  a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
+
+/** Consultations oldest first; ties broken by id. */
+export const byConsultationThenCreated = (a: Consultation, b: Consultation) =>
   a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
 
 /** Pinned links float to the top of their category, like memos do. */
@@ -530,17 +536,23 @@ export function normalizeResolution(raw: AnyRecord, index = 0): ResolutionRecord
     raw.kind === 'review-return' ||
     raw.kind === 'proposal-close' ||
     raw.kind === 'divergence-accepted' ||
-    raw.kind === 'human-intervention'
+    raw.kind === 'human-intervention' ||
+    raw.kind === 'consult-answered'
       ? raw.kind
       : 'review-accept'
   const decision: ResolutionDecision =
-    raw.decision === 'returned' || raw.decision === 'closed' || raw.decision === 'accepted'
+    raw.decision === 'returned' ||
+    raw.decision === 'closed' ||
+    raw.decision === 'accepted' ||
+    raw.decision === 'answered'
       ? raw.decision
       : kind === 'review-return'
         ? 'returned'
         : kind === 'proposal-close'
           ? 'closed'
-          : 'accepted'
+          : kind === 'consult-answered'
+            ? 'answered'
+            : 'accepted'
   const grade: ResolutionGrade | null =
     raw.grade === 'complete' ||
     raw.grade === 'mostly-complete' ||
@@ -590,6 +602,7 @@ export function normalizeLibrary(raw: unknown): Library {
       proposals: [],
       resolutions: [],
       reviewComments: [],
+      consultations: [],
       linksSeededAt: null,
       tagsSeededAt: null,
       updatedAt: new Date(0).toISOString(),
@@ -666,6 +679,12 @@ export function normalizeLibrary(raw: unknown): Library {
         .map((comment, index) => normalizeReviewComment(comment, index))
         .filter((comment) => comment.id.length > 0 && comment.body.length > 0)
     : []
+  const consultations = Array.isArray(raw.consultations)
+    ? raw.consultations
+        .filter(isRecord)
+        .map((consultation, index) => normalizeConsultation(consultation, index))
+        .filter((consultation) => consultation.id.length > 0 && consultation.question.length > 0)
+    : []
 
   return {
     version: LIBRARY_VERSION,
@@ -681,6 +700,7 @@ export function normalizeLibrary(raw: unknown): Library {
     agentRuns: pruneTombstones(agentRuns).sort(byRunThenCreated),
     resolutions: pruneTombstones(resolutions).sort(byResolutionThenCreated),
     reviewComments: pruneTombstones(reviewComments).sort(byReviewCommentThenCreated),
+    consultations: pruneTombstones(consultations).sort(byConsultationThenCreated),
     linksSeededAt: nullableStr(raw.linksSeededAt),
     tagsSeededAt: nullableStr(raw.tagsSeededAt),
     updatedAt: isoOrNow(raw.updatedAt),
@@ -781,6 +801,7 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
     agentRuns: mergeList(a.agentRuns, b.agentRuns),
     resolutions: mergeList(a.resolutions, b.resolutions),
     reviewComments: mergeList(a.reviewComments, b.reviewComments),
+    consultations: mergeList(a.consultations, b.consultations),
     // Seeding is a one-way latch: once either side has written the starter
     // catalog, a device that never seeded must not lay it down again.
     linksSeededAt: a.linksSeededAt ?? b.linksSeededAt,

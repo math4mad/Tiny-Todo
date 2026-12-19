@@ -18,6 +18,7 @@ const RESOLUTION_KIND: Record<ResolutionRecord['kind'], MessageKey> = {
   'proposal-close': 'resolution.kind.proposalClose',
   'divergence-accepted': 'resolution.kind.divergenceAccepted',
   'human-intervention': 'resolution.kind.humanIntervention',
+  'consult-answered': 'resolution.kind.consultAnswered',
 }
 
 const GRADE_CLASS: Record<NonNullable<ResolutionRecord['grade']>, string> = {
@@ -98,6 +99,11 @@ export function ResolutionTimeline({ task }: { task: Task }) {
               {record.kind === 'divergence-accepted' && record.note ? (
                 <p className="mt-1 break-words text-caption leading-relaxed text-muted">
                   {t('resolution.divergenceDetail', { id: record.note })}
+                </p>
+              ) : null}
+              {record.kind === 'consult-answered' && record.note ? (
+                <p className="mt-1 break-words text-caption leading-relaxed text-muted">
+                  {t('resolution.consultAnswer', { note: record.note })}
                 </p>
               ) : null}
               {record.kind !== 'proposal-close' ? (

@@ -12,12 +12,14 @@ import { waitingLabel } from '@/shared/review'
 import { useT, type MessageKey } from '@/i18n'
 import { DecisionEvidence } from './DecisionEvidence'
 import { DecisionPack } from './DecisionPack'
+import { ConsultationCard } from './ConsultationCard'
 import { DeltaBadge } from '../readiness/DeltaChanges'
 
 const KIND_CLASS: Record<DecisionItem['kind'], string> = {
   review: 'bg-warning/15 text-warning',
   'run-failed': 'bg-danger/10 text-danger',
   'proposal-ready': 'bg-accent-soft text-accent',
+  consult: 'bg-info/10 text-info',
 }
 
 const GRADE_CLASS: Record<NonNullable<DecisionItem['grade']>, string> = {
@@ -32,6 +34,7 @@ const CHOICE_LABEL: Record<DecisionChoiceId, MessageKey> = {
   review: 'decisions.review',
   open: 'decisions.open',
   'open-proposal': 'decisions.openProposal',
+  answer: 'decisions.answer',
 }
 
 const CHOICE_IMPACT: Record<DecisionChoiceId, MessageKey> = {
@@ -39,6 +42,7 @@ const CHOICE_IMPACT: Record<DecisionChoiceId, MessageKey> = {
   review: 'decisions.impact.review',
   open: 'decisions.impact.open',
   'open-proposal': 'decisions.impact.openProposal',
+  answer: 'decisions.impact.answer',
 }
 
 export function DecisionCard({ item }: { item: DecisionItem }) {
@@ -57,6 +61,8 @@ export function DecisionCard({ item }: { item: DecisionItem }) {
     }
     return null
   }, [library, item])
+
+  if (item.kind === 'consult') return <ConsultationCard item={item} />
 
   const kindKey =
     item.kind === 'review'
@@ -109,7 +115,7 @@ export function DecisionCard({ item }: { item: DecisionItem }) {
     else openTask()
   }
   const choiceIcon = (id: DecisionChoiceId) => {
-    if (id === 'accept') return <Check className="size-3.5" />
+    if (id === 'accept' || id === 'answer') return <Check className="size-3.5" />
     if (id === 'open-proposal') return <CircleCheck className="size-3.5" />
     return <ChevronRight className="size-3.5" />
   }

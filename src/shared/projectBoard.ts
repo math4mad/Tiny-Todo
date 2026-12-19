@@ -15,6 +15,7 @@ import {
   byOrderThenTitle,
   byResolutionThenCreated,
   byReviewCommentThenCreated,
+  byConsultationThenCreated,
   memoExcerpt,
   normalizeLibrary,
   normalizeMemo,
@@ -24,11 +25,13 @@ import {
   normalizeTask,
 } from './library'
 import { normalizeReviewComment } from './reviewComments'
+import { normalizeConsultation } from './consultations'
 import { PROJECT_DIR } from './projectFile'
 import { tagKey } from './tags'
 import {
   createId,
   LIBRARY_VERSION,
+  type Consultation,
   type Library,
   type Memo,
   type Proposal,
@@ -65,6 +68,7 @@ export interface ProjectBoardFile {
   proposals: Proposal[]
   resolutions: ResolutionRecord[]
   reviewComments: ReviewComment[]
+  consultations: Consultation[]
   tags: Tag[]
 }
 
@@ -76,6 +80,7 @@ export interface ProjectBoardImportResult {
     proposals: number
     resolutions: number
     reviewComments: number
+    consultations: number
     tags: number
   }
 }
@@ -116,10 +121,18 @@ function latestStamp(
   proposals: Proposal[],
   resolutions: ResolutionRecord[],
   reviewComments: ReviewComment[],
+  consultations: Consultation[],
   fallback: string,
 ): string {
   let latest = 0
-  for (const item of [...tasks, ...memos, ...proposals, ...resolutions, ...reviewComments]) {
+  for (const item of [
+    ...tasks,
+    ...memos,
+    ...proposals,
+    ...resolutions,
+    ...reviewComments,
+    ...consultations,
+  ]) {
     const parsed = Date.parse(item.updatedAt)
     if (Number.isFinite(parsed) && parsed > latest) latest = parsed
   }
@@ -158,6 +171,9 @@ export function projectBoardFrom(
   const reviewComments = library.reviewComments
     .filter((comment) => comment.projectId === projectId && !comment.deletedAt)
     .sort(byReviewCommentThenCreated)
+  const consultations = library.consultations
+    .filter((consultation) => consultation.projectId === projectId && !consultation.deletedAt)
+    .sort(byConsultationThenCreated)
 
   const tagsById = new Map(library.tags.filter((tag) => !tag.deletedAt).map((tag) => [tag.id, tag]))
   const tagRefs = new Map<string, string>()
@@ -192,6 +208,10 @@ export function projectBoardFrom(
     ...comment,
     projectId: project.key,
   }))
+  const canonicalConsultations = consultations.map((consultation) => ({
+    ...consultation,
+    projectId: project.key,
+  }))
   const tags = [...boardTags.values()].sort(byOrderThenTitle)
 
   return {
@@ -200,13 +220,22 @@ export function projectBoardFrom(
     projectKey: project.key,
     exportedAt:
       options.exportedAt ??
-      latestStamp(tasks, memos, proposals, resolutions, reviewComments, project.updatedAt),
+      latestStamp(
+        tasks,
+        memos,
+        proposals,
+        resolutions,
+        reviewComments,
+        consultations,
+        project.updatedAt,
+      ),
     libraryVersion: LIBRARY_VERSION,
     tasks: canonicalTasks,
     memos,
     proposals: canonicalProposals,
     resolutions: canonicalResolutions,
     reviewComments: canonicalReviewComments,
+    consultations: canonicalConsultations,
     tags,
   }
 }
@@ -240,6 +269,15 @@ function canonicalBoard(board: ProjectBoardFile): ProjectBoardFile {
       )
       .filter((comment) => (comment.projectId ?? '').length > 0 && comment.body.length > 0)
       .sort(byReviewCommentThenCreated),
+    consultations: (board.consultations ?? [])
+      .map((consultation, index) =>
+        normalizeConsultation(consultation as unknown as AnyRecord, index),
+      )
+      .filter(
+        (consultation) =>
+          (consultation.projectId ?? '').length > 0 && consultation.question.length > 0,
+      )
+      .sort(byConsultationThenCreated),
     tags: board.tags
       .map((tag, index) => normalizeTag(tag as unknown as AnyRecord, index))
       .sort(byOrderThenTitle),
@@ -295,6 +333,15 @@ export function parseProjectBoard(raw: unknown): ProjectBoardFile | null {
       comment.body.length > 0 &&
       !comment.deletedAt,
   )
+  const consultations = parseArray(source.consultations, (item, index) =>
+    normalizeConsultation(item, index),
+  ).filter(
+    (consultation) =>
+      consultation.id.length > 0 &&
+      (consultation.projectId ?? '').length > 0 &&
+      consultation.question.length > 0 &&
+      !consultation.deletedAt,
+  )
   const tags = parseArray(source.tags, (item, index) => normalizeTag(item, index)).filter(
     (tag) => tag.id.length > 0 && !tag.deletedAt,
   )
@@ -313,6 +360,7 @@ export function parseProjectBoard(raw: unknown): ProjectBoardFile | null {
     proposals,
     resolutions,
     reviewComments,
+    consultations,
     tags,
   })
 }
@@ -352,6 +400,7 @@ export function applyProjectBoard(
       proposals: 0,
       resolutions: 0,
       reviewComments: 0,
+      consultations: 0,
       tags: 0,
     },
   }
@@ -392,6 +441,10 @@ export function applyProjectBoard(
     ...comment,
     projectId,
   }))
+  const consultations = (board.consultations ?? []).map((consultation) => ({
+    ...consultation,
+    projectId,
+  }))
 
   const incoming = normalizeLibrary({
     version: library.version,
@@ -400,6 +453,7 @@ export function applyProjectBoard(
     proposals,
     resolutions,
     reviewComments,
+    consultations,
     tags: newTags,
     updatedAt: now,
   })
@@ -412,6 +466,7 @@ export function applyProjectBoard(
       proposals: proposals.length,
       resolutions: resolutions.length,
       reviewComments: reviewComments.length,
+      consultations: consultations.length,
       tags: newTags.length,
     },
   }
@@ -443,6 +498,7 @@ function mergeInto(base: Library, incoming: Library): Library {
     proposals: byId(base.proposals, incoming.proposals),
     resolutions: byId(base.resolutions, incoming.resolutions),
     reviewComments: byId(base.reviewComments, incoming.reviewComments),
+    consultations: byId(base.consultations, incoming.consultations),
     tags: byId(base.tags, incoming.tags),
     updatedAt: incoming.updatedAt,
   })

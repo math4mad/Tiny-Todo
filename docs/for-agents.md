@@ -556,7 +556,7 @@ Policy shape (all fields optional; normalized server-side):
   `policy { scope: "global", storage: "machine-local", totalTools, enabledTools,
   disabledTools, overriddenDescriptions }`,
   `longTask { convention: "finished:false + waitSec", supported: false }`,
-  10 `families` with every tool's `access`, `enabled`, `disabledBy` (`"tool"` /
+  11 `families` with every tool's `access`, `enabled`, `disabledBy` (`"tool"` /
   `"family"` / `null`) and `descriptionOverridden`, plus
   `alwaysEnabled: [{ name: "capabilities", access: "read" }]`. No tokens, URLs,
   paths or bodies are returned.
@@ -950,3 +950,65 @@ Agents may self-report what they are doing so humans do not need a terminal:
   `human-intervention` records.
 - `tests/intervention.test.ts` covers hashing, reducers, normalization,
   dispatch prompt injection/cap and i18n keys.
+
+## 19. Structured consultations / ask-human inbox (Stage 82)
+
+### Schema & sync
+
+- `LIBRARY_VERSION` 18 → 19: new `consultations: Consultation[]` collection.
+  SQLite `DB_SCHEMA_VERSION` 6 → 7 adds `consultations` table + indexes
+  (`task_id`, `project_id`, `proposal_id`, `status`); payload JSON carries the
+  full entity. `board.json` exports/imports `consultations` with `projectId`
+  remapped on adoption; sync merges by id + `updatedAt` LWW + tombstones.
+- `ResolutionKind` gains `consult-answered` and `ResolutionDecision` gains
+  `answered`; answering a consultation writes a ResolutionRecord with
+  `note = "<option label> — <note>"` and links `Consultation.resolutionId`.
+- `HealthDecisions` gains `consult` (open consultations) alongside `review`,
+  `runFailed`, `proposalReady`; `total` includes consultations.
+
+### Entity & shared model
+
+- `Consultation` fields: `id / projectId / taskId / proposalId / question /
+  options[{ id, label, tradeoff, recommended }] (1–4) / recommendation /
+  riskNote / blocking / evidenceLinks[] (≤5) / status (open|answered|canceled) /
+  answer { optionId, note, decidedAt } / resolutionId / timestamps / deletedAt`.
+- `src/shared/consultations.ts`: normalization limits (question 500, option
+  label 120, tradeoff 300, recommendation/risk 500, note 2000, ≤4 options, ≤5
+  evidence links), `createConsultation`, `answerConsultation` (open only + valid
+  option).
+- `src/shared/decisions.ts`: `DecisionKind` adds `consult`; open consultations
+  become `consult:<id>` decision items (question, options, recommendation,
+  riskNote, blocking priority 3, linked task evidence if present, task/proposal
+  URI) sorted between failed runs and normal reviews. `decisionChoices` returns
+  `answer`; `countDecisionItems` counts `consult`.
+
+### MCP tools (family `consultations`, tools 59 → 63, families 11)
+
+- `ask_human { taskId?|proposalId?|project?, question, options[1–4]{ label,
+  tradeoff?, recommended? }, recommendation?, riskNote?, blocking?,
+  evidenceLinks? }` (write): validates question/options/targets, derives
+  projectId/taskId/proposalId, creates an open consultation, returns it.
+- `list_consultations { taskId?, proposalId?, project?, status?, limit? }`
+  (read; Assistant read-only whitelist) and `get_consultation { id }` (read;
+  Assistant whitelist) — read back status/answer/resolutionId.
+- `answer_consultation { id, optionId, note? }` (write): answers an open
+  consultation (UI uses the same shared `answerConsultation`), writes a
+  `consult-answered` ResolutionRecord; rejects unknown option / already
+  answered.
+- Permission confirm gates stay synchronous and are NOT moved into this inbox.
+
+### Human UI
+
+- Decisions queue renders `ConsultationCard`: kind / blocking badges, project,
+  waiting time, question, recommendation, risk note, linked evidence summary +
+  evidence links, task/proposal jump, radio-style option list with tradeoffs and
+  recommended badges, optional note textarea, submit writes
+  `consultationAnswered`.
+- Store: `consultationsAdapter`, `consultationCreated`, `consultationAnswered`
+  (sets status/answer/resolutionId + adds consult-answered ResolutionRecord),
+  selectors and `selectLibrary` integration; `ResolutionTimeline` shows
+  `Consultation answered` and the answer note.
+- i18n en/zh covers consultation card, resolution kind, MCP family label;
+  `tests/consultations.test.ts` covers normalization, LWW merge, board.json
+  remap, decision read model/counts, reducer answer + resolution, MCP
+  ask/list/get/answer + validations, Assistant whitelist and i18n keys.

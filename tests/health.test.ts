@@ -85,11 +85,11 @@ describe('buildHealth', () => {
         enabled: true,
         running: true,
         port: 7317,
-        tools: { total: 59, enabled: 58, families: 9 },
+        tools: { total: 63, enabled: 62, families: 11 },
       },
       seats: { sessions: 2, active: 1 },
       tasks: { open: 9, doing: 2, running: 1 },
-      decisions: { total: 4, review: 2, runFailed: 1, proposalReady: 1 },
+      decisions: { total: 4, review: 2, runFailed: 1, proposalReady: 1, consult: 0 },
       queue: { writes: 4 },
     })
     expect(payload.schema).toBe(7)
@@ -104,11 +104,11 @@ describe('buildHealth', () => {
       enabled: true,
       running: true,
       port: 7317,
-      tools: { total: 59, enabled: 58, families: 9 },
+      tools: { total: 63, enabled: 62, families: 11 },
     })
     expect(payload.seats).toEqual({ sessions: 2, active: 1 })
     expect(payload.tasks).toEqual({ open: 9, doing: 2, running: 1 })
-    expect(payload.decisions).toEqual({ total: 4, review: 2, runFailed: 1, proposalReady: 1 })
+    expect(payload.decisions).toEqual({ total: 4, review: 2, runFailed: 1, proposalReady: 1, consult: 0 })
     expect(payload.queue).toEqual({ writes: 4 })
   })
 
@@ -143,7 +143,7 @@ describe('buildHealth', () => {
     expect(payload.peer).toEqual({ url: null, port: null, peers: 0, lastAt: null, lastOk: null })
     expect(payload.seats).toEqual({ sessions: 0, active: 0 })
     expect(payload.tasks).toEqual({ open: 0, doing: 0, running: 0 })
-    expect(payload.decisions).toEqual({ total: 0, review: 0, runFailed: 0, proposalReady: 0 })
+    expect(payload.decisions).toEqual({ total: 0, review: 0, runFailed: 0, proposalReady: 0, consult: 0 })
     expect(payload.queue).toEqual({ writes: 0 })
   })
 })

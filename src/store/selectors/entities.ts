@@ -16,6 +16,7 @@ import {
   proposalsAdapter,
   resolutionsAdapter,
   reviewCommentsAdapter,
+  consultationsAdapter,
   skillLinksAdapter,
   tagsAdapter,
   tasksAdapter,
@@ -23,6 +24,7 @@ import {
 import type {
   AgentRun,
   Area,
+  Consultation,
   Library,
   LinkCategory,
   Memo,
@@ -49,6 +51,7 @@ const linkSelectors = linksAdapter.getSelectors()
 const agentRunSelectors = agentRunsAdapter.getSelectors()
 const resolutionSelectors = resolutionsAdapter.getSelectors()
 const reviewCommentSelectors = reviewCommentsAdapter.getSelectors()
+const consultationSelectors = consultationsAdapter.getSelectors()
 
 /* ── raw adapter lists (tombstones included) ─────────────────────────────── */
 
@@ -76,6 +79,8 @@ export const selectAllResolutions = (state: RootState): ResolutionRecord[] =>
   resolutionSelectors.selectAll(state.entities.resolutions)
 export const selectAllReviewComments = (state: RootState): ReviewComment[] =>
   reviewCommentSelectors.selectAll(state.entities.reviewComments)
+export const selectAllConsultations = (state: RootState): Consultation[] =>
+  consultationSelectors.selectAll(state.entities.consultations)
 
 /* ── live rows (no tombstones), in adapter order ─────────────────────────── */
 
@@ -115,6 +120,10 @@ export const selectResolutions = createSelector([selectAllResolutions], (resolut
 export const selectReviewComments = createSelector(
   [selectAllReviewComments],
   (comments) => comments.filter((comment) => !comment.deletedAt),
+)
+export const selectConsultations = createSelector(
+  [selectAllConsultations],
+  (consultations) => consultations.filter((consultation) => !consultation.deletedAt),
 )
 
 /* ── single rows: O(1) map lookups, tombstone-aware ──────────────────────── */
@@ -163,6 +172,7 @@ export const selectLibrary = createSelector(
     selectAllAgentRuns,
     selectAllResolutions,
     selectAllReviewComments,
+    selectAllConsultations,
     selectLinksSeededAt,
     selectTagsSeededAt,
     selectLibraryUpdatedAt,
@@ -180,6 +190,7 @@ export const selectLibrary = createSelector(
     agentRuns,
     resolutions,
     reviewComments,
+    consultations,
     linksSeededAt,
     tagsSeededAt,
     updatedAt,
@@ -197,6 +208,7 @@ export const selectLibrary = createSelector(
     agentRuns,
     resolutions,
     reviewComments,
+    consultations,
     linksSeededAt,
     tagsSeededAt,
     updatedAt,

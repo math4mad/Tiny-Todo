@@ -248,6 +248,7 @@ describe('structured decision choices', () => {
       review: 0,
       runFailed: 0,
       proposalReady: 0,
+      consult: 0,
     })
     expect(
       countDecisionItems([
@@ -256,7 +257,7 @@ describe('structured decision choices', () => {
         { kind: 'run-failed' },
         { kind: 'proposal-ready' },
       ]),
-    ).toEqual({ total: 4, review: 2, runFailed: 1, proposalReady: 1 })
+    ).toEqual({ total: 4, review: 2, runFailed: 1, proposalReady: 1, consult: 0 })
   })
 
   it('adds non-empty recommended and impact labels in en and zh', () => {
