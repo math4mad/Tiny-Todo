@@ -2,6 +2,7 @@
 import { call, isDesktop, on } from './bridge'
 import type { SeatId } from '@/shared/seats'
 import type { SeatRunEvent, SeatThread } from '@/shared/seatChat'
+import type { RunManifest } from '@/shared/types'
 
 export async function sendSeatMessage(input: {
   threadKey: string
@@ -57,4 +58,18 @@ export function onSeatEvent(listener: (event: SeatRunEvent) => void): () => void
     if (!event || typeof event.runId !== 'string') return
     listener(event)
   })
+}
+
+/** Stage 80 — M3: ask the backend for the auto-captured run manifest at finish. */
+export async function seatRunManifest(input: {
+  runId: string
+  cwd: string
+  tools: { name: string; status: 'start' | 'end' | 'error' }[]
+}): Promise<RunManifest | null> {
+  if (!isDesktop) return null
+  try {
+    return (await call<RunManifest | null>('seat:manifest', input)) ?? null
+  } catch {
+    return null
+  }
 }

@@ -802,3 +802,76 @@ Optionally put a short mission block in `Project.notes`
 This is a text convention with zero schema change — do not add a `Project.mission`
 field or Workspace entity. A single-task worktree hint remains a deferred P2 idea
 (no automatic worktree creation, merge or cleanup).
+
+## 17. Auto run manifest & run progress self-report (Stage 80)
+
+### `RunVerification.manifest` (auto-captured, metadata only)
+
+A pi/autopilot run now leaves an automatic manifest alongside agent-reported
+verification. `LIBRARY_VERSION` stays 17 (JSON payload only — no table/column
+migration):
+
+```json
+{
+  "startSha": "aaaaaaa",
+  "endSha": "bbbbbbb",
+  "branch": "main",
+  "dirtyBefore": false,
+  "dirtyAfter": true,
+  "cwd": "/path/to/repo",
+  "env": { "node": "22.1.0", "pi": "1.10.0", "app": "0.1.0" },
+  "dependencyDigest": "sha256:abcdef0123456789",
+  "toolCalls": [{ "name": "bash", "total": 2, "ok": 2, "error": 0 }],
+  "diff": { "files": 2, "insertions": 5, "deletions": 1 },
+  "capturedAt": "2026-12-19T08:00:00.000Z"
+}
+```
+
+- **Capture path:** `seat:send` remembers a start git snapshot for the run;
+  when autopilot sees `done` / `error` it calls `seat:manifest`, which compares
+  start → end (`git diff --numstat <startSha>`), reads short env versions,
+  lockfile digest (sha256 prefix or fallback FNV), and summarizes tool events.
+  The page stores the result via `mergeManifestIntoVerification`, keeping any
+  agent-reported commands/tests/failures and setting `source: "run"` when there
+  was no agent evidence.
+- **Agent evidence still merges:** `record_verification` merges into the run
+  with `mergeAgentIntoVerification` and preserves `manifest` plus auto `diff`
+  when the agent passes only tests/commands/failures. Conflict rule: incoming
+  agent fields win, missing fields fall back to existing auto metadata.
+- **Evidence rule:** `hasRunEvidence` is true when commands, tests, failures,
+  diff **or** `manifest` is non-empty (a manifest-only run is reviewable).
+- **Metadata boundary:** no stdout/stderr, no tool arguments, no dependency
+  list bodies; tool calls store only name + total/ok/error counts.
+- **UI:** `ReviewPanel`, `DecisionEvidence`, `TaskPackView` label auto-captured
+  evidence (`source: "run"` / `auto manifest` badge) and show a compact
+  `RunManifestSummary`; old runs without manifest render unchanged.
+
+### `report_run_progress` MCP tool
+
+Agents may self-report what they are doing so humans do not need a terminal:
+
+```json
+{
+  "name": "report_run_progress",
+  "arguments": {
+    "taskId": "task_...",
+    "state": "testing",
+    "doing": "running vitest",
+    "intent": "fix the failing test",
+    "nextRisks": ["flaky timing"]
+  }
+}
+```
+
+- `state` is required and one of `exploring | editing | testing | blocked | finishing`;
+  `doing` ≤200 chars, `intent` ≤300 chars, `nextRisks` up to 5 × 200 chars
+  (trimmed, de-duplicated). Pass `runId`, or `taskId` to target that card's
+  latest run. Registered in `mcpPolicy` under family `runs`, access `write`.
+- Stored as `AgentRun.progress = { state, doing, intent, nextRisks, updatedAt }`;
+  `get_run` / `list_runs` return it. Dispatch prompts ask agents to report on
+  phase changes, not on every tool call.
+- **Read-only UI:** Decisions shows an **In flight (n)** section from
+  `collectInFlightRuns` (running runs joined to card/project, stale highlighted),
+  explicitly **not counted** in the pending-decision total / `HealthDecisions`.
+  `SeatArea` also renders the progress block after a run ends. No new scheduler
+  or status value is introduced (`AgentRun.status` remains four values).

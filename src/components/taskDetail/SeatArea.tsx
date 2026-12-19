@@ -3,6 +3,7 @@ import { useAppSelector } from '@/store/hooks'
 import { selectLatestRunByTask } from '@/store/selectors'
 import type { Task } from '@/shared/types'
 import { useT } from '@/i18n'
+import { RunProgressView } from '../readiness/RunProgressView'
 import { SeatBar } from '../SeatBar'
 
 /**
@@ -42,6 +43,11 @@ export function SeatArea({ task }: { task: Task }) {
               {run.error ? (
                 <div className="whitespace-pre-wrap text-caption leading-[16px] text-danger">
                   {run.error}
+                </div>
+              ) : null}
+              {run.progress ? (
+                <div className="rounded-md border border-line/60 bg-panel/50 px-2 py-1.5">
+                  <RunProgressView progress={run.progress} compact />
                 </div>
               ) : null}
               {run.output ? (

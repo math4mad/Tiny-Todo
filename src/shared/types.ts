@@ -205,9 +205,55 @@ export interface RunVerification {
   tests: RunTestEvidence | null
   diff: RunDiffEvidence | null
   failures: RunFailureEvidence[]
-  /** 证据从哪里来：agent 经 MCP 回报，或人/后端补录 */
-  source: 'agent' | 'manual' | 'git'
+  /** 证据从哪里来：agent 经 MCP 回报、人/后端补录、git，或后端自动运行清单 */
+  source: 'agent' | 'manual' | 'git' | 'run'
   recordedAt: string
+  /** Stage 80 — 后端自动采集的运行清单（git / 环境 / 依赖 / 工具统计），旧记录没有 */
+  manifest?: RunManifest
+}
+
+/** 一次工具调用的计数摘要（只存名称与次数，不存参数 / 输出正文）。 */
+export interface RunToolCallCount {
+  name: string
+  total: number
+  ok: number
+  error: number
+}
+
+/** 运行清单里的环境版本（短字符串）。 */
+export interface RunEnvVersions {
+  node: string
+  pi: string
+  app: string
+}
+
+/** Stage 80 — 自动采集的运行清单（元数据，不含日志 / 依赖清单正文）。 */
+export interface RunManifest {
+  startSha: string | null
+  endSha: string | null
+  branch: string | null
+  dirtyBefore: boolean | null
+  dirtyAfter: boolean | null
+  cwd: string
+  env: RunEnvVersions
+  /** lockfile 的 sha256 前缀（或等价摘要），不存包列表正文 */
+  dependencyDigest: string | null
+  toolCalls: RunToolCallCount[]
+  /** 相对 startSha 的 diff 统计（含提交与工作区改动） */
+  diff: RunDiffEvidence | null
+  capturedAt: string
+}
+
+/** Stage 80 — 运行自述状态：Stage / Intent / Next Risks。 */
+export type RunProgressState = 'exploring' | 'editing' | 'testing' | 'blocked' | 'finishing'
+
+/** Stage 80 — 一次运行的当前自述（状态 / 正在做 / 意图 / 下一步风险）。 */
+export interface RunProgress {
+  state: RunProgressState
+  doing: string
+  intent: string
+  nextRisks: string[]
+  updatedAt: string
 }
 
 /** 这次运行是否留下了至少一条非空的验证证据。 */
@@ -219,7 +265,8 @@ export function hasRunEvidence(run: AgentRun | null | undefined): boolean {
     verification.tests !== null ||
     (verification.failures?.length ?? 0) > 0 ||
     (verification.diff !== null &&
-      (verification.diff.files > 0 || verification.diff.insertions > 0 || verification.diff.deletions > 0))
+      (verification.diff.files > 0 || verification.diff.insertions > 0 || verification.diff.deletions > 0)) ||
+    Boolean(verification.manifest)
   )
 }
 
@@ -247,6 +294,8 @@ export interface AgentRun {
    * 让人去读 agent 的自述。
    */
   verification: RunVerification | null
+  /** Stage 80 — 运行自述：状态 / 正在做 / 意图 / 下一步风险（可选） */
+  progress?: RunProgress | null
   startedAt: string
   finishedAt: string | null
   deletedAt: string | null

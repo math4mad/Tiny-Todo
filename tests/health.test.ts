@@ -85,7 +85,7 @@ describe('buildHealth', () => {
         enabled: true,
         running: true,
         port: 7317,
-        tools: { total: 54, enabled: 53, families: 9 },
+        tools: { total: 55, enabled: 54, families: 9 },
       },
       seats: { sessions: 2, active: 1 },
       tasks: { open: 9, doing: 2, running: 1 },
@@ -104,7 +104,7 @@ describe('buildHealth', () => {
       enabled: true,
       running: true,
       port: 7317,
-      tools: { total: 54, enabled: 53, families: 9 },
+      tools: { total: 55, enabled: 54, families: 9 },
     })
     expect(payload.seats).toEqual({ sessions: 2, active: 1 })
     expect(payload.tasks).toEqual({ open: 9, doing: 2, running: 1 })

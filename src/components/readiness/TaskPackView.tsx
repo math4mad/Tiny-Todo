@@ -9,6 +9,7 @@ import { waitingLabel } from '@/shared/review'
 import type { TaskReadinessPack } from '@/shared/readiness'
 import type { DoneGrade } from '@/shared/rubric'
 import { DecisionEvidence } from '../decisions/DecisionEvidence'
+import { RunManifestSummary } from '../taskDetail/RunManifestSummary'
 import { DeltaChangeList } from './DeltaChanges'
 
 const GRADE_TONE: Record<DoneGrade, string> = {
@@ -138,6 +139,9 @@ export function TaskPackView({
             <Terminal className="mt-[2px] size-3 shrink-0 text-muted" />
             <div className="min-w-0 flex-1">
               <DecisionEvidence evidence={pack.evidence} />
+              {pack.evidence?.manifest ? (
+                <RunManifestSummary manifest={pack.evidence.manifest} />
+              ) : null}
             </div>
           </div>
         </Section>

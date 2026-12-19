@@ -65,13 +65,21 @@ export function DecisionEvidence({ evidence }: { evidence: RunVerification | nul
       <span
         className={cn(
           'rounded px-1.5 py-px text-caption',
-          evidence.source === 'agent'
+          evidence.source === 'agent' || evidence.source === 'run'
             ? 'bg-accent-soft text-accent'
             : 'bg-hover text-muted',
         )}
       >
         {t(`review.source.${evidence.source}`)}
       </span>
+      {evidence.manifest ? (
+        <span
+          className="rounded bg-info/10 px-1.5 py-px text-caption font-medium text-info"
+          title={evidence.manifest.capturedAt}
+        >
+          {t('review.manifest.badge')}
+        </span>
+      ) : null}
     </div>
   )
 }

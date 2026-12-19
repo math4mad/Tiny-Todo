@@ -106,6 +106,7 @@ export const MCP_TOOL_METADATA: Record<string, McpToolMeta> = {
   list_runs: { family: 'runs', access: 'read' },
   get_run: { family: 'runs', access: 'read' },
   list_resolutions: { family: 'runs', access: 'read' },
+  report_run_progress: { family: 'runs', access: 'write' },
   record_verification: { family: 'runs', access: 'write' },
 
   // blackboard

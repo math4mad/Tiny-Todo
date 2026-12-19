@@ -1,5 +1,7 @@
-/** MCP tool domain: pi run history and verification evidence. */
+/** MCP tool domain: pi run history, progress self-report and verification evidence. */
 import { normalizeRunVerification } from '../../../src/shared/library'
+import { mergeAgentIntoVerification } from '../../../src/shared/runManifest'
+import { normalizeRunProgress, RUN_PROGRESS_STATES } from '../../../src/shared/runProgress'
 import { findProject, text } from '../present'
 import { RpcToolError, type Json, type ToolCallContext } from '../types'
 
@@ -39,6 +41,28 @@ export const runsTools = [
         project: { type: 'string', description: 'Project title, key or tiny-todo:// link' },
         limit: { type: 'number' },
       },
+    },
+  },
+  {
+    name: 'report_run_progress',
+    title: 'Report run progress',
+    description:
+      'Stage 80 — let the agent self-report what it is doing, its intent and next risks. Metadata only (short strings, max 5 risks). Pass runId, or taskId to attach to that card’s latest run. Call it when the run changes phase (exploring / editing / testing / blocked / finishing); no need to report on every tool call.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        runId: { type: 'string' },
+        taskId: { type: 'string', description: "attach to this card's latest run" },
+        state: { type: 'string', enum: [...RUN_PROGRESS_STATES] },
+        doing: { type: 'string', description: 'short line: what is happening now' },
+        intent: { type: 'string', description: 'short line: what it plans to do next' },
+        nextRisks: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'up to 5 short risk lines',
+        },
+      },
+      required: ['state'],
     },
   },
   {
@@ -119,6 +143,7 @@ export async function handleRuns(ctx: ToolCallContext): Promise<Json | null> {
           durationMs: run.durationMs,
           startedAt: run.startedAt,
           taskId: run.taskId,
+          progress: run.progress ?? null,
           verification: run.verification,
           output: run.output.slice(0, 500),
         }))
@@ -152,6 +177,44 @@ export async function handleRuns(ctx: ToolCallContext): Promise<Json | null> {
       return text({ run })
     }
 
+    case 'report_run_progress': {
+      const runId = typeof args.runId === 'string' ? args.runId.trim() : ''
+      const taskId = typeof args.taskId === 'string' ? args.taskId.trim() : ''
+      if (!runId && !taskId) throw new RpcToolError('runId or taskId is required')
+      const target = library.agentRuns
+        .filter((run) => !run.deletedAt)
+        .filter((run) => (runId ? run.id === runId : run.taskId === taskId))
+        .reduce<(typeof library.agentRuns)[number] | null>(
+          (latest, run) => (!latest || run.startedAt > latest.startedAt ? run : latest),
+          null,
+        )
+      if (!target) {
+        throw new RpcToolError(runId ? `No run with id ${runId}` : `No run for task ${taskId}`)
+      }
+      const progress = normalizeRunProgress(
+        {
+          state: args.state,
+          doing: args.doing,
+          intent: args.intent,
+          nextRisks: args.nextRisks,
+          updatedAt: stamp,
+        },
+        stamp,
+      )
+      if (!progress) {
+        throw new RpcToolError(
+          `state is required and must be one of: ${RUN_PROGRESS_STATES.join(', ')}`,
+        )
+      }
+      await store.write((lib) => ({
+        ...lib,
+        agentRuns: lib.agentRuns.map((run) =>
+          run.id === target.id ? { ...run, progress, updatedAt: stamp } : run,
+        ),
+      }))
+      return text({ ok: true, runId: target.id, progress })
+    }
+
     case 'record_verification': {
       const runId = typeof args.runId === 'string' ? args.runId.trim() : ''
       const taskId = typeof args.taskId === 'string' ? args.taskId.trim() : ''
@@ -177,13 +240,14 @@ export async function handleRuns(ctx: ToolCallContext): Promise<Json | null> {
         (!d || (d.files === 0 && d.insertions === 0 && d.deletions === 0))
       if (empty) throw new RpcToolError('nothing to record: pass commands, tests, failures or diff')
 
+      const merged = mergeAgentIntoVerification(target.verification ?? null, verification)
       await store.write((lib) => ({
         ...lib,
         agentRuns: lib.agentRuns.map((run) =>
-          run.id === target.id ? { ...run, verification, updatedAt: stamp } : run,
+          run.id === target.id ? { ...run, verification: merged, updatedAt: stamp } : run,
         ),
       }))
-      return text({ ok: true, runId: target.id, verification })
+      return text({ ok: true, runId: target.id, verification: merged })
     }
 
     default:

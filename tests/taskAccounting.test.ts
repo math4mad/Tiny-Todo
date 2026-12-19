@@ -266,9 +266,9 @@ describe('MCP review gate', () => {
     expect((parsePayload(completed).task as { status: string }).status).toBe('completed')
   })
 
-  it('keeps the MCP tool count at 54 with no todos_* tools', () => {
+  it('keeps the MCP tool count at 55 with no todos_* tools', () => {
     const names = TODO_TOOL_DEFINITIONS.map((tool) => tool.name)
-    expect(names).toHaveLength(54)
+    expect(names).toHaveLength(55)
     expect(names.some((name) => name.startsWith('todos_'))).toBe(false)
   })
 })

@@ -15,11 +15,13 @@ import { formatDateTime } from '@/shared/dates'
 import { useT } from '@/i18n'
 import { Button } from '../ui/button'
 import { ReviewFailures } from './ReviewFailures'
+import { RunManifestSummary } from './RunManifestSummary'
 
 const SOURCE_LABEL = {
   agent: 'review.source.agent',
   manual: 'review.source.manual',
   git: 'review.source.git',
+  run: 'review.source.run',
 } as const
 
 const GRADE_TONE: Record<DoneGrade, string> = {
@@ -220,6 +222,7 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
           {verification ? (
             <span className="tracking-normal text-muted">
               {t(SOURCE_LABEL[verification.source])}
+              {verification.manifest ? ` · ${t('review.manifest.badge')}` : ''}
               {verification.recordedAt
                 ? ` · ${formatDateTime(verification.recordedAt, lang)}`
                 : ''}
@@ -275,6 +278,9 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
             ) : null}
           </div>
           <ReviewFailures verification={verification} />
+          {verification.manifest ? (
+            <RunManifestSummary manifest={verification.manifest} />
+          ) : null}
           </>
         )}
       </div>

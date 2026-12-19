@@ -27,8 +27,8 @@ const names = (list: { name: string }[]) => list.map((tool) => tool.name)
 describe('MCP tool registry', () => {
   it('maps every tool (including capabilities) to exactly one metadata row', () => {
     const tools = names(TODO_TOOL_DEFINITIONS)
-    expect(tools.length).toBe(54)
-    expect(new Set(tools).size).toBe(54)
+    expect(tools.length).toBe(55)
+    expect(new Set(tools).size).toBe(55)
     expect(tools).toContain('capabilities')
     expect(Object.keys(MCP_TOOL_METADATA).sort()).toEqual([...tools].sort())
     expect(names(capabilitiesTools)).toEqual(['capabilities'])
@@ -142,11 +142,11 @@ describe('MCP tool policy', () => {
       'Default',
     )
     const base = summarizeToolPolicy({})
-    expect(base).toEqual({ total: 54, enabled: 54, families: 9, overriddenDescriptions: 0 })
+    expect(base).toEqual({ total: 55, enabled: 55, families: 9, overriddenDescriptions: 0 })
     const linkCount = Object.values(MCP_TOOL_METADATA).filter((meta) => meta.family === 'links').length
     const summary = summarizeToolPolicy(policy)
-    expect(summary.total).toBe(54)
-    expect(summary.enabled).toBe(54 - linkCount - 1)
+    expect(summary.total).toBe(55)
+    expect(summary.enabled).toBe(55 - linkCount - 1)
     expect(summary.families).toBe(9)
     expect(summary.overriddenDescriptions).toBe(1)
   })
@@ -203,7 +203,7 @@ describe('capabilities report and policy snapshot', () => {
     expect(report.policy).toMatchObject({
       scope: 'global',
       storage: 'machine-local',
-      totalTools: 54,
+      totalTools: 55,
       overriddenDescriptions: 1,
     })
     expect(report.policy.disabledTools).toBe(report.policy.totalTools - report.policy.enabledTools)
@@ -214,7 +214,7 @@ describe('capabilities report and policy snapshot', () => {
       ...report.families.flatMap((family) => family.tools),
       ...report.alwaysEnabled,
     ]
-    expect(all).toHaveLength(54)
+    expect(all).toHaveLength(55)
 
     const memos = report.families.find((family) => family.id === 'memos')!
     expect(memos.enabled).toBe(false)
@@ -253,7 +253,7 @@ describe('capabilities report and policy snapshot', () => {
       TODO_TOOL_DEFINITIONS,
     )
     expect(snapshot.families).toHaveLength(9)
-    expect(snapshot.families.reduce((n, family) => n + family.tools.length, 0)).toBe(53)
+    expect(snapshot.families.reduce((n, family) => n + family.tools.length, 0)).toBe(54)
     expect(snapshot.metaTools).toHaveLength(1)
     expect(snapshot.metaTools[0]).toMatchObject({
       name: 'capabilities',

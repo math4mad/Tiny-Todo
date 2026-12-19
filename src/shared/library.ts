@@ -30,6 +30,8 @@ import {
 } from './types'
 import { slugify } from './uri'
 import { normalizeSuspendDays } from './suspend'
+import { normalizeRunManifest } from './runManifest'
+import { normalizeRunProgress } from './runProgress'
 
 const TOMBSTONE_TTL_DAYS = 60
 
@@ -342,8 +344,20 @@ export function normalizeRunVerification(raw: unknown): RunVerification | null {
         .slice(0, RUN_FAILURE_LIMIT)
     : []
   const source: RunVerification['source'] =
-    raw.source === 'manual' || raw.source === 'git' ? raw.source : 'agent'
-  return { commands, tests, diff, failures, source, recordedAt: isoOrNow(raw.recordedAt) }
+    raw.source === 'manual' || raw.source === 'git' || raw.source === 'run'
+      ? raw.source
+      : 'agent'
+  const manifest = normalizeRunManifest(raw.manifest)
+  const verification: RunVerification = {
+    commands,
+    tests,
+    diff,
+    failures,
+    source,
+    recordedAt: isoOrNow(raw.recordedAt),
+  }
+  if (manifest) verification.manifest = manifest
+  return verification
 }
 
 export function normalizeAgentRun(raw: AnyRecord, index = 0): AgentRun {
@@ -352,7 +366,8 @@ export function normalizeAgentRun(raw: AnyRecord, index = 0): AgentRun {
   const errorCode = (AGENT_ERROR_CODES as readonly string[]).includes(str(raw.errorCode))
     ? (str(raw.errorCode) as AgentErrorCode)
     : null
-  return {
+  const progress = normalizeRunProgress(raw.progress, isoOrNow(raw.updatedAt))
+  const run: AgentRun = {
     id: str(raw.id, `run-${index + 1}`),
     agentId: str(raw.agentId, 'pi'),
     agentName: str(raw.agentName, 'pi'),
@@ -371,6 +386,8 @@ export function normalizeAgentRun(raw: AnyRecord, index = 0): AgentRun {
     deletedAt: nullableStr(raw.deletedAt),
     updatedAt: isoOrNow(raw.updatedAt),
   }
+  if (progress) run.progress = progress
+  return run
 }
 
 export function normalizeProject(raw: AnyRecord, index = 0): Project {

@@ -6,6 +6,7 @@ import { ClipboardCheck } from 'lucide-react'
 import { useT } from '@/i18n'
 import { EmptyState } from './ui/EmptyState'
 import { DecisionCard } from './decisions/DecisionCard'
+import { InFlightRuns } from './decisions/InFlightRuns'
 import { useDecisions } from './decisions/useDecisions'
 
 export function DecisionsView() {
@@ -15,6 +16,7 @@ export function DecisionsView() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto" data-route-scroll="main">
       <div className="mx-auto w-full max-w-[860px] px-8 pb-28 pt-5">
+        <InFlightRuns />
         {items.length === 0 ? (
           <EmptyState
             icon={ClipboardCheck}

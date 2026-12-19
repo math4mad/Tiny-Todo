@@ -18,7 +18,8 @@ import { entitiesActions } from '@/store/librarySlice'
 import { uiActions, type AutopilotLive } from '@/store/uiSlice'
 import { selectLanguage, selectProjectById, selectTaskById } from '@/store/selectors'
 import { makeAgentRun } from '@/lib/tasks'
-import { onSeatEvent, respondSeat, sendSeatMessage, stopSeat } from '@/lib/seatChat'
+import { onSeatEvent, respondSeat, seatRunManifest, sendSeatMessage, stopSeat } from '@/lib/seatChat'
+import { normalizeRunManifest, mergeManifestIntoVerification } from '@/shared/runManifest'
 import { call, isDesktop } from '@/lib/bridge'
 import { seatPolicies } from '@/lib/seats'
 import { notifyAgentEvent } from '@/lib/notifications'
@@ -374,49 +375,79 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
   }
 
   const runId = result.runId
+  const trackedTools: { name: string; status: 'start' | 'end' | 'error' }[] = []
   let text = ''
-  const finish = (ok: boolean, finalText: string, error?: string) => {
+  const finish = (
+    ok: boolean,
+    finalText: string,
+    error?: string,
+    tools: { name: string; status: 'start' | 'end' | 'error' }[] = trackedTools,
+  ) => {
     running.delete(project.id)
     runningTasks.delete(task.id)
     syncAutopilotUi()
     publishLive(project.id, null)
     failLive(task.id, ok ? null : (error ?? '?'))
-    store.dispatch(
-      entitiesActions.runFinished({
-        id: run.id,
-        patch: {
-          status: ok ? 'ok' : 'error',
-          error: error ?? '',
-          output: finalText,
-          finishedAt: new Date().toISOString(),
-          durationMs: Date.now() - startedAt,
-        },
-      }),
-    )
-    bubble(task, ok)
-    if (!ok) {
-      store.dispatch(uiActions.showToast({ message: tr('autopilot.failed', { error: error ?? '?' }) }))
+    const finishRun = async () => {
+      let verificationPatch: Partial<AgentRun> = {}
+      try {
+        const raw = await seatRunManifest({
+          runId,
+          cwd: project.repo?.target ?? '',
+          tools,
+        })
+        const manifest = normalizeRunManifest(raw)
+        if (manifest) {
+          const current = state().entities.agentRuns.entities[run.id]
+          verificationPatch = {
+            verification: mergeManifestIntoVerification(
+              current?.verification ?? null,
+              manifest,
+            ),
+          }
+        }
+      } catch {
+        // auto evidence is best-effort; never block run completion
+      }
+      store.dispatch(
+        entitiesActions.runFinished({
+          id: run.id,
+          patch: {
+            status: ok ? 'ok' : 'error',
+            error: error ?? '',
+            output: finalText,
+            finishedAt: new Date().toISOString(),
+            durationMs: Date.now() - startedAt,
+            ...verificationPatch,
+          },
+        }),
+      )
+      bubble(task, ok)
+      if (!ok) {
+        store.dispatch(uiActions.showToast({ message: tr('autopilot.failed', { error: error ?? '?' }) }))
+        void notifyAgentEvent({
+          kind: 'failed',
+          taskId: task.id,
+          taskTitle: task.title,
+          projectTitle: project.title,
+          detail: error ?? '?',
+        })
+        offerRunSuggestion({ kind: 'failed', task, project, error: error ?? '?' })
+        void pump(project.id)
+        return
+      }
+      handIn(task.id)
+      store.dispatch(uiActions.showToast({ message: tr('autopilot.done', { executor: label }) }))
       void notifyAgentEvent({
-        kind: 'failed',
+        kind: 'done',
         taskId: task.id,
         taskTitle: task.title,
         projectTitle: project.title,
-        detail: error ?? '?',
       })
-      offerRunSuggestion({ kind: 'failed', task, project, error: error ?? '?' })
+      offerRunSuggestion({ kind: 'done', task, project })
       void pump(project.id)
-      return
     }
-    handIn(task.id)
-    store.dispatch(uiActions.showToast({ message: tr('autopilot.done', { executor: label }) }))
-    void notifyAgentEvent({
-      kind: 'done',
-      taskId: task.id,
-      taskTitle: task.title,
-      projectTitle: project.title,
-    })
-    offerRunSuggestion({ kind: 'done', task, project })
-    void pump(project.id)
+    void finishRun()
   }
 
   const unsubscribe = onSeatEvent((event) => {
@@ -425,7 +456,11 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
       text += event.text
       return
     }
-    if (event.kind === 'tool' || event.kind === 'status') return
+    if (event.kind === 'tool') {
+      trackedTools.push({ name: event.name, status: event.status })
+      return
+    }
+    if (event.kind === 'status') return
     if (event.kind === 'permission') {
       store.dispatch(uiActions.showToast({ message: tr('autopilot.permission', { executor: label }) }))
       void notifyAgentEvent({
@@ -449,7 +484,11 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     if (event.kind === 'done') {
       unsubscribe()
       const answer = (event.text || text).trim()
-      finish(true, answer)
+      const tools =
+        event.tools.length > 0
+          ? event.tools.map((item) => ({ name: item.name, status: item.status }))
+          : trackedTools
+      finish(true, answer, undefined, tools)
     }
   })
 

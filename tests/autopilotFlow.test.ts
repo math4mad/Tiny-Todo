@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SeatRunEvent } from '../src/shared/seatChat'
+import { summarizeToolCalls } from '../src/shared/runManifest'
 
 /**
  * Integration tests for autopilot: the state machine that turns "a card landed
@@ -37,6 +38,26 @@ const fakeTiny = {
           return { ok: true, runId: `seat_run_${runSeq}` }
         }
         if (method === 'seat:respond') return { ok: true }
+        if (method === 'seat:manifest') {
+          const input = (params ?? {}) as {
+            runId?: string
+            cwd?: string
+            tools?: { name?: unknown; status?: unknown }[]
+          }
+          return {
+            startSha: 'aaaaaaa',
+            endSha: 'bbbbbbb',
+            branch: 'main',
+            dirtyBefore: false,
+            dirtyAfter: true,
+            cwd: input.cwd ?? '/repo/unknown',
+            env: { node: '22.0.0', pi: '1.10.0', app: '0.1.0' },
+            dependencyDigest: 'sha256:abc123',
+            toolCalls: summarizeToolCalls(input.tools ?? []),
+            diff: { files: 2, insertions: 5, deletions: 1 },
+            capturedAt: '2026-12-19T00:00:00.000Z',
+          }
+        }
         return undefined
       },
       on(event: string, handler: (payload: unknown) => void) {
@@ -145,6 +166,8 @@ describe('autopilot: one drop, end to end', () => {
     expect(runFor(taskId)).toMatchObject({ status: 'running', agentName: 'pi' })
     expect(state().ui.autopilotRunning[project.id]).toBe(taskId)
     emit({ runId: runId as string, kind: 'delta', text: 'working' })
+    emit({ runId: runId as string, kind: 'tool', name: 'bash', status: 'start', summary: 'npm test' })
+    emit({ runId: runId as string, kind: 'tool', name: 'bash', status: 'end', summary: 'npm test' })
     emit({
       runId: runId as string,
       kind: 'done',
@@ -162,6 +185,25 @@ describe('autopilot: one drop, end to end', () => {
     expect(task?.stage).toBe('doing')
     expect(runFor(taskId)).toMatchObject({ status: 'ok', output: 'done: split the module' })
     expect(state().ui.autopilotRunning[project.id]).toBeUndefined()
+    const finished = runFor(taskId)
+    expect(finished?.verification).toMatchObject({
+      source: 'run',
+      diff: { files: 2, insertions: 5, deletions: 1 },
+      manifest: {
+        startSha: 'aaaaaaa',
+        endSha: 'bbbbbbb',
+        branch: 'main',
+        cwd: project.repo?.target,
+        dependencyDigest: 'sha256:abc123',
+        toolCalls: [{ name: 'bash', total: 1, ok: 1, error: 0 }],
+      },
+    })
+    // seat:manifest received the tracked tool events and the project cwd
+    const manifestCall = callsOf('seat:manifest')[0]
+    expect(manifestCall?.params).toMatchObject({
+      runId: 'seat_run_1',
+      cwd: project.repo?.target,
+    })
 
   })
 

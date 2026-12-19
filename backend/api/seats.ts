@@ -1,6 +1,7 @@
 /** tiny API handlers: the pi seat (send / stop / policies) and autopilot bindings. */
 import { describeSeats, probeSeats } from '../seats'
 import { respondPermission, sendPi, seatThreads, stopSeat } from '../seatRuntime'
+import { beginRunManifest, cancelRunManifest, endRunManifest } from '../runManifest'
 import { exists } from '../fsutil'
 import { updateTray } from '../tray'
 import {
@@ -85,6 +86,7 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       }
     }
     try {
+      beginRunManifest(runId, dir)
       const outcome = sendPi({
         threadKey: key,
         cwd: dir,
@@ -94,11 +96,45 @@ export const seatsApi: Record<string, TinyApiHandler> = {
         policy,
         steer: steer === true,
       })
-      if (outcome === 'rejected') return { ok: false, error: '该坐席还在回答上一条，稍等' }
-      return outcome === 'steered' ? { ok: true, runId, steered: true } : { ok: true, runId }
+      if (outcome === 'rejected') {
+        cancelRunManifest(runId)
+        return { ok: false, error: '该坐席还在回答上一条，稍等' }
+      }
+      if (outcome === 'steered') {
+        cancelRunManifest(runId)
+        return { ok: true, runId, steered: true }
+      }
+      return { ok: true, runId }
     } catch (error) {
+      cancelRunManifest(runId)
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
+  },
+
+  /** Stage 80 — M3: finish auto manifest for a run (git diff/versions/tools). */
+  'seat:manifest': async (
+    {
+      runId,
+      cwd,
+      tools,
+    }: {
+      runId?: string
+      cwd?: string
+      tools?: { name?: unknown; status?: unknown }[]
+    },
+    app: TinyApp,
+  ) => {
+    const id = String(runId ?? '').trim()
+    const dir = String(cwd ?? '').trim()
+    if (!id || !dir) return null
+    const appVersion = await app
+      .info()
+      .then((info) => info.version)
+      .catch(() => '')
+    return endRunManifest(id, dir, {
+      appVersion,
+      tools: Array.isArray(tools) ? tools : [],
+    })
   },
 
   /** S3 — the Allow / Deny answer for a gate request. */
