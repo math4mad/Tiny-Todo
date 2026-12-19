@@ -54,6 +54,47 @@ describe('ResolutionRecord normalization & merge', () => {
     })
   })
 
+  it('keeps failures in resolution evidence snapshots and defaults old evidence to []', () => {
+    const withFailures = {
+      ...verification,
+      failures: [{ name: 'fails', file: 'a.test.ts', line: 4, message: 'boom' }],
+    }
+    const lib = baseLibrary({
+      resolutions: [
+        {
+          id: 'res_fail',
+          kind: 'review-return',
+          projectId: 'p1',
+          taskId: 't1',
+          runId: 'r1',
+          grade: 'needs-rework',
+          evidence: withFailures,
+          decision: 'returned',
+          note: 'fix tests',
+          decidedAt: T2,
+          updatedAt: T2,
+        },
+        {
+          id: 'res_old',
+          kind: 'review-accept',
+          projectId: 'p1',
+          taskId: 't2',
+          runId: 'r2',
+          grade: 'complete',
+          evidence: verification,
+          decision: 'accepted',
+          note: '',
+          decidedAt: T1,
+          updatedAt: T1,
+        },
+      ],
+    })
+    expect(lib.resolutions.find((r) => r.id === 'res_fail')?.evidence?.failures).toEqual([
+      { name: 'fails', file: 'a.test.ts', line: 4, message: 'boom' },
+    ])
+    expect(lib.resolutions.find((r) => r.id === 'res_old')?.evidence?.failures).toEqual([])
+  })
+
   it('merges by id with last-write-wins', () => {
     const base = baseLibrary({
       resolutions: [

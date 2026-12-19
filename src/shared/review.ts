@@ -5,7 +5,7 @@
 // nullable timestamp on the task (`reviewAt`), so nothing about stages, selectors
 // or the board's columns changes — and a task created before this field simply
 // has `null`, which is why old cards need no migration.
-import type { ChecklistItem, Task } from './types'
+import type { ChecklistItem, RunFailureEvidence, RunVerification, Task } from './types'
 
 export interface DoingSplit {
   /** still being worked on */
@@ -87,4 +87,103 @@ export function reviewPromptBlock(
   if (lines.length === 0) return ''
   lines.push('交付要求：跑过的命令、退出码和测试结果用 `record_verification` 回写到本次运行。')
   return lines.join('\n')
+}
+
+
+/* ── Stage 79 — 失败测试定位与返工模板 ──────────────────────────────────── */
+
+export const REWORK_NOTE_LIMIT = 1200
+export const REWORK_FAILURE_LIMIT = 10
+
+export interface ReworkLabels {
+  /** Localized introductory line, e.g. "Fix the failing tests below:" */
+  intro: string
+  /** Localized instruction that must survive truncation. */
+  instruction: string
+  /** Localized "+N more" line builder for omitted failures. */
+  more: (n: number) => string
+}
+
+export interface FailureReworkInput {
+  verification?: RunVerification | null
+  failedCount?: number | null
+  labels: ReworkLabels
+  limit?: number
+}
+
+/** True when failure-test evidence exists (explicit failures or a failed test count). */
+export function hasTestFailureEvidence(verification: RunVerification | null | undefined): boolean {
+  if (!verification) return false
+  return (verification.failures?.length ?? 0) > 0 || (verification.tests?.failed ?? 0) > 0
+}
+
+/** One compact line: `name (file:line): message` with missing parts omitted. */
+export function formatFailureLine(failure: RunFailureEvidence): string {
+  const name = (failure.name ?? '').trim()
+  const file = (failure.file ?? '').trim()
+  const lineValue = failure.line
+  const line =
+    typeof lineValue === 'number' && Number.isFinite(lineValue) && lineValue > 0
+      ? Math.trunc(lineValue)
+      : null
+  const message = (failure.message ?? '').replace(/\s+/g, ' ').trim()
+  if (!name) return message
+  let head = name
+  if (file) head += line !== null ? ` (${file}:${line})` : ` (${file})`
+  else if (line !== null) head += ` (line ${line})`
+  return message ? `${head}: ${message}` : head
+}
+
+/**
+ * Build the editable rework draft for ReviewPanel. Returns an empty string
+ * when there is no failed-test evidence. The localized instruction is always
+ * preserved while failure lines/header are truncated to fit `limit`.
+ */
+export function buildFailureReworkNote(input: FailureReworkInput): string {
+  const verification = input.verification
+  const allFailures = verification?.failures ?? []
+  const linesAll = allFailures
+    .slice(0, REWORK_FAILURE_LIMIT)
+    .map(formatFailureLine)
+    .filter((line) => line.length > 0)
+    .map((line) => `- ${line}`)
+  const reported =
+    typeof input.failedCount === 'number' && Number.isFinite(input.failedCount)
+      ? Math.max(0, Math.trunc(input.failedCount))
+      : (verification?.tests?.failed ?? 0)
+  const totalFailed = Math.max(reported, allFailures.length)
+  if (linesAll.length === 0 && totalFailed === 0) return ''
+
+  const intro = input.labels.intro.trim()
+  const instruction = input.labels.instruction.trim()
+  const limit = Math.max(1, Math.trunc(input.limit ?? REWORK_NOTE_LIMIT))
+  const clamp = (text: string) => {
+    if (text.length <= limit) return text
+    return limit <= 1 ? text.slice(0, limit) : `${text.slice(0, limit - 1)}…`
+  }
+  if (instruction.length + 2 >= limit) return clamp(instruction)
+
+  const suffix = `\n\n${instruction}`
+  const compose = (lines: string[]) => {
+    const omitted = Math.max(0, totalFailed - lines.length)
+    const parts = [intro, ...lines]
+    if (omitted > 0) parts.push(input.labels.more(omitted))
+    const body = parts.filter(Boolean).join('\n')
+    return body ? `${body}${suffix}` : instruction
+  }
+
+  let lines = linesAll.slice()
+  let text = compose(lines)
+  while (text.length > limit && lines.length > 0) {
+    lines = lines.slice(0, -1)
+    text = compose(lines)
+  }
+  if (text.length > limit) {
+    const maxBody = limit - suffix.length
+    if (maxBody <= 0) return clamp(instruction)
+    const body = compose(lines).slice(0, -suffix.length)
+    const clipped = body.length > maxBody ? `${body.slice(0, Math.max(0, maxBody - 1))}…` : body
+    text = `${clipped}${suffix}`
+  }
+  return text
 }

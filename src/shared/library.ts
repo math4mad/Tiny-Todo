@@ -17,6 +17,10 @@ import {
   type ResolutionGrade,
   type ResolutionKind,
   type ResolutionRecord,
+  RUN_FAILURE_FILE_LIMIT,
+  RUN_FAILURE_LIMIT,
+  RUN_FAILURE_MESSAGE_LIMIT,
+  RUN_FAILURE_NAME_LIMIT,
   type RunVerification,
   type SkillLink,
   type Tag,
@@ -320,9 +324,25 @@ export function normalizeRunVerification(raw: unknown): RunVerification | null {
         deletions: count(raw.diff.deletions) ?? 0,
       }
     : null
+  const failures = Array.isArray(raw.failures)
+    ? raw.failures
+        .filter(isRecord)
+        .map((item) => {
+          const lineValue = Number(item.line)
+          const line = Number.isFinite(lineValue) && lineValue > 0 ? Math.trunc(lineValue) : null
+          return {
+            name: clean(item.name, RUN_FAILURE_NAME_LIMIT),
+            file: clean(item.file, RUN_FAILURE_FILE_LIMIT),
+            line,
+            message: clean(item.message, RUN_FAILURE_MESSAGE_LIMIT),
+          }
+        })
+        .filter((item) => item.name.length > 0)
+        .slice(0, RUN_FAILURE_LIMIT)
+    : []
   const source: RunVerification['source'] =
     raw.source === 'manual' || raw.source === 'git' ? raw.source : 'agent'
-  return { commands, tests, diff, source, recordedAt: isoOrNow(raw.recordedAt) }
+  return { commands, tests, diff, failures, source, recordedAt: isoOrNow(raw.recordedAt) }
 }
 
 export function normalizeAgentRun(raw: AnyRecord, index = 0): AgentRun {

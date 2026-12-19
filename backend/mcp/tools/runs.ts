@@ -45,7 +45,7 @@ export const runsTools = [
     name: 'record_verification',
     title: 'Record run evidence',
     description:
-      "Attach verification evidence to a run: the commands you ran, their exit codes, test counts and diff stats. Metadata only — no output bodies. Pass `runId`, or `taskId` to attach to that card's latest run. This is what the review panel shows instead of your self-report.",
+      "Attach verification evidence to a run: the commands you ran, their exit codes, test counts, failed-test locators and diff stats. Metadata only — no output bodies, stack traces or logs. Pass `failures` (at most 10: name plus optional file, line and one-line message) when tests fail; the review panel also uses them for the rework template. Pass `runId`, or `taskId` to attach to that card's latest run. This is what the review panel shows instead of your self-report.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -78,6 +78,21 @@ export const runsTools = [
             files: { type: 'number' },
             insertions: { type: 'number' },
             deletions: { type: 'number' },
+          },
+        },
+        failures: {
+          type: 'array',
+          description:
+            'Failed tests (metadata only, max 10): name + optional file, line and one-line message; no stack traces or logs.',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', description: 'Failed test name' },
+              file: { type: 'string', description: 'Test file path (optional)' },
+              line: { type: 'number', description: 'Failing line number (optional)' },
+              message: { type: 'string', description: 'One-line failure summary (optional)' },
+            },
+            required: ['name'],
           },
         },
       },
@@ -158,8 +173,9 @@ export async function handleRuns(ctx: ToolCallContext): Promise<Json | null> {
       const empty =
         verification.commands.length === 0 &&
         verification.tests === null &&
+        verification.failures.length === 0 &&
         (!d || (d.files === 0 && d.insertions === 0 && d.deletions === 0))
-      if (empty) throw new RpcToolError('nothing to record: pass commands, tests or diff')
+      if (empty) throw new RpcToolError('nothing to record: pass commands, tests, failures or diff')
 
       await store.write((lib) => ({
         ...lib,

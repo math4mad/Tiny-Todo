@@ -4,7 +4,7 @@ import { reviewPromptBlock, splitAcceptance } from '../src/shared/review'
 import type { Json, McpOptions, McpStore, ToolCallContext } from '../backend/mcp/types'
 import { RpcToolError } from '../backend/mcp/types'
 import { handleRuns } from '../backend/mcp/tools/runs'
-import type { Library } from '../src/shared/types'
+import { LIBRARY_VERSION, hasRunEvidence, type Library } from '../src/shared/types'
 
 /**
  * Stage 53 — 证据与验收标准。
@@ -118,6 +118,64 @@ describe('run verification normalization', () => {
     expect(normalizeRunVerification(null)).toBeNull()
     expect(makeLibrary().agentRuns[0].verification).toBeNull()
   })
+
+  it('normalizes failures metadata: trims, clamps, drops invalid and caps at 10 (no stack/log)', () => {
+    const raw = Array.from({ length: 12 }, (_, index) => ({
+      name: `  test ${index}  `,
+      file: `  tests/demo.test.ts  `,
+      line: index === 0 ? 42 : index === 1 ? -3 : 1.8,
+      message: `  expected ${index}\n to equal  ${'x'.repeat(260)}  `,
+      stack: 'should never be stored',
+    }))
+    const verification = normalizeRunVerification({
+      commands: [],
+      tests: null,
+      diff: null,
+      failures: [
+        null,
+        { name: '   ' },
+        ...raw,
+      ],
+      source: 'agent',
+      recordedAt: '2026-12-19T01:00:00.000Z',
+    })
+    expect(verification?.failures).toHaveLength(10)
+    expect(verification?.failures[0]).toMatchObject({
+      name: 'test 0',
+      file: 'tests/demo.test.ts',
+      line: 42,
+    })
+    expect(verification?.failures[0].message.startsWith('expected 0 to equal')).toBe(true)
+    expect(verification?.failures[0].message.length).toBe(200)
+    expect(verification?.failures[0]).not.toHaveProperty('stack')
+    expect(verification?.failures[1].line).toBeNull()
+    expect(verification?.failures[2].line).toBe(1)
+    expect(normalizeRunVerification({ commands: [], tests: null, diff: null })?.failures).toEqual([])
+    expect(LIBRARY_VERSION).toBe(17)
+  })
+
+  it('counts failures-only evidence as evidence and defaults old libraries to version 17 / failures []', () => {
+    const lib = normalizeLibrary({
+      version: 16,
+      agentRuns: [
+        {
+          ...rawRun('run_fail', '2026-12-19T01:00:00.000Z'),
+          verification: {
+            commands: [],
+            tests: null,
+            diff: null,
+            failures: [{ name: 'fails', file: 'a.test.ts', line: 2, message: 'boom' }],
+            source: 'agent',
+            recordedAt: '2026-12-19T01:00:00.000Z',
+          },
+        },
+      ],
+    })
+    expect(lib.version).toBe(17)
+    expect(hasRunEvidence(lib.agentRuns[0])).toBe(true)
+    expect(lib.agentRuns[0].verification?.failures).toHaveLength(1)
+    expect(normalizeRunVerification({ commands: [], tests: { total: 1, passed: 1, failed: 0 }, diff: null })?.failures).toEqual([])
+  })
 })
 
 describe('record_verification', () => {
@@ -163,9 +221,46 @@ describe('record_verification', () => {
     expect(untouched?.verification).toBeNull()
   })
 
+  it('accepts failures metadata alone (or with commands/tests) and returns normalized failures', async () => {
+    const { ctx, read } = makeContext(makeLibrary(), {
+      taskId: 'task_1',
+      failures: [
+        {
+          name: 'renders review failure',
+          file: 'tests/reviewElse.test.ts',
+          line: 18,
+          message: 'expected true to be false',
+          stack: 'not stored',
+        },
+        { name: '  ' },
+      ],
+    })
+    const payload = textOf(await handleRuns(ctx))
+    expect((payload.verification as { failures: unknown[] }).failures).toEqual([
+      {
+        name: 'renders review failure',
+        file: 'tests/reviewElse.test.ts',
+        line: 18,
+        message: 'expected true to be false',
+      },
+    ])
+    const updated = read().agentRuns.find((run) => run.id === 'run_new')
+    expect(updated?.verification?.failures).toEqual([
+      {
+        name: 'renders review failure',
+        file: 'tests/reviewElse.test.ts',
+        line: 18,
+        message: 'expected true to be false',
+      },
+    ])
+    expect(updated?.verification?.failures[0]).not.toHaveProperty('stack')
+  })
+
   it('refuses an empty claim and an unknown card', async () => {
     const empty = makeContext(makeLibrary(), { taskId: 'task_1', commands: [] })
     await expect(handleRuns(empty.ctx)).rejects.toBeInstanceOf(RpcToolError)
+    const emptyFailures = makeContext(makeLibrary(), { taskId: 'task_1', failures: [{ name: ' ' }] })
+    await expect(handleRuns(emptyFailures.ctx)).rejects.toBeInstanceOf(RpcToolError)
 
     const missing = makeContext(makeLibrary(), { taskId: 'task_nope', diff: { files: 1 } })
     await expect(handleRuns(missing.ctx)).rejects.toBeInstanceOf(RpcToolError)

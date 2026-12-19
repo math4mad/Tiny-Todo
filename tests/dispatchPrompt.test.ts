@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildDispatchPrompt,
   clipText,
+  DISPATCH_NOTE_LIMIT,
   DISPATCH_PROMPT_LIMIT,
   rulesExcerpt,
 } from '../src/shared/dispatch'
@@ -64,6 +65,29 @@ describe('buildDispatchPrompt', () => {
     expect(prompt.startsWith('先读 RFC，再动手。')).toBe(true)
     expect(prompt).toContain('## 验收标准')
     expect(prompt).toContain('## 上次退回原因')
+  })
+
+  it('keeps a 1200-char reviewNote and mentions failures in the delivery requirements', () => {
+    expect(DISPATCH_NOTE_LIMIT).toBe(1200)
+    const note = 'failed test detail '.repeat(60).trim().slice(0, 1200)
+    const prompt = buildDispatchPrompt({
+      uri: 'tiny-todo://projects/tinytodo/tasks/task_1',
+      task: { ...task, notes: '', reviewNote: note },
+    })
+    expect(prompt).toContain('## 上次退回原因')
+    expect(prompt).toContain(note)
+    expect(prompt).toContain('failures')
+    expect(prompt.length).toBeLessThanOrEqual(DISPATCH_PROMPT_LIMIT)
+  })
+
+  it('clips an overlong reviewNote at 1200 and still caps the whole prompt', () => {
+    const prompt = buildDispatchPrompt({
+      uri: 'tiny-todo://projects/tinytodo/tasks/task_1',
+      task: { ...task, notes: '', reviewNote: 'n'.repeat(2000) },
+    })
+    expect(prompt).toContain(`${'n'.repeat(1199)}…`)
+    expect(prompt).not.toContain('n'.repeat(1201))
+    expect(prompt.length).toBeLessThanOrEqual(DISPATCH_PROMPT_LIMIT)
   })
 
   it('长度受控：超长 notes / 规则 / 清单被截断，总长度不超过上限', () => {

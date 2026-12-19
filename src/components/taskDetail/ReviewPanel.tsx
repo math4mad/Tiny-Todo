@@ -8,12 +8,13 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { selectLatestRunByTask } from '@/store/selectors'
 import { hasRunEvidence, type Task } from '@/shared/types'
-import { splitAcceptance } from '@/shared/review'
+import { buildFailureReworkNote, hasTestFailureEvidence, splitAcceptance } from '@/shared/review'
 import { gradeTask, type DoneGrade, type DoneIssue } from '@/shared/rubric'
 import { projectPolicyFor } from '@/shared/projectPolicy'
 import { formatDateTime } from '@/shared/dates'
 import { useT } from '@/i18n'
 import { Button } from '../ui/button'
+import { ReviewFailures } from './ReviewFailures'
 
 const SOURCE_LABEL = {
   agent: 'review.source.agent',
@@ -98,6 +99,21 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
     if (!note) return
     dispatch(entitiesActions.taskReviewResolved({ id: task.id, accept: false, reason: note }))
   }
+  const toggleBack = () => {
+    const next = !backOpen
+    if (next && !reason.trim() && hasTestFailureEvidence(verification)) {
+      const note = buildFailureReworkNote({
+        verification,
+        labels: {
+          intro: t('review.reworkIntro'),
+          instruction: t('review.reworkInstruction'),
+          more: (n) => t('review.reworkMore', { n }),
+        },
+      })
+      if (note) setReason(note)
+    }
+    setBackOpen(next)
+  }
 
   return (
     <div className="mt-3 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2">
@@ -128,7 +144,7 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
           >
             {t('task.reviewAccept')}
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => setBackOpen((open) => !open)}>
+          <Button size="sm" variant="secondary" onClick={toggleBack}>
             <RotateCcw className="size-3.5" /> {t('task.reviewBack')}
           </Button>
         </div>
@@ -213,6 +229,7 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
         {!evidence || !verification ? (
           <div className="mt-1 text-caption leading-relaxed text-muted">{t('review.noEvidence')}</div>
         ) : (
+          <>
           <div className="mt-1 space-y-1 font-mono text-caption leading-snug">
             {verification.commands.map((item, index) => (
               <div key={`${item.command}-${index}`} className="flex items-start gap-1.5">
@@ -257,6 +274,8 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
               </div>
             ) : null}
           </div>
+          <ReviewFailures verification={verification} />
+          </>
         )}
       </div>
 
@@ -272,7 +291,7 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
           <textarea
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            rows={2}
+            rows={4}
             autoFocus
             placeholder={t('review.reasonPlaceholder')}
             className="w-full resize-none rounded-md border border-line bg-panel px-2 py-1.5 text-meta leading-relaxed outline-none transition-colors placeholder:text-muted focus:border-accent/40"

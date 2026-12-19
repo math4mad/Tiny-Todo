@@ -7,7 +7,7 @@
  */
 
 /** 当前库文件格式版本；迁移逻辑按它判断是否需要升级。 */
-export const LIBRARY_VERSION = 16
+export const LIBRARY_VERSION = 17
 
 /** 实体主键：带前缀的短随机串（如 `task_…`）。 */
 export type Id = string
@@ -182,11 +182,29 @@ export interface RunDiffEvidence {
   deletions: number
 }
 
-/** 一次运行的验证证据集合：命令、测试与 diff 三部分。 */
+/** 失败测试的定位元数据（Stage 79）：仅 name + 可选 file/line + 单行摘要，不含 stack/日志正文。 */
+export interface RunFailureEvidence {
+  name: string
+  file: string
+  line: number | null
+  message: string
+}
+
+/** failures[] 最大条数（normalize 与 UI 模板共用）。 */
+export const RUN_FAILURE_LIMIT = 10
+/** 失败测试 name 最大字符数。 */
+export const RUN_FAILURE_NAME_LIMIT = 200
+/** 失败测试 file 路径最大字符数。 */
+export const RUN_FAILURE_FILE_LIMIT = 300
+/** 失败测试单行 message 最大字符数。 */
+export const RUN_FAILURE_MESSAGE_LIMIT = 200
+
+/** 一次运行的验证证据集合：命令、测试、失败定位与 diff。 */
 export interface RunVerification {
   commands: RunCommandEvidence[]
   tests: RunTestEvidence | null
   diff: RunDiffEvidence | null
+  failures: RunFailureEvidence[]
   /** 证据从哪里来：agent 经 MCP 回报，或人/后端补录 */
   source: 'agent' | 'manual' | 'git'
   recordedAt: string
@@ -199,6 +217,7 @@ export function hasRunEvidence(run: AgentRun | null | undefined): boolean {
   return (
     verification.commands.length > 0 ||
     verification.tests !== null ||
+    (verification.failures?.length ?? 0) > 0 ||
     (verification.diff !== null &&
       (verification.diff.files > 0 || verification.diff.insertions > 0 || verification.diff.deletions > 0))
   )

@@ -13,7 +13,7 @@ import { splitAcceptance } from './review'
 export const DISPATCH_GOAL_LIMIT = 500
 export const DISPATCH_ACCEPTANCE_LIMIT = 800
 export const DISPATCH_RULE_LIMIT = 1000
-export const DISPATCH_NOTE_LIMIT = 300
+export const DISPATCH_NOTE_LIMIT = 1200
 export const DISPATCH_CUSTOM_LIMIT = 600
 export const DISPATCH_PROMPT_LIMIT = 4000
 
@@ -79,7 +79,7 @@ export function buildDispatchPrompt(input: DispatchPromptInput): string {
     [
       '## 交付要求',
       '1. 做最小的一步改动，能跑就跑一遍测试；',
-      '2. 用 `record_verification` 回写跑过的命令、退出码、测试结果与 diff 摘要；',
+      '2. 用 `record_verification` 回写跑过的命令、退出码、测试结果（失败测试用 `failures` 回报 name/file/line/message，不贴日志正文）与 diff 摘要；',
       '3. 在卡片备注写清改动，并在 `update_task` 里写 commit / machine / model；',
       '4. 不确定的地方先问，不要猜。',
     ].join('\n'),

@@ -636,3 +636,89 @@ protocols. We borrow two status conventions from the ACP-agents analysis in
   P1.5 when triggered. Until then this is a registered convention only.
 - This proposal changes code/schema/MCP tools/UI **not at all**; the only
   deliverable is this documentation section plus the alignment memos.
+
+## 13. Verification failures & rework template
+
+`RunVerification` keeps its metadata-only boundary and gains an optional,
+normalized `failures` array (Library version 17):
+
+```json
+{
+  "commands": [{ "command": "npm test", "exitCode": 1, "summary": "2 failed" }],
+  "tests": { "total": 12, "passed": 10, "failed": 2, "summary": "2 failed" },
+  "diff": { "files": 2, "insertions": 8, "deletions": 1 },
+  "failures": [
+    {
+      "name": "renders review evidence",
+      "file": "tests/review.test.ts",
+      "line": 42,
+      "message": "expected text to be visible"
+    }
+  ],
+  "source": "agent",
+  "recordedAt": "2026-12-19T01:00:00.000Z"
+}
+```
+
+- **Shape / limits:** `failures[]` has at most 10 entries (first 10 kept in
+  order); each `name` is required (trimmed, single line, ≤200 chars); `file` is
+  optional string (trimmed, ≤300); `line` is an optional positive integer or
+  `null`; `message` is an optional single-line summary (≤200). Empty names and
+  non-objects are dropped. **No stack traces, command output, logs or report
+  files** are stored.
+- **Backward compatibility:** missing or non-array `failures` normalizes to
+  `[]` for old runs and old `ResolutionRecord.evidence` snapshots;
+  `LIBRARY_VERSION` is `17`. Only the JSON payload changes — no SQLite table or
+  column migration. `ResolutionRecord.evidence` keeps the full normalized
+  `RunVerification`, so accept/return decisions retain the bounded failures.
+- **Evidence rule:** `hasRunEvidence` is true when commands, tests, diff **or**
+  `failures` are non-empty (a failures-only report still needs review instead
+  of showing "no evidence").
+- **MCP `record_verification`:** accepts an optional `failures` array in
+  addition to `commands`/`tests`/`diff`; failures alone are a valid report.
+  `list_runs` / `get_run` return the normalized `verification.failures`.
+  Example:
+
+```json
+{
+  "name": "record_verification",
+  "arguments": {
+    "taskId": "task_...",
+    "failures": [
+      {
+        "name": "renders review evidence",
+        "file": "tests/review.test.ts",
+        "line": 42,
+        "message": "expected text to be visible"
+      }
+    ]
+  }
+}
+```
+
+- **P0 display:** `ReviewPanel` lists `failures` (name, optional
+  `file:line`, message; first 10). `DecisionEvidence` shows the failed count
+  plus the first failure summary; `ResolutionTimeline` keeps count summaries
+  only.
+- **P1 rework draft:** when failed-test evidence exists
+  (`failures.length > 0` or `tests.failed > 0`), opening **Send back** in
+  `ReviewPanel` prefills an empty reason draft with a localized (en/zh)
+  template: failed-test lines (`name (file:line): message`), the omitted count
+  when more than 10/failed count is larger, and a closing instruction **not to
+  fix by disabling, skipping or deleting the tests** (and to report results
+  with `record_verification`). The template is ≤1200 characters; the
+  instruction is always preserved if truncation is needed. It is editable and
+  never auto-sent or auto-dispatched — clicking **Send back with reason** is
+  still the only action that writes `reviewNote` and returns the card. Existing
+  non-empty reasons are never overwritten; without failed-test evidence no
+  template or test instruction is added.
+- **Dispatch prompt:** `DISPATCH_NOTE_LIMIT` is 1200 (was 300), so a prefill
+  up to 1200 chars reaches the next dispatch under `## 上次退回原因`;
+  `DISPATCH_PROMPT_LIMIT` stays 4000. The delivery requirements remind agents
+  to report failed tests via `record_verification` `failures`.
+- **Not included:** Tiny-Todo does not run tests, discover suites, watch files,
+  execute inside containers, or add `tests_run` / `tests_results` MCP tools.
+  The MCP long-task convention stays the proposal ② `capabilities.longTask`
+  registration (`finished:false + waitSec`, `supported: false`); no async
+  helper or polling tool is added. The P2 read-only test trend/summary view is
+  deferred until a real multi-language/multi-project need appears.

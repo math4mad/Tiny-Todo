@@ -3,6 +3,7 @@ import { FlaskConical, GitBranch, Terminal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useT } from '@/i18n'
 import { evidenceCounts } from '@/shared/decisions'
+import { formatFailureLine } from '@/shared/review'
 import type { RunVerification } from '@/shared/types'
 
 export function DecisionEvidence({ evidence }: { evidence: RunVerification | null }) {
@@ -11,6 +12,9 @@ export function DecisionEvidence({ evidence }: { evidence: RunVerification | nul
   if (!evidence) {
     return <span className="text-caption text-muted">{t('decisions.evidence.none')}</span>
   }
+  const failures = evidence.failures ?? []
+  const firstFailure = failures[0]
+  const failedCount = Math.max(failures.length, evidence.tests?.failed ?? 0)
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
@@ -33,6 +37,19 @@ export function DecisionEvidence({ evidence }: { evidence: RunVerification | nul
             total: String(evidence.tests.total ?? '?'),
             failed: String(evidence.tests.failed ?? 0),
           })}
+        </span>
+      ) : failedCount > 0 ? (
+        <span className="inline-flex items-center gap-1">
+          <FlaskConical className="size-3" />
+          {t('decisions.evidence.failures', { n: failedCount })}
+        </span>
+      ) : null}
+      {firstFailure ? (
+        <span
+          className="inline-flex min-w-0 max-w-full items-center gap-1"
+          title={formatFailureLine(firstFailure)}
+        >
+          <span className="truncate">· {formatFailureLine(firstFailure)}</span>
         </span>
       ) : null}
       {counts.diff ? (
