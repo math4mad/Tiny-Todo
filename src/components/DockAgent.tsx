@@ -34,6 +34,7 @@ export function DockAgent() {
   const bubble = useAppSelector((state) => state.ui.autopilotBubble)
   const suggestion = useAppSelector((state) => state.ui.assistantSuggestion)
   const [draft, setDraft] = useState('')
+  const [focusRequest, setFocusRequest] = useState(0)
   /** Where a hand-over lands: the running card, then the open project, then the only one. */
   const view = useAppSelector((state) => state.ui.view)
   const tasks = useAppSelector((state) => state.entities.tasks.entities)
@@ -56,6 +57,21 @@ export function DockAgent() {
     const timer = setTimeout(() => dispatch(uiActions.setAutopilotBubble(null)), 12_000)
     return () => clearTimeout(timer)
   }, [bubble, dispatch])
+
+  /** 「发给 pi」只预填并聚焦草稿；不发送、不派单、不写任何任务。 */
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail
+      if (typeof detail !== 'string') return
+      setDraft(detail)
+      setClosed(false)
+      setPinned(true)
+      dispatch(uiActions.setAutopilotInputOpen(true))
+      setFocusRequest((count) => count + 1)
+    }
+    window.addEventListener('todo:assistant-draft', handler)
+    return () => window.removeEventListener('todo:assistant-draft', handler)
+  }, [dispatch])
 
   const openBubbleTask = () => {
     if (!bubble) return
@@ -273,6 +289,7 @@ export function DockAgent() {
               onHandOver={handOver}
               onDismiss={dismiss}
               inputOpen={inputOpen}
+              focusRequest={focusRequest}
               live={live}
               task={task}
               project={project}

@@ -7,6 +7,16 @@
 // has `null`, which is why old cards need no migration.
 import type { ChecklistItem, RunFailureEvidence, RunVerification, Task } from './types'
 
+/** 无项目（Inbox）任务即个人提醒，不参与可执行任务的验收链路。 */
+export function isPersonalTask(task: Pick<Task, 'projectId'>): boolean {
+  return !task.projectId
+}
+
+/** 只有挂了项目的任务才可提交验收；历史无项目 reviewAt 仍按既有分支处理。 */
+export function canHandInForReview(task: Pick<Task, 'projectId'>): boolean {
+  return Boolean(task.projectId)
+}
+
 export interface DoingSplit {
   /** still being worked on */
   active: Task[]

@@ -13,6 +13,7 @@ import { call, isDesktop, on } from '@/lib/bridge'
 import { runDockCommand } from '@/lib/dockCommands'
 import { navigateTodoLink } from '@/lib/todoLinks'
 import { dayKey } from '@/shared/dates'
+import { parseCaptureInput } from '@/lib/captureParse'
 import { translate, type MessageKey, type Vars } from '@/i18n/translations'
 import {
   appendAssistantHistory,
@@ -25,7 +26,7 @@ import {
   type AssistantHistoryTurn,
   type AssistantStreamEvent,
 } from '@/shared/assistant'
-import { makeMemo, makeTag, makeTask, parseQuickAdd } from '@/lib/tasks'
+import { makeMemo, makeTag, makeTask } from '@/lib/tasks'
 import { cachedAssistantSettings } from '@/lib/assistantSettings'
 import { speakAssistantReply, stopAssistantSpeech } from '@/lib/speech'
 import { createId, type Memo, type Project, type Proposal, type Tag, type Task, type When } from '@/shared/types'
@@ -192,7 +193,7 @@ function runLocalCommand(text: string): boolean {
 
   const tags: Tag[] = selectTags(current)
   const { defaultProjectId, defaultWhen } = defaultCaptureContext(current)
-  const parsed = parseQuickAdd(command.text, {
+  const { split, parsed } = parseCaptureInput(command.text, {
     projects,
     tags,
     defaultProjectId,
@@ -207,6 +208,7 @@ function runLocalCommand(text: string): boolean {
   })
   const task = makeTask({
     title: parsed.title,
+    notes: split.notes,
     projectId: parsed.projectId,
     when: parsed.when,
     priority: parsed.priority,

@@ -52,7 +52,7 @@ export const tasksTools = [
     name: 'create_task',
     title: 'Create a to-do',
     description:
-      'Create a to-do. `when` accepts today/tomorrow/someday/YYYY-MM-DD. `project` and `tags` accept titles (new tags are created). `commit`, `machine` and `model` record what the work landed in — the Git tab matches a to-do to a commit by prefix.',
+      'Create a to-do. `when` accepts today/tomorrow/someday/YYYY-MM-DD. `project` and `tags` accept titles (new tags are created). `review: true` requires a project; personal reminders in Inbox cannot hand in for review. `commit`, `machine` and `model` record what the work landed in — the Git tab matches a to-do to a commit by prefix.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -93,7 +93,7 @@ export const tasksTools = [
     name: 'update_task',
     title: 'Update a to-do',
     description:
-      'Update fields of a to-do. Pass `project: null` to move it to Inbox, `when: null` to clear the schedule. Setting stage=done completes it. `commit`/`machine`/`model` record where the work landed (empty string clears one).',
+      'Update fields of a to-do. Pass `project: null` to move it to Inbox, `when: null` to clear the schedule. Setting stage=done completes it. `review: true` requires a project (attach one in the same call or beforehand). `commit`/`machine`/`model` record where the work landed (empty string clears one).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -273,6 +273,11 @@ export async function handleTasks(ctx: ToolCallContext): Promise<Json | null> {
         const proposalRef = typeof args.proposalId === 'string' ? args.proposalId : null
         const proposal = proposalRef ? findProposal(lib, proposalRef) : undefined
         if (proposalRef && !proposal) throw new RpcToolError(`No proposal matching “${proposalRef}”`)
+        if (args.review === true && !project) {
+          throw new RpcToolError(
+            'review: true requires a project; personal reminders in Inbox (no project) cannot be handed in for review — attach a project first',
+          )
+        }
         const tagIds = tagTitles.length ? ensureTags(lib, tagTitles, stamp) : []
         const stage = requestedStage ?? (project || when ? 'todo' : 'inbox')
         const task: Task = {
@@ -349,10 +354,6 @@ export async function handleTasks(ctx: ToolCallContext): Promise<Json | null> {
             patch.projectId = project.id
           }
         }
-        if (Array.isArray(args.tags)) {
-          const titles = args.tags.filter((item): item is string => typeof item === 'string')
-          patch.tagIds = ensureTags(lib, titles, stamp)
-        }
         for (const key of ['commit', 'machine', 'model'] as const) {
           if (!(key in args)) continue
           const value = args[key]
@@ -361,6 +362,17 @@ export async function handleTasks(ctx: ToolCallContext): Promise<Json | null> {
         }
 
         const merged: Task = { ...task, ...patch }
+        if (args.review === true && !merged.projectId) {
+          throw new RpcToolError(
+            'review: true requires a project; personal reminders in Inbox (no project) cannot be handed in for review — attach a project first',
+          )
+        }
+        if (Array.isArray(args.tags)) {
+          const titles = args.tags.filter((item): item is string => typeof item === 'string')
+          // `merged` is what gets persisted; assign to it directly so a tag
+          // patch is never silently dropped after the review gate.
+          merged.tagIds = ensureTags(lib, titles, stamp)
+        }
         if (merged.stage === 'inbox' && (merged.projectId || merged.when)) {
           merged.stage = 'todo'
         }

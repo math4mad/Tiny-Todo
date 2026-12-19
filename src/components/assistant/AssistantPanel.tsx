@@ -24,6 +24,7 @@ export interface AssistantPanelProps {
   onHandOver: () => void
   onDismiss: () => void
   inputOpen: boolean
+  focusRequest?: number
   live: AutopilotLive | null
   task: Task | null
   project: Project | null
@@ -41,6 +42,7 @@ export function AssistantPanel({
   onHandOver,
   onDismiss,
   inputOpen,
+  focusRequest,
   live,
   task,
   project,
@@ -52,7 +54,7 @@ export function AssistantPanel({
 }: AssistantPanelProps) {
   const dispatch = useAppDispatch()
   const { t, lang } = useT()
-  const inputRef = useRef<HTMLInputElement | null>(null)
+  const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const assistant = useAppSelector((state) => state.ui.assistant)
   const assistantHistory = useAppSelector((state) => state.ui.assistantHistory)
   const view = useAppSelector((state) => state.ui.view)
@@ -85,9 +87,21 @@ export function AssistantPanel({
 
   useEffect(() => {
     if (!inputOpen) return
-    const timer = setTimeout(() => inputRef.current?.focus(), 30)
+    const timer = setTimeout(() => {
+      const el = inputRef.current
+      if (!el) return
+      el.focus()
+      el.setSelectionRange(el.value.length, el.value.length)
+    }, 30)
     return () => clearTimeout(timer)
-  }, [inputOpen])
+  }, [inputOpen, focusRequest])
+
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`
+  }, [draft])
 
   const submit = () => {
     const text = draft.trim()
@@ -301,12 +315,14 @@ export function AssistantPanel({
 
       {/* input */}
       <div className="mt-2 flex items-center gap-1 border-t border-line/70 pt-2">
-        <input
+        <textarea
           ref={inputRef}
+          rows={1}
           value={draft}
           onChange={(event) => onDraftChange(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey) {
+              if (event.nativeEvent.isComposing) return
               event.preventDefault()
               submit()
             }
@@ -317,7 +333,7 @@ export function AssistantPanel({
           }}
           placeholder={t('assistant.inputPlaceholder')}
           aria-label={t('assistant.title')}
-          className="h-7 min-w-0 flex-1 rounded-md border border-line bg-panel px-2 text-caption text-fg outline-none placeholder:text-muted focus:border-accent/50"
+          className="max-h-32 min-h-7 min-w-0 flex-1 resize-none overflow-y-auto rounded-md border border-line bg-panel px-2 py-1 text-caption leading-5 text-fg outline-none placeholder:text-muted focus:border-accent/50"
         />
         <AssistantMicButton
           lang={lang}

@@ -837,6 +837,18 @@ const VIEW_ALIASES: Record<string, string> = {
   '智能体': 'agents',
 }
 
+/** Strip capture trigger words and collapse spaces, but keep line breaks. */
+function cleanCaptureText(value: string): string {
+  return value
+    .replace(/\r\n?/g, '\n')
+    .replace(/提醒我/g, ' ')
+    .replace(/remind me(?: to)?/gi, ' ')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .trim()
+}
+
 /**
  * Recognize the high-frequency commands that should never spend a model call.
  * Anything not matched here falls through to `assistant:ask`.
@@ -907,23 +919,15 @@ export function parseAssistantLocalCommand(
   }
 
   const capturePrefix =
-    /^(?:\/add|add task|add|todo|capture)\s+(.+)$/i.exec(raw) ??
-    /^(?:记一下|记下|新建任务|添加任务|添加|提醒我)\s*(.+)$/.exec(raw)
+    /^(?:\/add|add task|add|todo|capture)(?:[ \t]+|\n[ \t]*)([\s\S]+)$/i.exec(raw) ??
+    /^(?:记一下|记下|新建任务|添加任务|添加|提醒我)[ \t]*(?:\n[ \t]*)?([\s\S]+)$/.exec(raw)
   if (capturePrefix) {
-    const cleaned = capturePrefix[1]
-      .replace(/提醒我/g, ' ')
-      .replace(/remind me(?: to)?/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
+    const cleaned = cleanCaptureText(capturePrefix[1])
     if (cleaned) return { kind: 'capture', text: cleaned }
   }
 
   if (/提醒我/.test(raw) && !/[?？]$/.test(raw)) {
-    const cleaned = raw
-      .replace(/提醒我/g, ' ')
-      .replace(/remind me(?: to)?/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
+    const cleaned = cleanCaptureText(raw)
     if (cleaned) return { kind: 'capture', text: cleaned }
   }
 

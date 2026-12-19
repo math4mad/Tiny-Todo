@@ -5,7 +5,8 @@ import { selectFilterProject, selectProjects, selectTags, selectView } from '@/s
 import { uiActions } from '@/store/uiSlice'
 import type { Task, When } from '@/shared/types'
 import { dayKey } from '@/shared/dates'
-import { makeTag, makeTask, parseQuickAdd } from '@/lib/tasks'
+import { parseCaptureInput } from '@/lib/captureParse'
+import { makeTag, makeTask } from '@/lib/tasks'
 import { useT } from '@/i18n'
 
 export function useCreateTask() {
@@ -37,7 +38,7 @@ export function useCreateTask() {
                 : null,
       }
 
-      const parsed = parseQuickAdd(input, { projects, tags, ...defaults })
+      const { split, parsed } = parseCaptureInput(input, { projects, tags, ...defaults })
 
       const newTagIds = parsed.newTags.map((title) => {
         const tag = makeTag({ title })
@@ -50,6 +51,7 @@ export function useCreateTask() {
 
       const task = makeTask({
         title: parsed.title || t('task.newTitle'),
+        notes: split.notes,
         projectId: parsed.projectId,
         when: parsed.when,
         priority: parsed.priority,

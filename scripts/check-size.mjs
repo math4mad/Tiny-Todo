@@ -25,7 +25,6 @@ const BUDGET = 400
 
 /** Pre-budget files: `path -> ceiling`. Never raise a ceiling; split instead. */
 const LEGACY = new Map([
-  ['src/components/TaskRow.tsx', 440],
   ['src/components/GitTree.tsx', 514],
   ['src/components/LinkBoard.tsx', 471],
 ])

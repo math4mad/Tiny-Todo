@@ -11,7 +11,7 @@ export function QuickAdd() {
   const createTask = useCreateTask()
   const { t } = useT()
   const view = useAppSelector(selectView)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const [value, setValue] = useState('')
   const [focused, setFocused] = useState(false)
 
@@ -23,6 +23,13 @@ export function QuickAdd() {
     window.addEventListener('todo:focus-add', handler)
     return () => window.removeEventListener('todo:focus-add', handler)
   }, [])
+
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+  }, [value])
 
   const placeholder =
     view.kind === 'today'
@@ -60,15 +67,17 @@ export function QuickAdd() {
       >
         <Plus className="size-3.5" strokeWidth={2.3} />
       </span>
-      <input
+      <textarea
         ref={inputRef}
+        rows={1}
         value={value}
         onChange={(event) => setValue(event.target.value)}
         placeholder={placeholder}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') {
+          if (event.key === 'Enter' && !event.shiftKey) {
+            if (event.nativeEvent.isComposing) return
             event.preventDefault()
             submit()
           }
@@ -78,7 +87,7 @@ export function QuickAdd() {
             inputRef.current?.blur()
           }
         }}
-        className="h-full min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-muted"
+        className="max-h-40 min-h-[22px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-1 text-body text-fg outline-none placeholder:text-muted"
       />
       {focused || value ? (
         <span className="flex items-center gap-1 text-caption text-muted">

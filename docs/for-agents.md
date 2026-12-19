@@ -722,3 +722,50 @@ normalized `failures` array (Library version 17):
   registration (`finished:false + waitSec`, `supported: false`); no async
   helper or polling tool is added. The P2 read-only test trend/summary view is
   deferred until a real multi-language/multi-project need appears.
+
+## 14. Todo list capture, personal reminders & Send to pi
+
+- **Personal reminders vs executable tasks:** a task with `projectId: null`
+  (Inbox) is a personal reminder and cannot be handed in for review. MCP
+  `create_task` / `update_task` reject `review: true` on a final projectless
+  task with `RpcToolError` (attach a project first, even in the same update).
+  Legacy projectless tasks with `reviewAt` stay readable and processable.
+- **Capture split scope:** long/multi-line input is split into a short title
+  plus full `notes` only in QuickAdd / `useCreateTask` and the global
+  assistant's local capture (`splitCaptureInput` via `parseCaptureInput` in
+  `src/lib/captureParse.ts`). When a multi-line first line contains only
+  quick-add metadata (`明天`, `#Acme`, `!!`), `parseCaptureInput` merges leading
+  metadata-only lines into the first line that yields a non-empty title,
+  preserving project / when / priority / tags and bounding the title to 80
+  characters; `notes` still stores the full normalized original. MCP
+  `create_task` and LLM assistant actions keep their explicit `title` / `notes`
+  and do not auto-split.
+- **Send to pi draft format:** `buildTaskAssistantDraft` outputs
+  `Task:/Title:/Notes:` in English and `任务：/标题：/备注：` in Chinese (labels
+  stay `Task/Title/Notes` and `任务/标题/备注`; separator is ASCII `:` for en
+  and full-width `：` for zh, with no space). It only includes the task URI,
+  title (≤120), and notes excerpt (≤300), omits the notes line when empty, and
+  caps the whole draft at 800 characters.
+- **Send to pi is prefill only:** the row menu action prefills a bounded task
+  context draft (URI, title, notes excerpt) into the Dock assistant input and
+  focuses it. It never sends, dispatches a run, or writes the task; a human
+  still sends explicitly through the existing paths.
+
+## 15. Implementation & review guardrails (retro)
+
+- **Guard order in MCP updates:** keep validation (including `review: true`'s
+  project gate) before side effects such as `ensureTags`, but when moving a
+  side effect after a gate, write its result onto the object that is actually
+  persisted — in `backend/mcp/tools/tasks.ts` `update_task` that is
+  `merged.tagIds = ensureTags(...)`, not `patch.tagIds` behind an earlier
+  `{ ...task, ...patch }`. Keep a success-path `update_task { tags }` test
+  alongside rejection tests; moving that block once silently dropped tags
+  while the full suite stayed green because only the rejection path was
+  covered.
+- **Acceptance examples beat generic templates:** when a spec's generic format
+  template conflicts with a language-specific acceptance example (e.g. en
+  `Task:` vs zh `任务：`), follow the acceptance example, assert the exact
+  output in both locales (`tests/taskCapture.test.ts`), and record the concrete
+  contract in §14. For local deterministic capture, keep an integration test
+  through `askAssistant` (`tests/assistant.test.ts`) proving a short title and
+  full multi-line `notes` are created without a model call.

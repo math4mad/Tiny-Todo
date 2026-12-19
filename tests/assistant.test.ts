@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { normalizeLibrary } from '../src/shared/library'
 import { dayKey } from '../src/shared/dates'
 import { parseQuickAdd } from '../src/lib/tasks'
+import { askAssistant } from '../src/lib/assistant'
+import { store } from '../src/store'
+import { entitiesActions } from '../src/store/librarySlice'
 import {
   applyAssistantActions,
   applyAssistantUndo,
@@ -437,6 +440,23 @@ describe('local deterministic commands', () => {
     })
   })
 
+  it('preserves line breaks in multi-line capture input', () => {
+    expect(
+      parseAssistantLocalCommand('记一下 明天 交周报\n第二行 细节\n- 列表项', projects),
+    ).toEqual({
+      kind: 'capture',
+      text: '明天 交周报\n第二行 细节\n- 列表项',
+    })
+    expect(parseAssistantLocalCommand('add task First line\n   Second line', projects)).toEqual({
+      kind: 'capture',
+      text: 'First line\nSecond line',
+    })
+    expect(parseAssistantLocalCommand('明天提醒我交周报\n提醒我 别忘带伞', projects)).toEqual({
+      kind: 'capture',
+      text: '明天 交周报\n别忘带伞',
+    })
+  })
+
   it('parses the Chinese time-of-day capture with project, tag and priority', () => {
     const parsed = parseQuickAdd('明天下午 给 Acme 交报价单 #Acme @planning !!', {
       projects: [
@@ -452,6 +472,43 @@ describe('local deterministic commands', () => {
   })
 })
 
+describe('global assistant local capture', () => {
+  it('creates a task with a short title and full multi-line notes without a model call', async () => {
+    store.dispatch(entitiesActions.hydrate(normalizeLibrary({ version: 17, tasks: [] })))
+    try {
+      await askAssistant('记一下 明天 交周报\n第二行 细节\n- 列表项')
+      const tasks = Object.values(store.getState().entities.tasks.entities).filter(
+        (task): task is NonNullable<typeof task> => Boolean(task),
+      )
+      expect(tasks).toHaveLength(1)
+      expect(tasks[0]?.title).toBe('交周报')
+      expect(tasks[0]?.notes).toBe('明天 交周报\n第二行 细节\n- 列表项')
+      expect(tasks[0]?.when).toBe(dayKey(new Date(Date.now() + 86_400_000)))
+      expect(store.getState().ui.assistant.status).toBe('ok')
+      expect(store.getState().ui.assistant.reply).toContain('交周报')
+    } finally {
+      store.dispatch(entitiesActions.hydrate(normalizeLibrary({ version: 17, tasks: [] })))
+    }
+  })
+
+  it('captures a multi-line reminder whose first line is metadata only', async () => {
+    store.dispatch(entitiesActions.hydrate(normalizeLibrary({ version: 17, tasks: [] })))
+    try {
+      await askAssistant('提醒我 明天\n买牛奶')
+      const tasks = Object.values(store.getState().entities.tasks.entities).filter(
+        (task): task is NonNullable<typeof task> => Boolean(task),
+      )
+      expect(tasks).toHaveLength(1)
+      expect(tasks[0]?.title).toBe('买牛奶')
+      expect(tasks[0]?.notes).toBe('明天\n买牛奶')
+      expect(tasks[0]?.when).toBe(dayKey(new Date(Date.now() + 86_400_000)))
+      expect(store.getState().ui.assistant.status).toBe('ok')
+      expect(store.getState().ui.assistant.reply).toContain('买牛奶')
+    } finally {
+      store.dispatch(entitiesActions.hydrate(normalizeLibrary({ version: 17, tasks: [] })))
+    }
+  })
+})
 
 describe('P1 streaming answer / history / settings helpers', () => {
   it('parses a natural reply with an assistant-actions fence and hides the fence while streaming', () => {
