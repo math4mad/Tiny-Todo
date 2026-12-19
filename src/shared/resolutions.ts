@@ -1,12 +1,16 @@
 // Stage 77 — 人类信箱 P1：决议记录（Resolution Record）的构造与读取辅助。
 import {
   createId,
+  type AgentRun,
   type ResolutionDecision,
   type ResolutionGrade,
   type ResolutionKind,
   type ResolutionRecord,
+  type ResolutionSnapshot,
   type RunVerification,
+  type Task,
 } from './types'
+import { splitAcceptance } from './review'
 
 export interface ResolutionInput {
   id?: string
@@ -21,6 +25,8 @@ export interface ResolutionInput {
   note?: string
   /** ISO timestamp (usually the reducer's `nowIso()`) */
   at: string
+  /** Stage 78 — optional baseline snapshot for delta-first review */
+  snapshot?: ResolutionSnapshot | null
 }
 
 export function decisionForKind(kind: ResolutionKind): ResolutionDecision {
@@ -31,7 +37,7 @@ export function decisionForKind(kind: ResolutionKind): ResolutionDecision {
 
 /** 新建一条决议记录；只拷贝证据元数据，不复制正文。 */
 export function createResolutionRecord(input: ResolutionInput): ResolutionRecord {
-  return {
+  const record: ResolutionRecord = {
     id: input.id ?? createId('resolution'),
     kind: input.kind,
     projectId: input.projectId ?? null,
@@ -47,6 +53,32 @@ export function createResolutionRecord(input: ResolutionInput): ResolutionRecord
     createdAt: input.at,
     updatedAt: input.at,
     deletedAt: null,
+  }
+  if (input.snapshot) record.snapshot = structuredCloneSafe(input.snapshot)
+  return record
+}
+
+/** 为一次验收决议抓取轻量基线（清单 / 提交 / 测试 / diff 计数）。 */
+export function snapshotForTask(
+  task: Pick<Task, 'checklist' | 'commit'>,
+  run: AgentRun | null | undefined,
+): ResolutionSnapshot {
+  const acceptance = splitAcceptance(task.checklist)
+  const verification = run?.verification ?? null
+  return {
+    checklistDone: task.checklist.filter((item) => item.done).map((item) => item.id),
+    checklistTotal: task.checklist.length,
+    requiredTotal: acceptance.required.length,
+    requiredMet: acceptance.metRequired,
+    commit: task.commit.trim(),
+    runId: run?.id ?? null,
+    evidenceRecordedAt: verification?.recordedAt ?? null,
+    testsPassed: verification?.tests?.passed ?? null,
+    testsTotal: verification?.tests?.total ?? null,
+    testsFailed: verification?.tests?.failed ?? null,
+    diffFiles: verification?.diff?.files ?? null,
+    diffInsertions: verification?.diff?.insertions ?? null,
+    diffDeletions: verification?.diff?.deletions ?? null,
   }
 }
 

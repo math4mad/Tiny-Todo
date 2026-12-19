@@ -1,14 +1,18 @@
 // Stage 77 — 待决队列的一张卡片：先给判断所需的最小信息，动作落回原 reducer。
-import { AlertTriangle, Check, ChevronRight, CircleCheck } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleCheck, PackageCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
-import { selectProjects } from '@/store/selectors'
+import { selectLibrary, selectProjects } from '@/store/selectors'
 import { decisionChoices, type DecisionChoiceId, type DecisionItem } from '@/shared/decisions'
+import { buildProposalDelta, buildTaskDelta } from '@/shared/deltaReview'
 import { waitingLabel } from '@/shared/review'
 import { useT, type MessageKey } from '@/i18n'
 import { DecisionEvidence } from './DecisionEvidence'
+import { DecisionPack } from './DecisionPack'
+import { DeltaBadge } from '../readiness/DeltaChanges'
 
 const KIND_CLASS: Record<DecisionItem['kind'], string> = {
   review: 'bg-warning/15 text-warning',
@@ -41,7 +45,18 @@ export function DecisionCard({ item }: { item: DecisionItem }) {
   const dispatch = useAppDispatch()
   const { t } = useT()
   const projects = useAppSelector(selectProjects)
+  const library = useAppSelector(selectLibrary)
+  const [packOpen, setPackOpen] = useState(false)
   const project = item.projectId ? projects.find((entry) => entry.id === item.projectId) : null
+  const delta = useMemo(() => {
+    if (item.kind === 'proposal-ready' && item.proposalId) {
+      return buildProposalDelta(library, item.proposalId)
+    }
+    if (item.taskId) {
+      return buildTaskDelta(library, item.taskId, { requireEvidence: item.requireEvidence })
+    }
+    return null
+  }, [library, item])
 
   const kindKey =
     item.kind === 'review'
@@ -134,6 +149,7 @@ export function DecisionCard({ item }: { item: DecisionItem }) {
                 <span className="truncate">{project.title}</span>
               </span>
             ) : null}
+            {delta ? <DeltaBadge delta={delta} /> : null}
             <span className="ml-auto shrink-0 text-caption tabular-nums text-muted">
               {t('detail.reviewWaiting', { age: waitingLabel(item.waitingSince) })}
             </span>
@@ -198,6 +214,22 @@ export function DecisionCard({ item }: { item: DecisionItem }) {
           )
         })}
       </div>
+
+      <button
+        type="button"
+        onClick={() => setPackOpen((value) => !value)}
+        aria-expanded={packOpen}
+        className="mt-2 flex w-full items-center justify-between rounded-lg border border-line/80 bg-hover/25 px-2.5 py-1.5 text-caption text-muted transition-colors hover:border-line-strong hover:bg-hover hover:text-fg"
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <PackageCheck className="size-3.5" />
+          {packOpen ? t('readiness.close') : t('readiness.open')}
+        </span>
+        <ChevronDown
+          className={cn('size-3.5 transition-transform', packOpen && 'rotate-180')}
+        />
+      </button>
+      {packOpen ? <DecisionPack item={item} /> : null}
     </article>
   )
 }

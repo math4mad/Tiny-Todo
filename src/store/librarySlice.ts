@@ -18,7 +18,7 @@ import {
 import { addDays, addMonths, addYears, dayKey } from '@/shared/dates'
 import { gradeTask, latestRunForTask } from '@/shared/rubric'
 import { canTransitionProposalStatus, proposalProgressFromTasks } from '@/shared/proposals'
-import { createResolutionRecord } from '@/shared/resolutions'
+import { createResolutionRecord, snapshotForTask } from '@/shared/resolutions'
 import {
   byLinkOrder,
   byResolutionThenCreated,
@@ -327,6 +327,7 @@ const librarySlice = createSlice({
             evidence: run?.verification ?? null,
             note: '',
             at: stamp,
+            snapshot: snapshotForTask(task, run),
           }),
         )
       } else {
@@ -354,6 +355,7 @@ const librarySlice = createSlice({
             evidence: run?.verification ?? null,
             note: reason,
             at: stamp,
+            snapshot: snapshotForTask(task, run),
           }),
         )
       }

@@ -27,6 +27,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { DatePicker, PriorityPicker, RepeatPicker, TagPicker } from './taskDetail/pickers'
 import { Checklist } from './taskDetail/Checklist'
+import { ReadinessPanel } from './taskDetail/ReadinessPanel'
 import { ReviewPanel } from './taskDetail/ReviewPanel'
 import { ResolutionTimeline } from './taskDetail/ResolutionTimeline'
 import { TaskTimeline } from './taskDetail/TaskTimeline'
@@ -280,6 +281,7 @@ export function TaskDetail() {
                 />
               </div>
 
+              <ReadinessPanel key={task.id} task={task} onViewDiff={() => setDiffOpen(true)} />
               {task.reviewAt ? <ReviewPanel task={task} onViewDiff={() => setDiffOpen(true)} /> : null}
 
               <div className="mt-4 flex flex-wrap gap-1.5">

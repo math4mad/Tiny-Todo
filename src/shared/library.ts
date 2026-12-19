@@ -17,6 +17,7 @@ import {
   type ResolutionGrade,
   type ResolutionKind,
   type ResolutionRecord,
+  type ResolutionSnapshot,
   RUN_FAILURE_FILE_LIMIT,
   RUN_FAILURE_LIMIT,
   RUN_FAILURE_MESSAGE_LIMIT,
@@ -456,6 +457,34 @@ export function normalizeTag(raw: AnyRecord, index = 0): Tag {
   }
 }
 
+/** Stage 78 — 基线快照规范化：只保留计数 / id 元数据，旧记录返回 undefined。 */
+function normalizeResolutionSnapshot(raw: unknown): ResolutionSnapshot | undefined {
+  if (!isRecord(raw)) return undefined
+  const count = (value: unknown): number | null => {
+    if (value === null || value === undefined) return null
+    const parsed = Number(value)
+    return Number.isFinite(parsed) && parsed >= 0 ? Math.trunc(parsed) : null
+  }
+  const checklistDone = Array.isArray(raw.checklistDone)
+    ? raw.checklistDone.filter((item): item is string => typeof item === 'string').slice(0, 500)
+    : []
+  return {
+    checklistDone,
+    checklistTotal: count(raw.checklistTotal) ?? checklistDone.length,
+    requiredTotal: count(raw.requiredTotal) ?? 0,
+    requiredMet: count(raw.requiredMet) ?? 0,
+    commit: str(raw.commit).trim().slice(0, 200),
+    runId: nullableStr(raw.runId),
+    evidenceRecordedAt: nullableStr(raw.evidenceRecordedAt),
+    testsPassed: count(raw.testsPassed),
+    testsTotal: count(raw.testsTotal),
+    testsFailed: count(raw.testsFailed),
+    diffFiles: count(raw.diffFiles),
+    diffInsertions: count(raw.diffInsertions),
+    diffDeletions: count(raw.diffDeletions),
+  }
+}
+
 /** Stage 77 — 决议记录规范化；旧库没有这个字段，一律得到空数组。 */
 export function normalizeResolution(raw: AnyRecord, index = 0): ResolutionRecord {
   const kind: ResolutionKind =
@@ -478,7 +507,8 @@ export function normalizeResolution(raw: AnyRecord, index = 0): ResolutionRecord
       ? raw.grade
       : null
   const decidedAt = isoOrNow(raw.decidedAt)
-  return {
+  const snapshot = normalizeResolutionSnapshot(raw.snapshot)
+  const record: ResolutionRecord = {
     id: str(raw.id, `resolution-${index + 1}`),
     kind,
     projectId: nullableStr(raw.projectId),
@@ -495,6 +525,8 @@ export function normalizeResolution(raw: AnyRecord, index = 0): ResolutionRecord
     updatedAt: isoOrNow(raw.updatedAt),
     deletedAt: nullableStr(raw.deletedAt),
   }
+  if (snapshot) record.snapshot = snapshot
+  return record
 }
 
 /** Coerce anything that came off disk (or a stale file) into a valid library. */

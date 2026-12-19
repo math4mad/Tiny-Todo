@@ -14,6 +14,7 @@ animates every state change with Motion.
 ## Features
 
 - **Things-style lists** — Inbox, Today, Upcoming, Anytime, Someday, Logbook
+- **Decision readiness pack & delta-first review (Stage 78)** — every waiting item in **Decisions** and every project card opens a decision-ready pack (what is being decided, evidence outcomes, gaps, provenance and links); after a decision, the card shows what changed since then (new runs, evidence, tests, diff, verdict, checklist, commit)
 - **Kanban board** — Inbox / To do / Doing / Done columns, drag and drop cards,  per-column quick add, springs and layout animation; the list and the board are
   two views of the same tasks (`stage` is stored with the task and synced). Every
   project has its own board too, on the project page's **Board** tab

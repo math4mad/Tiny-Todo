@@ -486,6 +486,24 @@ export type ResolutionDecision = 'accepted' | 'returned' | 'closed'
 /** 与 rubric.DoneGrade 同形，避免 types ↔ rubric 的运行时循环依赖。 */
 export type ResolutionGrade = 'complete' | 'mostly-complete' | 'needs-rework' | 'needs-human'
 
+/** 决议那一刻的轻量基线快照（只存计数 / 元数据，不存正文），用于 delta-first 评审。 */
+export interface ResolutionSnapshot {
+  /** 当时已勾选的清单项 id */
+  checklistDone: Id[]
+  checklistTotal: number
+  requiredTotal: number
+  requiredMet: number
+  commit: string
+  runId: Id | null
+  evidenceRecordedAt: string | null
+  testsPassed: number | null
+  testsTotal: number | null
+  testsFailed: number | null
+  diffFiles: number | null
+  diffInsertions: number | null
+  diffDeletions: number | null
+}
+
 /** 一条可同步的决议记录：决定、理由与当时证据的元数据快照。 */
 export interface ResolutionRecord {
   id: Id
@@ -505,6 +523,8 @@ export interface ResolutionRecord {
   createdAt: string
   updatedAt: string
   deletedAt: string | null
+  /** Stage 78 — delta-first 基线快照；旧记录没有这个字段 */
+  snapshot?: ResolutionSnapshot
 }
 
 /** 整个本地库的可序列化快照；单文件同步与合并都以它为单位。 */
