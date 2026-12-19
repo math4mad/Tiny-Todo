@@ -112,6 +112,7 @@ export function presentTask(library: Library, task: Task) {
     commit: task.commit,
     branch: task.branch,
     worktree: task.worktree,
+    stageUri: task.stageUri,
     machine: task.machine,
     model: task.model,
     memoCount: library.memos.filter((memo) => memo.taskId === task.id && !memo.deletedAt).length,

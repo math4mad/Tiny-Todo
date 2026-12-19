@@ -272,25 +272,30 @@ describe('MCP review gate', () => {
       title: 'Worktree card',
       branch: ' Agent-Self-Evolve ',
       worktree: ' TIny-Todo-Agent-self-evolve ',
+      stageUri: ' tiny-todo://projects/tinytodo/stages/Stage84.md ',
     })
     const task = parsePayload(created).task as {
       id: string
       branch: string
       worktree: string
+      stageUri: string
     }
     expect(task).toMatchObject({
       branch: 'Agent-Self-Evolve',
       worktree: 'TIny-Todo-Agent-self-evolve',
+      stageUri: 'tiny-todo://projects/tinytodo/stages/Stage84.md',
     })
     const updated = await harness.call('update_task', {
       id: task.id,
       branch: null,
       worktree: '',
+      stageUri: null,
     })
-    expect(parsePayload(updated).task).toMatchObject({ branch: '', worktree: '' })
+    expect(parsePayload(updated).task).toMatchObject({ branch: '', worktree: '', stageUri: '' })
     expect(harness.get().tasks.find((item) => item.id === task.id)).toMatchObject({
       branch: '',
       worktree: '',
+      stageUri: '',
     })
   })
 

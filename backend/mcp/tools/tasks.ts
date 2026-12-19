@@ -85,6 +85,10 @@ export const tasksTools = [
         commit: { type: 'string', description: 'git sha the work landed in (short is fine)' },
         branch: { type: 'string', description: 'git branch the work happened on' },
         worktree: { type: 'string', description: 'linked worktree folder or name hint (empty = main tree)' },
+        stageUri: {
+          type: 'string',
+          description: 'tiny-todo://projects/<key>/stages/<StageN.md> URI of the audit note (copy it from the project Stages tab)',
+        },
         machine: { type: 'string', description: 'machine that did the work' },
         model: { type: 'string', description: 'model that did the work' },
       },
@@ -95,7 +99,7 @@ export const tasksTools = [
     name: 'update_task',
     title: 'Update a to-do',
     description:
-      'Update fields of a to-do. Pass `project: null` to move it to Inbox, `when: null` to clear the schedule. Setting stage=done completes it. `review: true` requires a project (attach one in the same call or beforehand). `commit`/`branch`/`worktree`/`machine`/`model` record where the work landed (empty string clears one).',
+      'Update fields of a to-do. Pass `project: null` to move it to Inbox, `when: null` to clear the schedule. Setting stage=done completes it. `review: true` requires a project (attach one in the same call or beforehand). `commit`/`branch`/`worktree`/`stageUri`/`machine`/`model` record where the work landed and its Stage audit note (empty string clears one).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -117,6 +121,7 @@ export const tasksTools = [
         commit: { type: ['string', 'null'] },
         branch: { type: ['string', 'null'] },
         worktree: { type: ['string', 'null'] },
+        stageUri: { type: ['string', 'null'] },
         machine: { type: ['string', 'null'] },
         model: { type: ['string', 'null'] },
       },
@@ -307,6 +312,7 @@ export async function handleTasks(ctx: ToolCallContext): Promise<Json | null> {
           commit: typeof args.commit === 'string' ? args.commit.trim() : '',
           branch: typeof args.branch === 'string' ? args.branch.trim() : '',
           worktree: typeof args.worktree === 'string' ? args.worktree.trim() : '',
+          stageUri: typeof args.stageUri === 'string' ? args.stageUri.trim() : '',
           machine: typeof args.machine === 'string' ? args.machine.trim() : '',
           model: typeof args.model === 'string' ? args.model.trim() : '',
           createdAt: stamp,
@@ -360,7 +366,7 @@ export async function handleTasks(ctx: ToolCallContext): Promise<Json | null> {
             patch.projectId = project.id
           }
         }
-        for (const key of ['commit', 'branch', 'worktree', 'machine', 'model'] as const) {
+        for (const key of ['commit', 'branch', 'worktree', 'stageUri', 'machine', 'model'] as const) {
           if (!(key in args)) continue
           const value = args[key]
           if (value === null) patch[key] = ''

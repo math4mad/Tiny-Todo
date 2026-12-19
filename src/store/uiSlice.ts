@@ -116,6 +116,8 @@ export interface UiState {
   memoId: string | null
   /** Stage 60 — proposal deep link: scroll to this card in the Proposals tab */
   focusedProposalId: string | null
+  /** Stage 85 — stage note deep link: file name/rel path of the open Stage doc */
+  focusedStage: string | null
   searchQuery: string
   paletteOpen: boolean
   settingsOpen: boolean
@@ -248,6 +250,7 @@ const initialState: UiState = {
   selectedSkillId: null,
   memoId: null,
   focusedProposalId: null,
+  focusedStage: null,
   searchQuery: '',
   paletteOpen: false,
   settingsOpen: false,
@@ -295,6 +298,7 @@ const uiSlice = createSlice({
       state.selectedCommit = null
       state.memoId = null
       state.focusedProposalId = null
+      state.focusedStage = null
       // Leaving the page must also dismiss the to-do detail: it used to stay
       // open (detailOpen) after switching sidebar sections.
       state.detailOpen = false
@@ -409,6 +413,7 @@ const uiSlice = createSlice({
     setProjectTab(state, action: PayloadAction<{ projectId: string; tab: ProjectTab }>) {
       state.projectTabs[action.payload.projectId] = action.payload.tab
       if (action.payload.tab !== 'proposals') state.focusedProposalId = null
+      state.focusedStage = null
       // A project page's tabs are pages too: leaving one dismisses the to-do
       // detail and the commit pane, exactly like `setView` does for the
       // sidebar. Otherwise a to-do opened on Board leaked onto the Git tab.
@@ -419,6 +424,10 @@ const uiSlice = createSlice({
     /** Stage 60 — one proposal card to scroll to / highlight from a deep link. */
     focusProposal(state, action: PayloadAction<string | null>) {
       state.focusedProposalId = action.payload
+    },
+    /** Stage 85 — one Stage/ note to open from a stage URI. */
+    focusStage(state, action: PayloadAction<string | null>) {
+      state.focusedStage = action.payload
     },
     /** P1-6 — 三类通知的独立开关；关掉的类别不再弹桌面通知。 */
     setNotificationKind(state, action: PayloadAction<{ kind: NotificationKind; on: boolean }>) {

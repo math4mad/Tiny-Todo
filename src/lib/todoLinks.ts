@@ -113,6 +113,18 @@ export function applyTodoRoute(
     return finish(true)
   }
 
+  if (route.kind === 'stage') {
+    if (!route.stage.trim()) {
+      dispatch(uiActions.showToast({ message: UNKNOWN_LINK(route.stage || 'stage') }))
+      return false
+    }
+    const projectId = project!.id
+    dispatch(uiActions.setView({ kind: 'project', id: projectId }))
+    dispatch(uiActions.setProjectTab({ projectId, tab: 'stages' }))
+    dispatch(uiActions.focusStage(route.stage))
+    return finish(true)
+  }
+
   if (route.kind === 'memo') {
     const memo = memos.find((item) => item.id === route.memoId && !item.deletedAt)
     if (!memo) {

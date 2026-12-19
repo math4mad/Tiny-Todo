@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ProjectDoc } from '../src/shared/docs'
+import { matchStageDoc, type ProjectDoc } from '../src/shared/docs'
 import {
   STAGE_VISIBLE_LIMIT,
   sortStagesByTime,
@@ -20,6 +20,15 @@ function doc(name: string, mtime: number): ProjectDoc {
 }
 
 describe('stage list sorting & folding', () => {
+  it('matches a stage note by bare name or project-relative path', () => {
+    const stages = [doc('Stage84.md', 100), doc('Stage6-feedback.md', 200)]
+    expect(matchStageDoc(stages, 'Stage84.md')?.rel).toBe('Stage/Stage84.md')
+    expect(matchStageDoc(stages, 'Stage/Stage84.md')?.name).toBe('Stage84.md')
+    expect(matchStageDoc(stages, 'stage/stage6-feedback.md')?.name).toBe('Stage6-feedback.md')
+    expect(matchStageDoc(stages, 'Stage85.md')).toBeNull()
+    expect(matchStageDoc(stages, '')).toBeNull()
+  })
+
   it('parses stage ordinals from file names', () => {
     expect(stageOrdinal('Stage65.md')).toBe(65)
     expect(stageOrdinal('Stage10-add-agent-academy.md')).toBe(10)

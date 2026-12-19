@@ -44,3 +44,24 @@ export interface ProjectDocs {
   hasStageDir: boolean
   hasSnapshotDir: boolean
 }
+
+/**
+ * Find a Stage note by file name (`Stage84.md`) or relative path
+ * (`Stage/Stage84.md`), case-insensitively. Stage URIs address files this way.
+ */
+export function matchStageDoc(
+  stages: readonly ProjectDoc[],
+  ref: string | null | undefined,
+): ProjectDoc | null {
+  const raw = String(ref ?? '').trim().replace(/\\/g, '/').replace(/^\/+/, '')
+  if (!raw) return null
+  const lower = raw.toLowerCase()
+  const bare = lower.replace(/^stage\//, '')
+  return (
+    stages.find((doc) => {
+      const rel = doc.rel.replace(/\\/g, '/').toLowerCase()
+      const relBare = rel.replace(/^stage\//, '')
+      return doc.name.toLowerCase() === bare || rel === lower || relBare === bare
+    }) ?? null
+  )
+}

@@ -5,7 +5,7 @@
  * page holds, so a pasted bare ID or URI displays the target's title.
  */
 import { useMemo } from 'react'
-import { parseTodoUri } from '@/shared/uri'
+import { parseTodoRoute, parseTodoUri } from '@/shared/uri'
 import type { Memo, Project, Task } from '@/shared/types'
 import { useAppSelector } from '@/store/hooks'
 import { selectMemos, selectProjects, selectTasks } from '@/store/selectors'
@@ -37,6 +37,12 @@ export function buildEntityResolver({ tasks, memos, projects }: EntityRefSources
   }
 
   return (href) => {
+    const route = parseTodoRoute(href)
+    if (route?.kind === 'stage') {
+      if (!projectByRef.has(route.project)) return null
+      const name = route.stage.split('/').filter(Boolean).pop() ?? route.stage
+      return { kind: 'stage', title: name }
+    }
     const link = parseTodoUri(href)
     if (!link) return null
     if (link.memoId) {

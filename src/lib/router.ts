@@ -52,6 +52,8 @@ export interface RouteSource {
   selectedSkillId: string | null
   memoId: string | null
   focusedProposalId: string | null
+  /** Stage 85 — Stage doc open on the project's stages tab */
+  focusedStage?: string | null
   /** false = task dialog is closed even if a task id is still selected */
   detailOpen: boolean
   searchQuery: string
@@ -171,6 +173,10 @@ function deriveBaseRoute(source: RouteSource): TodoRoute {
     if (project && tab === 'proposals' && source.focusedProposalId) {
       return { kind: 'proposal', project: ref, proposalId: source.focusedProposalId }
     }
+    // Stage 85 — an open Stage/ note keeps its file name in the route/hash.
+    if (project && tab === 'stages' && source.focusedStage) {
+      return { kind: 'stage', project: ref, stage: source.focusedStage }
+    }
     return { kind: 'project', project: ref, tab }
   }
   if (view.kind === 'area' && view.id) return { kind: 'area', id: view.id }
@@ -249,6 +255,8 @@ export function routeStillValid(route: TodoRoute, sources: RouteGuardSources): b
       )
       return Boolean(proposal) && proposal!.projectId === project.id
     }
+    case 'stage':
+      return Boolean(projectByRef(sources.projects, route.project)) && route.stage.trim().length > 0
     case 'unknown':
       return false
     default:

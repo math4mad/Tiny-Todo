@@ -18,7 +18,8 @@
  */
 import { createId, type Library, type RepoRef } from '../src/shared/types'
 import { buildHealth } from '../src/shared/health'
-import { parseTodoUri, projectRef } from '../src/shared/uri'
+import { parseTodoRoute, parseTodoUri, projectRef } from '../src/shared/uri'
+import { matchStageDoc } from '../src/shared/docs'
 import { isKnownRepo } from './projectAccess'
 import { apiTokenMatches, isLoopbackHost } from './apiAuth'
 import {
@@ -188,6 +189,13 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
               description: 'A memo in the context of the project and to-do it belongs to.',
               mimeType: 'application/json',
             },
+            {
+              uriTemplate: 'tiny-todo://projects/{projectKey}/stages/{stageFile}',
+              name: 'Stage note',
+              title: 'One Stage/ audit note',
+              description: 'Markdown text of a Stage/*.md file addressed by project key and file name.',
+              mimeType: 'text/markdown',
+            },
           ],
         })
       case 'resources/read': {
@@ -213,8 +221,49 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
           })
         }
 
+        // Stage 85 — Stage/*.md notes are addressable resources too.
+        const normalizedUri = uri.replace(/^todo:\/\//, 'tiny-todo://')
+        const route = parseTodoRoute(normalizedUri)
+        if (route?.kind === 'stage') {
+          const project = findProject(library, route.project)
+          if (!project) {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: `No project with key ${route.project}` },
+            }
+          }
+          if (!project.repo || project.repo.kind !== 'local') {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: `Project ${projectRef(project)} has no local folder with Stage/ notes` },
+            }
+          }
+          if (!options.project?.docs) {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: 'Stage documents are not available in this runtime' },
+            }
+          }
+          const docs = await options.project.docs(project.repo)
+          const doc = matchStageDoc(docs.stages, route.stage)
+          if (!doc) {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: `No stage ${route.stage} in ${projectRef(project)}` },
+            }
+          }
+          options.onActivity?.({ tool: 'resources/read', at: nowIso() })
+          return respond({
+            contents: [{ uri, mimeType: 'text/markdown', text: doc.text }],
+          })
+        }
+
         // Project-scoped resources: both tiny-todo:// and todo:// schemes.
-        const link = parseTodoUri(uri.replace(/^todo:\/\//, 'tiny-todo://'))
+        const link = parseTodoUri(normalizedUri)
         if (link?.memoId) {
           const memo = findMemo(library, link.memoId)
           if (!memo) {

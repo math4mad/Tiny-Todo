@@ -16,7 +16,7 @@
 >   it by scanning its configured roots, so `ensure_project` is only needed when
 >   no scan root covers the folder.
 > - `create_task` / `update_task` take `project` (key or title) and
->   `commit` / `branch` / `worktree` / `machine` / `model`, exactly as below.
+>   `commit` / `branch` / `worktree` / `stageUri` / `machine` / `model`, exactly as below.
 >
 > The Tiny-Todo instructions below remain accurate **for this repository only**
 > (its own MCP server, `~/Library/Application Support/com.todo.desktop/mcp.json`,
@@ -102,6 +102,13 @@ renders each one inline, so do not add a second index — the folder *is* the
 index. `README.md` and `AGENTS.md` / `AGENTS.MD` are read case-insensitively
 (the initialiser writes `AGENTS.MD`).
 
+Every Stage note is also an addressable resource with URI
+`tiny-todo://projects/<project-key>/stages/<file>` (e.g.
+`tiny-todo://projects/tinytodo/stages/Stage84.md`); copy it from the Stages
+tab's link button. Put that URI in a task's `stageUri` field so the card
+aggregates its commit info and its Stage audit note in one place. MCP
+`resources/read` resolves the same URI to the note's markdown text.
+
 `Snapshot/` is optional. Drop `png` / `jpg` / `webp` / `gif` files in; the app
 shows them as thumbnails. Keep them under 8 MB each.
 
@@ -185,7 +192,7 @@ Then:
 | call | use |
 |---|---|
 | `create_task` | the work itself; `project: "my-project"`, `stage: "todo"` |
-| `update_task` | move it (`stage`), annotate it (`commit`, `branch`, `worktree`, `machine`, `model`) |
+| `update_task` | move it (`stage`), annotate it (`commit`, `branch`, `worktree`, `stageUri`, `machine`, `model`) |
 | `complete_task` | mark it done when the work landed |
 | `list_tasks` / `get_task` | what is left, what was decided |
 | `scan_projects` | walk Settings → Project folders and adopt every `.ProjectTask/project.json` found |
@@ -202,6 +209,7 @@ Annotate as you finish — it is cheap and it is what makes the app useful:
 {"name":"update_task","arguments":{
   "id":"task_…","stage":"done",
   "commit":"<short sha>","branch":"<branch>","worktree":"<worktree folder or name>",
+  "stageUri":"tiny-todo://projects/<key>/stages/Stage<N>.md",
   "machine":"<hostname>","model":"<model id>"}}
 ```
 
@@ -280,7 +288,7 @@ Overview tab says so — that is the same checklist as section 1, just in the UI
 [ ] Snapshot/   — screenshots (optional)
 [ ] folder is under a Settings → Project folders root (or run scan_projects)
 [ ] ensure_project {key, title, repo:{kind:"local", target:<abs path>}}
-[ ] create_task for the work; update_task with commit/branch/worktree/machine/model when done
+[ ] create_task for the work; update_task with commit/branch/worktree/stageUri/machine/model when done
 ```
 
 ## 6. TypeDoc type documentation (this repository)
@@ -1053,3 +1061,23 @@ Agents may self-report what they are doing so humans do not need a terminal:
   `tests/consultations.test.ts` covers normalization, LWW merge, board.json
   remap, decision read model/counts, reducer answer + resolution, MCP
   ask/list/get/answer + validations, Assistant whitelist and i18n keys.
+
+## 20. Stage document URIs & task audit link (Stage 85)
+
+- `src/shared/uri.ts`: `stageUri(project, file)` builds
+  `tiny-todo://projects/<key>/stages/<file>` (accepts `Stage84.md` or
+  `Stage/Stage84.md`; canonical form uses the bare file name). `TodoRoute` gains
+  `{ kind: 'stage', project, stage }`; `/projects/<key>/stages` remains the
+  project Stages tab. Hash form: `#/projects/<key>/stages/Stage84.md`.
+- Applying a stage URI switches to the project's `stages` tab and opens that
+  note's dialog (`ui.focusedStage`). Stage rows carry a copy-URI button; the
+  route/hash restores the open note after refresh; a missing file toasts and
+  returns to the tab.
+- `Task.stageUri: string` (additive, default empty, no `LIBRARY_VERSION` bump)
+  stores the audit note URI; editable in task detail Work section (with an
+  open button), accepted by MCP `create_task` / `update_task`, returned by
+  `presentTask`, and exported/imported through `board.json`.
+- Markdown/notes/memo links to a stage URI resolve to a `stage` mention chip
+  labelled with the file name.
+- MCP resource template `tiny-todo://projects/{projectKey}/stages/{stageFile}`
+  returns the note's markdown text via `resources/read` (local project repos).

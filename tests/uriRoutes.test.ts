@@ -10,6 +10,7 @@ import {
   proposalUri,
   routeBaseKey,
   routeHash,
+  stageUri,
   tagUri,
   taskUri,
   todoRouteKey,
@@ -49,6 +50,8 @@ describe('uri: typed TodoRoute contract', () => {
     { kind: 'project', project: 'tinytodo', tab: 'board' },
     { kind: 'project', project: 'tinytodo', tab: 'proposals' },
     { kind: 'proposal', project: 'tinytodo', proposalId: 'proposal_x' },
+    { kind: 'stage', project: 'tinytodo', stage: 'Stage84.md' },
+    { kind: 'stage', project: 'tinytodo', stage: 'Stage/Stage84.md' },
     { kind: 'task', project: 'tinytodo', taskId: 'task_1' },
     { kind: 'task', project: null, taskId: 'task_1' },
     { kind: 'memo', memoId: 'memo_1', project: null, taskId: null },
@@ -80,6 +83,27 @@ describe('uri: typed TodoRoute contract', () => {
     expect(proposalUri({ id: 'p1', key: 'tinytodo' }, 'proposal_1')).toBe(
       'tiny-todo://projects/tinytodo/proposals/proposal_1',
     )
+    expect(stageUri({ id: 'p1', key: 'tinytodo' }, 'Stage84.md')).toBe(
+      'tiny-todo://projects/tinytodo/stages/Stage84.md',
+    )
+    expect(stageUri('tinytodo', 'Stage/Stage84.md')).toBe(
+      'tiny-todo://projects/tinytodo/stages/Stage84.md',
+    )
+    expect(parseTodoRoute('tiny-todo://projects/tinytodo/stages/Stage84.md')).toEqual({
+      kind: 'stage',
+      project: 'tinytodo',
+      stage: 'Stage84.md',
+    })
+    expect(parseTodoRoute('tiny-todo://projects/tinytodo/stages/Stage/Stage6-feedback.md')).toEqual({
+      kind: 'stage',
+      project: 'tinytodo',
+      stage: 'Stage/Stage6-feedback.md',
+    })
+    expect(parseTodoRoute('tiny-todo://projects/tinytodo/stages')).toEqual({
+      kind: 'project',
+      project: 'tinytodo',
+      tab: 'stages',
+    })
     expect(routeHash({ kind: 'project', project: 'tinytodo', tab: 'board' })).toBe(
       '#/projects/tinytodo/board',
     )
@@ -339,6 +363,15 @@ describe('router: deriveTodoRoute', () => {
         focusedProposalId: 'proposal_1',
       }),
     ).toEqual({ kind: 'proposal', project: 'tinytodo', proposalId: 'proposal_1' })
+    // Stage 85 — an open Stage note on the Stages tab keeps its file name.
+    expect(
+      deriveTodoRoute({
+        ...base,
+        view: { kind: 'project', id: 'p1' },
+        projectTabs: { p1: 'stages' },
+        focusedStage: 'Stage84.md',
+      }),
+    ).toEqual({ kind: 'stage', project: 'tinytodo', stage: 'Stage84.md' })
   })
 
   it('derives task first, then memo on top', () => {
@@ -549,6 +582,12 @@ describe('router: guards and overlay fallbacks', () => {
     expect(
       routeStillValid({ kind: 'proposal', project: 'tinytodo', proposalId: 'proposal_1' }, sources),
     ).toBe(true)
+    expect(
+      routeStillValid({ kind: 'stage', project: 'tinytodo', stage: 'Stage84.md' }, sources),
+    ).toBe(true)
+    expect(
+      routeStillValid({ kind: 'stage', project: 'missing', stage: 'Stage84.md' }, sources),
+    ).toBe(false)
     expect(routeStillValid({ kind: 'unknown', raw: 'x' }, sources)).toBe(false)
     expect(
       routeStillValid(

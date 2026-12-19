@@ -1,12 +1,19 @@
 import { useMemo } from 'react'
-import { Cpu, FolderOpen, GitBranch, Monitor, Waypoints } from 'lucide-react'
+import { Cpu, FileText, FolderOpen, GitBranch, Monitor, Waypoints } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { selectProposalById, selectProposals, selectProjects } from '@/store/selectors'
+import {
+  selectMemos,
+  selectProposalById,
+  selectProposals,
+  selectProjects,
+  selectTasks,
+} from '@/store/selectors'
 import { uiActions } from '@/store/uiSlice'
 import { type Task } from '@/shared/types'
 import { currentMachine } from '@/lib/env'
+import { navigateTodoLink } from '@/lib/todoLinks'
 import { useT } from '@/i18n'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
@@ -30,6 +37,8 @@ export function WorkSection({
   const proposal = useAppSelector((state) => selectProposalById(state, task.proposalId))
   const proposals = useAppSelector(selectProposals)
   const projects = useAppSelector(selectProjects)
+  const memos = useAppSelector(selectMemos)
+  const tasks = useAppSelector(selectTasks)
   // P0-6 — “添加到提案”选择器：同项目的提案优先；任务还没有项目时放开全部。
   const choices = useMemo(() => {
     const list = proposals.filter(
@@ -64,6 +73,33 @@ export function WorkSection({
           {task.commit.trim() && onViewDiff ? (
             <Button variant="secondary" size="sm" onClick={onViewDiff}>
               {t('diff.open')}
+            </Button>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <FileText className="size-3.5 shrink-0 text-muted" />
+          <Input
+            value={task.stageUri}
+            onChange={(event) => patch({ stageUri: event.target.value })}
+            placeholder={t('detail.stageUriPlaceholder')}
+            spellCheck={false}
+            className={cn(field, 'font-mono')}
+          />
+          {task.stageUri.trim() ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                navigateTodoLink(task.stageUri.trim(), {
+                  dispatch,
+                  projects,
+                  memos,
+                  tasks,
+                  proposals,
+                })
+              }
+            >
+              {t('detail.openStage')}
             </Button>
           ) : null}
         </div>

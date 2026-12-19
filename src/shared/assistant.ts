@@ -999,6 +999,7 @@ export function applyAssistantActions(
         commit: '',
         branch: '',
         worktree: '',
+        stageUri: '',
         machine: '',
         model: '',
         createdAt: now,

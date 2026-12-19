@@ -6,6 +6,7 @@
  *   tiny-todo://projects/<project-key>/tasks/<task-id>
  *   tiny-todo://projects/<project-key>/<tab>                 (Stage 60)
  *   tiny-todo://projects/<project-key>/proposals/<proposal-id> (Stage 60)
+ *   tiny-todo://projects/<project-key>/stages/<stage-file>  (Stage 85)
  *   tiny-todo://memos/<memo-id>
  *   tiny-todo://projects/<project-key>/tasks/<task-id>/memos/<memo-id>
  *   tiny-todo://skills/<skill-id>
@@ -135,6 +136,7 @@ export type TodoRoute =
   | ({ kind: 'tag'; id: string } & WithParams)
   | ({ kind: 'project'; project: string; tab?: TodoProjectTab } & WithParams)
   | ({ kind: 'proposal'; project: string; proposalId: string } & WithParams)
+  | ({ kind: 'stage'; project: string; stage: string } & WithParams)
   | ({ kind: 'task'; project: string | null; taskId: string } & WithParams)
   | ({ kind: 'memo'; memoId: string; project: string | null; taskId: string | null } & WithParams)
   | ({ kind: 'skill'; skillId: string } & WithParams)
@@ -240,6 +242,9 @@ function parseTodoPath(path: string, text: string): TodoRoute | null {
       }
       return unknown
     }
+    if (third === 'stages' && fourth) {
+      return { kind: 'stage', project: second, stage: parts.slice(3).join('/') }
+    }
     if (!third && parts.length === 2) return { kind: 'project', project: second }
     if (third && PROJECT_TAB_SET.has(third) && parts.length === 3) {
       return { kind: 'project', project: second, tab: third as TodoProjectTab }
@@ -288,7 +293,7 @@ export function parseTodoUri(input: string): TodoLink | null {
   if (route.kind === 'memo') {
     return { project: route.project, taskId: route.taskId, memoId: route.memoId, skillId: null }
   }
-  if (route.kind === 'project' || route.kind === 'proposal') {
+  if (route.kind === 'project' || route.kind === 'proposal' || route.kind === 'stage') {
     // Legacy callers only know the resource shape: a project-scoped route
     // still names its project.
     return { project: route.project, taskId: null, memoId: null, skillId: null }
@@ -327,6 +332,24 @@ export function proposalUri(
   return `${TODO_SCHEME}://projects/${encodeURIComponent(ref)}/proposals/${encodeURIComponent(proposalId)}`
 }
 
+/**
+ * Stage 85 — canonical URI for one `Stage/*.md` note. Accepts a bare file
+ * name (`Stage84.md`) or a project-relative path (`Stage/Stage84.md`); the
+ * canonical form always uses the file name under `/stages/`.
+ */
+export function stageUri(
+  project: { id: string; key?: string | null } | string,
+  stageFile: string,
+): string {
+  const ref = typeof project === 'string' ? project : projectRef(project)
+  const file = String(stageFile ?? '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '')
+    .replace(/^Stage\//i, '')
+  return `${TODO_SCHEME}://projects/${encodeURIComponent(ref)}/stages/${encodeURIComponent(file)}`
+}
+
 /** Build the canonical URI for a route (unknown keeps its raw input). */
 export function buildTodoRouteUri(route: TodoRoute): string {
   const base = buildTodoRouteBaseUri(route)
@@ -356,6 +379,8 @@ function buildTodoRouteBaseUri(route: TodoRoute): string {
     }
     case 'proposal':
       return proposalUri(route.project, route.proposalId)
+    case 'stage':
+      return `${TODO_SCHEME}://projects/${encodeURIComponent(route.project)}/stages/${encodeURIComponent(route.stage)}`
     case 'task':
       return route.project
         ? `${TODO_SCHEME}://projects/${encodeURIComponent(route.project)}/tasks/${encodeURIComponent(route.taskId)}`

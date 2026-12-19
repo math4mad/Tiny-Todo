@@ -99,6 +99,23 @@ describe('todoLinks: routing', () => {
     expect(wrongProject.actions[0].type).toBe('ui/showToast')
   })
 
+  it('opens a Stage note on its project stages tab', () => {
+    const { actions, dispatch } = recorder()
+    navigateTodoLink('tiny-todo://projects/tiny-todo/stages/Stage84.md', ctx(dispatch))
+    expect(actions.map((action) => action.type)).toEqual([
+      'ui/setView',
+      'ui/setProjectTab',
+      'ui/focusStage',
+    ])
+    expect(actions[1].payload).toEqual({ projectId: project.id, tab: 'stages' })
+    expect(actions[2].payload).toBe('Stage84.md')
+
+    const missing = recorder()
+    navigateTodoLink('tiny-todo://projects/nope/stages/Stage84.md', ctx(missing.dispatch))
+    expect(missing.actions).toHaveLength(1)
+    expect(missing.actions[0].type).toBe('ui/showToast')
+  })
+
   it('opens a task inside its project', () => {
     const { actions, dispatch } = recorder()
     expect(navigateTodoLink(taskUri(project, task.id), ctx(dispatch))).toBe(true)

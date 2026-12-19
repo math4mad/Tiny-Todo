@@ -13,6 +13,7 @@
 | 项目 | `tiny-todo://projects/<key>` | `setView({ kind: 'project', id })`（保留该项目上次 tab） |
 | 项目指定 tab | `tiny-todo://projects/<key>/<tab>`，tab ∈ `board/home/list/research/proposals/chat/git/stages/skills/mcp/snapshots/code` | 项目视图 + `setProjectTab` |
 | 提案 | `tiny-todo://projects/<key>/proposals/<proposal-id>` | 项目 `proposals` tab + `focusProposal`（滚动 + 高亮） |
+| Stage 文档 | `tiny-todo://projects/<key>/stages/<StageN.md>` | 项目 `stages` tab + `focusStage`（打开对应 Stage 对话框，可带 `Stage/StageN.md` 相对路径） |
 | 任务 | `tiny-todo://projects/<key>/tasks/<task-id>` 或 `tiny-todo://tasks/<task-id>` | 项目背景 + 选中任务 + 打开右侧详情 sheet |
 | 备忘录 | `tiny-todo://memos/<memo-id>`（可带 `projects/<key>/tasks/<task-id>/memos/<id>` 上下文） | 关联任务背景 + 打开 memo |
 | 技能 | `tiny-todo://skills/<skill-id>` | skills 视图 + 选中技能 |
@@ -31,6 +32,7 @@
 #/today
 #/projects/tinytodo/board
 #/projects/tinytodo/proposals/proposal_x
+#/projects/tinytodo/stages/Stage84.md
 #/projects/tinytodo/tasks/task_x
 #/memos/memo_x
 #/skills/skill_x
@@ -97,7 +99,7 @@ interface RouterState {
 - `redirect(route)`：修正当前历史项并 bump `applySeq`；若前一条与目标是同一规范路由则折叠（删掉当前项并回退游标），并丢弃 forward 分支，避免失效路由留在 Back / Forward 里。
 - `pop(fallback?)`：关闭覆盖层时退回上一条并 bump `applySeq`；若已经在第一条则用 `fallback` 原地替换当前项（`fallback` 与后一条相同时丢弃该重复 forward 项）。
 - `back()` / `forward()`：Header / 快捷键 fallback，移动游标并 `applySeq += 1`；`sync(index)`：浏览器 Back/Forward 落点同步游标。
-- 派生规则（`src/lib/router.ts` `deriveTodoRoute`，优先级从高到低）：`memoId` → `selectedTaskId && detailOpen` → skills 选中技能 → project（按 `projectTabs[id] ?? 'board'`，若 tab 是 proposals 且 `focusedProposalId` 存在则为 proposal 路由）→ area / tag → 静态 view；最后附上 `routeParamsFromSource` 的 query 参数。
+- 派生规则（`src/lib/router.ts` `deriveTodoRoute`，优先级从高到低）：`memoId` → `selectedTaskId && detailOpen` → skills 选中技能 → project（按 `projectTabs[id] ?? 'board'`，若 tab 是 proposals 且 `focusedProposalId` 存在则为 proposal 路由；若 tab 是 stages 且 `focusedStage` 存在则为 stage 路由）→ area / tag → 静态 view；最后附上 `routeParamsFromSource` 的 query 参数。
 - `detailOpen=false` 时即使还留着 `selectedTaskId` 也不会派生 task 路由。实体缺失时派生器保留形状化路由（task → `project: null`；project → `view.id`），交给守卫 `guardFallbackRoute` 替换成安全背景路由（保留 query 参数），而不是在历史里悄悄多记一条 Today。
 - 选择器：`selectCurrentRoute`、`selectRouterRoute`、`selectRouterLastNav`、`selectCanGoBack`、`selectCanGoForward`、`selectRouterApplySeq`、`selectRouterBooted`。
 
@@ -132,7 +134,7 @@ interface RouterState {
 | 关闭 TaskDetail / MemoEditor / Settings | `useCloseTaskDetail` / `useCloseMemo` / `useCloseSettings`：有历史走浏览器 Back，冷深链 `redirect` |
 | Header 后退 / 前进 · `⌘[/⌘]` · `Alt+←/→` | `browserBack()/browserForward()` → popstate → `routerActions.sync` → `applyTodoRoute`；无浏览器状态时 fallback `routerActions.back()/forward()` |
 | 手动改 hash / 同窗口链接 | `popstate` + `hashchange` → 已知 entry `sync` / 新路由 `applyTodoRoute`；失败或 unknown 时 `replaceState` 回当前有效路由 |
-| MCP | `presentProposal` 返回 `uri`（`tiny-todo://projects/<key>/proposals/<id>`）；`presentTask/Memo/Project` 仍是旧构造器 |
+| MCP | `presentProposal` 返回 `uri`（`tiny-todo://projects/<key>/proposals/<id>`）；`presentTask/Memo/Project` 仍是旧构造器；`resources/read` 支持 `tiny-todo://projects/<key>/stages/<file>`（返回 markdown 正文） |
 | 提案卡片 Link2 按钮 | 复制 `[标题](tiny-todo://projects/<key>/proposals/<id>)` 或裸 URI；成功 toast 带内容，剪贴板失败时 toast 展示文本供手选 |
 
 ## 视图注册表

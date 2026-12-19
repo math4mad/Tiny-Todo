@@ -90,7 +90,7 @@ export function buildDispatchPrompt(input: DispatchPromptInput): string {
       '1. 做最小的一步改动，能跑就跑一遍测试；',
       '2. 用 `record_verification` 回写跑过的命令、退出码、测试结果（失败测试用 `failures` 回报 name/file/line/message，不贴日志正文）与 diff 摘要；',
       '3. 阶段变化时用 `report_run_progress` 回报当前 state、正在做什么、下一步意图与风险（元数据即可，不必每次工具调用都报）；',
-      '4. 在卡片备注写清改动，并在 `update_task` 里写 commit / machine / model；',
+      '4. 在卡片备注写清改动，并在 `update_task` 里写 commit / branch / worktree / stageUri / machine / model（Stage 文档 URI 可在项目 Stages 页复制）；',
       '5. 不确定的地方先问，不要猜。',
     ].join('\n'),
   )

@@ -92,7 +92,7 @@ export interface HeadingInfo {
 }
 
 /** What a `tiny-todo://` link points at, once resolved against the library. */
-export type EntityRefKind = 'task' | 'memo' | 'project' | 'skill'
+export type EntityRefKind = 'task' | 'memo' | 'project' | 'skill' | 'stage'
 export type EntityRefStatus = 'todo' | 'doing' | 'done'
 
 export interface EntityRef {

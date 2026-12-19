@@ -44,6 +44,7 @@ export function makeTask(
     commit: '',
     branch: '',
     worktree: '',
+    stageUri: '',
     machine: '',
     model: '',
     createdAt: stamp,

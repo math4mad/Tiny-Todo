@@ -175,6 +175,7 @@ export function normalizeTask(raw: AnyRecord): Task {
     commit: str(raw.commit),
     branch: str(raw.branch),
     worktree: str(raw.worktree),
+    stageUri: str(raw.stageUri),
     machine: str(raw.machine),
     model: str(raw.model),
     createdAt: isoOrNow(raw.createdAt),

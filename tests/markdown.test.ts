@@ -68,6 +68,15 @@ describe('entity references show their names', () => {
     expect(html).not.toContain(`>${href}<`)
   })
 
+  it('renders a Stage URI as a chip labelled with the stage file name', () => {
+    const href = 'tiny-todo://projects/tinytodo/stages/Stage84.md'
+    const html = markdown.render(`审计 ${href}`, { resolveRef: resolver() })
+    expect(html).toContain('md-ref md-ref-stage')
+    expect(html).toContain('Stage84.md')
+    expect(html).not.toContain(`>${href}<`)
+    expect(html).toContain(`href="${href}"`)
+  })
+
   it('degrades an unknown bare ID to a dead chip that still routes', () => {
     const html = markdown.render('看 task_deadbeef99 吧', {
       resolveRef: resolver(),

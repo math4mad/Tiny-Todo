@@ -123,6 +123,8 @@ export interface Task {
   branch: string
   /** Stage 83 — linked worktree folder or name hint; empty = main tree / unknown */
   worktree: string
+  /** Stage 85 — URI of the Stage/ audit note for this work, e.g. tiny-todo://projects/<key>/stages/Stage84.md */
+  stageUri: string
   /** the machine that did the work, e.g. `mac-mini.local` */
   machine: string
   /** the model that did the work — a model id from the Academy, or any label */
