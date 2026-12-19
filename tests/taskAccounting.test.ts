@@ -19,7 +19,7 @@ const STAMP = '2026-12-19T03:00:00.000Z'
 
 function makeLibrary() {
   return normalizeLibrary({
-    version: 17,
+    version: 18,
     projects: [
       {
         id: 'proj_todo',
@@ -116,9 +116,9 @@ describe('task accounting predicates', () => {
   })
 
   it('keeps scheduling values mapped through taskUpdated', () => {
-    expect(LIBRARY_VERSION).toBe(17)
+    expect(LIBRARY_VERSION).toBe(18)
     const lib = normalizeLibrary({
-      version: 17,
+      version: 18,
       tasks: [
         {
           id: 'task_inbox',
@@ -266,9 +266,9 @@ describe('MCP review gate', () => {
     expect((parsePayload(completed).task as { status: string }).status).toBe('completed')
   })
 
-  it('keeps the MCP tool count at 55 with no todos_* tools', () => {
+  it('keeps the MCP tool count at 59 with no todos_* tools', () => {
     const names = TODO_TOOL_DEFINITIONS.map((tool) => tool.name)
-    expect(names).toHaveLength(55)
+    expect(names).toHaveLength(59)
     expect(names.some((name) => name.startsWith('todos_'))).toBe(false)
   })
 })

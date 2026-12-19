@@ -7,7 +7,7 @@
  */
 
 /** 当前库文件格式版本；迁移逻辑按它判断是否需要升级。 */
-export const LIBRARY_VERSION = 17
+export const LIBRARY_VERSION = 18
 
 /** 实体主键：带前缀的短随机串（如 `task_…`）。 */
 export type Id = string
@@ -526,8 +526,13 @@ export interface Proposal {
  * 只保存决定、原因与当时证据的元数据快照（不复制命令输出正文 / memo 正文）。
  */
 
-/** 决议来源类型：验收通过 / 验收退回 / 提案收尾。 */
-export type ResolutionKind = 'review-accept' | 'review-return' | 'proposal-close'
+/** 决议来源类型：验收通过 / 验收退回 / 提案收尾 / 偏差接受 / 人工介入。 */
+export type ResolutionKind =
+  | 'review-accept'
+  | 'review-return'
+  | 'proposal-close'
+  | 'divergence-accepted'
+  | 'human-intervention'
 
 /** 决议结果。 */
 export type ResolutionDecision = 'accepted' | 'returned' | 'closed'
@@ -553,6 +558,16 @@ export interface ResolutionSnapshot {
   diffDeletions: number | null
 }
 
+/** 一次人工直接介入：改了什么、为什么改、是否已更新执行计划（只存 hash 与短文本）。 */
+export interface InterventionRecord {
+  target: string
+  beforeHash: string
+  afterHash: string
+  intent: string
+  linkedCommentId: string | null
+  updatesExecutedPlan: boolean
+}
+
 /** 一条可同步的决议记录：决定、理由与当时证据的元数据快照。 */
 export interface ResolutionRecord {
   id: Id
@@ -565,7 +580,7 @@ export interface ResolutionRecord {
   /** 决定当时的运行证据摘要（元数据），没有证据为 null */
   evidence: RunVerification | null
   decision: ResolutionDecision
-  /** 退回原因 / 提案收尾状态等简短说明；不是正文 */
+  /** 退回原因 / 提案收尾状态 / 偏差 id / 介入原因等简短说明；不是正文 */
   note: string
   decidedBy: 'human'
   decidedAt: string
@@ -574,6 +589,62 @@ export interface ResolutionRecord {
   deletedAt: string | null
   /** Stage 78 — delta-first 基线快照；旧记录没有这个字段 */
   snapshot?: ResolutionSnapshot
+  /** Stage 81 — 可追踪的直接介入元数据；仅 human-intervention 使用 */
+  intervention?: InterventionRecord
+}
+
+/** Stage 81 — 可寻址评审评论的锚点类型。 */
+export type ReviewCommentAnchorKind =
+  | 'checklist-item'
+  | 'task-notes'
+  | 'run-evidence'
+  | 'evidence-command'
+  | 'diff-file'
+  | 'proposal-goal'
+  | 'plan-step'
+
+/** Stage 81 — 评论锚点：指向具体验收项 / 证据 / diff 文件 / 提案目标 / 计划步骤。 */
+export interface ReviewCommentAnchor {
+  kind: ReviewCommentAnchorKind
+  id: string
+  label: string
+}
+
+/** Stage 81 — Agent 解决评论时附带的实际变化链接（delta）。 */
+export interface ReviewCommentDelta {
+  runId: Id | null
+  commit: string | null
+  evidenceAdded: boolean
+  checklistChanged: boolean
+  planStep: string | null
+}
+
+/** Stage 81 — 评论解决记录：谁解决、说明、关联 delta 与时间。 */
+export interface ReviewCommentResolution {
+  resolvedBy: 'human' | 'agent'
+  note: string
+  delta: ReviewCommentDelta
+  resolvedAt: string
+}
+
+/** Stage 81 — 评论状态。 */
+export type ReviewCommentStatus = 'open' | 'resolved' | 'wontfix'
+
+/** Stage 81 — 可寻址评审评论：有状态、有解决记录，Agent 回复必须回链 delta。 */
+export interface ReviewComment {
+  id: Id
+  projectId: Id | null
+  taskId: Id | null
+  proposalId: Id | null
+  parentId: Id | null
+  anchor: ReviewCommentAnchor
+  body: string
+  status: ReviewCommentStatus
+  author: 'human' | 'agent'
+  resolution: ReviewCommentResolution | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
 }
 
 /** 整个本地库的可序列化快照；单文件同步与合并都以它为单位。 */
@@ -592,6 +663,8 @@ export interface Library {
   agentRuns: AgentRun[]
   /** Stage 77 — 人类信箱 P1 决议记录 */
   resolutions: ResolutionRecord[]
+  /** Stage 81 — 可寻址评审评论 */
+  reviewComments: ReviewComment[]
   /** set once the starter catalog has been laid down; null = never seeded */
   linksSeededAt: string | null
   /** Stage 29 — set once the starter tags have been laid down */
@@ -643,6 +716,7 @@ export function emptyLibrary(): Library {
     agentRuns: [],
     proposals: [],
     resolutions: [],
+    reviewComments: [],
     linksSeededAt: null,
     tagsSeededAt: null,
     updatedAt: new Date().toISOString(),

@@ -556,7 +556,7 @@ Policy shape (all fields optional; normalized server-side):
   `policy { scope: "global", storage: "machine-local", totalTools, enabledTools,
   disabledTools, overriddenDescriptions }`,
   `longTask { convention: "finished:false + waitSec", supported: false }`,
-  9 `families` with every tool's `access`, `enabled`, `disabledBy` (`"tool"` /
+  10 `families` with every tool's `access`, `enabled`, `disabledBy` (`"tool"` /
   `"family"` / `null`) and `descriptionOverridden`, plus
   `alwaysEnabled: [{ name: "capabilities", access: "read" }]`. No tokens, URLs,
   paths or bodies are returned.
@@ -808,7 +808,7 @@ field or Workspace entity. A single-task worktree hint remains a deferred P2 ide
 ### `RunVerification.manifest` (auto-captured, metadata only)
 
 A pi/autopilot run now leaves an automatic manifest alongside agent-reported
-verification. `LIBRARY_VERSION` stays 17 (JSON payload only — no table/column
+verification. Stage 80 added no schema bump (JSON payload only — no table/column
 migration):
 
 ```json
@@ -875,3 +875,78 @@ Agents may self-report what they are doing so humans do not need a terminal:
   explicitly **not counted** in the pending-decision total / `HealthDecisions`.
   `SeatArea` also renders the progress block after a run ends. No new scheduler
   or status value is introduced (`AgentRun.status` remains four values).
+
+## 18. Plan ledger, anchored review comments & interventions (Stage 81)
+
+### Schema & sync changes
+
+- `LIBRARY_VERSION` 17 → 18: new `reviewComments: ReviewComment[]` collection.
+  SQLite `DB_SCHEMA_VERSION` 5 → 6 adds the `review_comments` table + indexes
+  (`task_id`, `project_id`, `proposal_id`, `status`); payload JSON carries the
+  full comment. `board.json` exports/imports `reviewComments` with `projectId`
+  remapped on adoption; peer sync uses id + `updatedAt` last-write-wins + tombstones.
+- `ResolutionRecord` gains optional `intervention?: InterventionRecord` and two
+  new kinds: `divergence-accepted` and `human-intervention` (both `decision:
+  "accepted"`). Old libraries normalize safely; unexpected kinds fall back to
+  `review-accept`.
+- No new routes/deep links.
+
+### Plan ledger (M5, derived read model)
+
+- `src/shared/planLedger.ts` `buildTaskPlanLedger(library, taskId)`:
+  - `conceptual`: task checklist steps (`id / title / required / done`);
+  - `executed`: run count, command/failed-command counts, tests summary, diff
+    summary, commits, resolution/intervention counts;
+  - `divergences`: `unmet-required`, `missing-evidence`, `checklist-changed`,
+    `failed-run-retry`, `commit-without-evidence`, each with trigger, resolved
+    state and linked `ResolutionRecord` (accepting writes
+    `ResolutionRecord(kind: "divergence-accepted", note: <divergence id>)`);
+  - `interventions`: `human-intervention` resolution records.
+- MCP read-only `get_plan_ledger { task }` (family `runs`); Assistant read-only
+  whitelist includes it.
+- UI: `PlanLedgerView` inside the readiness pack — concept vs execution,
+  divergence list with **Accept divergence** / **Request explanation** (creates a
+  human `plan-step` comment) and intervention history.
+
+### Anchored review comments (M6)
+
+- `ReviewComment` shape: `id / projectId / taskId / proposalId / parentId /
+  anchor { kind, id, label } / body / status (open|resolved|wontfix) / author
+  (human|agent) / resolution { resolvedBy, note, delta { runId, commit,
+  evidenceAdded, checklistChanged, planStep }, resolvedAt } / timestamps /
+  deletedAt`.
+- Anchor kinds: `checklist-item`, `task-notes`, `run-evidence`,
+  `evidence-command`, `diff-file`, `proposal-goal`, `plan-step` (UI exposes
+  task notes, latest run evidence, commit diff file, proposal goal, checklist
+  items, plan-step comments from ledger).
+- MCP tools (family `comments`, tools 55 → 59):
+  - `list_review_comments { taskId?, proposalId?, project?, status?, limit? }`
+    (read; Assistant read-only whitelist);
+  - `add_review_comment { taskId?|proposalId?|project?, anchor, body, parentId? }`
+    (author `agent`; validates anchor kind/body/target);
+  - `resolve_review_comment { id, resolutionNote, delta, status? }` (requires
+    at least one delta field and an open comment; already-resolved rejects).
+- UI: `ReviewComments` in task detail lists comments/anchors, lets humans add
+  comments and resolve with note + delta links; ReviewPanel / readiness pack
+  show open comment counts. Task detail / pack show delta summary
+  (“Changed: commit x · evidence added …”).
+- `tests/reviewComments.test.ts`, `tests/projectBoard.test.ts` cover
+  normalization, LWW merge, board export/import remap, MCP add/list/resolve,
+  invalid input rejection and assistant read-only whitelist.
+
+### Traceable direct intervention (M7)
+
+- `src/shared/intervention.ts`: target mapping (`title | notes | checklist |
+  commit`), short FNV-1a hash of before/after values (no content stored).
+- `useIntervention(task)` captures human edits while the card is in Doing
+  (open) or waiting for review; `InterventionPrompt` asks an optional one-line
+  “why?”. Saving dispatches `humanInterventionRecorded` →
+  `ResolutionRecord(kind: "human-intervention", intervention { target,
+  beforeHash, afterHash, intent, linkedCommentId, updatesExecutedPlan }, note =
+  intent)`.
+- `ResolutionTimeline` shows the new kinds + interval detail; plan ledger lists
+  interventions; `buildDispatchPrompt` appends `## 人工介入记录` (max 5 lines /
+  600 chars, clipped by the 4000-char prompt cap) from the card's
+  `human-intervention` records.
+- `tests/intervention.test.ts` covers hashing, reducers, normalization,
+  dispatch prompt injection/cap and i18n keys.

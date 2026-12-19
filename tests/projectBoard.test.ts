@@ -237,7 +237,7 @@ describe('applyProjectBoard', () => {
       makeTagId: () => 'tag_new_backend',
     })
     const lib = result.library
-    expect(result.imported).toEqual({ tasks: 2, memos: 1, proposals: 1, resolutions: 0, tags: 1 })
+    expect(result.imported).toEqual({ tasks: 2, memos: 1, proposals: 1, resolutions: 0, reviewComments: 0, tags: 1 })
 
     const done = lib.tasks.find((task) => task.id === 'task_done')!
     expect(done.projectId).toBe('proj_new')

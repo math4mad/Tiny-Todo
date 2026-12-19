@@ -7,6 +7,7 @@ import { entitiesActions } from '@/store/librarySlice'
 import { routerActions } from '@/store/routerSlice'
 import { uiActions } from '@/store/uiSlice'
 import { fallbackTaskRoute } from '@/lib/router'
+import { useIntervention } from '@/hooks/useIntervention'
 import { useCloseTaskDetail } from '@/hooks/useOverlayRoutes'
 import { selectMemosForTask, selectProjects, selectTags, selectTaskById } from '@/store/selectors'
 import type { Task } from '@/shared/types'
@@ -27,6 +28,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { DatePicker, PriorityPicker, RepeatPicker, TagPicker } from './taskDetail/pickers'
 import { Checklist } from './taskDetail/Checklist'
+import { InterventionPrompt } from './taskDetail/InterventionPrompt'
 import { ReadinessPanel } from './taskDetail/ReadinessPanel'
 import { ReviewPanel } from './taskDetail/ReviewPanel'
 import { ResolutionTimeline } from './taskDetail/ResolutionTimeline'
@@ -34,6 +36,7 @@ import { TaskTimeline } from './taskDetail/TaskTimeline'
 import { WorkSection } from './taskDetail/WorkSection'
 import { MemoSection } from './taskDetail/MemoSection'
 import { NotesField } from './taskDetail/NotesField'
+import { ReviewComments } from './taskDetail/ReviewComments'
 import { SeatArea } from './taskDetail/SeatArea'
 import { TaskDiffDialog } from './code/TaskDiffDialog'
 
@@ -57,6 +60,7 @@ export function TaskDetail() {
   const tags = useAppSelector(selectTags)
   const currentProject = task ? (projects.find((item) => item.id === task.projectId) ?? null) : null
   const titleRef = useRef<HTMLTextAreaElement>(null)
+  const intervention = useIntervention(task)
   /** Stage 42 — "what did the executor change": the commit's diff, in place. */
   const [diffOpen, setDiffOpen] = useState(false)
 
@@ -90,6 +94,7 @@ export function TaskDetail() {
 
   const patch = (changes: Partial<Task>) => {
     if (!task) return
+    intervention.capture(changes)
     dispatch(entitiesActions.taskUpdated({ id: task.id, patch: changes }))
   }
 
@@ -281,6 +286,15 @@ export function TaskDetail() {
                 />
               </div>
 
+              {intervention.pending ? (
+                <InterventionPrompt
+                  pending={intervention.pending}
+                  intent={intervention.intent}
+                  onIntent={intervention.setIntent}
+                  onSave={intervention.save}
+                  onSkip={intervention.skip}
+                />
+              ) : null}
               <ReadinessPanel key={task.id} task={task} onViewDiff={() => setDiffOpen(true)} />
               {task.reviewAt ? <ReviewPanel task={task} onViewDiff={() => setDiffOpen(true)} /> : null}
 
@@ -358,6 +372,8 @@ export function TaskDetail() {
               <div className="mt-5 border-t border-line pt-4">
                 <Checklist task={task} />
               </div>
+
+              <ReviewComments task={task} />
 
               <ResolutionTimeline task={task} />
 

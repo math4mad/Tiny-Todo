@@ -2,7 +2,8 @@
 import { normalizeRunVerification } from '../../../src/shared/library'
 import { mergeAgentIntoVerification } from '../../../src/shared/runManifest'
 import { normalizeRunProgress, RUN_PROGRESS_STATES } from '../../../src/shared/runProgress'
-import { findProject, text } from '../present'
+import { buildTaskPlanLedger } from '../../../src/shared/planLedger'
+import { findProject, findTaskRef, text } from '../present'
 import { RpcToolError, type Json, type ToolCallContext } from '../types'
 
 export const runsTools = [
@@ -63,6 +64,19 @@ export const runsTools = [
         },
       },
       required: ['state'],
+    },
+  },
+  {
+    name: 'get_plan_ledger',
+    title: 'Read plan ledger',
+    description:
+      'Read one task’s plan ledger: conceptual checklist steps, executed runs/evidence summary, divergence map with triggers/resolutions, and human interventions. Read-only derived read model.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string', description: 'Task id or tiny-todo:// link' },
+      },
+      required: ['task'],
     },
   },
   {
@@ -213,6 +227,16 @@ export async function handleRuns(ctx: ToolCallContext): Promise<Json | null> {
         ),
       }))
       return text({ ok: true, runId: target.id, progress })
+    }
+
+    case 'get_plan_ledger': {
+      const ref = String(args.task ?? '').trim()
+      if (!ref) throw new RpcToolError('task is required')
+      const task = findTaskRef(library, ref)
+      if (!task) throw new RpcToolError(`No to-do matching “${ref}”`)
+      const ledger = buildTaskPlanLedger(library, task.id)
+      if (!ledger) throw new RpcToolError(`No to-do matching “${ref}”`)
+      return text({ ledger })
     }
 
     case 'record_verification': {

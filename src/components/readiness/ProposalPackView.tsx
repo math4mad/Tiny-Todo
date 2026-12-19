@@ -21,6 +21,8 @@ const RESOLUTION_KIND: Record<string, MessageKey> = {
   'review-accept': 'resolution.kind.reviewAccept',
   'review-return': 'resolution.kind.reviewReturn',
   'proposal-close': 'resolution.kind.proposalClose',
+  'divergence-accepted': 'resolution.kind.divergenceAccepted',
+  'human-intervention': 'resolution.kind.humanIntervention',
 }
 
 export function ProposalPackView({
@@ -58,6 +60,11 @@ export function ProposalPackView({
           ) : null}
           {pack.unmetRequired > 0 ? (
             <span className="text-danger">{t('readiness.unmet', { n: pack.unmetRequired })}</span>
+          ) : null}
+          {pack.openComments > 0 ? (
+            <span className="text-info">
+              {t('review.comments.openCount', { n: pack.openComments })}
+            </span>
           ) : null}
           {onOpenLink ? (
             <button

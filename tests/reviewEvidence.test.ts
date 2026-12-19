@@ -151,7 +151,7 @@ describe('run verification normalization', () => {
     expect(verification?.failures[1].line).toBeNull()
     expect(verification?.failures[2].line).toBe(1)
     expect(normalizeRunVerification({ commands: [], tests: null, diff: null })?.failures).toEqual([])
-    expect(LIBRARY_VERSION).toBe(17)
+    expect(LIBRARY_VERSION).toBe(18)
   })
 
   it('counts failures-only evidence as evidence and defaults old libraries to version 17 / failures []', () => {
@@ -171,7 +171,7 @@ describe('run verification normalization', () => {
         },
       ],
     })
-    expect(lib.version).toBe(17)
+    expect(lib.version).toBe(18)
     expect(hasRunEvidence(lib.agentRuns[0])).toBe(true)
     expect(lib.agentRuns[0].verification?.failures).toHaveLength(1)
     expect(normalizeRunVerification({ commands: [], tests: { total: 1, passed: 1, failed: 0 }, diff: null })?.failures).toEqual([])

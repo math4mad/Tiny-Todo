@@ -27,8 +27,8 @@ const names = (list: { name: string }[]) => list.map((tool) => tool.name)
 describe('MCP tool registry', () => {
   it('maps every tool (including capabilities) to exactly one metadata row', () => {
     const tools = names(TODO_TOOL_DEFINITIONS)
-    expect(tools.length).toBe(55)
-    expect(new Set(tools).size).toBe(55)
+    expect(tools.length).toBe(59)
+    expect(new Set(tools).size).toBe(59)
     expect(tools).toContain('capabilities')
     expect(Object.keys(MCP_TOOL_METADATA).sort()).toEqual([...tools].sort())
     expect(names(capabilitiesTools)).toEqual(['capabilities'])
@@ -142,22 +142,22 @@ describe('MCP tool policy', () => {
       'Default',
     )
     const base = summarizeToolPolicy({})
-    expect(base).toEqual({ total: 55, enabled: 55, families: 9, overriddenDescriptions: 0 })
+    expect(base).toEqual({ total: 59, enabled: 59, families: 10, overriddenDescriptions: 0 })
     const linkCount = Object.values(MCP_TOOL_METADATA).filter((meta) => meta.family === 'links').length
     const summary = summarizeToolPolicy(policy)
-    expect(summary.total).toBe(55)
-    expect(summary.enabled).toBe(55 - linkCount - 1)
-    expect(summary.families).toBe(9)
+    expect(summary.total).toBe(59)
+    expect(summary.enabled).toBe(59 - linkCount - 1)
+    expect(summary.families).toBe(10)
     expect(summary.overriddenDescriptions).toBe(1)
   })
 
   it('builds dynamic instructions from enabled families only', () => {
     const familiesLine = (text: string) => /Currently enabled tool families: ([^.]+)\./.exec(text)?.[1]
     expect(familiesLine(buildMcpInstructions({}))).toBe(
-      'tasks, projects, proposals, memos, skills, links, seats, runs, blackboard',
+      'tasks, projects, proposals, memos, skills, links, seats, runs, comments, blackboard',
     )
     expect(familiesLine(buildMcpInstructions({ families: { links: false } }))).toBe(
-      'tasks, projects, proposals, memos, skills, seats, runs, blackboard',
+      'tasks, projects, proposals, memos, skills, seats, runs, comments, blackboard',
     )
     expect(
       familiesLine(buildMcpInstructions({ families: { links: false }, tools: { list_links: true } })),
@@ -203,18 +203,18 @@ describe('capabilities report and policy snapshot', () => {
     expect(report.policy).toMatchObject({
       scope: 'global',
       storage: 'machine-local',
-      totalTools: 55,
+      totalTools: 59,
       overriddenDescriptions: 1,
     })
     expect(report.policy.disabledTools).toBe(report.policy.totalTools - report.policy.enabledTools)
     expect(report.longTask).toEqual({ convention: 'finished:false + waitSec', supported: false })
-    expect(report.families).toHaveLength(9)
+    expect(report.families).toHaveLength(10)
     expect(report.alwaysEnabled).toEqual([{ name: 'capabilities', access: 'read' }])
     const all = [
       ...report.families.flatMap((family) => family.tools),
       ...report.alwaysEnabled,
     ]
-    expect(all).toHaveLength(55)
+    expect(all).toHaveLength(59)
 
     const memos = report.families.find((family) => family.id === 'memos')!
     expect(memos.enabled).toBe(false)
@@ -252,8 +252,8 @@ describe('capabilities report and policy snapshot', () => {
       { families: { links: false }, descriptions: { list_tasks: 'Mine' } },
       TODO_TOOL_DEFINITIONS,
     )
-    expect(snapshot.families).toHaveLength(9)
-    expect(snapshot.families.reduce((n, family) => n + family.tools.length, 0)).toBe(54)
+    expect(snapshot.families).toHaveLength(10)
+    expect(snapshot.families.reduce((n, family) => n + family.tools.length, 0)).toBe(58)
     expect(snapshot.metaTools).toHaveLength(1)
     expect(snapshot.metaTools[0]).toMatchObject({
       name: 'capabilities',

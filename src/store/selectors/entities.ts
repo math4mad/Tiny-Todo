@@ -15,6 +15,7 @@ import {
   projectsAdapter,
   proposalsAdapter,
   resolutionsAdapter,
+  reviewCommentsAdapter,
   skillLinksAdapter,
   tagsAdapter,
   tasksAdapter,
@@ -28,6 +29,7 @@ import type {
   Project,
   Proposal,
   ResolutionRecord,
+  ReviewComment,
   SkillLink,
   Tag,
   Task,
@@ -46,6 +48,7 @@ const linkCategorySelectors = linkCategoriesAdapter.getSelectors()
 const linkSelectors = linksAdapter.getSelectors()
 const agentRunSelectors = agentRunsAdapter.getSelectors()
 const resolutionSelectors = resolutionsAdapter.getSelectors()
+const reviewCommentSelectors = reviewCommentsAdapter.getSelectors()
 
 /* ── raw adapter lists (tombstones included) ─────────────────────────────── */
 
@@ -71,6 +74,8 @@ export const selectAllAgentRuns = (state: RootState): AgentRun[] =>
   agentRunSelectors.selectAll(state.entities.agentRuns)
 export const selectAllResolutions = (state: RootState): ResolutionRecord[] =>
   resolutionSelectors.selectAll(state.entities.resolutions)
+export const selectAllReviewComments = (state: RootState): ReviewComment[] =>
+  reviewCommentSelectors.selectAll(state.entities.reviewComments)
 
 /* ── live rows (no tombstones), in adapter order ─────────────────────────── */
 
@@ -106,6 +111,10 @@ export const selectAgentRuns = createSelector([selectAllAgentRuns], (runs) =>
 )
 export const selectResolutions = createSelector([selectAllResolutions], (resolutions) =>
   resolutions.filter((resolution) => !resolution.deletedAt),
+)
+export const selectReviewComments = createSelector(
+  [selectAllReviewComments],
+  (comments) => comments.filter((comment) => !comment.deletedAt),
 )
 
 /* ── single rows: O(1) map lookups, tombstone-aware ──────────────────────── */
@@ -153,6 +162,7 @@ export const selectLibrary = createSelector(
     selectAllLinks,
     selectAllAgentRuns,
     selectAllResolutions,
+    selectAllReviewComments,
     selectLinksSeededAt,
     selectTagsSeededAt,
     selectLibraryUpdatedAt,
@@ -169,6 +179,7 @@ export const selectLibrary = createSelector(
     links,
     agentRuns,
     resolutions,
+    reviewComments,
     linksSeededAt,
     tagsSeededAt,
     updatedAt,
@@ -185,6 +196,7 @@ export const selectLibrary = createSelector(
     links,
     agentRuns,
     resolutions,
+    reviewComments,
     linksSeededAt,
     tagsSeededAt,
     updatedAt,

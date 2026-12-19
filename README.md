@@ -16,6 +16,7 @@ animates every state change with Motion.
 - **Things-style lists** — Inbox, Today, Upcoming, Anytime, Someday, Logbook
 - **Decision readiness pack & delta-first review (Stage 78)** — every waiting item in **Decisions** and every project card opens a decision-ready pack (what is being decided, evidence outcomes, gaps, provenance and links); after a decision, the card shows what changed since then (new runs, evidence, tests, diff, verdict, checklist, commit)
 - **Auto run manifest & live progress (Stage 80)** — autopilot/pi runs automatically capture git start/end shas, branch, dirty flags, diff stats, environment versions, lockfile digest and tool-call counts into `RunVerification.manifest` (metadata only); agents report state / intent / next risks through MCP `report_run_progress`; Decisions shows a read-only **In flight** section and task detail shows the self-report
+- **Plan ledger, anchored review comments & interventions (Stage 81)** — every card gets a **Plan vs execution** ledger (conceptual checklist vs runs/evidence, divergence map with Accept / Request explanation), addressable review comments anchored to checklist items / evidence / diff files / plan steps with resolve-delta records, and traceable human interventions (before/after hash + optional why) that reach the next dispatch prompt
 - **Kanban board** — Inbox / To do / Doing / Done columns, drag and drop cards,  per-column quick add, springs and layout animation; the list and the board are
   two views of the same tasks (`stage` is stored with the task and synced). Every
   project has its own board too, on the project page's **Board** tab
@@ -143,13 +144,16 @@ back to the human.
 | `route_skills` | route a query or `task` to a compact top-K of skills + matched SKILL.md sections (default `k=3`, max 5; deterministic keyword + category scoring, no model call). `project` boosts attached skills; `scope: "project"` searches only attached skills |
 | `read_skill` | read a SKILL.md from the scan roots: whole body without frontmatter, or one `section` matched by heading; returns `stale: true` when the file hash differs from the skill map |
 | `add_skill_to_project`, `remove_skill_from_project` | attach/detach a catalog skill (idempotent, tombstoned) |
-| `capabilities` | always-on read-only self-check: version / schema / protocol, 9 tool families with read/write/destructive `access`, enabled/disabled state + reasons, description-override flags, and the `finished:false + waitSec` convention (registered only, not implemented) |
+| `capabilities` | always-on read-only self-check: version / schema / protocol, 10 tool families with read/write/destructive `access`, enabled/disabled state + reasons, description-override flags, and the `finished:false + waitSec` convention (registered only, not implemented) |
+| `report_run_progress` | Stage 80 run self-report: state / doing / intent / next risks on a run (by runId or taskId) |
+| `get_plan_ledger` | Stage 81 read-only plan ledger: conceptual checklist vs executed runs/evidence, divergence map, interventions |
+| `list_review_comments`, `add_review_comment`, `resolve_review_comment` | Stage 81 anchored review comments; resolve requires a concrete delta link |
 
 ### MCP tool governance
 
 **Settings → MCP · AI agents → MCP tools** controls what external MCP clients see on this machine (stored locally in `app.store` key `mcp.toolPolicy`, not synced):
 
-- 9 tool families (`tasks`, `projects`, `proposals` including `get_alignment`, `memos`, `skills`, `links`, `seats`, `runs`, `blackboard`), with a family switch and a per-tool switch (single-tool override wins over the family toggle). `capabilities` is always enabled.
+- 10 tool families (`tasks`, `projects`, `proposals` including `get_alignment`, `memos`, `skills`, `links`, `seats`, `runs`, `comments`, `blackboard`), with a family switch and a per-tool switch (single-tool override wins over the family toggle). `capabilities` is always enabled.
 - Disabled tools disappear from `tools/list` and the dynamic `initialize.instructions`; calling one directly via `tools/call` returns a clear "disabled in Settings → MCP → MCP tools" error. Changes apply on the next request without restarting the MCP server.
 - Per-tool description overrides (max 2000 chars; empty/reset restores the default) apply to `tools/list` and show `descriptionOverridden` in `capabilities`.
 - Every tool carries standard MCP `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) derived from an explicit registry; `capabilities` is the compact catalog for agents (no tokens, paths or bodies).

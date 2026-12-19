@@ -11,6 +11,7 @@ import type { DoneGrade } from '@/shared/rubric'
 import { DecisionEvidence } from '../decisions/DecisionEvidence'
 import { RunManifestSummary } from '../taskDetail/RunManifestSummary'
 import { DeltaChangeList } from './DeltaChanges'
+import { PlanLedgerView } from './PlanLedgerView'
 
 const GRADE_TONE: Record<DoneGrade, string> = {
   complete: 'bg-accent-soft text-accent',
@@ -23,6 +24,8 @@ const RESOLUTION_KIND: Record<string, MessageKey> = {
   'review-accept': 'resolution.kind.reviewAccept',
   'review-return': 'resolution.kind.reviewReturn',
   'proposal-close': 'resolution.kind.proposalClose',
+  'divergence-accepted': 'resolution.kind.divergenceAccepted',
+  'human-intervention': 'resolution.kind.humanIntervention',
 }
 
 function durationText(ms: number | null): string | null {
@@ -132,6 +135,11 @@ export function TaskPackView({
               {t('decisions.lastRejection', { note: pack.reviewNote })}
             </p>
           ) : null}
+          {pack.openComments > 0 ? (
+            <p className="mt-1 text-caption text-info">
+              {t('review.comments.openCount', { n: pack.openComments })}
+            </p>
+          ) : null}
         </Section>
 
         <Section label={t('readiness.evidence')}>
@@ -176,6 +184,8 @@ export function TaskPackView({
           ))}
         </div>
       </Section>
+
+      <PlanLedgerView taskId={pack.taskId} />
 
       <div className="grid gap-2 sm:grid-cols-2">
         <Section label={t('readiness.lastDecision')}>

@@ -6,7 +6,7 @@ import { isDesktop } from '@/lib/bridge'
 import { seatPolicies } from '@/lib/seats'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
-import { selectLatestRunByTask } from '@/store/selectors'
+import { selectLatestRunByTask, selectLibrary } from '@/store/selectors'
 import { hasRunEvidence, type Task } from '@/shared/types'
 import { buildFailureReworkNote, hasTestFailureEvidence, splitAcceptance } from '@/shared/review'
 import { gradeTask, type DoneGrade, type DoneIssue } from '@/shared/rubric'
@@ -45,6 +45,10 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
   const dispatch = useAppDispatch()
   const { t, tn, lang } = useT()
   const latestRuns = useAppSelector(selectLatestRunByTask)
+  const library = useAppSelector(selectLibrary)
+  const openComments = library.reviewComments.filter(
+    (comment) => !comment.deletedAt && comment.status === 'open' && comment.taskId === task.id,
+  ).length
   const run = latestRuns.get(task.id) ?? null
   const verification = run?.verification ?? null
   const evidence = hasRunEvidence(run)
@@ -131,6 +135,11 @@ export function ReviewPanel({ task, onViewDiff }: { task: Task; onViewDiff?: () 
             >
               {t(`review.grade.${verdict.grade}`)}
             </span>
+            {openComments > 0 ? (
+              <span className="rounded-full bg-info/10 px-1.5 py-[1px] text-caption font-medium text-info">
+                {t('review.comments.openCount', { n: openComments })}
+              </span>
+            ) : null}
           </div>
           <div className="mt-0.5 text-caption leading-relaxed text-muted">{t('detail.reviewBody')}</div>
         </div>

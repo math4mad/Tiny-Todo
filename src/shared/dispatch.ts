@@ -39,6 +39,8 @@ export interface DispatchPromptInput {
   rules?: string | null
   /** 项目级自定义 prompt；为空时使用卡片生成的默认模板 */
   customPrompt?: string | null
+  /** Stage 81 — human intervention summaries (target + why) from the timeline */
+  interventions?: string[]
 }
 
 const DEFAULT_RULES = '先读项目里的 AGENTS.MD、README.md、Stage/init.md 与最近的 Stage 文档，按项目约定执行。'
@@ -67,6 +69,10 @@ export function buildDispatchPrompt(input: DispatchPromptInput): string {
   const notes = clipText(task.notes ?? '', DISPATCH_GOAL_LIMIT)
   const rules = rulesExcerpt(input.rules)
   const rejection = clipText(task.reviewNote ?? '', DISPATCH_NOTE_LIMIT)
+  const interventions = (input.interventions ?? [])
+    .map((line) => clipText(line, 200))
+    .filter(Boolean)
+    .slice(0, 5)
 
   const sections: string[] = []
   if (custom) sections.push(custom)
@@ -75,6 +81,9 @@ export function buildDispatchPrompt(input: DispatchPromptInput): string {
   sections.push(`## 验收标准\n${acceptanceBlock(task)}`)
   sections.push(`## 项目规则\n${rules || DEFAULT_RULES}`)
   if (rejection) sections.push(`## 上次退回原因\n${rejection}`)
+  if (interventions.length > 0) {
+    sections.push(`## 人工介入记录\n${clipText(interventions.join('\n'), 600)}`)
+  }
   sections.push(
     [
       '## 交付要求',

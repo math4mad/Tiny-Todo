@@ -4,11 +4,13 @@ import {
   type AgentRun,
   type Area,
   type KanbanStage,
+  type InterventionRecord,
   type Library,
   type LinkCategory,
   type Memo,
   type Project,
   type Proposal,
+  type ReviewComment,
   type ResolutionRecord,
   type SkillLink,
   type Tag,
@@ -22,6 +24,7 @@ import { createResolutionRecord, snapshotForTask } from '@/shared/resolutions'
 import {
   byLinkOrder,
   byResolutionThenCreated,
+  byReviewCommentThenCreated,
   byRunThenCreated,
   byMemoOrder,
   byOrderThenCreated,
@@ -89,6 +92,11 @@ export const resolutionsAdapter = createEntityAdapter<ResolutionRecord, string>(
   sortComparer: byResolutionThenCreated,
 })
 
+export const reviewCommentsAdapter = createEntityAdapter<ReviewComment, string>({
+  selectId: (comment) => comment.id,
+  sortComparer: byReviewCommentThenCreated,
+})
+
 export interface EntitiesState {
   tasks: EntityState<Task, string>
   memos: EntityState<Memo, string>
@@ -101,6 +109,7 @@ export interface EntitiesState {
   links: EntityState<WebLink, string>
   agentRuns: EntityState<AgentRun, string>
   resolutions: EntityState<ResolutionRecord, string>
+  reviewComments: EntityState<ReviewComment, string>
   linksSeededAt: string | null
   tagsSeededAt: string | null
   loaded: boolean
@@ -119,6 +128,7 @@ const initialState: EntitiesState = {
   links: linksAdapter.getInitialState(),
   agentRuns: agentRunsAdapter.getInitialState(),
   resolutions: resolutionsAdapter.getInitialState(),
+  reviewComments: reviewCommentsAdapter.getInitialState(),
   linksSeededAt: null,
   tagsSeededAt: null,
   loaded: false,
@@ -138,6 +148,10 @@ function applyLibrary(state: EntitiesState, raw: Library) {
   state.links = linksAdapter.setAll(state.links, library.links)
   state.agentRuns = agentRunsAdapter.setAll(state.agentRuns, library.agentRuns)
   state.resolutions = resolutionsAdapter.setAll(state.resolutions, library.resolutions)
+  state.reviewComments = reviewCommentsAdapter.setAll(
+    state.reviewComments,
+    library.reviewComments,
+  )
   state.linksSeededAt = library.linksSeededAt
   state.tagsSeededAt = library.tagsSeededAt
   state.updatedAt = library.updatedAt
@@ -362,6 +376,70 @@ const librarySlice = createSlice({
       touch(state)
     },
 
+    /** Stage 81 — M5: accept a plan divergence as a durable resolution record. */
+    divergenceAccepted(
+      state,
+      action: PayloadAction<{
+        taskId: string
+        divergenceId: string
+        projectId?: string | null
+        proposalId?: string | null
+      }>,
+    ) {
+      const stamp = nowIso()
+      resolutionsAdapter.addOne(
+        state.resolutions,
+        createResolutionRecord({
+          kind: 'divergence-accepted',
+          projectId: action.payload.projectId ?? null,
+          taskId: action.payload.taskId,
+          proposalId: action.payload.proposalId ?? null,
+          note: action.payload.divergenceId,
+          at: stamp,
+        }),
+      )
+      touch(state)
+    },
+    /** Stage 81 — M7: record a direct human intervention (hashes + intent). */
+    humanInterventionRecorded(
+      state,
+      action: PayloadAction<{
+        taskId?: string | null
+        projectId?: string | null
+        proposalId?: string | null
+        intervention: InterventionRecord
+      }>,
+    ) {
+      const stamp = nowIso()
+      resolutionsAdapter.addOne(
+        state.resolutions,
+        createResolutionRecord({
+          kind: 'human-intervention',
+          projectId: action.payload.projectId ?? null,
+          taskId: action.payload.taskId ?? null,
+          proposalId: action.payload.proposalId ?? null,
+          note: action.payload.intervention.intent,
+          at: stamp,
+          intervention: action.payload.intervention,
+        }),
+      )
+      touch(state)
+    },
+    /** Stage 81 — M6: anchored review comment created from the UI. */
+    reviewCommentCreated(state, action: PayloadAction<ReviewComment>) {
+      reviewCommentsAdapter.addOne(state.reviewComments, action.payload)
+      touch(state)
+    },
+    reviewCommentUpdated(
+      state,
+      action: PayloadAction<{ id: string; patch: Partial<ReviewComment> }>,
+    ) {
+      reviewCommentsAdapter.updateOne(state.reviewComments, {
+        id: action.payload.id,
+        changes: { ...action.payload.patch, updatedAt: nowIso() },
+      })
+      touch(state)
+    },
     taskStageChanged(state, action: PayloadAction<{ id: string; stage: KanbanStage }>) {
       const task = state.tasks.entities[action.payload.id]
       if (!task) return

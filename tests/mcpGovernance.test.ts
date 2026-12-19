@@ -51,7 +51,7 @@ function makeOptions(
         uptimeMs: 0,
         database: { path: null, sizeBytes: 0, rows: {} },
         peer: { url: null, port: null, peers: 0, lastAt: null, lastOk: null },
-        mcp: { enabled: true, running: true, port: 0, tools: { total: 55, enabled: 55, families: 9 } },
+        mcp: { enabled: true, running: true, port: 0, tools: { total: 59, enabled: 59, families: 10 } },
         seats: { sessions: 0, active: 0 },
         tasks: { open: 0, doing: 0, running: 0 },
         queue: { writes: 0 },
@@ -68,9 +68,9 @@ function makeOptions(
 }
 
 describe('effectiveToolDefinitions', () => {
-  it('returns all 55 tools with standard annotations and descriptions', () => {
+  it('returns all 59 tools with standard annotations and descriptions', () => {
     const tools = effectiveToolDefinitions(undefined)
-    expect(tools).toHaveLength(55)
+    expect(tools).toHaveLength(59)
     const create = tools.find((tool) => tool.name === 'create_task')!
     expect(create.annotations).toEqual({
       readOnlyHint: false,
@@ -126,9 +126,9 @@ describe('handleCapabilities', () => {
     const content = (result as { content: { text: string }[] }).content
     const report = JSON.parse(content[0].text) as ReturnType<typeof buildMcpCapabilities>
     expect(report.server).toEqual({ name: 'todo', version: '9.9.9', schema: 17, protocol: '2025-06-18' })
-    expect(report.policy).toMatchObject({ totalTools: 55, enabledTools: 55, disabledTools: 0 })
+    expect(report.policy).toMatchObject({ totalTools: 59, enabledTools: 59, disabledTools: 0 })
     expect(report.longTask).toEqual({ convention: 'finished:false + waitSec', supported: false })
-    expect(report.families).toHaveLength(9)
+    expect(report.families).toHaveLength(10)
     expect(report.alwaysEnabled).toContainEqual({ name: 'capabilities', access: 'read' })
     expect(writes).toBe(0)
   })
@@ -165,11 +165,11 @@ describe('MCP protocol layer governance', () => {
       }
 
       const init = await rpc('initialize', { protocolVersion: '2025-06-18' })
-      expect(String(init.result?.instructions)).toContain('tasks, projects, proposals, memos, skills, links, seats, runs, blackboard')
+      expect(String(init.result?.instructions)).toContain('tasks, projects, proposals, memos, skills, links, seats, runs, comments, blackboard')
 
       const listAll = await rpc('tools/list')
       const allTools = listAll.result?.tools as { name: string; annotations?: unknown }[]
-      expect(allTools).toHaveLength(55)
+      expect(allTools).toHaveLength(59)
       expect(allTools.find((tool) => tool.name === 'capabilities')).toBeTruthy()
       expect(allTools.every((tool) => tool.annotations && typeof tool.annotations === 'object')).toBe(
         true,
@@ -198,7 +198,7 @@ describe('MCP protocol layer governance', () => {
 
       const initFiltered = await rpc('initialize', { protocolVersion: '2025-06-18' })
       const instructions = String(initFiltered.result?.instructions)
-      expect(instructions).toContain('Currently enabled tool families: tasks, projects, proposals, memos, skills, seats, runs, blackboard.')
+      expect(instructions).toContain('Currently enabled tool families: tasks, projects, proposals, memos, skills, seats, runs, comments, blackboard.')
       expect(instructions).not.toContain('links')
 
       const contentText = (result?: Record<string, unknown>): string => {
@@ -220,8 +220,8 @@ describe('MCP protocol layer governance', () => {
       const caps = await rpc('tools/call', { name: 'capabilities', arguments: {} })
       expect(caps.result?.isError).toBeUndefined()
       const report = JSON.parse(contentText(caps.result)) as ReturnType<typeof buildMcpCapabilities>
-      expect(report.policy.totalTools).toBe(55)
-      expect(report.policy.enabledTools).toBeLessThan(55)
+      expect(report.policy.totalTools).toBe(59)
+      expect(report.policy.enabledTools).toBeLessThan(59)
       expect(report.policy.overriddenDescriptions).toBe(1)
       expect(report.families.find((family) => family.id === 'links')?.enabled).toBe(false)
       expect(writes()).toBe(0)
@@ -252,18 +252,18 @@ describe('MCP policy store and settings snapshot', () => {
     expect(getMcpToolPolicy()).toEqual(saved)
     const linkCount = effectiveToolDefinitions().filter((tool) => tool.name.includes('link')).length
     expect(mcpToolCounts()).toEqual({
-      total: 55,
-      enabled: 55 - linkCount - 1,
-      families: 9,
+      total: 59,
+      enabled: 59 - linkCount - 1,
+      families: 10,
     })
 
     const snapshot = buildMcpToolPolicySnapshot(getMcpToolPolicy(), TODO_TOOL_DEFINITIONS)
     expect(snapshot.policy.families.links).toBe(false)
-    expect(snapshot.families).toHaveLength(9)
+    expect(snapshot.families).toHaveLength(10)
     expect(snapshot.metaTools).toEqual([
       expect.objectContaining({ name: 'capabilities', canDisable: false, enabled: true }),
     ])
-    expect(snapshot.counts).toMatchObject({ total: 55, families: 9, overriddenDescriptions: 1 })
+    expect(snapshot.counts).toMatchObject({ total: 59, families: 10, overriddenDescriptions: 1 })
     expect(
       snapshot.families
         .find((family) => family.id === 'tasks')
@@ -273,7 +273,7 @@ describe('MCP policy store and settings snapshot', () => {
 
     const reset = await saveMcpToolPolicy(store, { families: {}, tools: {}, descriptions: {} })
     expect(reset).toEqual({ families: {}, tools: {}, descriptions: {} })
-    expect(mcpToolCounts()).toEqual({ total: 55, enabled: 55, families: 9 })
+    expect(mcpToolCounts()).toEqual({ total: 59, enabled: 59, families: 10 })
 
     values.set('mcp.toolPolicy', 'corrupted')
     await loadMcpToolPolicy(store)

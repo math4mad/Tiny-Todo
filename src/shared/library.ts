@@ -13,6 +13,8 @@ import {
   type Proposal,
   type ProposalStatus,
   type RepoRef,
+  type InterventionRecord,
+  type ReviewComment,
   type ResolutionDecision,
   type ResolutionGrade,
   type ResolutionKind,
@@ -32,6 +34,7 @@ import { slugify } from './uri'
 import { normalizeSuspendDays } from './suspend'
 import { normalizeRunManifest } from './runManifest'
 import { normalizeRunProgress } from './runProgress'
+import { normalizeReviewComment } from './reviewComments'
 
 const TOMBSTONE_TTL_DAYS = 60
 
@@ -63,6 +66,10 @@ export const byResolutionThenCreated = (a: ResolutionRecord, b: ResolutionRecord
   b.decidedAt.localeCompare(a.decidedAt) ||
   b.createdAt.localeCompare(a.createdAt) ||
   a.id.localeCompare(b.id)
+
+/** Review comments in thread order; ties broken by id. */
+export const byReviewCommentThenCreated = (a: ReviewComment, b: ReviewComment) =>
+  a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
 
 /** Pinned links float to the top of their category, like memos do. */
 export const byLinkOrder = (a: WebLink, b: WebLink) =>
@@ -502,10 +509,28 @@ function normalizeResolutionSnapshot(raw: unknown): ResolutionSnapshot | undefin
   }
 }
 
+/** Stage 81 — 人工介入元数据规范化；旧记录 / 非法形状返回 undefined。 */
+function normalizeInterventionRecord(raw: unknown): InterventionRecord | undefined {
+  if (!isRecord(raw)) return undefined
+  const target = str(raw.target).trim().slice(0, 200)
+  if (!target) return undefined
+  return {
+    target,
+    beforeHash: str(raw.beforeHash).trim().slice(0, 80),
+    afterHash: str(raw.afterHash).trim().slice(0, 80),
+    intent: str(raw.intent).trim().slice(0, 500),
+    linkedCommentId: nullableStr(raw.linkedCommentId),
+    updatesExecutedPlan: raw.updatesExecutedPlan === true,
+  }
+}
+
 /** Stage 77 — 决议记录规范化；旧库没有这个字段，一律得到空数组。 */
 export function normalizeResolution(raw: AnyRecord, index = 0): ResolutionRecord {
   const kind: ResolutionKind =
-    raw.kind === 'review-return' || raw.kind === 'proposal-close'
+    raw.kind === 'review-return' ||
+    raw.kind === 'proposal-close' ||
+    raw.kind === 'divergence-accepted' ||
+    raw.kind === 'human-intervention'
       ? raw.kind
       : 'review-accept'
   const decision: ResolutionDecision =
@@ -525,6 +550,7 @@ export function normalizeResolution(raw: AnyRecord, index = 0): ResolutionRecord
       : null
   const decidedAt = isoOrNow(raw.decidedAt)
   const snapshot = normalizeResolutionSnapshot(raw.snapshot)
+  const intervention = normalizeInterventionRecord(raw.intervention)
   const record: ResolutionRecord = {
     id: str(raw.id, `resolution-${index + 1}`),
     kind,
@@ -543,6 +569,7 @@ export function normalizeResolution(raw: AnyRecord, index = 0): ResolutionRecord
     deletedAt: nullableStr(raw.deletedAt),
   }
   if (snapshot) record.snapshot = snapshot
+  if (intervention) record.intervention = intervention
   return record
 }
 
@@ -562,6 +589,7 @@ export function normalizeLibrary(raw: unknown): Library {
       agentRuns: [],
       proposals: [],
       resolutions: [],
+      reviewComments: [],
       linksSeededAt: null,
       tagsSeededAt: null,
       updatedAt: new Date(0).toISOString(),
@@ -632,6 +660,12 @@ export function normalizeLibrary(raw: unknown): Library {
         .map((resolution, index) => normalizeResolution(resolution, index))
         .filter((resolution) => resolution.id.length > 0)
     : []
+  const reviewComments = Array.isArray(raw.reviewComments)
+    ? raw.reviewComments
+        .filter(isRecord)
+        .map((comment, index) => normalizeReviewComment(comment, index))
+        .filter((comment) => comment.id.length > 0 && comment.body.length > 0)
+    : []
 
   return {
     version: LIBRARY_VERSION,
@@ -646,6 +680,7 @@ export function normalizeLibrary(raw: unknown): Library {
     links: pruneTombstones(links).sort(byLinkOrder),
     agentRuns: pruneTombstones(agentRuns).sort(byRunThenCreated),
     resolutions: pruneTombstones(resolutions).sort(byResolutionThenCreated),
+    reviewComments: pruneTombstones(reviewComments).sort(byReviewCommentThenCreated),
     linksSeededAt: nullableStr(raw.linksSeededAt),
     tagsSeededAt: nullableStr(raw.tagsSeededAt),
     updatedAt: isoOrNow(raw.updatedAt),
@@ -745,6 +780,7 @@ export function mergeLibraries(base: Library, incoming: Library): Library {
     links: mergeList(a.links, b.links),
     agentRuns: mergeList(a.agentRuns, b.agentRuns),
     resolutions: mergeList(a.resolutions, b.resolutions),
+    reviewComments: mergeList(a.reviewComments, b.reviewComments),
     // Seeding is a one-way latch: once either side has written the starter
     // catalog, a device that never seeded must not lay it down again.
     linksSeededAt: a.linksSeededAt ?? b.linksSeededAt,

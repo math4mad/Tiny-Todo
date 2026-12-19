@@ -9,7 +9,16 @@ import { formatDateTime } from '@/shared/dates'
 import { resolutionsForTask } from '@/shared/resolutions'
 import { evidenceCounts } from '@/shared/decisions'
 import type { ResolutionRecord, Task } from '@/shared/types'
+import type { MessageKey } from '@/i18n'
 import { useT } from '@/i18n'
+
+const RESOLUTION_KIND: Record<ResolutionRecord['kind'], MessageKey> = {
+  'review-accept': 'resolution.kind.reviewAccept',
+  'review-return': 'resolution.kind.reviewReturn',
+  'proposal-close': 'resolution.kind.proposalClose',
+  'divergence-accepted': 'resolution.kind.divergenceAccepted',
+  'human-intervention': 'resolution.kind.humanIntervention',
+}
 
 const GRADE_CLASS: Record<NonNullable<ResolutionRecord['grade']>, string> = {
   complete: 'bg-accent-soft text-accent',
@@ -36,12 +45,7 @@ export function ResolutionTimeline({ task }: { task: Task }) {
       <ol className="mt-2 space-y-2">
         {records.map((record) => {
           const counts = evidenceCounts(record.evidence)
-          const label =
-            record.kind === 'review-accept'
-              ? t('resolution.kind.reviewAccept')
-              : record.kind === 'review-return'
-                ? t('resolution.kind.reviewReturn')
-                : t('resolution.kind.proposalClose')
+          const label = t(RESOLUTION_KIND[record.kind])
           return (
             <li
               key={record.id}
@@ -81,6 +85,19 @@ export function ResolutionTimeline({ task }: { task: Task }) {
               {record.note && record.kind === 'review-return' ? (
                 <p className="mt-1 text-caption leading-relaxed text-muted">
                   {t('resolution.returnNote', { note: record.note })}
+                </p>
+              ) : null}
+              {record.kind === 'human-intervention' && record.intervention ? (
+                <p className="mt-1 break-words text-caption leading-relaxed text-muted">
+                  {t('resolution.interventionDetail', {
+                    target: record.intervention.target,
+                    intent: record.intervention.intent || record.note || '—',
+                  })}
+                </p>
+              ) : null}
+              {record.kind === 'divergence-accepted' && record.note ? (
+                <p className="mt-1 break-words text-caption leading-relaxed text-muted">
+                  {t('resolution.divergenceDetail', { id: record.note })}
                 </p>
               ) : null}
               {record.kind !== 'proposal-close' ? (

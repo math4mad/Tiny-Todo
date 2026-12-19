@@ -242,7 +242,7 @@ check('memo:get ignores an unknown memo', (await backend.api['memo:get']({ id: '
 await backend.api.summary({ today: 3, overdue: 1, inbox: 2 }, app)
 check('summary() updates the tray', true)
 check('setLocale() switches language', (await backend.api.setLocale({ language: 'zh' }, app)) === 'zh')
-check('db:info reports the live database', (await backend.api['db:info']({}, app))?.schema === 5)
+check('db:info reports the live database', (await backend.api['db:info']({}, app))?.schema === 6)
 check('skills:load reports a missing catalog', (await backend.api['skills:load']({}, app)).error !== null)
 
 // P1-8 — 删库后恢复：快照里的行要回到 todo.db，并同步重写 todo.json。

@@ -18,6 +18,7 @@ export const MCP_TOOL_FAMILIES = [
   'links',
   'seats',
   'runs',
+  'comments',
   'blackboard',
 ] as const
 
@@ -107,7 +108,13 @@ export const MCP_TOOL_METADATA: Record<string, McpToolMeta> = {
   get_run: { family: 'runs', access: 'read' },
   list_resolutions: { family: 'runs', access: 'read' },
   report_run_progress: { family: 'runs', access: 'write' },
+  get_plan_ledger: { family: 'runs', access: 'read' },
   record_verification: { family: 'runs', access: 'write' },
+
+  // review comments (Stage 81)
+  list_review_comments: { family: 'comments', access: 'read' },
+  add_review_comment: { family: 'comments', access: 'write' },
+  resolve_review_comment: { family: 'comments', access: 'write' },
 
   // blackboard
   blackboard_read: { family: 'blackboard', access: 'read' },

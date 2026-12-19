@@ -2,6 +2,7 @@
 import {
   createId,
   type AgentRun,
+  type InterventionRecord,
   type ResolutionDecision,
   type ResolutionGrade,
   type ResolutionKind,
@@ -27,6 +28,8 @@ export interface ResolutionInput {
   at: string
   /** Stage 78 — optional baseline snapshot for delta-first review */
   snapshot?: ResolutionSnapshot | null
+  /** Stage 81 — human intervention metadata */
+  intervention?: InterventionRecord | null
 }
 
 export function decisionForKind(kind: ResolutionKind): ResolutionDecision {
@@ -55,6 +58,7 @@ export function createResolutionRecord(input: ResolutionInput): ResolutionRecord
     deletedAt: null,
   }
   if (input.snapshot) record.snapshot = structuredCloneSafe(input.snapshot)
+  if (input.intervention) record.intervention = structuredCloneSafe(input.intervention)
   return record
 }
 

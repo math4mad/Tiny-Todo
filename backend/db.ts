@@ -29,8 +29,9 @@ import type { Library } from '../src/shared/types'
  * v4 (Stage 53) — `AgentRun.verification` 与 `Task.reviewNote` 只进 `payload`，
  * SQL 不变；仍然升版本，让 P1-8 的「迁移前快照」在第一次启动时留档。
  * v5 (Stage 77) — 人类信箱 P1：新增 `resolutions` 表存决议记录。
+ * v6 (Stage 81) — Workbench P1：新增 `review_comments` 表存可寻址评审评论。
  */
-export const DB_SCHEMA_VERSION = 5
+export const DB_SCHEMA_VERSION = 6
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (
@@ -154,6 +155,22 @@ CREATE INDEX IF NOT EXISTS resolutions_task ON resolutions(task_id);
 CREATE INDEX IF NOT EXISTS resolutions_project ON resolutions(project_id);
 CREATE INDEX IF NOT EXISTS resolutions_decided ON resolutions(decided_at);
 
+-- Stage 81 — Workbench P1 可寻址评审评论。
+CREATE TABLE IF NOT EXISTS review_comments (
+  id TEXT PRIMARY KEY,
+  project_id TEXT,
+  task_id TEXT,
+  proposal_id TEXT,
+  status TEXT,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS review_comments_task ON review_comments(task_id);
+CREATE INDEX IF NOT EXISTS review_comments_project ON review_comments(project_id);
+CREATE INDEX IF NOT EXISTS review_comments_proposal ON review_comments(proposal_id);
+CREATE INDEX IF NOT EXISTS review_comments_status ON review_comments(status);
+
 CREATE TABLE IF NOT EXISTS audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   at TEXT NOT NULL,
@@ -252,6 +269,17 @@ const SPECS: EntitySpec[] = [
       at(row, 'taskId'),
       at(row, 'proposalId'),
       at(row, 'decidedAt'),
+    ],
+  },
+  {
+    table: 'review_comments',
+    key: 'reviewComments',
+    columns: ['project_id', 'task_id', 'proposal_id', 'status'],
+    values: (row) => [
+      at(row, 'projectId'),
+      at(row, 'taskId'),
+      at(row, 'proposalId'),
+      at(row, 'status'),
     ],
   },
 ]

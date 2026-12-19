@@ -68,6 +68,7 @@ export interface TaskReadinessPack {
   evidenceSummary: ReadinessEvidenceSummary
   provenance: ReadinessProvenance
   lastResolution: ResolutionRecord | null
+  openComments: number
   memos: ReadinessMemoLink[]
   links: {
     taskUri: string
@@ -92,6 +93,7 @@ export interface ProposalReadinessPack {
   failedRuns: number
   unmetRequired: number
   lastResolution: ResolutionRecord | null
+  openComments: number
   delta: ReturnType<typeof buildProposalDelta>
   links: {
     proposalUri: string
@@ -196,6 +198,10 @@ export function buildTaskPack(
       recordedAt: verification?.recordedAt ?? null,
     },
     lastResolution: lastResolution(resolutionsForTask(library.resolutions, taskId)),
+    openComments: library.reviewComments.filter(
+      (comment) =>
+        !comment.deletedAt && comment.status === 'open' && comment.taskId === taskId,
+    ).length,
     memos,
     links: {
       taskUri: taskUri(project, task.id),
@@ -251,6 +257,13 @@ export function buildProposalPack(
     failedRuns: packs.filter((pack) => pack.decisionKind === 'run-failed').length,
     unmetRequired: packs.reduce((sum, pack) => sum + pack.unmetRequired, 0),
     lastResolution: lastResolution(resolutionsForProposal(library.resolutions, proposalId)),
+    openComments: library.reviewComments.filter(
+      (comment) =>
+        !comment.deletedAt &&
+        comment.status === 'open' &&
+        (comment.proposalId === proposalId ||
+          (comment.taskId !== null && tasks.some((task) => task.id === comment.taskId))),
+    ).length,
     delta: buildProposalDelta(library, proposalId, { since: options.since }),
     links: {
       proposalUri: proposalUri(project ?? proposal.projectId, proposal.id),

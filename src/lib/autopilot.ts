@@ -190,6 +190,25 @@ function state(): RootState {
   return store.getState() as RootState
 }
 
+/** Stage 81 — human interventions recorded on a card, oldest → newest. */
+function interventionSummaries(taskId: string): string[] {
+  return Object.values(state().entities.resolutions.entities)
+    .filter(
+      (record): record is NonNullable<typeof record> =>
+        Boolean(record) &&
+        !record!.deletedAt &&
+        record!.kind === 'human-intervention' &&
+        record!.taskId === taskId,
+    )
+    .sort((a, b) => a.decidedAt.localeCompare(b.decidedAt))
+    .map((record) => {
+      const item = record.intervention
+      const intent = item?.intent || record.note
+      return item ? `${item.target}: ${intent}` : intent
+    })
+    .filter(Boolean)
+}
+
 function tr(key: MessageKey, vars?: Vars): string {
   return translate(selectLanguage(state()), key, vars)
 }
@@ -304,7 +323,13 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
 
   const uri = taskUri(project, task.id)
   const rules = await projectRules(project)
-  const prompt = buildDispatchPrompt({ uri, task, rules, customPrompt: config.prompt })
+  const prompt = buildDispatchPrompt({
+    uri,
+    task,
+    rules,
+    customPrompt: config.prompt,
+    interventions: interventionSummaries(task.id),
+  })
   const label = 'pi'
   const threadKey = threadKeyWithSeat(
     threadKeyFor({ taskId: task.id, projectId: project.id }),

@@ -6,6 +6,7 @@
 // the app's own MCP port.
 import { blackboardTools } from '../blackboardApi'
 import { alignmentTools, handleAlignment } from './tools/alignment'
+import { commentsTools, handleComments } from './tools/comments'
 import { linksTools, handleLinks } from './tools/links'
 import { tasksTools, handleTasks } from './tools/tasks'
 import { projectsTools, handleProjects } from './tools/projects'
@@ -36,6 +37,7 @@ export const TODO_TOOL_DEFINITIONS = [
   ...linksTools,
   ...seatsTools,
   ...runsTools,
+  ...commentsTools,
   ...capabilitiesTools,
 ]
 
@@ -65,6 +67,7 @@ const HANDLERS = [
   handleLinks,
   handleSeats,
   handleRuns,
+  handleComments,
   handleCapabilities,
 ]
 
@@ -78,6 +81,8 @@ export const ASSISTANT_READ_ONLY_TOOLS = new Set([
   'get_proposal',
   'get_alignment',
   'list_resolutions',
+  'get_plan_ledger',
+  'list_review_comments',
   'list_memos',
   'get_memo',
   'list_tags',
