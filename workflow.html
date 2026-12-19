@@ -1,0 +1,885 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tiny-Todo · 工作流：从问题到提交</title>
+<meta name="description" content="Tiny-Todo 工作流静态图解：Task 单任务卡片、Proposals 聚合任务卡片，以及基于 Matt Pocock Main Flow 的六步分解方法。" />
+<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+<style>:root{--ink:#171c22;--sub:#5c6875;--line:#cfd6dd;--canvas:#f3f5f7;--blue:#0b6bb5;--green:#1e8e3e;--orange:#c2410c;--violet:#6d4bc4;--gray:#6b7785}*{box-sizing:border-box}html{scroll-behavior:smooth}body{background:var(--canvas);color:var(--ink);-webkit-font-smoothing:antialiased;margin:0;font-family:-apple-system,PingFang SC,Hiragino Sans GB,Microsoft YaHei,Helvetica Neue,Arial,sans-serif}a{color:inherit}.page{max-width:1500px;margin:0 auto;padding:26px 36px 56px}.topnav{color:var(--sub);border-bottom:1px solid #e1e6ea;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:28px;padding-bottom:14px;font-size:12px;display:flex}.topnav .brand{color:var(--ink);align-items:center;gap:8px;font-weight:700;text-decoration:none;display:inline-flex}.topnav .brand i{background:var(--blue);border-radius:50%;width:8px;height:8px}.topnav .links{flex-wrap:wrap;gap:6px;display:flex}.topnav .links a{border:1px solid #0000;border-radius:999px;padding:5px 10px;text-decoration:none;transition:background .15s,border-color .15s}.topnav .links a:hover{color:var(--ink);background:#fff;border-color:#e1e6ea}.topnav .links a.here{color:var(--ink);background:#fff;border-color:#cfd6dd;font-weight:600}.topbar{letter-spacing:.14em;color:var(--blue);text-transform:uppercase;align-items:center;gap:10px;margin-bottom:14px;font-size:11px;font-weight:700;display:flex}.topbar .dot{background:var(--blue);border-radius:50%;width:8px;height:8px}h1{letter-spacing:-.01em;margin:0 0 12px;font-size:32px;line-height:1.25}.lede{color:var(--sub);max-width:1080px;margin:0 0 18px;font-size:14.5px;line-height:1.8}.meta{flex-wrap:wrap;gap:8px;margin-bottom:18px;display:flex}.chip{color:#4b5563;background:#fff;border:1px solid #e1e6ea;border-radius:999px;align-items:center;gap:6px;padding:5px 10px;font-size:11px;text-decoration:none;display:inline-flex}.chip b{color:var(--ink);font-weight:600}.chip.link:hover{color:var(--blue);border-color:#b9d8ee}.summary-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0 30px;display:grid}.summary-card{background:#fff;border:1px solid #e1e6ea;border-radius:12px;padding:16px 18px;text-decoration:none;transition:border-color .15s,transform .15s,box-shadow .15s;display:block;box-shadow:0 1px 2px #10182808}.summary-card:hover{border-color:#b9d8ee;transform:translateY(-1px);box-shadow:0 6px 18px #1018280f}.summary-card .k{letter-spacing:.1em;text-transform:uppercase;font-size:11px;font-weight:700}.summary-card h3{margin:6px 0;font-size:16px}.summary-card p{color:var(--sub);margin:0;font-size:12px;line-height:1.7}.k.blue{color:var(--blue)}.k.orange{color:var(--orange)}.k.violet{color:var(--violet)}.figure{background:#fff;border:1px solid #e1e6ea;border-radius:14px;margin-bottom:26px;padding:26px 26px 20px;scroll-margin-top:16px;box-shadow:0 1px 2px #1018280a,0 8px 24px #1018280d}.fig-head{flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:6px;display:flex}.fig-head h2{margin:0;font-size:18px}.fig-head .tag{color:var(--sub);white-space:nowrap;font-size:11px}.fig-desc{color:var(--sub);max-width:1180px;margin:0 0 16px;font-size:13px;line-height:1.75}svg{width:100%;height:auto;display:block}.steps{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 26px;margin:18px 0 0;padding:0;list-style:none;display:grid}.steps li{color:#374151;gap:8px;font-size:12.2px;line-height:1.65;display:flex}.steps .n{color:#fff;background:var(--blue);border-radius:50%;flex:none;place-items:center;width:19px;height:19px;margin-top:1px;font-size:10px;font-weight:700;display:grid}.steps .n.g{background:var(--green)}.steps .n.o{background:var(--orange)}.steps .n.v{background:var(--violet)}.steps code,.fig-desc code,.callout code,.compare code,.footer code{background:#eef1f4;border-radius:4px;padding:1px 5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}.legend{color:var(--sub);border-top:1px dashed #e1e6ea;flex-wrap:wrap;gap:18px;margin-top:18px;padding:14px 2px 0;font-size:11.5px;display:flex}.legend span{align-items:center;gap:7px;display:inline-flex}.legend i{border-top:2px solid var(--gray);width:26px;height:0;display:inline-block}.legend i.dash{border-top-style:dashed}.legend i.blue{border-color:var(--blue)}.legend i.green{border-color:var(--green)}.legend i.orange{border-color:var(--orange)}.legend i.violet{border-color:var(--violet)}.section-title{letter-spacing:-.01em;margin:34px 0 10px;font-size:20px}.section-desc{color:var(--sub);max-width:1080px;margin:0 0 14px;font-size:13px;line-height:1.75}.table-wrap{background:#fff;border:1px solid #e1e6ea;border-radius:12px;margin-bottom:20px;overflow-x:auto;box-shadow:0 1px 2px #10182808}table{border-collapse:collapse;width:100%;min-width:760px}th,td{text-align:left;vertical-align:top;border-bottom:1px solid #edf0f3;padding:11px 14px;font-size:12.3px;line-height:1.65}th{color:#4b5563;letter-spacing:.04em;text-transform:uppercase;background:#f8fafc;font-size:11.5px;font-weight:700}tr:last-child td{border-bottom:none}td:first-child{width:150px;color:var(--ink);font-weight:600}.callout{border:1px solid #e1e6ea;border-left:3px solid var(--blue);color:#374151;background:#f8fafc;border-radius:8px;margin:16px 0 0;padding:12px 16px;font-size:12.3px;line-height:1.7}.callout b{color:var(--ink)}.footer{color:#7b8794;border-top:1px solid #e1e6ea;margin-top:34px;padding-top:18px;font-size:11.5px;line-height:1.85}.footer a{color:var(--blue);text-decoration:none}.footer a:hover{text-decoration:underline}.bx{fill:#fff;stroke:var(--line);stroke-width:1px}.bx-blue{fill:#fff;stroke:var(--blue);stroke-width:1.2px}.bx-orange{fill:#fff;stroke:var(--orange);stroke-width:1.2px}.bx-green{fill:#fff;stroke:var(--green);stroke-width:1.2px}.bx-violet{fill:#fff;stroke:var(--violet);stroke-width:1.2px}.soft-blue{fill:#eef6fc;stroke:#b9d8ee}.soft-orange{fill:#fdf2e9;stroke:#f0c9ab}.soft-green{fill:#eaf6ee;stroke:#b8dcc1}.soft-violet{fill:#f5f1fc;stroke:#cbb6ee}.soft-gray{fill:#f8fafc;stroke:#e1e6ea}.t{fill:var(--ink);font-size:13px;font-weight:600}.t-sm{fill:var(--ink);font-size:12px;font-weight:600}.s{fill:var(--sub);font-size:10.5px}.xs{fill:var(--sub);font-size:9.5px}.gl{letter-spacing:.09em;fill:#4b5563;font-size:11px;font-weight:700}.gl-blue{letter-spacing:.08em;fill:var(--blue);font-size:11px;font-weight:700}.gl-orange{letter-spacing:.08em;fill:var(--orange);font-size:11px;font-weight:700}.gl-green{letter-spacing:.08em;fill:var(--green);font-size:11px;font-weight:700}.gl-violet{letter-spacing:.08em;fill:var(--violet);font-size:11px;font-weight:700}.note{fill:#7b8794;font-size:10.5px}.mono{fill:#4b5563;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px}.mono-blue{fill:var(--blue);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px}.mono-orange{fill:var(--orange);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px}.mono-green{fill:var(--green);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px}.mono-violet{fill:var(--violet);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px}.stepnum{fill:#fff;text-anchor:middle;font-size:10px;font-weight:700}.pill{fill:#fff;stroke:var(--line);stroke-width:1px}@media (width<=860px){.page{padding:18px 16px 40px}h1{font-size:26px}.summary-grid,.steps{grid-template-columns:1fr}.figure{padding:18px 14px 16px}}@media print{body{background:#fff}.page{max-width:none;padding:0}.figure{break-inside:avoid;box-shadow:none;border-color:#d5dbe1}.topnav .links{display:none}}</style>
+</head>
+<body>
+<div class="page">
+	<nav class="topnav" aria-label="Tiny-Todo 文档导航">
+		<a class="brand" href="./index.html"><i></i>Tiny-Todo · Workflow</a>
+		<div class="links">
+			<a href="./index.html">项目主页</a>
+			<a href="./workflow.html" class="here">工作流</a>
+			<a href="./tutorial.html">使用教程</a>
+			<a href="./api/index.html">API 文档</a>
+		</div>
+	</nav>
+
+	<div class="topbar"><span class="dot"></span>Tiny-Todo · Workflow</div>
+	<h1>工作流：从问题到提交，一张卡片走完闭环</h1>
+	<p class="lede">
+		Tiny-Todo 最核心的特色不是“又一个待办清单”，而是把一件事完整地聚合成一张可交给 Agent 的卡片：
+		<b>问题以提示词的形式写下来，上下文附在卡片上，外部 Agent 在编程环境里完成编码，结果报告与提交信息再写回同一张卡片</b>。
+		简单的用 Task，复杂的用 Proposals 聚合多张任务卡；想先把问题问清楚，再用 Matt Pocock 的六步模板。
+	</p>
+	<div class="meta">
+		<span class="chip">粒度 <b>Task / Proposals / 六步模板</b></span>
+		<span class="chip">交接 <b>MCP + tiny-todo://</b></span>
+		<span class="chip">数据 <b>本地 SQLite · board.json 随 git</b></span>
+		<span class="chip">日期 <b>2026-12-18</b></span>
+		<a class="chip link" href="#loop">核心闭环</a>
+		<a class="chip link" href="#task">图 2 Task</a>
+		<a class="chip link" href="#proposal">图 3 Proposals</a>
+		<a class="chip link" href="#flow">图 4 六步</a>
+		<a class="chip link" href="#compare">对照表</a>
+	</div>
+
+	<div class="summary-grid">
+		<a class="summary-card" href="#task">
+			<span class="k blue">1 · Task</span>
+			<h3>单任务卡片</h3>
+			<p>适合边界清晰的单个任务。提示词、附属上下文、结果报告、提交信息都在同一张卡上，走完一轮任务闭环。</p>
+		</a>
+		<a class="summary-card" href="#proposal">
+			<span class="k orange">2 · Proposals</span>
+			<h3>聚合任务卡片</h3>
+			<p>复杂任务的总卡片：拆成多张 Task 分别执行，每步都有自己的结果报告与提交信息，总卡片实时聚合显示进度。</p>
+		</a>
+		<a class="summary-card" href="#flow">
+			<span class="k violet">3 · 六步模板</span>
+			<h3>先拷问，再分解</h3>
+			<p>基于 Matt Pocock Skills 的 Main Flow，在 Proposals 之上增加“问题拷问（对齐过程）”：先对齐再写 Spec、拆票与实现。</p>
+		</a>
+	</div>
+
+	<!-- ==================== 图 1 ==================== -->
+	<section class="figure" id="loop">
+		<div class="fig-head">
+			<h2>图 1 · 核心闭环：问题 → 上下文 → 编码 → 报告 → 提交</h2>
+			<span class="tag">端到端 · 一张卡片的完整生命周期</span>
+		</div>
+		<p class="fig-desc">
+			Tiny-Todo 负责聚合问题、附属上下文和写回结果；编码过程发生在外部 Agent 的编程环境里。
+			底部虚线回路表示“写回”不是终点——同一张卡片持续更新，成为下一次交接与验收的依据。
+		</p>
+
+		<svg viewBox="0 0 1440 560" role="img" aria-label="Tiny-Todo 核心工作流：聚合问题、附属上下文、外部 Agent 编码、写回结果报告、提交信息">
+			<defs>
+				<marker id="f1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+					<path d="M0,0 L10,5 L0,10 z" fill="#7b8794"></path>
+				</marker>
+				<marker id="f1-arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+					<path d="M0,0 L10,5 L0,10 z" fill="#0b6bb5"></path>
+				</marker>
+			</defs>
+
+			<!-- 分区横条 -->
+			<rect class="soft-blue" x="36" y="34" width="534" height="28" rx="6"></rect>
+			<text class="gl-blue" x="50" y="52">Tiny-Todo 工作台 · 聚合问题与上下文</text>
+
+			<rect class="soft-orange" x="592" y="34" width="256" height="28" rx="6"></rect>
+			<text class="gl-orange" x="606" y="52">外部 Agent · 编程环境</text>
+
+			<rect class="soft-green" x="870" y="34" width="534" height="28" rx="6"></rect>
+			<text class="gl-green" x="884" y="52">Tiny-Todo 工作台 · 写回与验收</text>
+
+			<!-- 步骤 1 -->
+			<rect class="bx-blue" x="36" y="78" width="256" height="310" rx="10"></rect>
+			<circle cx="60" cy="106" r="10" fill="#0b6bb5"></circle>
+			<text class="stepnum" x="60" y="109.5">1</text>
+			<text class="t" x="80" y="111">聚合问题</text>
+			<text class="s" x="52" y="136">以提示词的形式，一张卡一个问题</text>
+			<text class="s" x="52" y="170">Task：标题 + notes</text>
+			<text class="s" x="52" y="192">Proposal：title + goal</text>
+			<text class="s" x="52" y="214">想法 / 缺陷 / 需求先落成</text>
+			<text class="s" x="52" y="236">一张可执行、可交接的卡片</text>
+			<line x1="52" y1="258" x2="276" y2="258" stroke="#e5eaef"></line>
+			<text class="mono-blue" x="52" y="282">task_… · proposal_…</text>
+			<text class="note" x="52" y="304">问题本身就是 prompt 主体</text>
+
+			<!-- 步骤 2 -->
+			<rect class="bx" x="314" y="78" width="256" height="310" rx="10"></rect>
+			<circle cx="338" cy="106" r="10" fill="#0b6bb5"></circle>
+			<text class="stepnum" x="338" y="109.5">2</text>
+			<text class="t" x="358" y="111">附属上下文</text>
+			<text class="s" x="330" y="136">让外部 Agent 不必猜背景</text>
+			<text class="s" x="330" y="170">项目 · 标签 · 日期 · 优先级</text>
+			<text class="s" x="330" y="192">checklist · notes · memos</text>
+			<text class="s" x="330" y="214">GLOSSARY / ADR / Spec / 调研</text>
+			<text class="s" x="330" y="236">sourceLinks · tiny-todo:// 链接</text>
+			<line x1="330" y1="258" x2="554" y2="258" stroke="#e5eaef"></line>
+			<text class="mono-blue" x="330" y="282">project · memo · link</text>
+			<text class="note" x="330" y="304">memo 可置顶、可引用任务</text>
+
+			<!-- 步骤 3 -->
+			<rect class="bx-orange" x="592" y="78" width="256" height="310" rx="10"></rect>
+			<circle cx="616" cy="106" r="10" fill="#c2410c"></circle>
+			<text class="stepnum" x="616" y="109.5">3</text>
+			<text class="t" x="636" y="111">编码过程</text>
+			<text class="s" x="608" y="136">在外部 Agent 的编程环境里发生</text>
+			<text class="s" x="608" y="170">Codex · Claude Code · Trae ·</text>
+			<text class="s" x="608" y="192">T3 Code · opencode 等</text>
+			<text class="s" x="608" y="214">读取任务与仓库 / AGENTS.MD</text>
+			<text class="s" x="608" y="236">改代码 · 跑测试 · 产生提交</text>
+			<line x1="608" y1="258" x2="832" y2="258" stroke="#e5eaef"></line>
+			<text class="mono-orange" x="608" y="282">MCP · git · tests</text>
+			<text class="note" x="608" y="304">Tiny-Todo 不在这里写代码</text>
+
+			<!-- 步骤 4 -->
+			<rect class="bx-green" x="870" y="78" width="256" height="310" rx="10"></rect>
+			<circle cx="894" cy="106" r="10" fill="#1e8e3e"></circle>
+			<text class="stepnum" x="894" y="109.5">4</text>
+			<text class="t" x="914" y="111">写回结果报告</text>
+			<text class="s" x="886" y="136">把“做完”变成可核对的证据</text>
+			<text class="s" x="886" y="170">update_task / complete_task</text>
+			<text class="s" x="886" y="192">create_memo / update_memo</text>
+			<text class="s" x="886" y="214">验证结果 · Review · Retro</text>
+			<text class="s" x="886" y="236">checklist 勾选 · stage 更新</text>
+			<line x1="886" y1="258" x2="1110" y2="258" stroke="#e5eaef"></line>
+			<text class="mono-green" x="886" y="282">memo · checklist · review</text>
+			<text class="note" x="886" y="304">review: true → 交为待验收</text>
+
+			<!-- 步骤 5 -->
+			<rect class="bx-green" x="1148" y="78" width="256" height="310" rx="10"></rect>
+			<circle cx="1172" cy="106" r="10" fill="#1e8e3e"></circle>
+			<text class="stepnum" x="1172" y="109.5">5</text>
+			<text class="t" x="1192" y="111">提交信息</text>
+			<text class="s" x="1164" y="136">工作落在哪个 commit 一目了然</text>
+			<text class="s" x="1164" y="170">commit（短 sha）· machine · model</text>
+			<text class="s" x="1164" y="192">Git 标签页按 sha 前缀匹配</text>
+			<text class="s" x="1164" y="214">.ProjectTask/board.json 随 git 走</text>
+			<text class="s" x="1164" y="236">通过 → done；退回附 reviewNote</text>
+			<line x1="1164" y1="258" x2="1388" y2="258" stroke="#e5eaef"></line>
+			<text class="mono-green" x="1164" y="282">commit · machine · model</text>
+			<text class="note" x="1164" y="304">有提交时可打开 commit diff</text>
+
+			<!-- 水平箭头 -->
+			<line x1="294" y1="232" x2="310" y2="232" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f1-arrow)"></line>
+			<line x1="572" y1="232" x2="588" y2="232" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f1-arrow)"></line>
+			<line x1="850" y1="232" x2="866" y2="232" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f1-arrow)"></line>
+			<line x1="1128" y1="232" x2="1144" y2="232" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f1-arrow)"></line>
+
+			<!-- 交接边界说明 -->
+			<text class="note" x="720" y="424" text-anchor="middle">交接边界：Tiny-Todo 把「问题 + 上下文」经 MCP / tiny-todo:// 交给外部 Agent，再把「结果报告 + 提交信息」写回卡片。</text>
+			<text class="note" x="720" y="444" text-anchor="middle">MCP 端点 http://127.0.0.1:7317/mcp；任务链接 tiny-todo://projects/&lt;key&gt;/tasks/&lt;id&gt; 让 Agent 直接定位，不必手工复制 id。</text>
+
+			<!-- 闭环 -->
+			<path d="M1276 390 V514 H164 V394" fill="none" stroke="#0b6bb5" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#f1-arrow-blue)"></path>
+			<rect x="330" y="500" width="780" height="26" rx="13" fill="#fff" stroke="#e1e6ea"></rect>
+			<text class="s" x="720" y="517" text-anchor="middle">闭环 · 卡片持续更新：问题 → 上下文 → 外部编码 → 结果报告 → 提交信息</text>
+		</svg>
+
+		<ol class="steps">
+			<li><span class="n">1</span><span><b>聚合问题</b>：把想法、缺陷或需求写成一张卡片；Task 用「标题 + notes」，Proposal 用「title + goal」，它们就是交给 Agent 的提示词主体。</span></li>
+			<li><span class="n">2</span><span><b>附属上下文</b>：项目、标签、日期、优先级、checklist、memos（调研 / GLOSSARY / ADR / Spec）、sourceLinks 与 <code>tiny-todo://</code> 链接一起挂在卡片上，Agent 不必靠聊天历史猜背景。</span></li>
+			<li><span class="n">3</span><span><b>交接</b>：用 <code>tiny-todo://projects/&lt;key&gt;/tasks/&lt;id&gt;</code> 这样的稳定链接定位任务；本机 MCP <code>http://127.0.0.1:7317/mcp</code> 提供读写工具（<code>get_task</code>、<code>list_memos</code>、<code>update_task</code>、<code>create_memo</code> 等）。</span></li>
+			<li><span class="n o">4</span><span><b>编码过程</b>：外部 Agent（Codex、Claude Code、Trae、T3 Code、opencode 等）在自己的编程环境里读仓库与 <code>AGENTS.MD</code>，改代码、跑测试、产生提交；Tiny-Todo 不替它写代码。</span></li>
+			<li><span class="n g">5</span><span><b>写回结果报告</b>：Agent 通过 MCP 写 memo（验证结果、Review、Retro）、勾选 checklist、更新 <code>stage</code>；<code>review: true</code> 把卡片交为待验收。</span></li>
+			<li><span class="n g">6</span><span><b>写回提交信息</b>：把 <code>commit</code>（短 sha 即可）、<code>machine</code>、<code>model</code> 回填到任务卡；项目 Git 标签页按 sha 前缀双向匹配任务与提交。</span></li>
+			<li><span class="n g">7</span><span><b>验收 / 退回</b>：人在卡片上通过 → <code>done</code>；退回会带上 <code>reviewNote</code>，下一次派单把它作为上下文交给 Agent，并写入决议记录。</span></li>
+			<li><span class="n">8</span><span><b>随 git 携带</b>：<code>.ProjectTask/board.json</code> 保存项目的任务、memo、proposal 与决议历史，随仓库提交；另一个使用者 clone 后首次采纳即可看到同一份工作记录。</span></li>
+		</ol>
+
+		<div class="legend">
+			<span><i class="blue"></i>Tiny-Todo 工作台（人 / 卡片 / 数据）</span>
+			<span><i class="orange"></i>外部 Agent 编程环境（编码与提交）</span>
+			<span><i class="green"></i>写回与验收</span>
+			<span><i class="dash"></i>闭环：同一张卡片持续更新</span>
+		</div>
+	</section>
+
+	<!-- ==================== 图 2 ==================== -->
+	<section class="figure" id="task">
+		<div class="fig-head">
+			<h2>图 2 · Task：一张任务卡，适合单个任务</h2>
+			<span class="tag">单个任务 · 提示词 + 上下文 + 报告 + 提交</span>
+		</div>
+		<p class="fig-desc">
+			一张 Task 就是工作流的最小单元。它适合边界清晰、一次可以交付的单个任务；
+			卡片在看板、列表与详情面板里是同一份数据，执行过程中不断被写回、直到验收结束。
+		</p>
+
+		<svg viewBox="0 0 1440 780" role="img" aria-label="Task 任务卡片结构与单任务生命周期">
+			<defs>
+				<marker id="f2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+					<path d="M0,0 L10,5 L0,10 z" fill="#7b8794"></path>
+				</marker>
+				<marker id="f2-arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+					<path d="M0,0 L10,5 L0,10 z" fill="#1e8e3e"></path>
+				</marker>
+				<marker id="f2-arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+					<path d="M0,0 L10,5 L0,10 z" fill="#c2410c"></path>
+				</marker>
+			</defs>
+
+			<!-- 左侧 Task 卡片解剖 -->
+			<rect class="bx" x="36" y="44" width="570" height="660" rx="12"></rect>
+			<circle cx="68" cy="71" r="8" fill="#fff" stroke="#0b6bb5" stroke-width="1.4"></circle>
+			<text class="t" x="88" y="76">Task · 任务卡片</text>
+			<rect class="soft-blue" x="430" y="58" width="112" height="24" rx="12"></rect>
+			<text class="xs" x="486" y="74" text-anchor="middle" fill="#0b6bb5">单任务 · 图 2</text>
+
+			<!-- 问题 -->
+			<text class="gl-blue" x="56" y="118">问题 / 提示词</text>
+			<rect class="soft-gray" x="56" y="128" width="530" height="50" rx="8"></rect>
+			<text class="t-sm" x="70" y="149">标题 + notes = 交给 Agent 的 prompt 主体</text>
+			<text class="s" x="70" y="167">一句话说清问题；约束与验收标准可以直接写在 notes 或 memo 里</text>
+
+			<!-- 上下文 -->
+			<text class="gl" x="56" y="204">附属上下文</text>
+			<rect class="pill" x="56" y="214" width="118" height="24" rx="12"></rect>
+			<text class="xs" x="66" y="230">project 项目</text>
+			<rect class="pill" x="180" y="214" width="100" height="24" rx="12"></rect>
+			<text class="xs" x="190" y="230">tags 标签</text>
+			<rect class="pill" x="286" y="214" width="136" height="24" rx="12"></rect>
+			<text class="xs" x="296" y="230">when / deadline</text>
+			<rect class="pill" x="428" y="214" width="142" height="24" rx="12"></rect>
+			<text class="xs" x="438" y="230">priority · repeat</text>
+
+			<rect class="pill" x="56" y="244" width="128" height="24" rx="12"></rect>
+			<text class="xs" x="66" y="260">checklist 清单</text>
+			<rect class="pill" x="190" y="244" width="96" height="24" rx="12"></rect>
+			<text class="xs" x="200" y="260">proposal</text>
+			<rect class="pill" x="292" y="244" width="156" height="24" rx="12"></rect>
+			<text class="xs" x="302" y="260">sourceTaskId / Memo</text>
+			<rect class="pill" x="454" y="244" width="94" height="24" rx="12"></rect>
+			<text class="xs" x="464" y="260">pinned</text>
+
+			<rect class="pill" x="56" y="274" width="530" height="24" rx="12"></rect>
+			<text class="xs" x="66" y="290">memos：GLOSSARY · ADR · Spec · 调研 · 截图 · 验证结果 …</text>
+
+			<!-- 结果报告 -->
+			<text class="gl-green" x="56" y="330">结果报告</text>
+			<rect class="soft-green" x="56" y="340" width="530" height="34" rx="8"></rect>
+			<circle cx="72" cy="357" r="3" fill="#1e8e3e"></circle>
+			<text class="t-sm" x="84" y="362">验证结果 memo</text>
+			<text class="s" x="236" y="361">跑了什么命令、测试通过数、diff 摘要</text>
+			<rect class="soft-green" x="56" y="380" width="530" height="34" rx="8"></rect>
+			<circle cx="72" cy="397" r="3" fill="#1e8e3e"></circle>
+			<text class="t-sm" x="84" y="402">Review memo</text>
+			<text class="s" x="236" y="401">Standards / Spec 双轴结论或退回原因</text>
+			<rect class="soft-green" x="56" y="420" width="530" height="34" rx="8"></rect>
+			<circle cx="72" cy="437" r="3" fill="#1e8e3e"></circle>
+			<text class="t-sm" x="84" y="442">Retro memo</text>
+			<text class="s" x="236" y="441">复盘结论与可沉淀的环境规则</text>
+			<text class="note" x="56" y="474">落盘为置顶 memo，经 MCP create_memo / update_memo 写回</text>
+
+			<!-- 提交信息 -->
+			<text class="gl-orange" x="56" y="506">提交信息</text>
+			<rect class="soft-orange" x="56" y="516" width="170" height="28" rx="8"></rect>
+			<text class="mono-orange" x="68" y="534">commit  a1b2c3d</text>
+			<rect class="soft-orange" x="232" y="516" width="176" height="28" rx="8"></rect>
+			<text class="mono-orange" x="244" y="534">machine  mac-mini.local</text>
+			<rect class="soft-orange" x="414" y="516" width="170" height="28" rx="8"></rect>
+			<text class="mono-orange" x="426" y="534">model  model-id</text>
+			<text class="note" x="56" y="562">任务详情 Work 区只读展示 commit；有提交时可打开 diff</text>
+			<text class="note" x="56" y="580">Git 标签页按 commit 前缀反查关联任务与提交</text>
+
+			<!-- 验收 -->
+			<line x1="56" y1="596" x2="586" y2="596" stroke="#e5eaef"></line>
+			<text class="gl" x="56" y="616">验收</text>
+			<rect class="pill" x="56" y="628" width="150" height="26" rx="13"></rect>
+			<text class="xs" x="68" y="645">reviewAt 待验收</text>
+			<rect class="pill" x="212" y="628" width="170" height="26" rx="13"></rect>
+			<text class="xs" x="224" y="645">通过 → done / Logbook</text>
+			<rect class="pill" x="388" y="628" width="176" height="26" rx="13"></rect>
+			<text class="xs" x="400" y="645">退回 → reviewNote</text>
+			<text class="note" x="56" y="680">ResolutionRecord 决议时间线记录通过 / 退回 / 提案收尾</text>
+
+			<!-- 右侧生命周期 -->
+			<text class="gl" x="680" y="64">生命周期 · 单任务闭环</text>
+
+			<rect class="bx" x="680" y="84" width="724" height="112" rx="10"></rect>
+			<circle cx="706" cy="112" r="10" fill="#0b6bb5"></circle>
+			<text class="stepnum" x="706" y="115.5">1</text>
+			<text class="t" x="724" y="117">To do / open</text>
+			<text class="s" x="700" y="142">捕获问题 + 附属上下文</text>
+			<text class="s" x="700" y="162">标题、notes、项目、标签、日期、checklist、memo 先备齐</text>
+			<text class="s" x="700" y="180">这一阶段还不要求代码：卡片本身就是一份可交接的任务简报</text>
+
+			<line x1="1042" y1="198" x2="1042" y2="220" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f2-arrow)"></line>
+
+			<rect class="bx-orange" x="680" y="226" width="724" height="122" rx="10"></rect>
+			<circle cx="706" cy="254" r="10" fill="#c2410c"></circle>
+			<text class="stepnum" x="706" y="257.5">2</text>
+			<text class="t" x="724" y="259">Doing</text>
+			<text class="s" x="700" y="284">外部 Agent 在编程环境执行</text>
+			<text class="s" x="700" y="304">读取任务与上下文 → 改代码 / 跑测试；编码发生在 Tiny-Todo 之外</text>
+			<text class="s" x="700" y="322">通过 MCP 写回结果报告与提交信息；review: true 把卡片交为待验收</text>
+
+			<line x1="1042" y1="350" x2="1042" y2="372" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f2-arrow)"></line>
+
+			<rect class="bx-green" x="680" y="378" width="724" height="144" rx="10"></rect>
+			<circle cx="706" cy="406" r="10" fill="#1e8e3e"></circle>
+			<text class="stepnum" x="706" y="409.5">3</text>
+			<text class="t" x="724" y="411">待验收（reviewAt）</text>
+			<text class="s" x="700" y="436">结果报告 + 提交信息已写回</text>
+			<text class="s" x="700" y="456">人看 memo、checklist、验证证据与 commit diff：</text>
+			<text class="s" x="700" y="474">通过 → Done / completed，进入 Logbook</text>
+			<text class="s" x="700" y="492">退回 → 写 reviewNote，卡片回到 Doing，下一次派单带上原因</text>
+
+			<line x1="1042" y1="524" x2="1042" y2="546" stroke="#1e8e3e" stroke-width="1.4" marker-end="url(#f2-arrow-green)"></line>
+
+			<rect class="bx-green" x="680" y="552" width="724" height="112" rx="10"></rect>
+			<circle cx="706" cy="580" r="10" fill="#1e8e3e"></circle>
+			<text class="stepnum" x="706" y="583.5">4</text>
+			<text class="t" x="724" y="585">Done / completed</text>
+			<text class="s" x="700" y="610">验收通过，任务收尾</text>
+			<text class="s" x="700" y="630">写入决议记录；若归属 Proposal，总卡片实时聚合进度</text>
+			<text class="s" x="700" y="648">Git 与 board.json 保留任务和提交之间的关联</text>
+
+			<!-- 退回回路 -->
+			<path d="M680 450 H646 V286 H676" fill="none" stroke="#c2410c" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#f2-arrow-orange)"></path>
+			<rect x="612" y="340" width="68" height="34" rx="8" fill="#fff" stroke="#f0c9ab"></rect>
+			<text class="xs" x="646" y="354" text-anchor="middle" fill="#c2410c">退回</text>
+			<text class="mono-orange" x="646" y="367" text-anchor="middle">reviewNote</text>
+
+			<!-- 底部选择说明 -->
+			<rect class="soft-gray" x="36" y="716" width="1368" height="44" rx="10"></rect>
+			<text class="s" x="56" y="743">怎么选：单任务用 <tspan class="t-sm">Task</tspan>；复杂任务拆成多张 Task 并用 <tspan class="t-sm">Proposal</tspan> 聚合（图 3）；想在拆解前先对齐问题 → <tspan class="t-sm">六步模板</tspan>（图 4）。</text>
+		</svg>
+
+		<ol class="steps">
+			<li><span class="n">1</span><span><b>问题 / 提示词</b>：<code>title</code> 说清要做什么，<code>notes</code> 写需求正文、约束或验收标准；也可以挂任意数量的 Markdown memo。</span></li>
+			<li><span class="n">2</span><span><b>附属上下文</b>：项目、标签、<code>when</code> / <code>deadline</code>、优先级、重复规则、checklist、<code>proposalId</code>（归属提案）与 <code>sourceTaskId</code> / <code>sourceMemoId</code>（溯源）。</span></li>
+			<li><span class="n o">3</span><span><b>执行</b>：卡片进入 Doing；外部 Agent 在编程环境里读取任务与上下文并完成编码。也可以由人工在外部 IDE / CLI 完成后回填。</span></li>
+			<li><span class="n g">4</span><span><b>结果报告</b>：写回置顶 memo（验证结果、Review、Retro、决策记录）并勾选 checklist；memo 支持标题、任务列表、表格、代码块与 <code>tiny-todo://</code> 内部链接。</span></li>
+			<li><span class="n g">5</span><span><b>提交信息</b>：任务详情 Work 区只读展示 <code>commit</code>（短 sha）、<code>machine</code>、<code>model</code>；有提交时可直接打开 diff。Git 标签页点击提交，会列出 <code>commit</code> 前缀匹配的待办。</span></li>
+			<li><span class="n g">6</span><span><b>验收</b>：<code>reviewAt</code> 标记“待验收”（仍在 Doing 的下半区）；通过 → <code>done / Logbook</code>，退回必须写 <code>reviewNote</code>，卡片回到执行中，下一次派单自动带上原因。</span></li>
+		</ol>
+
+		<div class="legend">
+			<span><i class="blue"></i>问题与上下文</span>
+			<span><i class="orange"></i>外部 Agent 执行 / 退回回路</span>
+			<span><i class="green"></i>结果报告、提交与验收</span>
+		</div>
+	</section>
+
+	<!-- ==================== 图 3 ==================== -->
+	<section class="figure" id="proposal">
+		<div class="fig-head">
+			<h2>图 3 · Proposals：把复杂任务聚合成总卡片</h2>
+			<span class="tag">总卡片聚合 · 多张任务卡 · 每步各有报告与提交</span>
+		</div>
+		<p class="fig-desc">
+			Proposal 是同源任务聚合节点：总卡片只存目标与来源，完成度与当前在做什么都由名下任务实时推导。
+			每张任务卡各自走完图 2 的闭环，拥有自己的结果报告和提交信息；总卡片负责聚合显示所有任务的状态。
+		</p>
+
+		<svg viewBox="0 0 1440 770" role="img" aria-label="Proposal 总卡片聚合多张任务卡，每张任务各自有结果报告和提交信息">
+			<defs>
+				<marker id="f3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+					<path d="M0,0 L10,5 L0,10 z" fill="#7b8794"></path>
+				</marker>
+			</defs>
+
+			<!-- 左侧总卡片 -->
+			<rect class="bx" x="36" y="44" width="530" height="600" rx="12"></rect>
+			<text class="t" x="58" y="76">Proposal · 总卡片</text>
+			<rect class="soft-blue" x="430" y="58" width="112" height="24" rx="12"></rect>
+			<text class="xs" x="486" y="74" text-anchor="middle" fill="#0b6bb5">聚合节点 · 图 3</text>
+			<line x1="56" y1="94" x2="546" y2="94" stroke="#e5eaef"></line>
+
+			<text class="t" x="58" y="122">复杂任务的总卡片</text>
+			<text class="s" x="58" y="144">goal：一句话中心目标 — 把复杂任务讲清楚</text>
+			<text class="s" x="58" y="162">同一个问题先聚合，再拆成多张任务卡分别执行</text>
+
+			<rect class="soft-gray" x="56" y="176" width="490" height="96" rx="10"></rect>
+			<text x="72" y="208" font-size="22" font-weight="700" fill="#171c22">2 / 3</text>
+			<text class="s" x="138" y="208">已完成 / 全部任务</text>
+			<text class="t" x="530" y="208" text-anchor="end">66%</text>
+			<rect x="72" y="224" width="448" height="10" rx="5" fill="#e8edf1"></rect>
+			<rect x="72" y="224" width="296" height="10" rx="5" fill="#0b6bb5"></rect>
+			<text class="note" x="72" y="254">完成度由名下任务实时推导（proposalProgress），不在总卡片里重复存计数</text>
+
+			<text class="gl" x="58" y="296">来源 sourceLinks</text>
+			<rect class="pill" x="58" y="306" width="150" height="24" rx="12"></rect>
+			<text class="xs" x="68" y="322">调研文档</text>
+			<rect class="pill" x="216" y="306" width="140" height="24" rx="12"></rect>
+			<text class="xs" x="226" y="322">memo</text>
+			<rect class="pill" x="364" y="306" width="140" height="24" rx="12"></rect>
+			<text class="xs" x="374" y="322">tiny-todo:// 链接</text>
+
+			<text class="gl" x="58" y="364">名下任务（实时列表）</text>
+
+			<rect class="bx" x="56" y="374" width="490" height="46" rx="8"></rect>
+			<circle cx="74" cy="397" r="8" fill="#1e8e3e"></circle>
+			<text x="74" y="401" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">✓</text>
+			<text class="t-sm" x="92" y="394">T1 · 起草工作流文档</text>
+			<text class="xs" x="92" y="411">已完成 · 结果报告 memo + commit a1b2c3d</text>
+
+			<rect class="bx" x="56" y="428" width="490" height="46" rx="8"></rect>
+			<circle cx="74" cy="451" r="8" fill="#1e8e3e"></circle>
+			<text x="74" y="455" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">✓</text>
+			<text class="t-sm" x="92" y="448">T2 · 绘制任务与提案图解</text>
+			<text class="xs" x="92" y="465">已完成 · 结果报告 memo + commit e4f5a6b</text>
+
+			<rect class="bx" x="56" y="482" width="490" height="46" rx="8"></rect>
+			<circle cx="74" cy="505" r="8" fill="none" stroke="#c2410c" stroke-width="1.5"></circle>
+			<text class="t-sm" x="92" y="502">T3 · 补六步模板与对照表</text>
+			<text class="xs" x="92" y="519">进行中 · 外部 Agent 编码中 · 待写回报告与提交</text>
+
+			<line x1="56" y1="550" x2="546" y2="550" stroke="#e5eaef"></line>
+			<text class="gl" x="58" y="570">状态与收尾</text>
+			<text class="s" x="58" y="592">drafting + 有卡片 → 按 active 展示；全部完成 → 可收尾</text>
+			<text class="s" x="58" y="610">backlog → 中长期计划栏，不参与收尾提示</text>
+			<text class="s" x="58" y="628">done / archived → 写入 proposal-close 决议记录</text>
+
+			<!-- 右侧任务卡 -->
+			<rect class="bx-green" x="660" y="44" width="744" height="170" rx="10"></rect>
+			<text class="t" x="680" y="70">Task · T1</text>
+			<text class="t-sm" x="786" y="70">起草工作流文档</text>
+			<rect class="soft-green" x="1306" y="54" width="78" height="22" rx="11"></rect>
+			<text class="xs" x="1345" y="69" text-anchor="middle" fill="#1e8e3e">done</text>
+			<text class="s" x="680" y="94">问题 / 提示词：把 Tiny-Todo 的工作流讲清楚，交付静态页</text>
+
+			<rect class="soft-green" x="680" y="110" width="356" height="86" rx="8"></rect>
+			<text class="gl-green" x="694" y="128">结果报告</text>
+			<text class="s" x="694" y="148">验证结果 memo：typecheck / test / build 全部通过</text>
+			<text class="s" x="694" y="166">Review memo：Standards &amp; Spec 双轴通过</text>
+			<text class="s" x="694" y="184">Retro memo：记录到阶段卡</text>
+
+			<rect class="soft-orange" x="1052" y="110" width="332" height="86" rx="8"></rect>
+			<text class="gl-orange" x="1066" y="128">提交信息</text>
+			<text class="mono-orange" x="1066" y="148">commit  a1b2c3d</text>
+			<text class="s" x="1066" y="168">machine  mac-mini.local</text>
+			<text class="s" x="1066" y="186">model    model-id</text>
+
+			<rect class="bx-green" x="660" y="236" width="744" height="170" rx="10"></rect>
+			<text class="t" x="680" y="262">Task · T2</text>
+			<text class="t-sm" x="786" y="262">绘制任务与提案图解</text>
+			<rect class="soft-green" x="1306" y="246" width="78" height="22" rx="11"></rect>
+			<text class="xs" x="1345" y="261" text-anchor="middle" fill="#1e8e3e">done</text>
+			<text class="s" x="680" y="286">问题 / 提示词：解释 Proposal 如何聚合多张任务卡，每步各有报告</text>
+
+			<rect class="soft-green" x="680" y="302" width="356" height="86" rx="8"></rect>
+			<text class="gl-green" x="694" y="320">结果报告</text>
+			<text class="s" x="694" y="340">验证结果 memo：新增图 2 / 图 3 结构与图例</text>
+			<text class="s" x="694" y="358">Review memo：与 Task 粒度边界清晰</text>
+			<text class="s" x="694" y="376">补充说明：单列与嵌套渲染规则一致</text>
+
+			<rect class="soft-orange" x="1052" y="302" width="332" height="86" rx="8"></rect>
+			<text class="gl-orange" x="1066" y="320">提交信息</text>
+			<text class="mono-orange" x="1066" y="340">commit  e4f5a6b</text>
+			<text class="s" x="1066" y="360">machine  mac-mini.local</text>
+			<text class="s" x="1066" y="378">model    model-id</text>
+
+			<rect class="bx-orange" x="660" y="428" width="744" height="170" rx="10"></rect>
+			<text class="t" x="680" y="454">Task · T3</text>
+			<text class="t-sm" x="786" y="454">补六步模板与对照表</text>
+			<rect class="soft-orange" x="1306" y="438" width="78" height="22" rx="11"></rect>
+			<text class="xs" x="1345" y="453" text-anchor="middle" fill="#c2410c">doing</text>
+			<text class="s" x="680" y="478">问题 / 提示词：在 Proposals 基础上增加问题拷问与六步产物</text>
+
+			<rect class="soft-orange" x="680" y="494" width="356" height="86" rx="8"></rect>
+			<text class="gl-orange" x="694" y="512">结果报告（待写回）</text>
+			<text class="s" x="694" y="532">验证结果 memo：等待 Agent 完成编码后写回</text>
+			<text class="s" x="694" y="550">Review memo：待人类验收</text>
+			<text class="s" x="694" y="568">下一步：review: true → 待验收</text>
+
+			<rect class="soft-orange" x="1052" y="494" width="332" height="86" rx="8"></rect>
+			<text class="gl-orange" x="1066" y="512">提交信息（待写回）</text>
+			<text class="mono-orange" x="1066" y="532">commit  —</text>
+			<text class="s" x="1066" y="552">machine  —</text>
+			<text class="s" x="1066" y="570">model    —（编码中）</text>
+
+			<!-- 归属连接线 -->
+			<path d="M566 454 H612 V129 H652" fill="none" stroke="#7b8794" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#f3-arrow)"></path>
+			<path d="M612 321 H652" fill="none" stroke="#7b8794" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#f3-arrow)"></path>
+			<path d="M612 513 H652" fill="none" stroke="#7b8794" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#f3-arrow)"></path>
+			<text class="note" x="618" y="111">proposalId 归属</text>
+			<text class="note" x="660" y="628">每张任务卡各自走完图 2 的闭环；总卡片只聚合，不替任务执行。</text>
+
+			<!-- 底部流程 -->
+			<rect class="soft-blue" x="36" y="668" width="300" height="72" rx="10"></rect>
+			<text class="t-sm" x="54" y="698">Proposal 总卡片</text>
+			<text class="s" x="54" y="720">title + goal + sourceLinks</text>
+
+			<line x1="338" y1="704" x2="360" y2="704" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f3-arrow)"></line>
+
+			<rect class="soft-orange" x="370" y="668" width="336" height="72" rx="10"></rect>
+			<text class="t-sm" x="388" y="698">拆成多张 Task</text>
+			<text class="s" x="388" y="720">proposalId 归属；可来自 ③ 子提案</text>
+
+			<line x1="708" y1="704" x2="730" y2="704" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f3-arrow)"></line>
+
+			<rect class="soft-green" x="740" y="668" width="320" height="72" rx="10"></rect>
+			<text class="t-sm" x="758" y="698">每张 Task 各自闭环</text>
+			<text class="s" x="758" y="720">结果报告 memo + commit / machine / model</text>
+
+			<line x1="1062" y1="704" x2="1084" y2="704" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f3-arrow)"></line>
+
+			<rect class="soft-green" x="1094" y="668" width="310" height="72" rx="10"></rect>
+			<text class="t-sm" x="1112" y="698">总卡片聚合显示</text>
+			<text class="s" x="1112" y="720">完成度 · 可收尾 · 决议记录</text>
+		</svg>
+
+		<ol class="steps">
+			<li><span class="n">1</span><span><b>总卡片</b>：写 <code>title</code> + <code>goal</code>（一句话中心目标）与 <code>sourceLinks</code>（调研 / memo / 链接）；状态有 <code>backlog / drafting / active / done / archived</code>，<code>drafting</code> 一旦挂上卡片，展示上按 <code>active</code> 处理。</span></li>
+			<li><span class="n">2</span><span><b>拆成任务卡</b>：每张 Task 通过 <code>proposalId</code> 归属到一张 Proposal（任务详情「添加到提案」或 MCP <code>create_task</code> / <code>update_task</code>）；一个任务只归属一张提案。</span></li>
+			<li><span class="n o">3</span><span><b>每步都有报告与提交</b>：任务卡独立执行、独立写回结果 memo 与 <code>commit / machine / model</code>；总卡片不复制这些字段，而是实时读取名下任务。</span></li>
+			<li><span class="n g">4</span><span><b>聚合显示</b>：进度 = 已完成 / 全部；看板阶段、<code>doing</code> 数、卡片列表与子提案聚合徽标全部来自同一份读模型 <code>proposalProgress</code> / <code>proposalTasks</code>。</span></li>
+			<li><span class="n g">5</span><span><b>收尾</b>：名下任务全部完成 → 总卡片出现「可收尾」，可置 <code>done / archived</code> 并写 <code>proposal-close</code> 决议记录；<code>backlog</code>（中长期计划）单独一栏，不参与收尾提示；进行中的排前面，可收尾的收进折叠区。</span></li>
+			<li><span class="n">6</span><span><b>来源可追</b>：Proposal 的 <code>sourceLinks</code> 指向调研 / memo / 链接；任务有 <code>sourceTaskId</code> / <code>sourceMemoId</code> 指回它来自哪条研究或 memo。</span></li>
+		</ol>
+
+		<div class="legend">
+			<span><i class="blue"></i>总卡片与归属关系</span>
+			<span><i class="orange"></i>任务执行与提交（每张卡各自拥有）</span>
+			<span><i class="green"></i>结果报告与聚合收尾</span>
+			<span><i class="dash"></i>proposalId 归属（点击卡片打开任务）</span>
+		</div>
+	</section>
+
+	<!-- ==================== 图 4 ==================== -->
+	<section class="figure" id="flow">
+		<div class="fig-head">
+			<h2>图 4 · 六步分解：在 Proposal 之上增加「问题拷问（对齐）」</h2>
+			<span class="tag">Matt Pocock Main Flow · Idea → Shape → Build → Review</span>
+		</div>
+		<p class="fig-desc">
+			基于 Matt Pocock / AI Hero 的 Main Flow，把 Proposal 的拆解升级成六个可执行阶段：每一步都有落盘产物与门禁，
+			下一步只吃上一步的产物。与普通 Proposal 最大的不同是第 ① 步先做问题拷问与对齐，再写 Spec、拆票与实现。
+		</p>
+
+		<svg viewBox="0 0 1440 880" role="img" aria-label="Matt Pocock 六步分解方法与 Proposal 嵌套结构">
+			<defs>
+				<marker id="f4-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+					<path d="M0,0 L10,5 L0,10 z" fill="#7b8794"></path>
+				</marker>
+				<marker id="f4-arrow-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+					<path d="M0,0 L10,5 L0,10 z" fill="#6d4bc4"></path>
+				</marker>
+			</defs>
+
+			<!-- 四阶段语义带 -->
+			<rect class="soft-blue" x="34" y="28" width="210" height="24" rx="12"></rect>
+			<text class="xs" x="139" y="44" text-anchor="middle" fill="#0b6bb5">Idea · 想清楚</text>
+			<rect class="soft-blue" x="266" y="28" width="442" height="24" rx="12"></rect>
+			<text class="xs" x="487" y="44" text-anchor="middle" fill="#0b6bb5">Shape · 写清楚与拆开</text>
+			<rect class="soft-orange" x="730" y="28" width="210" height="24" rx="12"></rect>
+			<text class="xs" x="835" y="44" text-anchor="middle" fill="#c2410c">Build · 做出来</text>
+			<rect class="soft-green" x="962" y="28" width="442" height="24" rx="12"></rect>
+			<text class="xs" x="1183" y="44" text-anchor="middle" fill="#1e8e3e">Review · 评审与沉淀</text>
+
+			<!-- 阶段 1 -->
+			<rect class="bx-violet" x="34" y="66" width="210" height="302" rx="10"></rect>
+			<circle cx="58" cy="94" r="10" fill="#6d4bc4"></circle>
+			<text class="stepnum" x="58" y="97.5">1</text>
+			<text class="mono-violet" x="76" y="98">/grill-with-docs</text>
+			<text class="t" x="50" y="126">澄清与决策</text>
+			<text class="xs" x="50" y="146" fill="#6d4bc4">问题拷问 · 对齐过程</text>
+			<line x1="50" y1="160" x2="228" y2="160" stroke="#e5eaef"></line>
+			<text class="xs" x="50" y="180">IN   原始 idea / 调研链接</text>
+			<text class="xs" x="50" y="198">OUT  GLOSSARY + ADR</text>
+			<text class="xs" x="50" y="216">     （阶段卡置顶 memo）</text>
+			<text class="xs" x="50" y="234">GATE 人确认对齐结果</text>
+			<line x1="50" y1="310" x2="228" y2="310" stroke="#e5eaef"></line>
+			<text class="xs" x="50" y="330">一轮问题 → 等待 → 下一轮</text>
+			<text class="xs" x="50" y="348">结论只留在会话 = 没做</text>
+
+			<!-- 阶段 2 -->
+			<rect class="bx-blue" x="266" y="66" width="210" height="302" rx="10"></rect>
+			<circle cx="290" cy="94" r="10" fill="#0b6bb5"></circle>
+			<text class="stepnum" x="290" y="97.5">2</text>
+			<text class="mono-blue" x="308" y="98">/to-spec</text>
+			<text class="t" x="282" y="126">写 Spec</text>
+			<text class="xs" x="282" y="146" fill="#0b6bb5">把谈定的内容固化</text>
+			<line x1="282" y1="160" x2="460" y2="160" stroke="#e5eaef"></line>
+			<text class="xs" x="282" y="180">IN   决策 + 术语表</text>
+			<text class="xs" x="282" y="198">OUT  五段式 Spec</text>
+			<text class="xs" x="282" y="216">     （单一文档 · 置顶 memo）</text>
+			<text class="xs" x="282" y="234">GATE Spec 冻结后进 ③</text>
+			<line x1="282" y1="310" x2="460" y2="310" stroke="#e5eaef"></line>
+			<text class="xs" x="282" y="330">不再提问：Spec 是决策记录</text>
+			<text class="xs" x="282" y="348">目标 / 非目标 / 方案 / D1…</text>
+
+			<!-- 阶段 3 -->
+			<rect class="bx-blue" x="498" y="66" width="210" height="302" rx="10"></rect>
+			<circle cx="522" cy="94" r="10" fill="#0b6bb5"></circle>
+			<text class="stepnum" x="522" y="97.5">3</text>
+			<text class="mono-blue" x="540" y="98">/to-tickets</text>
+			<text class="t" x="514" y="126">拆票</text>
+			<text class="xs" x="514" y="146" fill="#0b6bb5">tracer bullet · 嵌套子提案</text>
+			<line x1="514" y1="160" x2="692" y2="160" stroke="#e5eaef"></line>
+			<text class="xs" x="514" y="180">IN   Spec</text>
+			<text class="xs" x="514" y="198">OUT  子 Proposal + 票卡</text>
+			<text class="xs" x="514" y="216">     阻塞边 blocked_by</text>
+			<text class="xs" x="514" y="234">GATE 子结构生成后推进</text>
+			<rect class="soft-violet" x="514" y="294" width="178" height="26" rx="13"></rect>
+			<text class="xs" x="603" y="311" text-anchor="middle" fill="#6d4bc4">nests: true · 只嵌一层</text>
+			<text class="xs" x="514" y="340">父层只保留六张阶段卡</text>
+
+			<!-- 阶段 4 -->
+			<rect class="bx-orange" x="730" y="66" width="210" height="302" rx="10"></rect>
+			<circle cx="754" cy="94" r="10" fill="#c2410c"></circle>
+			<text class="stepnum" x="754" y="97.5">4</text>
+			<text class="mono-orange" x="772" y="98">/implement</text>
+			<text class="t" x="746" y="126">实现</text>
+			<text class="xs" x="746" y="146" fill="#c2410c">只建已定之事 · 测试先行</text>
+			<line x1="746" y1="160" x2="924" y2="160" stroke="#e5eaef"></line>
+			<text class="xs" x="746" y="180">IN   子层票卡</text>
+			<text class="xs" x="746" y="198">OUT  代码 + 验证结果</text>
+			<text class="xs" x="746" y="216">     memo + commit</text>
+			<text class="xs" x="746" y="234">GATE needs_review 待验收</text>
+			<line x1="746" y1="310" x2="924" y2="310" stroke="#e5eaef"></line>
+			<text class="xs" x="746" y="330">不回问方案；回填 commit /</text>
+			<text class="xs" x="746" y="348">machine / model 与结果报告</text>
+
+			<!-- 阶段 5 -->
+			<rect class="bx-green" x="962" y="66" width="210" height="302" rx="10"></rect>
+			<circle cx="986" cy="94" r="10" fill="#1e8e3e"></circle>
+			<text class="stepnum" x="986" y="97.5">5</text>
+			<text class="mono-green" x="1004" y="98">/code-review</text>
+			<text class="t" x="978" y="126">双轴评审</text>
+			<text class="xs" x="978" y="146" fill="#1e8e3e">Standards + Spec 独立视角</text>
+			<line x1="978" y1="160" x2="1156" y2="160" stroke="#e5eaef"></line>
+			<text class="xs" x="978" y="180">IN   验证证据 + diff</text>
+			<text class="xs" x="978" y="198">OUT  Standards / Spec</text>
+			<text class="xs" x="978" y="216">     两段 Review memo</text>
+			<text class="xs" x="978" y="234">GATE 通过 → done / 打回</text>
+			<line x1="978" y1="310" x2="1156" y2="310" stroke="#e5eaef"></line>
+			<text class="xs" x="978" y="330">两轴独立评审，不合并排序</text>
+			<text class="xs" x="978" y="348">每轴各报最严重的一条</text>
+
+			<!-- 阶段 6 -->
+			<rect class="bx-green" x="1194" y="66" width="210" height="302" rx="10"></rect>
+			<circle cx="1218" cy="94" r="10" fill="#1e8e3e"></circle>
+			<text class="stepnum" x="1218" y="97.5">6</text>
+			<text class="mono-green" x="1236" y="98">/retro</text>
+			<text class="t" x="1210" y="126">复盘</text>
+			<text class="xs" x="1210" y="146" fill="#1e8e3e">把教训改成环境规则</text>
+			<line x1="1210" y1="160" x2="1388" y2="160" stroke="#e5eaef"></line>
+			<text class="xs" x="1210" y="180">IN   全部 Review + 记录</text>
+			<text class="xs" x="1210" y="198">OUT  Retro memo + 规则</text>
+			<text class="xs" x="1210" y="216">     回写 AGENTS.MD</text>
+			<text class="xs" x="1210" y="234">GATE 人工合入 → 可收尾</text>
+			<line x1="1210" y1="310" x2="1388" y2="310" stroke="#e5eaef"></line>
+			<text class="xs" x="1210" y="330">不改那次 bug 的代码</text>
+			<text class="xs" x="1210" y="348">规则合入后父提案可收尾</text>
+
+			<!-- 阶段箭头 -->
+			<line x1="246" y1="218" x2="262" y2="218" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f4-arrow)"></line>
+			<line x1="478" y1="218" x2="494" y2="218" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f4-arrow)"></line>
+			<line x1="710" y1="218" x2="726" y2="218" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f4-arrow)"></line>
+			<line x1="942" y1="218" x2="958" y2="218" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f4-arrow)"></line>
+			<line x1="1174" y1="218" x2="1190" y2="218" stroke="#7b8794" stroke-width="1.4" marker-end="url(#f4-arrow)"></line>
+
+			<!-- 对齐说明 -->
+			<rect class="soft-violet" x="34" y="396" width="604" height="142" rx="10"></rect>
+			<text class="gl-violet" x="54" y="422">在 Proposal 之上新增 · 问题拷问（对齐过程）</text>
+			<text class="s" x="54" y="446">① /grill-with-docs：一轮问题 → 等待 → 下一轮，直到人与 Agent 对方案理解一致。</text>
+			<text class="s" x="54" y="466">谈定的名词写成 GLOSSARY，硬决策写成 ADR（含备选与代价），落在阶段卡置顶 memo。</text>
+			<text class="s" x="54" y="486">普通 Proposal 直接拆任务；六步模板先对齐、写 Spec、再拆票，下一步只吃上一步产物。</text>
+			<text class="s" x="54" y="506">依赖 /grilling、/domain-modeling；只把结论留在会话里不算完成。</text>
+
+			<rect class="soft-gray" x="662" y="396" width="742" height="142" rx="10"></rect>
+			<text class="gl" x="682" y="422">三条不可省的约束</text>
+			<text class="s" x="682" y="446">1  每步都要落盘：只留在会话里的结论等于没做。</text>
+			<text class="s" x="682" y="466">2  下一步只吃上一步的产物：④ 不重开方案，⑤ 不重写 Spec。</text>
+			<text class="s" x="682" y="486">3  ⑥ 改环境不改代码：复盘的产出是规则与工具。</text>
+			<text class="note" x="682" y="512">模板提案常驻 drafting，不往模板里写真实进展；复制后开工。</text>
+
+			<!-- 嵌套结构 -->
+			<text class="gl" x="34" y="576">Proposal 嵌套渲染：父层只留六张阶段卡，③ /to-tickets 向右指向子提案</text>
+
+			<rect class="bx-violet" x="34" y="590" width="590" height="258" rx="10"></rect>
+			<text class="t" x="54" y="618">父 Proposal · 六步阶段卡</text>
+			<rect class="soft-blue" x="514" y="602" width="90" height="22" rx="11"></rect>
+			<text class="xs" x="559" y="617" text-anchor="middle" fill="#0b6bb5">active</text>
+			<text class="s" x="54" y="638">父层只保留六张阶段卡（每张卡下是置顶 memo 产物）</text>
+
+			<rect class="soft-gray" x="52" y="650" width="554" height="24" rx="6"></rect>
+			<text class="xs" x="64" y="666">① 澄清与决策 · /grill-with-docs  ✓</text>
+			<rect class="soft-gray" x="52" y="680" width="554" height="24" rx="6"></rect>
+			<text class="xs" x="64" y="696">② 写 Spec · /to-spec  ✓</text>
+			<rect class="soft-blue" x="52" y="710" width="554" height="24" rx="6"></rect>
+			<circle cx="598" cy="722" r="3" fill="#0b6bb5"></circle>
+			<text class="xs" x="64" y="726">③ 拆票 · /to-tickets  ✓  → 子提案（右）· artifact key: tickets</text>
+			<rect class="soft-orange" x="52" y="740" width="554" height="24" rx="6"></rect>
+			<text class="xs" x="64" y="756">④ 实现 · /implement  ↳ child n/m 聚合徽标（待验收门禁）</text>
+			<rect class="soft-gray" x="52" y="770" width="554" height="24" rx="6"></rect>
+			<text class="xs" x="64" y="786">⑤ 双轴评审 · /code-review  ⑥ 复盘 · /retro</text>
+			<text class="note" x="54" y="824">只有 ③ 是 nests: true；箭头锚点在 ③ 行，标签为 artifact key「tickets」。</text>
+
+			<!-- 子提案 -->
+			<rect class="bx-blue" x="800" y="590" width="606" height="258" rx="10"></rect>
+			<text class="t" x="822" y="618">子 Proposal · 执行与验收</text>
+			<text class="xs" x="1384" y="618" text-anchor="end" fill="#6b7785">↳ Part of 父层</text>
+			<text class="s" x="822" y="638">parentProposalId = 父提案 id · 继承 Spec 作为来源</text>
+
+			<rect class="bx-green" x="820" y="650" width="566" height="38" rx="8"></rect>
+			<text class="t-sm" x="834" y="674">票 T1 · 读模型与数据字段</text>
+			<text class="mono-green" x="1372" y="674" text-anchor="end">blocked_by: [] · done</text>
+
+			<rect class="bx-green" x="820" y="696" width="566" height="38" rx="8"></rect>
+			<text class="t-sm" x="834" y="720">票 T2 · 界面与嵌套渲染</text>
+			<text class="mono-green" x="1372" y="720" text-anchor="end">blocked_by: [T1] · done</text>
+
+			<rect class="bx-orange" x="820" y="742" width="566" height="38" rx="8"></rect>
+			<text class="t-sm" x="834" y="766">票 T3 · 文档、对照表与验证</text>
+			<text class="mono-orange" x="1372" y="766" text-anchor="end">blocked_by: [T1] · doing</text>
+
+			<text class="note" x="822" y="802">每张票各自走图 2 的任务闭环：验证结果 memo + commit / machine / model。</text>
+			<text class="note" x="822" y="822">子提案标题下固定显示「↳ Part of &lt;父层&gt;」，可跳回父提案；父层 ④ 行显示「↳ child n/m」。</text>
+
+			<!-- ③ → 子提案 -->
+			<path d="M606 722 C690 722, 706 630, 796 630" fill="none" stroke="#6d4bc4" stroke-width="1.5" marker-end="url(#f4-arrow-violet)"></path>
+			<rect class="pill" x="672" y="656" width="62" height="22" rx="11"></rect>
+			<text class="xs" x="703" y="671" text-anchor="middle" fill="#6d4bc4">tickets</text>
+		</svg>
+
+		<ol class="steps">
+			<li><span class="n v">1</span><span><b>澄清与决策</b> <code>/grill-with-docs</code>：一轮问题 → 等待 → 下一轮，直到人与 Agent 对方案理解一致；术语表 GLOSSARY 与硬决策 ADR 落成阶段卡置顶 memo。这是“在 2 的基础上增加问题拷问（对齐过程）”的落点。</span></li>
+			<li><span class="n">2</span><span><b>写 Spec</b> <code>/to-spec</code>：不再提问，把谈定的决策固化成单一 Spec（目标 / 非目标 / 方案 / 决策 D1… / 可验证的验收标准）。</span></li>
+			<li><span class="n">3</span><span><b>拆票</b> <code>/to-tickets</code>：按 tracer bullet 拆出可独立交付的票卡并声明阻塞边；票卡挂到子 Proposal（<code>parentProposalId</code>），父提案只保留六张阶段卡。只有这一步 <code>nests: true</code>。</span></li>
+			<li><span class="n o">4</span><span><b>实现</b> <code>/implement</code>：只建已定之事，测试先行；每张票写回验证结果 memo + <code>commit / machine / model</code>，完成态走 <code>needs_review</code> 待验收门禁；父层 ④ 行右侧显示 <code>↳ child n/m</code> 聚合徽标。</span></li>
+			<li><span class="n g">5</span><span><b>双轴评审</b> <code>/code-review</code>：Standards（代码与流程规范）与 Spec（是否满足验收）两轴独立评审，各写一段 memo，以“每轴最严重的一条”收尾，不合并成单一赢家。</span></li>
+			<li><span class="n g">6</span><span><b>复盘</b> <code>/retro</code>：读会话与评审记录，产出 Retro memo 与可沉淀的环境规则（回写 <code>AGENTS.MD</code> / 文档 / 工具），不改那次 bug 的代码；规则合入后提案可收尾。</span></li>
+		</ol>
+
+		<div class="legend">
+			<span><i class="violet"></i>① 问题拷问与对齐（新增）</span>
+			<span><i class="blue"></i>②③ 写 Spec 与拆票</span>
+			<span><i class="orange"></i>④ 实现与提交</span>
+			<span><i class="green"></i>⑤⑥ 评审与复盘</span>
+			<span><i class="dash"></i>artifact key：tickets → 子提案</span>
+		</div>
+	</section>
+
+	<!-- ==================== 对照表 ==================== -->
+	<h2 class="section-title" id="compare">三种粒度怎么选</h2>
+	<p class="section-desc">
+		从单张任务卡到聚合总卡片，再到带对齐过程的六步模板：粒度逐级变重，但底层的五件事不变——
+		聚合问题、附属上下文、外部编码、结果报告、提交信息。
+	</p>
+	<div class="table-wrap">
+		<table>
+			<thead>
+				<tr>
+					<th>维度</th>
+					<th>Task（图 2）</th>
+					<th>Proposals（图 3）</th>
+					<th>Proposal + 六步模板（图 4）</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td>适合</td>
+					<td>边界清晰的单个任务</td>
+					<td>复杂任务：先拆成多张任务卡再执行</td>
+					<td>需要在拆解前先对齐问题、留下决策与验收依据</td>
+				</tr>
+				<tr>
+					<td>问题载体</td>
+					<td><code>title</code> + <code>notes</code>（提示词）</td>
+					<td><code>title</code> + <code>goal</code> + <code>sourceLinks</code></td>
+					<td>① 澄清 memo（GLOSSARY + ADR）→ ② Spec</td>
+				</tr>
+				<tr>
+					<td>拆解方式</td>
+					<td>不拆，直接执行</td>
+					<td>任务通过 <code>proposalId</code> 归属总卡片</td>
+					<td>③ <code>/to-tickets</code> 拆票到子 Proposal，父层只留六张阶段卡</td>
+				</tr>
+				<tr>
+					<td>上下文</td>
+					<td>项目 / 标签 / 日期 / checklist / memo</td>
+					<td>任务各自的上下文 + 总卡片来源链接</td>
+					<td>每步只吃上一步产物：决策 → Spec → 票 → 代码</td>
+				</tr>
+				<tr>
+					<td>每步结果与提交</td>
+					<td>卡片自己的 memo + <code>commit / machine / model</code></td>
+					<td>每张任务各自拥有报告与提交，总卡片聚合</td>
+					<td>每张阶段卡 / 票卡都有置顶 memo 与提交信息</td>
+				</tr>
+				<tr>
+					<td>聚合显示</td>
+					<td>卡片本身</td>
+					<td>总卡片：进度 / 任务列表 / 可收尾</td>
+					<td>父层六阶段 + ③→子提案箭头 + ④ <code>↳ child n/m</code></td>
+				</tr>
+				<tr>
+					<td>完成判定</td>
+					<td>验收通过 → <code>done</code></td>
+					<td>名下任务全部完成 → 可收尾</td>
+					<td>④⑤ 走待验收门禁；⑥ 规则回写后收尾</td>
+				</tr>
+			</tbody>
+		</table>
+	</div>
+
+	<h2 class="section-title">概念落在哪（字段 / 工具 / 位置）</h2>
+	<p class="section-desc">这张表把图里的每个环节对到 Tiny-Todo 的真实字段与入口，方便对人说明，也方便 Agent 直接查。</p>
+	<div class="table-wrap">
+		<table>
+			<thead>
+				<tr>
+					<th>环节</th>
+					<th>落点</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td>聚合问题（提示词）</td>
+					<td><code>Task.title</code> + <code>Task.notes</code> / <code>Proposal.title</code> + <code>Proposal.goal</code></td>
+				</tr>
+				<tr>
+					<td>附属上下文</td>
+					<td><code>projectId</code>、<code>tagIds</code>、<code>when</code> / <code>deadline</code>、<code>priority</code>、<code>repeat</code>、<code>checklist</code>、memos、<code>sourceLinks</code></td>
+				</tr>
+				<tr>
+					<td>交接给外部 Agent</td>
+					<td><code>tiny-todo://projects/&lt;key&gt;/tasks/&lt;id&gt;</code> 链接 + 本机 MCP <code>http://127.0.0.1:7317/mcp</code>（<code>get_task</code>、<code>list_memos</code>、<code>update_task</code>、<code>create_memo</code> 等）</td>
+				</tr>
+				<tr>
+					<td>编码过程</td>
+					<td>外部 Agent 的编程环境：仓库、<code>AGENTS.MD</code>、<code>Stage/</code>、测试与 git；Tiny-Todo 本身不提供代码编辑执行</td>
+				</tr>
+				<tr>
+					<td>写回结果报告</td>
+					<td>memos（<code>create_memo</code> / <code>update_memo</code>）+ checklist + <code>stage</code> / <code>status</code>；memo 可置顶并双向链接到任务</td>
+				</tr>
+				<tr>
+					<td>提交信息</td>
+					<td><code>Task.commit</code> · <code>Task.machine</code> · <code>Task.model</code>；项目 Git 标签页按 sha 前缀匹配提交与任务</td>
+				</tr>
+				<tr>
+					<td>验收与退回</td>
+					<td><code>reviewAt</code>（待验收）/ <code>reviewNote</code>（退回原因）；<code>ResolutionRecord</code> 决议时间线</td>
+				</tr>
+				<tr>
+					<td>项目历史随 git</td>
+					<td><code>.ProjectTask/project.json</code>（项目身份）+ <code>.ProjectTask/board.json</code>（任务、memo、proposal、决议历史的可携带快照）</td>
+				</tr>
+				<tr>
+					<td>六步模板</td>
+					<td>提案 + 6 张阶段卡（①–⑥）+ 置顶 memo（GLOSSARY / ADR / Spec / Review / Retro）+ <code>parentProposalId</code> 子提案；约定固化在 <code>AGENTS.MD</code></td>
+				</tr>
+			</tbody>
+		</table>
+	</div>
+
+	<div class="callout">
+		<b>一句话记住：</b>Task 是「一张卡闭环」，Proposals 是「多张卡聚合、每步各有报告与提交」，
+		六步模板是在聚合之上加一道「问题拷问 / 对齐」再写 Spec、拆票与实现。
+		流程的价值不在六个命令，而在<b>每一步都有落盘产物，且下一步只吃上一步的产物</b>。
+	</div>
+
+	<p class="footer">
+		说明：本页为静态工作流图解，可离线打开或打印；由 <code>site/workflow.html</code> 维护，随项目站点发布到 GitHub Pages。
+		相关文件：<a href="./tutorial.html#proposals">使用教程 · Proposals 与六步模板</a> ·
+		<a href="https://github.com/math4mad/Tiny-Todo/blob/main/AGENTS.MD" target="_blank" rel="noreferrer">AGENTS.MD</a> ·
+		<a href="https://github.com/math4mad/Tiny-Todo/blob/main/docs/for-agents.md" target="_blank" rel="noreferrer">docs/for-agents.md</a> ·
+		<a href="https://github.com/math4mad/Tiny-Todo/blob/main/src/shared/proposals.ts" target="_blank" rel="noreferrer">src/shared/proposals.ts</a>。
+		参考静态图解风格：<code>Mini-Pi-Agents/docs/agent-flow.html</code>。对应任务：<code>tiny-todo://projects/tinytodo/tasks/task_7f4bfe8a3b1e</code>。
+	</p>
+</div>
+</body>
+</html>
