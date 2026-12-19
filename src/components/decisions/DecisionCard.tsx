@@ -5,10 +5,9 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectProjects } from '@/store/selectors'
-import type { DecisionItem } from '@/shared/decisions'
+import { decisionChoices, type DecisionChoiceId, type DecisionItem } from '@/shared/decisions'
 import { waitingLabel } from '@/shared/review'
-import { useT } from '@/i18n'
-import { Button } from '../ui/button'
+import { useT, type MessageKey } from '@/i18n'
 import { DecisionEvidence } from './DecisionEvidence'
 
 const KIND_CLASS: Record<DecisionItem['kind'], string> = {
@@ -22,6 +21,20 @@ const GRADE_CLASS: Record<NonNullable<DecisionItem['grade']>, string> = {
   'mostly-complete': 'bg-warning/15 text-warning',
   'needs-rework': 'bg-danger/10 text-danger',
   'needs-human': 'bg-hover text-muted',
+}
+
+const CHOICE_LABEL: Record<DecisionChoiceId, MessageKey> = {
+  accept: 'decisions.accept',
+  review: 'decisions.review',
+  open: 'decisions.open',
+  'open-proposal': 'decisions.openProposal',
+}
+
+const CHOICE_IMPACT: Record<DecisionChoiceId, MessageKey> = {
+  accept: 'decisions.impact.accept',
+  review: 'decisions.impact.review',
+  open: 'decisions.impact.open',
+  'open-proposal': 'decisions.impact.openProposal',
 }
 
 export function DecisionCard({ item }: { item: DecisionItem }) {
@@ -69,6 +82,21 @@ export function DecisionCard({ item }: { item: DecisionItem }) {
     dispatch(uiActions.setView({ kind: 'project', id: item.projectId }))
     dispatch(uiActions.setProjectTab({ projectId: item.projectId, tab: 'proposals' }))
     dispatch(uiActions.focusProposal(item.proposalId))
+  }
+
+  const choices = decisionChoices(item)
+  const runChoice = (id: DecisionChoiceId) => {
+    if (id === 'accept') {
+      accept()
+      return
+    }
+    if (id === 'open-proposal') openProposal()
+    else openTask()
+  }
+  const choiceIcon = (id: DecisionChoiceId) => {
+    if (id === 'accept') return <Check className="size-3.5" />
+    if (id === 'open-proposal') return <CircleCheck className="size-3.5" />
+    return <ChevronRight className="size-3.5" />
   }
 
   return (
@@ -132,35 +160,43 @@ export function DecisionCard({ item }: { item: DecisionItem }) {
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5">
-        {item.kind === 'review' ? (
-          <>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={openTask}
-              title={t('decisions.review')}
+      <div className="mt-3 space-y-1.5">
+        {choices.map((choice) => {
+          const disabled = choice.id === 'accept' && !item.canAccept
+          return (
+            <button
+              key={choice.id}
+              type="button"
+              onClick={() => runChoice(choice.id)}
+              disabled={disabled}
+              title={disabled ? t('review.acceptBlocked') : undefined}
+              className={cn(
+                'flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors',
+                choice.recommended
+                  ? 'border-accent/35 bg-accent-soft hover:border-accent/55'
+                  : 'border-line bg-hover/35 hover:border-line-strong hover:bg-hover',
+                disabled && 'cursor-not-allowed opacity-55 hover:border-line hover:bg-hover/35',
+              )}
             >
-              <ChevronRight className="size-3.5" /> {t('decisions.review')}
-            </Button>
-            <Button
-              size="sm"
-              onClick={accept}
-              disabled={!item.canAccept}
-              title={item.canAccept ? undefined : t('review.acceptBlocked')}
-            >
-              <Check className="size-3.5" /> {t('decisions.accept')}
-            </Button>
-          </>
-        ) : item.kind === 'run-failed' ? (
-          <Button size="sm" variant="secondary" onClick={openTask}>
-            {t('decisions.open')}
-          </Button>
-        ) : (
-          <Button size="sm" variant="secondary" onClick={openProposal}>
-            <CircleCheck className="size-3.5" /> {t('decisions.openProposal')}
-          </Button>
-        )}
+              <span className="mt-0.5 shrink-0 text-muted">{choiceIcon(choice.id)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-caption font-medium text-fg">
+                    {t(CHOICE_LABEL[choice.id])}
+                  </span>
+                  {choice.recommended ? (
+                    <span className="rounded bg-accent/15 px-1.5 py-px text-caption font-medium text-accent">
+                      {t('decisions.recommended')}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="mt-0.5 block text-caption leading-relaxed text-muted">
+                  {t(CHOICE_IMPACT[choice.id])}
+                </span>
+              </span>
+            </button>
+          )
+        })}
       </div>
     </article>
   )

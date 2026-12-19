@@ -506,6 +506,7 @@ curl -s -X POST "$TODO_URL" -H "Authorization: Bearer $TODO_TOKEN" \
 ## 10. MCP write scripts & scoring tests
 
 - **Check before write, read back after write.** Stage cards, child proposals and tickets are not idempotent on the MCP side: before creating, list with `status: "all"` and skip what already exists. After a timeout or server restart, run a read-only state check before continuing — never replay a whole write script. Write responses (`create_memo`, `create_task`, …) may not carry the new id; read `list_memos { task }` / `list_tasks` back before writing the id into notes or cross-links.
+- **Reuse pre-created stage cards; never duplicate a stage.** In six-step proposals cards ②–⑥ are created once under the parent proposal (at ③): before creating any stage/ticket card, list tasks by proposal + title and reuse the existing id — never create a second `⑤ 代码评审` card. Pass only schema fields (`projectId` / `project`; `projectKey` is not a parameter and is ignored), then read the card back and verify `projectId` + `proposalId`; a projectless card also blocks `review: true` (§14).
 - **Pin weights with a non-tie baseline.** When testing a soft score/boost and the sort has secondary keys, assert the score delta on a non-tie pair (or mutate the weight and watch the test go red); a tie flattened by `attached` / name order does not prove the weight exists.
 - **Acceptance criteria use live invariants.** Specs must not hard-code snapshot counts (e.g. “265 skills”); assert the map is non-empty and consistent with the current scan output.
 
@@ -561,6 +562,16 @@ Policy shape (all fields optional; normalized server-side):
   paths or bodies are returned.
 - **Health summary:** `/health` (`mcp.tools`) and `mcpStatus().tools` carry only
   `{ total, enabled, families }`; the full catalog is in `capabilities`.
+  `/health` also carries read-only `decisions: { total, review, runFailed,
+  proposalReady }` counts from the decisions read model — metadata only, never
+  task text, memo bodies, command output, paths or tokens. It reuses the
+  existing loopback endpoint and follows the existing MCP service switch; there
+  is no separate `/status` endpoint, default-off switch or write API.
+- **Feature switches principle:** closing an optional capability removes it
+  from agent-visible surfaces (MCP tools, instructions/prompts and background
+  behavior), keeps its data, and lets the human re-enable it later. The existing
+  machine-local `mcp.toolPolicy` (Settings → MCP tools) is the working example;
+  this round does not add a global feature-flag framework or extend its schema.
 - **Deferred:** project-level overrides (a shared endpoint has no session →
   project binding), per-client config snippets (generic `Copy config` remains),
   offline/stale caching, shared host / per-session tokens, and the actual
@@ -769,3 +780,25 @@ normalized `failures` array (Library version 17):
   contract in §14. For local deterministic capture, keep an integration test
   through `askAssistant` (`tests/assistant.test.ts`) proving a short title and
   full multi-line `notes` are created without a model call.
+- **Evidence only from executed commands.** Record mutation experiments, test
+  counts and PASS rows only after actually running the command and observing its
+  output; copy real outputs and fill every placeholder (`memo_XXXXX`,
+  `（待进行）`, `TODO`) before completing a card or pinning a memo. If a retro
+  finds a false or placeholder claim in an earlier memo, move it to the correct
+  card and correct it with an explicit note. Do not start `npm run dev` /
+  `tinyjs dev` for a read-only static review — `npm test` / `tsc` / `build` are
+  enough; when real UI interaction is needed, reuse the existing app/MCP
+  endpoint from `mcp.json` instead of spawning duplicate instances.
+
+## 16. Project mission template (notes / brief)
+
+Optionally put a short mission block in `Project.notes`
+(`.ProjectTask/project.json` `notes`) or a proposal brief:
+
+- **Goal:** …
+- **Non-goals:** …
+- **Boundaries:** …
+
+This is a text convention with zero schema change — do not add a `Project.mission`
+field or Workspace entity. A single-task worktree hint remains a deferred P2 idea
+(no automatic worktree creation, merge or cleanup).

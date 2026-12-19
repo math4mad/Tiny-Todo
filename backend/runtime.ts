@@ -8,6 +8,7 @@
  * read is best-effort — a broken library must not take /health down with it.
  */
 import { buildHealth, type HealthMcp, type HealthPayload, type HealthRole, type RuntimeStatus } from '../src/shared/health'
+import { collectDecisionItems, countDecisionItems } from '../src/shared/decisions'
 import { enabledPeers } from '../src/shared/peers'
 import { currentLibrary, database, pendingWriteCount } from './storage'
 import { peerSettings } from './peerSync'
@@ -39,6 +40,7 @@ export async function runtimeHealth(input: RuntimeHealthInput): Promise<RuntimeS
   const info = db ? await db.info().catch(() => null) : null
 
   let tasks = { open: 0, doing: 0, running: 0 }
+  let decisions = { total: 0, review: 0, runFailed: 0, proposalReady: 0 }
   try {
     const library = await currentLibrary()
     const open = library.tasks.filter((task) => !task.deletedAt && !task.completedAt)
@@ -47,6 +49,7 @@ export async function runtimeHealth(input: RuntimeHealthInput): Promise<RuntimeS
       doing: open.filter((task) => task.stage === 'doing').length,
       running: library.agentRuns.filter((run) => run.status === 'running' && !run.deletedAt).length,
     }
+    decisions = countDecisionItems(collectDecisionItems(library))
   } catch {
     // the library is the app's problem elsewhere; health still answers
   }
@@ -70,6 +73,7 @@ export async function runtimeHealth(input: RuntimeHealthInput): Promise<RuntimeS
     mcp: input.mcp,
     seats: { sessions: seats.sessions, active: seats.active },
     tasks,
+    decisions,
     queue: { writes: pendingWriteCount() },
   })
 

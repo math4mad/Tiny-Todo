@@ -3,12 +3,21 @@
 // 不新增表：每一项都是现有实体（待验收卡片 / 失败运行 / 可收尾提案）的
 // 只读投影，处理动作仍落回原来的 reducer。排序把最需要判断的放前面。
 import { hasRunEvidence, type AgentRun, type Library, type Priority, type RunVerification, type Task } from './types'
+import type { HealthDecisions } from './health'
 import { gradeTask, type DoneGrade } from './rubric'
 import { splitAcceptance } from './review'
 import { proposalProgress, proposalReadyToClose } from './proposals'
 import { proposalUri, taskUri } from './uri'
 
 export type DecisionKind = 'review' | 'run-failed' | 'proposal-ready'
+
+/** The concrete action behind a choice shown on a decision card. */
+export type DecisionChoiceId = 'accept' | 'review' | 'open' | 'open-proposal'
+
+export interface DecisionChoice {
+  id: DecisionChoiceId
+  recommended: boolean
+}
 
 export interface DecisionItem {
   id: string
@@ -155,6 +164,37 @@ export function collectDecisionItems(
   }
 
   return items.sort(compareDecisionItems)
+}
+
+/**
+ * Deterministic options for a decision card: the same reducers/actions as
+ * before, plus one recommended choice derived from `canAccept`. Never executes.
+ */
+export function decisionChoices(item: Pick<DecisionItem, 'kind' | 'canAccept'>): DecisionChoice[] {
+  if (item.kind === 'review') {
+    return [
+      { id: 'accept', recommended: item.canAccept },
+      { id: 'review', recommended: !item.canAccept },
+    ]
+  }
+  if (item.kind === 'run-failed') return [{ id: 'open', recommended: true }]
+  return [{ id: 'open-proposal', recommended: true }]
+}
+
+/** Count the read-only decisions by kind for the health contract (no bodies). */
+export function countDecisionItems(items: Pick<DecisionItem, 'kind'>[]): HealthDecisions {
+  const counts: HealthDecisions = {
+    total: items.length,
+    review: 0,
+    runFailed: 0,
+    proposalReady: 0,
+  }
+  for (const item of items) {
+    if (item.kind === 'review') counts.review += 1
+    else if (item.kind === 'run-failed') counts.runFailed += 1
+    else counts.proposalReady += 1
+  }
+  return counts
 }
 
 /** 排序：先看紧迫度（返工/失败 > 待验收 > 提案收尾），再优先级、等待时长。 */

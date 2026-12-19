@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeLibrary } from '../src/shared/library'
-import { collectDecisionItems, evidenceCounts } from '../src/shared/decisions'
+import {
+  collectDecisionItems,
+  countDecisionItems,
+  decisionChoices,
+  evidenceCounts,
+} from '../src/shared/decisions'
+import { messages } from '../src/i18n/translations'
 import type { Library } from '../src/shared/types'
 
 const T1 = '2026-12-17T08:00:00.000Z'
@@ -212,5 +218,77 @@ describe('collectDecisionItems — ordering & evidence', () => {
         recordedAt: T2,
       }),
     ).toEqual({ commands: 2, failedCommands: 1, tests: '9/10', diff: '3f +20/-5' })
+  })
+})
+
+describe('structured decision choices', () => {
+  it('marks accept as recommended only when the hand-in can be accepted', () => {
+    expect(decisionChoices({ kind: 'review', canAccept: true })).toEqual([
+      { id: 'accept', recommended: true },
+      { id: 'review', recommended: false },
+    ])
+    expect(decisionChoices({ kind: 'review', canAccept: false })).toEqual([
+      { id: 'accept', recommended: false },
+      { id: 'review', recommended: true },
+    ])
+  })
+
+  it('recommends the single open action for failed runs and ready proposals', () => {
+    expect(decisionChoices({ kind: 'run-failed', canAccept: false })).toEqual([
+      { id: 'open', recommended: true },
+    ])
+    expect(decisionChoices({ kind: 'proposal-ready', canAccept: false })).toEqual([
+      { id: 'open-proposal', recommended: true },
+    ])
+  })
+
+  it('counts decision items by kind without touching their shape', () => {
+    expect(countDecisionItems([])).toEqual({
+      total: 0,
+      review: 0,
+      runFailed: 0,
+      proposalReady: 0,
+    })
+    expect(
+      countDecisionItems([
+        { kind: 'review' },
+        { kind: 'review' },
+        { kind: 'run-failed' },
+        { kind: 'proposal-ready' },
+      ]),
+    ).toEqual({ total: 4, review: 2, runFailed: 1, proposalReady: 1 })
+  })
+
+  it('adds non-empty recommended and impact labels in en and zh', () => {
+    const keys = [
+      'decisions.recommended',
+      'decisions.impact.accept',
+      'decisions.impact.review',
+      'decisions.impact.open',
+      'decisions.impact.openProposal',
+    ] as const
+    for (const lang of ['en', 'zh'] as const) {
+      for (const key of keys) {
+        expect(messages[lang][key], `${lang} ${key}`).toBeTruthy()
+      }
+    }
+    expect(messages.en['decisions.recommended']).toBe('Recommended')
+    expect(messages.zh['decisions.recommended']).toBe('推荐')
+    expect(messages.en['decisions.impact.accept']).toBe(
+      'Moves the card to Done and records the decision.',
+    )
+    expect(messages.zh['decisions.impact.accept']).toBe('将卡片移入 Done 并写入决议记录。')
+    expect(messages.en['decisions.impact.review']).toBe(
+      'Opens the card so you can review it or send it back with a reason.',
+    )
+    expect(messages.zh['decisions.impact.review']).toBe('打开卡片查看或填写原因退回。')
+    expect(messages.en['decisions.impact.open']).toBe(
+      'Opens the card to retry, send it back or split it.',
+    )
+    expect(messages.zh['decisions.impact.open']).toBe('打开卡片以重试、退回或拆小。')
+    expect(messages.en['decisions.impact.openProposal']).toBe(
+      'Opens the proposal to close it or keep it active.',
+    )
+    expect(messages.zh['decisions.impact.openProposal']).toBe('打开提案以收尾或继续保留。')
   })
 })

@@ -67,6 +67,17 @@ export interface HealthQueue {
   writes: number
 }
 
+export interface HealthDecisions {
+  /** All items waiting in the decisions queue. */
+  total: number
+  /** Handed-in cards waiting for review. */
+  review: number
+  /** Doing cards whose latest run failed or was canceled. */
+  runFailed: number
+  /** Active proposals whose cards are all done. */
+  proposalReady: number
+}
+
 export interface HealthPayload {
   /** True when the backend is serving a library. */
   ok: boolean
@@ -84,6 +95,7 @@ export interface HealthPayload {
   mcp: HealthMcp
   seats: HealthSeats
   tasks: HealthTasks
+  decisions: HealthDecisions
   queue: HealthQueue
 }
 
@@ -115,6 +127,7 @@ export interface HealthInput {
   mcp?: Partial<Omit<HealthMcp, 'tools'>> & { tools?: Partial<HealthMcpTools> }
   seats?: Partial<HealthSeats>
   tasks?: Partial<HealthTasks>
+  decisions?: Partial<HealthDecisions>
   queue?: Partial<HealthQueue>
 }
 
@@ -163,6 +176,12 @@ export function buildHealth(input: HealthInput): HealthPayload {
     doing: input.tasks?.doing ?? 0,
     running: input.tasks?.running ?? 0,
   }
+  const decisions: HealthDecisions = {
+    total: input.decisions?.total ?? 0,
+    review: input.decisions?.review ?? 0,
+    runFailed: input.decisions?.runFailed ?? 0,
+    proposalReady: input.decisions?.proposalReady ?? 0,
+  }
   const queue: HealthQueue = { writes: input.queue?.writes ?? 0 }
   const startedAt = input.startedAt ?? new Date(input.now ?? Date.now()).toISOString()
 
@@ -181,6 +200,7 @@ export function buildHealth(input: HealthInput): HealthPayload {
     mcp,
     seats,
     tasks,
+    decisions,
     queue,
   }
 }
