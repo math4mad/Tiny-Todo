@@ -3,7 +3,7 @@
 // Captures a metadata-only manifest around one seat run: git start/end state,
 // diff stats vs start, environment versions, lockfile digest and tool-call
 // counts. No stdout/stderr, no tool arguments, no dependency list bodies.
-import type { RunDiffEvidence, RunManifest } from '../src/shared/types'
+import type { RunDiffEvidence, RunManifest, RunWorkspace } from '../src/shared/types'
 import { buildRunManifest, parseNumstat, type RepoSnapshot } from '../src/shared/runManifest'
 
 const LOCKFILES = [
@@ -143,12 +143,19 @@ export async function endRunManifest(
   options: {
     appVersion?: string
     tools?: { name?: unknown; status?: unknown }[]
+    /** Stage 84 — already-captured end snapshot (e.g. before cleanup) */
+    end?: RepoSnapshot | null
+    /** Stage 84 — run workspace metadata */
+    workspace?: RunWorkspace | null
   } = {},
 ): Promise<RunManifest> {
   const pending = starts.get(runId)
   starts.delete(runId)
   const start = pending ? await pending : await captureRepoSnapshot(cwd, null).catch(() => null)
-  const end = await captureRepoSnapshot(cwd, start?.sha ?? 'HEAD').catch(() => null)
+  const end =
+    options.end !== undefined
+      ? options.end
+      : await captureRepoSnapshot(cwd, start?.sha ?? 'HEAD').catch(() => null)
   const appVersion = options.appVersion ?? ''
   const [node, pi] = await Promise.all([
     toolVersion('node', ['--version']),
@@ -168,5 +175,6 @@ export async function endRunManifest(
     env: { node, pi, app: appVersion },
     dependencyDigest,
     tools,
+    workspace: options.workspace ?? null,
   })
 }

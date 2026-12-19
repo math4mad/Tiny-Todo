@@ -2,7 +2,8 @@
 import { call, isDesktop, on } from './bridge'
 import type { SeatId } from '@/shared/seats'
 import type { SeatRunEvent, SeatThread } from '@/shared/seatChat'
-import type { RunManifest } from '@/shared/types'
+import type { RunManifest, RunWorkspace } from '@/shared/types'
+import type { RunWorkspaceRollbackResult } from '@/shared/runManifest'
 
 export async function sendSeatMessage(input: {
   threadKey: string
@@ -12,10 +13,25 @@ export async function sendSeatMessage(input: {
   /** so the backend can apply the project's own seat policy */
   projectId?: string | null
   steer?: boolean
-}): Promise<{ ok: boolean; runId?: string; error?: string; steered?: boolean }> {
+  /** Stage 84 — ask the backend for a fresh per-run worktree when possible */
+  isolate?: boolean
+  /** optional short label for the run branch's auto-commit */
+  label?: string
+}): Promise<{
+  ok: boolean
+  runId?: string
+  error?: string
+  steered?: boolean
+  workspace?: RunWorkspace
+}> {
   if (!isDesktop) return { ok: false, error: 'Desktop only' }
   try {
-    return await call<{ ok: boolean; runId?: string; error?: string }>('seat:send', input)
+    return await call<{
+      ok: boolean
+      runId?: string
+      error?: string
+      workspace?: RunWorkspace
+    }>('seat:send', input)
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }
   }
@@ -65,11 +81,28 @@ export async function seatRunManifest(input: {
   runId: string
   cwd: string
   tools: { name: string; status: 'start' | 'end' | 'error' }[]
+  /** Stage 84 — outcome lets the backend finalize / auto-commit the run workspace */
+  ok?: boolean
 }): Promise<RunManifest | null> {
   if (!isDesktop) return null
   try {
     return (await call<RunManifest | null>('seat:manifest', input)) ?? null
   } catch {
     return null
+  }
+}
+
+/** Stage 84 — explicit rollback of a failed run's isolated worktree. */
+export async function rollbackRunWorkspace(input: {
+  mainCwd: string
+  path: string
+  branch?: string | null
+  baseSha?: string | null
+}): Promise<RunWorkspaceRollbackResult> {
+  if (!isDesktop) return { ok: false, error: 'Desktop only' }
+  try {
+    return await call<RunWorkspaceRollbackResult>('seat:workspace:rollback', input)
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
   }
 }

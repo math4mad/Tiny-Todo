@@ -89,15 +89,15 @@ function fakeProc(): FakeProc {
   return proc
 }
 
-let procs: { args: string[]; proc: FakeProc }[] = []
+let procs: { args: string[]; cwd?: string; proc: FakeProc }[] = []
 
 beforeEach(() => {
   procs = []
   ;(globalThis as { tjs?: unknown }).tjs = {
     homeDir: '/fake/home',
-    spawn(args: string[]) {
+    spawn(args: string[], options?: { cwd?: string }) {
       const proc = fakeProc()
-      procs.push({ args, proc })
+      procs.push({ args, cwd: options?.cwd, proc })
       return proc
     },
     async readFile() {
@@ -217,6 +217,28 @@ describe('pi seat — spawn → stream → done', () => {
     expect(events.at(-1)).toMatchObject({ kind: 'error', message: '已停止' })
   })
 })
+
+  it('respawning in a new cwd switches to the per-run worktree and resumes the session', async () => {
+    const first = collect()
+    sendPi({ threadKey: 'thread-cwd', cwd: '/repo/main', text: 'one', runId: 'run-a', emit: first.emit })
+    await flush()
+    procs[0].proc.push({ type: 'agent_settled' })
+    await flush()
+    procs[0].proc.push({
+      type: 'response',
+      command: 'get_session_stats',
+      data: { sessionId: 'sess-cwd', sessionFile: '/fake/sessions/cwd.jsonl' },
+    })
+    await flush()
+    expect(procs[0].cwd).toBe('/repo/main')
+
+    const second = collect()
+    sendPi({ threadKey: 'thread-cwd', cwd: '/repo/main-run-1', text: 'two', runId: 'run-b', emit: second.emit })
+    await flush()
+    expect(procs).toHaveLength(2)
+    expect(procs[1].cwd).toBe('/repo/main-run-1')
+    expect(procs[1].args).toContain('/fake/sessions/cwd.jsonl')
+  })
 
 describe('permission gate', () => {
   it('surfaces a confirm request and answers it on the same session', async () => {

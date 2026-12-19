@@ -363,6 +363,8 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
     cwd: project.repo.target,
     text: prompt,
     projectId: project.id,
+    isolate: true,
+    label: task.title,
   })
 
   if (!result.ok || !result.runId) {
@@ -400,6 +402,24 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
   }
 
   const runId = result.runId
+  const workspace = result.workspace ?? null
+  if (workspace?.mode === 'worktree') {
+    store.dispatch(
+      entitiesActions.taskUpdated({
+        id: task.id,
+        patch: {
+          branch: workspace.branch ?? task.branch,
+          worktree: workspace.path || task.worktree,
+        },
+      }),
+    )
+    publishLive(project.id, {
+      taskId: task.id,
+      executor: label,
+      startedAt,
+      workspace: { path: workspace.path, branch: workspace.branch },
+    })
+  }
   const trackedTools: { name: string; status: 'start' | 'end' | 'error' }[] = []
   let text = ''
   const finish = (
@@ -418,8 +438,9 @@ export async function maybeStartAutopilot(taskId: string): Promise<string | null
       try {
         const raw = await seatRunManifest({
           runId,
-          cwd: project.repo?.target ?? '',
+          cwd: workspace?.mode === 'worktree' ? workspace.path : (project.repo?.target ?? ''),
           tools,
+          ok,
         })
         const manifest = normalizeRunManifest(raw)
         if (manifest) {

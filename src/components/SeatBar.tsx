@@ -76,6 +76,9 @@ export function SeatBar({
   const runningTaskId = useAppSelector((state) =>
     projectId ? state?.ui.autopilotRunning[projectId] : undefined,
   )
+  const liveRun = useAppSelector((state) =>
+    projectId ? (state.ui.autopilotLive[projectId] ?? null) : null,
+  )
 
   const attached = (projectId ? state?.attached[projectId] ?? [] : []) as SeatId[]
   const piSeat = state?.seats.find((seat) => seat.id === 'pi') ?? null
@@ -318,12 +321,21 @@ export function SeatBar({
         <button
           type="button"
           onClick={() => stopAutopilot(projectId)}
-          title={t('autopilot.stop')}
+          title={
+            liveRun?.workspace
+              ? t('autopilot.workspace', {
+                  branch: liveRun.workspace.branch ?? '—',
+                  path: liveRun.workspace.path,
+                })
+              : t('autopilot.stop')
+          }
           aria-label={t('autopilot.stop')}
           className="flex items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2 py-[3px] text-caption font-medium text-warning transition-colors hover:bg-warning/20"
         >
           <Square className="size-2.5" />
-          {t('autopilot.running')}
+          {liveRun?.workspace?.branch
+            ? t('autopilot.runningBranch', { branch: liveRun.workspace.branch })
+            : t('autopilot.running')}
         </button>
       ) : null}
       <button

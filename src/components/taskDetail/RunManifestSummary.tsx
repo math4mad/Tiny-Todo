@@ -1,7 +1,7 @@
 // Stage 80 — M3 auto-captured run manifest summary (metadata only).
 import { formatDateTime } from '@/shared/dates'
 import type { RunManifest } from '@/shared/types'
-import { useT } from '@/i18n'
+import { useT, type MessageKey } from '@/i18n'
 
 function shortSha(value: string | null): string {
   if (!value) return '—'
@@ -67,6 +67,29 @@ export function RunManifestSummary({ manifest }: { manifest: RunManifest }) {
       {manifest.cwd ? (
         <div className="mt-0.5 truncate font-mono text-caption text-muted" title={manifest.cwd}>
           {manifest.cwd}
+        </div>
+      ) : null}
+      {manifest.workspace ? (
+        <div
+          className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-muted"
+          data-run-workspace={manifest.workspace.cleanup}
+        >
+          <span className="font-medium text-soft">
+            {t(`review.manifest.workspaceMode.${manifest.workspace.mode}` as MessageKey)}
+            {manifest.workspace.branch ? ` · ${manifest.workspace.branch}` : ''}
+          </span>
+          <span>
+            {t(`review.manifest.workspaceCleanup.${manifest.workspace.cleanup}` as MessageKey)}
+          </span>
+          {manifest.workspace.autoCommitted ? (
+            <span>{t('review.manifest.workspaceAutoCommitted')}</span>
+          ) : null}
+          {manifest.workspace.mainDirtyBefore ? (
+            <span>{t('review.manifest.workspaceMainDirty')}</span>
+          ) : null}
+          <span className="truncate font-mono" title={manifest.workspace.path}>
+            {t('review.manifest.workspacePath', { path: manifest.workspace.path })}
+          </span>
         </div>
       ) : null}
     </div>

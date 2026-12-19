@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SeatRunEvent } from '../src/shared/seatChat'
+import type { RunWorkspace } from '../src/shared/types'
 import { summarizeToolCalls } from '../src/shared/runManifest'
 
 /**
@@ -23,6 +24,8 @@ const listeners = new Map<string, Set<(payload: unknown) => void>>()
 const confirms: { title: string; detail?: string }[] = []
 let runSeq = 0
 let seatSendOk = true
+let seatWorkspace: RunWorkspace | null = null
+let manifestOk: boolean | null = null
 
 function emit(event: SeatRunEvent): void {
   for (const handler of listeners.get('seat:event') ?? []) handler(event)
@@ -35,19 +38,28 @@ const fakeTiny = {
         if (method === 'seat:send') {
           if (!seatSendOk) return { ok: false, error: 'no seat' }
           runSeq += 1
-          return { ok: true, runId: `seat_run_${runSeq}` }
+          return {
+            ok: true,
+            runId: `seat_run_${runSeq}`,
+            ...(seatWorkspace ? { workspace: seatWorkspace } : {}),
+          }
         }
         if (method === 'seat:respond') return { ok: true }
+        if (method === 'seat:workspace:rollback') {
+          return { ok: true, rolledBackAt: '2026-12-19T00:05:00.000Z' }
+        }
         if (method === 'seat:manifest') {
           const input = (params ?? {}) as {
             runId?: string
             cwd?: string
             tools?: { name?: unknown; status?: unknown }[]
+            ok?: boolean
           }
+          manifestOk = input.ok ?? null
           return {
             startSha: 'aaaaaaa',
             endSha: 'bbbbbbb',
-            branch: 'main',
+            branch: seatWorkspace?.branch ?? 'main',
             dirtyBefore: false,
             dirtyAfter: true,
             cwd: input.cwd ?? '/repo/unknown',
@@ -55,6 +67,15 @@ const fakeTiny = {
             dependencyDigest: 'sha256:abc123',
             toolCalls: summarizeToolCalls(input.tools ?? []),
             diff: { files: 2, insertions: 5, deletions: 1 },
+            ...(seatWorkspace
+              ? {
+                  workspace: {
+                    ...seatWorkspace,
+                    cleanup: input.ok === false ? 'kept' : 'kept',
+                    autoCommitted: input.ok !== false,
+                  },
+                }
+              : {}),
             capturedAt: '2026-12-19T00:00:00.000Z',
           }
         }
@@ -139,6 +160,8 @@ beforeEach(() => {
   calls.length = 0
   confirms.length = 0
   seatSendOk = true
+  seatWorkspace = null
+  manifestOk = null
   runSeq = 0
   for (const set of listeners.values()) set.clear()
 })
@@ -205,6 +228,96 @@ describe('autopilot: one drop, end to end', () => {
       cwd: project.repo?.target,
     })
 
+  })
+
+  it('runs in the backend-provided isolated worktree and records it on task and manifest', async () => {
+    const { project, taskIds } = seedProject()
+    const [taskId] = taskIds
+    const task = state().entities.tasks.entities[taskId]
+    const target = project.repo?.target ?? ''
+    seatWorkspace = {
+      mode: 'worktree',
+      path: `${target}-run-seat_run_1`,
+      branch: 'agent/run-seat_run_1',
+      mainCwd: target,
+      baseSha: 'aaaaaaa',
+      baseBranch: 'main',
+      mainDirtyBefore: false,
+      cleanup: 'active',
+      autoCommitted: false,
+      rolledBackAt: null,
+    }
+
+    const runId = await autopilot.maybeStartAutopilot(taskId)
+    expect(runId).toBe('seat_run_1')
+    expect(callsOf('seat:send')[0].params).toMatchObject({
+      isolate: true,
+      label: task?.title,
+      cwd: target,
+    })
+    expect(state().entities.tasks.entities[taskId]).toMatchObject({
+      branch: 'agent/run-seat_run_1',
+      worktree: seatWorkspace.path,
+    })
+    expect(state().ui.autopilotLive[project.id]?.workspace).toEqual({
+      path: seatWorkspace.path,
+      branch: 'agent/run-seat_run_1',
+    })
+
+    emit({
+      runId: runId as string,
+      kind: 'done',
+      text: 'done in worktree',
+      sessionId: null,
+      sessionPath: null,
+      tools: [],
+    })
+    await tick()
+
+    expect(callsOf('seat:manifest')[0].params).toMatchObject({
+      cwd: seatWorkspace.path,
+      ok: true,
+    })
+    expect(manifestOk).toBe(true)
+    expect(runFor(taskId)?.verification?.manifest).toMatchObject({
+      cwd: seatWorkspace.path,
+      branch: 'agent/run-seat_run_1',
+      workspace: {
+        mode: 'worktree',
+        path: seatWorkspace.path,
+        branch: 'agent/run-seat_run_1',
+        cleanup: 'kept',
+      },
+    })
+    expect(state().entities.tasks.entities[taskId]?.reviewAt).toBeTruthy()
+  })
+
+  it('passes ok=false to the manifest call for a failed worktree run', async () => {
+    const { project, taskIds } = seedProject()
+    const [taskId] = taskIds
+    const target = project.repo?.target ?? ''
+    seatWorkspace = {
+      mode: 'worktree',
+      path: `${target}-run-seat_run_1`,
+      branch: 'agent/run-seat_run_1',
+      mainCwd: target,
+      baseSha: 'aaaaaaa',
+      baseBranch: 'main',
+      mainDirtyBefore: false,
+      cleanup: 'active',
+      autoCommitted: false,
+      rolledBackAt: null,
+    }
+    const runId = await autopilot.maybeStartAutopilot(taskId)
+    emit({ runId: runId as string, kind: 'error', message: 'stopped' })
+    await tick()
+    expect(callsOf('seat:manifest')[0].params).toMatchObject({
+      cwd: seatWorkspace.path,
+      ok: false,
+    })
+    expect(runFor(taskId)).toMatchObject({ status: 'error', error: 'stopped' })
+    expect(runFor(taskId)?.verification?.manifest?.workspace?.cleanup).toBe('kept')
+    expect(state().entities.tasks.entities[taskId]?.reviewAt).toBeFalsy()
   })
 
   it('closes the run with an error when the seat refuses to start', async () => {

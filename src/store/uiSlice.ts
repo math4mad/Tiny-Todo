@@ -222,6 +222,8 @@ export interface AutopilotLive {
   executor: string
   /** epoch ms the run started; the card and the dock tick their own clock */
   startedAt: number
+  /** Stage 84 — per-run isolated worktree, when the backend created one */
+  workspace?: { path: string; branch: string | null }
 }
 
 /** Views that list tasks across projects, i.e. where the filter applies. */

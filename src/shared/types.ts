@@ -231,6 +231,33 @@ export interface RunEnvVersions {
   app: string
 }
 
+/** Stage 84 — where a run worked: an isolated git worktree or the shared repo folder. */
+export type RunWorkspaceMode = 'worktree' | 'shared'
+
+/** Stage 84 — lifecycle of a run workspace after the run ends. */
+export type RunWorkspaceCleanup = 'active' | 'kept' | 'cleaned' | 'rolled_back' | 'shared'
+
+/** Stage 84 — metadata-only description of the workspace bound to one run. */
+export interface RunWorkspace {
+  mode: RunWorkspaceMode
+  /** folder the agent actually ran in (the linked worktree path when isolated) */
+  path: string
+  /** branch checked out in the run worktree (null for shared / detached) */
+  branch: string | null
+  /** the project's main working tree */
+  mainCwd: string
+  /** commit the run started from */
+  baseSha: string | null
+  /** branch the main tree was on when the run started */
+  baseBranch: string | null
+  /** whether the main tree had uncommitted changes at run start */
+  mainDirtyBefore: boolean | null
+  cleanup: RunWorkspaceCleanup
+  /** true when a successful run auto-committed leftover changes on the run branch */
+  autoCommitted: boolean
+  rolledBackAt: string | null
+}
+
 /** Stage 80 — 自动采集的运行清单（元数据，不含日志 / 依赖清单正文）。 */
 export interface RunManifest {
   startSha: string | null
@@ -245,6 +272,8 @@ export interface RunManifest {
   toolCalls: RunToolCallCount[]
   /** 相对 startSha 的 diff 统计（含提交与工作区改动） */
   diff: RunDiffEvidence | null
+  /** Stage 84 — per-run worktree / snapshot workspace metadata */
+  workspace?: RunWorkspace | null
   capturedAt: string
 }
 

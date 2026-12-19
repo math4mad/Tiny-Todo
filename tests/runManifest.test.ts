@@ -5,12 +5,18 @@ import {
   mergeAgentIntoVerification,
   mergeManifestIntoVerification,
   normalizeRunManifest,
+  normalizeRunWorkspace,
   parseNumstat,
   summarizeToolCalls,
   verificationFromManifest,
   type RepoSnapshot,
 } from '../src/shared/runManifest'
-import { hasRunEvidence, type RunManifest, type RunVerification } from '../src/shared/types'
+import {
+  hasRunEvidence,
+  type RunManifest,
+  type RunVerification,
+  type RunWorkspace,
+} from '../src/shared/types'
 
 const T1 = '2026-12-19T08:00:00.000Z'
 
@@ -180,6 +186,76 @@ describe('run manifest helpers', () => {
     expect(mergedAgent.tests?.passed).toBe(10)
     expect(mergedAgent.diff).toEqual({ files: 2, insertions: 10, deletions: 3 })
     expect(mergedAgent.manifest?.startSha).toBe('aaaaaaa')
+  })
+
+  it('normalizes per-run worktree metadata and keeps it through manifests and library rows', () => {
+    const workspace: RunWorkspace = {
+      mode: 'worktree',
+      path: '/repo-run-abc',
+      branch: 'agent/run-abc',
+      mainCwd: '/repo',
+      baseSha: 'aaaaaaa',
+      baseBranch: 'main',
+      mainDirtyBefore: true,
+      cleanup: 'kept',
+      autoCommitted: true,
+      rolledBackAt: null,
+    }
+    expect(
+      normalizeRunWorkspace({
+        mode: 'worktree',
+        path: ' /repo-run-abc ',
+        branch: ' agent/run-abc ',
+        cleanup: 'nonsense',
+        autoCommitted: 'yes',
+        rolledBackAt: 'not-a-date',
+      }),
+    ).toMatchObject({
+      mode: 'worktree',
+      path: '/repo-run-abc',
+      branch: 'agent/run-abc',
+      mainCwd: '/repo-run-abc',
+      cleanup: 'kept',
+      autoCommitted: false,
+      rolledBackAt: null,
+    })
+    expect(normalizeRunWorkspace({ mode: 'worktree' })).toBeNull()
+    expect(normalizeRunWorkspace({ mode: 'shared', path: '/repo' })?.cleanup).toBe('shared')
+
+    const built = buildRunManifest({ cwd: workspace.path, workspace, capturedAt: T1 })
+    expect(built.workspace).toMatchObject({
+      mode: 'worktree',
+      path: '/repo-run-abc',
+      branch: 'agent/run-abc',
+      cleanup: 'kept',
+    })
+    expect(buildRunManifest({ cwd: '/repo' }).workspace).toBeUndefined()
+
+    const normalized = normalizeRunManifest({
+      cwd: workspace.path,
+      workspace: { ...workspace, cleanup: 'rolled_back', rolledBackAt: T1 },
+      capturedAt: T1,
+    })
+    expect(normalized?.workspace).toMatchObject({
+      cleanup: 'rolled_back',
+      rolledBackAt: T1,
+      mainDirtyBefore: true,
+    })
+
+    const lib = normalizeLibrary({
+      agentRuns: [
+        {
+          id: 'r_ws',
+          status: 'error',
+          verification: { source: 'run', recordedAt: T1, manifest: built },
+        },
+      ],
+    })
+    expect(lib.agentRuns[0].verification?.manifest?.workspace).toMatchObject({
+      mode: 'worktree',
+      path: '/repo-run-abc',
+      baseSha: 'aaaaaaa',
+    })
   })
 
   it('parses git numstat, counting binary files without line counts', () => {

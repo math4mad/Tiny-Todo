@@ -813,8 +813,9 @@ field or Workspace entity.
   `gitdir: …/.git/worktrees/<name>`) as the main tree's working tree, not a
   duplicate key conflict.
 - Tasks can record `branch` and `worktree` (empty = main tree / unknown) through
-  `create_task` / `update_task` or the task detail panel; `RunManifest` still
-  captures the run's actual `cwd` / branch (per-run worktrees remain M8c).
+  `create_task` / `update_task` or the task detail panel. Stage 84 autopilot
+  runs use a per-run linked worktree/branch and record it in `RunManifest.cwd`
+  / `branch` / `workspace` (main tree is never edited by an isolated run).
 - `.ProjectTask/board.json` is written only from the main working tree. Agents
   working in a linked worktree should not commit their stale copy of
   `board.json`; leave board snapshots to the main tree.
@@ -891,6 +892,30 @@ Agents may self-report what they are doing so humans do not need a terminal:
   explicitly **not counted** in the pending-decision total / `HealthDecisions`.
   `SeatArea` also renders the progress block after a run ends. No new scheduler
   or status value is introduced (`AgentRun.status` remains four values).
+
+### Stage 84 — per-run worktree workspace & rollback (M8c)
+
+- `seat:send { isolate: true, label? }` creates a fresh linked worktree at
+  `<main>-run-<runId>` on branch `agent/run-<runId>` (HEAD of the main tree),
+  remembers the main tree's dirty state, and starts pi with `cwd` set to that
+  worktree. Non-git folders fall back to a `mode: "shared"` workspace (no
+  isolation) so autopilot still runs.
+- `RunManifest.workspace` (optional JSON metadata, no schema bump) records
+  `{ mode, path, branch, mainCwd, baseSha, baseBranch, mainDirtyBefore, cleanup,
+  autoCommitted, rolledBackAt }`; manifest `cwd` / `startSha` / `endSha` /
+  `branch` describe the actual run workspace. `cleanup` is
+  `active | kept | cleaned | rolled_back | shared`.
+- `seat:manifest { ok }` finalizes the workspace: on success leftover dirty
+  changes are auto-committed only on the run branch (`autoCommitted: true`);
+  a clean worktree with no commits is removed (`cleaned`); a worktree with
+  uncommitted/committed work is kept for review (`kept`). Failure/cancel never
+  touches the main tree and keeps partial work for review; no auto-merge/push.
+- Failed runs with a kept worktree can be rolled back from task detail with a
+  confirmation (`seat:workspace:rollback`): reset/clean the worktree to
+  `baseSha`, remove it, and safely delete its run branch (`-d`).
+- `SeatBar`, task detail `SeatArea` and `RunManifestSummary` (including the
+  delivery pack) show the active/finished run worktree, branch and cleanup
+  status.
 
 ## 18. Plan ledger, anchored review comments & interventions (Stage 81)
 

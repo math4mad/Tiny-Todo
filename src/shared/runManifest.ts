@@ -9,12 +9,16 @@ import type {
   RunManifest,
   RunToolCallCount,
   RunVerification,
+  RunWorkspace,
+  RunWorkspaceCleanup,
 } from './types'
 
 export const RUN_MANIFEST_TOOL_LIMIT = 20
 export const RUN_MANIFEST_NAME_LIMIT = 80
 export const RUN_MANIFEST_ENV_LIMIT = 80
 export const RUN_MANIFEST_DIGEST_LIMIT = 80
+export const RUN_WORKSPACE_PATH_LIMIT = 400
+export const RUN_WORKSPACE_BRANCH_LIMIT = 160
 
 function str(value: unknown, max: number): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : ''
@@ -70,6 +74,44 @@ function normalizeToolCalls(raw: unknown): RunToolCallCount[] {
   return out
 }
 
+const WORKSPACE_CLEANUPS: readonly RunWorkspaceCleanup[] = [
+  'active',
+  'kept',
+  'cleaned',
+  'rolled_back',
+  'shared',
+]
+
+export function normalizeRunWorkspace(raw: unknown): RunWorkspace | null {
+  if (!raw || typeof raw !== 'object') return null
+  const record = raw as Record<string, unknown>
+  const path = str(record.path, RUN_WORKSPACE_PATH_LIMIT)
+  if (!path) return null
+  const mode = record.mode === 'worktree' ? 'worktree' : 'shared'
+  const cleanup: RunWorkspaceCleanup =
+    mode === 'shared'
+      ? 'shared'
+      : WORKSPACE_CLEANUPS.includes(record.cleanup as RunWorkspaceCleanup)
+        ? (record.cleanup as RunWorkspaceCleanup)
+        : 'kept'
+  const rolledBackAt =
+    typeof record.rolledBackAt === 'string' && !Number.isNaN(Date.parse(record.rolledBackAt))
+      ? record.rolledBackAt
+      : null
+  return {
+    mode,
+    path,
+    branch: nullableStr(record.branch, RUN_WORKSPACE_BRANCH_LIMIT),
+    mainCwd: str(record.mainCwd, RUN_WORKSPACE_PATH_LIMIT) || path,
+    baseSha: nullableStr(record.baseSha, 64),
+    baseBranch: nullableStr(record.baseBranch, RUN_WORKSPACE_BRANCH_LIMIT),
+    mainDirtyBefore: nullableBool(record.mainDirtyBefore),
+    cleanup,
+    autoCommitted: record.autoCommitted === true,
+    rolledBackAt,
+  }
+}
+
 export function normalizeRunManifest(raw: unknown): RunManifest | undefined {
   if (!raw || typeof raw !== 'object') return undefined
   const record = raw as Record<string, unknown>
@@ -79,7 +121,7 @@ export function normalizeRunManifest(raw: unknown): RunManifest | undefined {
     typeof record.capturedAt === 'string' && !Number.isNaN(Date.parse(record.capturedAt))
       ? record.capturedAt
       : new Date().toISOString()
-  return {
+  const manifest: RunManifest = {
     startSha: nullableStr(record.startSha, 64),
     endSha: nullableStr(record.endSha, 64),
     branch: nullableStr(record.branch, 120),
@@ -92,6 +134,9 @@ export function normalizeRunManifest(raw: unknown): RunManifest | undefined {
     diff: normalizeDiff(record.diff),
     capturedAt,
   }
+  const workspace = normalizeRunWorkspace(record.workspace)
+  if (workspace) manifest.workspace = workspace
+  return manifest
 }
 
 export interface RepoSnapshot {
@@ -109,6 +154,7 @@ export interface BuildManifestInput {
   env?: Partial<RunEnvVersions>
   dependencyDigest?: string | null
   tools?: { name: string; status: string }[]
+  workspace?: RunWorkspace | null
   capturedAt?: string
 }
 
@@ -142,7 +188,7 @@ export function summarizeToolCalls(
 export function buildRunManifest(input: BuildManifestInput): RunManifest {
   const start = input.start ?? null
   const end = input.end ?? null
-  return {
+  const manifest: RunManifest = {
     startSha: start?.sha ?? null,
     endSha: end?.sha ?? null,
     branch: end?.branch ?? start?.branch ?? null,
@@ -161,6 +207,18 @@ export function buildRunManifest(input: BuildManifestInput): RunManifest {
     diff: normalizeDiff(end?.diff ?? null),
     capturedAt: input.capturedAt ?? new Date().toISOString(),
   }
+  if (input.workspace) {
+    const workspace = normalizeRunWorkspace(input.workspace)
+    if (workspace) manifest.workspace = workspace
+  }
+  return manifest
+}
+
+/** Result of an explicit user-confirmed rollback of a failed run workspace. */
+export interface RunWorkspaceRollbackResult {
+  ok: boolean
+  error?: string
+  rolledBackAt?: string
 }
 
 /** Turn an auto-collected manifest into a run verification (source 'run'). */

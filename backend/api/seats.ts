@@ -2,6 +2,14 @@
 import { describeSeats, probeSeats } from '../seats'
 import { respondPermission, sendPi, seatThreads, stopSeat } from '../seatRuntime'
 import { beginRunManifest, cancelRunManifest, endRunManifest } from '../runManifest'
+import {
+  cancelRunWorkspace,
+  cleanupRunWorkspace,
+  createRunWorkspace,
+  forgetRunWorkspace,
+  prepareRunWorkspace,
+  rollbackRunWorkspace,
+} from '../runWorkspace'
 import { exists } from '../fsutil'
 import { updateTray } from '../tray'
 import {
@@ -12,6 +20,7 @@ import {
   seatPreferences,
 } from '../seatPrefs'
 import type { SeatRunEvent } from '../../src/shared/seatChat'
+import type { RunWorkspace } from '../../src/shared/types'
 import type { ProjectPolicies, SeatState } from '../../src/shared/seats'
 import type { ProjectPolicyMap } from '../../src/shared/projectPolicy'
 
@@ -57,6 +66,8 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       text,
       projectId,
       steer,
+      isolate,
+      label,
     }: {
       threadKey?: string
       backend?: string
@@ -64,6 +75,10 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       text?: string
       projectId?: string
       steer?: boolean
+      /** Stage 84 — run in a fresh per-run git worktree when the folder is a repo */
+      isolate?: boolean
+      /** optional short label for the run branch's auto-commit */
+      label?: string
     },
     app: TinyApp,
   ) => {
@@ -85,11 +100,21 @@ export const seatsApi: Record<string, TinyApiHandler> = {
         updateTray(app)
       }
     }
+    let workspace: RunWorkspace | undefined
     try {
-      beginRunManifest(runId, dir)
+      if (isolate === true) {
+        const paths = await app.paths()
+        const created = await createRunWorkspace(runId, dir, paths.home, {
+          label: typeof label === 'string' ? label : '',
+        })
+        if (!created.ok) return { ok: false, error: created.error }
+        workspace = created.workspace
+      }
+      const runCwd = workspace?.mode === 'worktree' ? workspace.path : dir
+      beginRunManifest(runId, runCwd)
       const outcome = sendPi({
         threadKey: key,
-        cwd: dir,
+        cwd: runCwd,
         text: prompt,
         runId,
         emit,
@@ -98,29 +123,35 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       })
       if (outcome === 'rejected') {
         cancelRunManifest(runId)
+        await cancelRunWorkspace(runId)
         return { ok: false, error: '该坐席还在回答上一条，稍等' }
       }
       if (outcome === 'steered') {
         cancelRunManifest(runId)
+        await cancelRunWorkspace(runId)
         return { ok: true, runId, steered: true }
       }
-      return { ok: true, runId }
+      return { ok: true, runId, ...(workspace ? { workspace } : {}) }
     } catch (error) {
       cancelRunManifest(runId)
+      await cancelRunWorkspace(runId)
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   },
 
-  /** Stage 80 — M3: finish auto manifest for a run (git diff/versions/tools). */
+  /** Stage 80 / 84 — finish auto manifest + finalize the run workspace. */
   'seat:manifest': async (
     {
       runId,
       cwd,
       tools,
+      ok,
     }: {
       runId?: string
       cwd?: string
       tools?: { name?: unknown; status?: unknown }[]
+      /** Stage 84 — run outcome; success auto-commits leftover run-branch changes */
+      ok?: boolean
     },
     app: TinyApp,
   ) => {
@@ -131,10 +162,38 @@ export const seatsApi: Record<string, TinyApiHandler> = {
       .info()
       .then((info) => info.version)
       .catch(() => '')
-    return endRunManifest(id, dir, {
+    const prepared = await prepareRunWorkspace(id, { ok: ok !== false })
+    const workspace = prepared.workspace ?? null
+    const manifestCwd = workspace?.mode === 'worktree' ? workspace.path : dir
+    let manifest = await endRunManifest(id, manifestCwd || dir, {
       appVersion,
       tools: Array.isArray(tools) ? tools : [],
+      end: prepared.end,
+      workspace,
     })
+    if (prepared.cleanup) {
+      const cleaned = await cleanupRunWorkspace(id)
+      if (!cleaned.ok && manifest.workspace) {
+        manifest = { ...manifest, workspace: { ...manifest.workspace, cleanup: 'kept' } }
+      }
+    } else {
+      forgetRunWorkspace(id)
+    }
+    return manifest
+  },
+
+  /** Stage 84 — explicit user-confirmed rollback of a failed run workspace. */
+  'seat:workspace:rollback': async (
+    {
+      mainCwd,
+      path,
+      branch,
+      baseSha,
+    }: { mainCwd?: string; path?: string; branch?: string | null; baseSha?: string | null },
+    app: TinyApp,
+  ) => {
+    const paths = await app.paths()
+    return rollbackRunWorkspace({ mainCwd, path, branch, baseSha }, paths.home)
   },
 
   /** S3 — the Allow / Deny answer for a gate request. */

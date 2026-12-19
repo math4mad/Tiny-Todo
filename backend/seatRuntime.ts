@@ -185,6 +185,10 @@ function handlePiRecord(session: PiSession, record: Record<string, unknown>): vo
   }
 }
 
+function sameCwd(a: string, b: string): boolean {
+  return (a.replace(/\/+$/, '') || '/') === (b.replace(/\/+$/, '') || '/')
+}
+
 function ensurePiSession(
   threadKey: string,
   cwd: string,
@@ -192,7 +196,23 @@ function ensurePiSession(
   override?: SeatPolicy,
 ): PiSession {
   const existing = piSessions.get(threadKey)
-  if (existing?.proc) return existing
+  if (existing?.proc) {
+    // Stage 84 — the process cwd is fixed at spawn. A per-run worktree run
+    // needs a process in that worktree, so respawn (resuming the session file)
+    // when the requested cwd changed instead of silently reusing the old one.
+    if (sameCwd(existing.cwd, cwd)) return existing
+    try {
+      existing.proc.stdin?.close()
+    } catch {
+      // already closing
+    }
+    try {
+      existing.proc.kill()
+    } catch {
+      // already gone
+    }
+    piSessions.delete(threadKey)
+  }
 
   const sessionPath = resume?.sessionPath ?? null
   const args = [
