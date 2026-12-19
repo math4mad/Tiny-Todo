@@ -17,7 +17,12 @@ import {
   serializeProjectFile,
   type ProjectFile,
 } from '../src/shared/projectFile'
-import type { ScannedFolder, ScanResult } from '../src/shared/projectScan'
+import {
+  linkedWorktreeMainPath,
+  parseGitdirPointer,
+  type ScannedFolder,
+  type ScanResult,
+} from '../src/shared/projectScan'
 
 const MAX_DEPTH = 3
 const MAX_VISITED = 5000
@@ -89,20 +94,41 @@ async function readProjectFile(dir: string): Promise<ProjectFile | null> {
   }
 }
 
+/** Main tree path for a linked worktree's `.git` file, or `null`. */
+async function worktreeMainPath(dir: string): Promise<string | null> {
+  const gitPath = `${dir}/.git`
+  if (await isDir(gitPath)) return null
+  if (!(await isFile(gitPath))) return null
+  try {
+    const stat = await tjs.stat(gitPath)
+    if (stat.size > 4096) return null
+    const gitdir = parseGitdirPointer(decoder.decode(await tjs.readFile(gitPath)))
+    if (!gitdir) return null
+    const resolved = gitdir.startsWith('/') ? gitdir : `${dir}/${gitdir}`
+    return linkedWorktreeMainPath(resolved)
+  } catch {
+    return null
+  }
+}
+
 /** One folder → what the board may do with it. */
 export async function inspectFolder(dir: string): Promise<ScannedFolder | null> {
   const markerDir = await isDir(`${dir}/${PROJECT_DIR}`)
-  const hasGit = (await isDir(`${dir}/.git`)) || (await isFile(`${dir}/.git`))
+  const gitDir = await isDir(`${dir}/.git`)
+  const gitFile = gitDir ? false : await isFile(`${dir}/.git`)
+  const hasGit = gitDir || gitFile
   const file = await readProjectFile(dir)
   if (!file && !hasGit && !markerDir) return null
   const slash = dir.split('/').filter(Boolean)
   const folderName = slash[slash.length - 1] ?? dir
+  const worktreeOf = gitFile ? await worktreeMainPath(dir) : null
   return {
     path: dir,
     key: file?.key ?? keyFromFolder(folderName),
     file,
     hasFile: Boolean(file),
     hasGit,
+    ...(worktreeOf ? { worktreeOf } : {}),
   }
 }
 

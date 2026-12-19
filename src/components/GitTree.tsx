@@ -2,28 +2,27 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   ChevronDown,
-  FolderOpen,
   GitBranch,
   Loader2,
   Pencil,
   RefreshCw,
   TriangleAlert,
-  X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { entitiesActions } from '@/store/librarySlice'
 import { uiActions } from '@/store/uiSlice'
 import { selectProjectById } from '@/store/selectors'
-import type { GitGraph, GitWorktrees } from '@/shared/git'
+import type { GitGraph } from '@/shared/git'
 import { MAX_COMMITS, repoLabel } from '@/shared/git'
-import type { RepoKind, RepoRef } from '@/shared/types'
+import type { RepoRef } from '@/shared/types'
 import { call, isDesktop } from '@/lib/bridge'
 import { fetchProjectGraph } from '@/lib/projectApi'
 import { commitAge, laneColor, layoutGitGraph } from '@/lib/gitGraph'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
-import { Input } from './ui/input'
+import { RepoForm } from './git/RepoForm'
+import { WorktreeChips, WorktreePanel } from './git/Worktrees'
+import { useWorktrees } from './git/useWorktrees'
 
 const ROW_H = 26
 const LANE_W = 12
@@ -91,10 +90,11 @@ export function GitTree({
     dispatch(uiActions.setProjectPanel({ projectId, panel: 'git', open: value }))
   /** kept together with the repo it belongs to, so switching projects can't show stale commits */
   const [loaded, setLoaded] = useState<{ key: string; graph: GitGraph } | null>(null)
-  // Stage 37 — the repository's working trees, and the one being shown
-  const [trees, setTrees] = useState<GitWorktrees | null>(null)
+  // Stage 37 / 83 — working trees, the one being shown and the manage panel
   const [override, setOverride] = useState<{ target: string; value: string } | null>(null)
   const treeOverride = override && override.target === target ? override.value : null
+  const [manageOpen, setManageOpen] = useState(false)
+  const worktrees = useWorktrees(repo, open && kind === 'local')
   const request = useRef(0)
   /**
    * Stage 14 — the commit whose detail pane is open lives in the UI slice: the
@@ -110,27 +110,6 @@ export function GitTree({
     const graph = await readGraph(ref)
     if (ticket === request.current) setLoaded({ key, graph })
   }, [])
-
-  // Stage 37 — read the working trees once per repo, so a linked worktree can be
-  // picked without cloning or switching anything.
-  useEffect(() => {
-    if (!open || kind !== 'local' || !target) return
-    let live = true
-    void call<GitWorktrees>('git:worktrees', { repo: { kind, target } })
-      .then((next) => {
-        if (live) setTrees(next)
-      })
-      .catch(() => {
-        if (live) setTrees(null)
-      })
-    return () => {
-      live = false
-    }
-  }, [open, kind, target])
-
-  // The trees read belongs to the folder shown: a repo change invalidates it
-  // without a state write from the effect.
-  const shownTrees = open && kind === 'local' && target ? trees : null
 
   // a picked worktree wins until the repo changes
   const shown: RepoRef | null = useMemo(() => {
@@ -188,36 +167,13 @@ export function GitTree({
                 {graph.branch}
               </span>
             ) : null}
-            {shownTrees && shownTrees.worktrees.length > 1 ? (
-              <span className="ml-1 flex shrink-0 flex-wrap items-center gap-1">
-                {shownTrees.worktrees.map((tree) => {
-                  const label = tree.bare
-                    ? 'bare'
-                    : (tree.branch ?? (tree.head ? tree.head.slice(0, 7) : 'detached'))
-                  const active = (treeOverride ?? target) === tree.path
-                  return (
-                    <button
-                      key={tree.path}
-                      type="button"
-                      onClick={() => setOverride(tree.isMain ? null : { target, value: tree.path })}
-                      title={`${tree.path}${tree.locked ? ` · ${tree.locked}` : ''}${
-                        tree.prunable ? ' · prunable' : ''
-                      }`}
-                      className={cn(
-                        'flex items-center gap-1 rounded-full border px-1.5 text-caption leading-[16px] transition-colors',
-                        active
-                          ? 'border-accent/40 bg-accent-soft text-accent'
-                          : 'border-line text-muted hover:text-fg',
-                        tree.prunable && 'opacity-50',
-                      )}
-                    >
-                      {tree.isMain ? '⌂' : '⑂'} {label}
-                      {tree.dirty ? <span className="size-1.5 rounded-full bg-warning" /> : null}
-                    </button>
-                  )
-                })}
-              </span>
-            ) : null}
+            <WorktreeChips
+              trees={worktrees.trees}
+              activePath={treeOverride ?? target}
+              open={manageOpen}
+              onPick={(value) => setOverride(value ? { target, value } : null)}
+              onToggle={() => setManageOpen((value) => !value)}
+            />
             {graph?.ok ? (
               <span className="shrink-0 tabular-nums text-caption text-muted">
                 {t('git.commits', { n: graph.commits.length })}
@@ -235,7 +191,10 @@ export function GitTree({
                 variant="ghost"
                 size="icon-sm"
                 title={t('git.refresh')}
-                onClick={() => void load(repo)}
+                onClick={() => {
+                  if (shown) void load(shown)
+                  void worktrees.reload()
+                }}
                 disabled={loading}
                 className="text-muted hover:text-fg"
               >
@@ -265,6 +224,16 @@ export function GitTree({
           ) : null}
         </div>
       </header>
+
+      {open && repo && !editing ? (
+        <WorktreePanel
+          repo={repo}
+          activePath={treeOverride ?? target}
+          worktrees={worktrees}
+          open={manageOpen}
+          onPick={(value) => setOverride(value ? { target, value } : null)}
+        />
+      ) : null}
 
       {editing ? (
         <RepoForm
@@ -401,114 +370,5 @@ export function GitTree({
         ) : null}
       </AnimatePresence>
     </section>
-  )
-}
-
-/**
- * The connect / change form. Mounted with a `key` per repo, so its fields are
- * simply initialised from the stored `repo` instead of being re-synced by an
- * effect every time the project or a sync changes it.
- */
-function RepoForm({
-  repo,
-  projectId,
-  onCancel,
-  onSaved,
-  onDisconnected,
-}: {
-  repo: RepoRef | null
-  projectId: string
-  onCancel: (() => void) | null
-  onSaved: () => void
-  onDisconnected: () => void
-}) {
-  const dispatch = useAppDispatch()
-  const { t } = useT()
-  const [kind, setKind] = useState<RepoKind>(repo?.kind ?? 'local')
-  const [target, setTarget] = useState(repo?.target ?? '')
-
-  const save = () => {
-    const value = target.trim()
-    if (!value || !projectId) return
-    dispatch(entitiesActions.projectUpdated({ id: projectId, patch: { repo: { kind, target: value } } }))
-    onSaved()
-  }
-
-  const disconnect = () => {
-    if (!projectId) return
-    dispatch(entitiesActions.projectUpdated({ id: projectId, patch: { repo: null } }))
-    onDisconnected()
-  }
-
-  const pickFolder = async () => {
-    if (!isDesktop) return
-    try {
-      const folder = await tiny.dialog.pickFolder()
-      if (folder) setTarget(folder)
-    } catch {
-      // cancelled, or no dialog available — the field stays editable
-    }
-  }
-
-  return (
-    <motion.div
-      initial={{ height: 0, opacity: 0 }}
-      animate={{ height: 'auto', opacity: 1 }}
-      transition={{ duration: 0.16 }}
-      className="overflow-hidden"
-    >
-      <div className="space-y-1.5 border-t border-line/70 p-2.5">
-        <div className="flex items-center gap-1">
-          <div className="flex h-7 shrink-0 items-center rounded-md border border-line bg-panel p-0.5">
-            {(['local', 'remote'] as RepoKind[]).map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setKind(option)}
-                className={cn(
-                  'h-6 whitespace-nowrap rounded px-2 text-meta transition-colors',
-                  kind === option ? 'bg-accent-soft text-accent' : 'text-muted hover:text-fg',
-                )}
-              >
-                {t(option === 'local' ? 'git.local' : 'git.remote')}
-              </button>
-            ))}
-          </div>
-          <Input
-            value={target}
-            onChange={(event) => setTarget(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') save()
-              if (event.key === 'Escape') onCancel?.()
-            }}
-            spellCheck={false}
-            placeholder={t(kind === 'local' ? 'git.localPlaceholder' : 'git.remotePlaceholder')}
-            className="h-7 font-mono text-meta"
-          />
-          {kind === 'local' ? (
-            <Button variant="secondary" size="icon-sm" title={t('git.browse')} onClick={() => void pickFolder()}>
-              <FolderOpen className="size-3.5" />
-            </Button>
-          ) : null}
-        </div>
-        <div className="flex items-center gap-1">
-          <p className="min-w-0 flex-1 truncate text-caption text-muted">{t('git.hint')}</p>
-          {repo ? (
-            <Button variant="danger" size="sm" onClick={disconnect}>
-              <X className="size-3" />
-              {t('git.disconnect')}
-            </Button>
-          ) : null}
-          {onCancel ? (
-            <Button variant="ghost" size="sm" onClick={onCancel}>
-              {t('common.cancel')}
-            </Button>
-          ) : null}
-          <Button size="sm" onClick={save} disabled={!target.trim()}>
-            {t('common.save')}
-          </Button>
-        </div>
-      </div>
-    </motion.div>
   )
 }

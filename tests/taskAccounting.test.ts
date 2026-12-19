@@ -266,6 +266,34 @@ describe('MCP review gate', () => {
     expect((parsePayload(completed).task as { status: string }).status).toBe('completed')
   })
 
+  it('records and clears task branch / worktree hints through MCP', async () => {
+    const harness = makeHarness()
+    const created = await harness.call('create_task', {
+      title: 'Worktree card',
+      branch: ' Agent-Self-Evolve ',
+      worktree: ' TIny-Todo-Agent-self-evolve ',
+    })
+    const task = parsePayload(created).task as {
+      id: string
+      branch: string
+      worktree: string
+    }
+    expect(task).toMatchObject({
+      branch: 'Agent-Self-Evolve',
+      worktree: 'TIny-Todo-Agent-self-evolve',
+    })
+    const updated = await harness.call('update_task', {
+      id: task.id,
+      branch: null,
+      worktree: '',
+    })
+    expect(parsePayload(updated).task).toMatchObject({ branch: '', worktree: '' })
+    expect(harness.get().tasks.find((item) => item.id === task.id)).toMatchObject({
+      branch: '',
+      worktree: '',
+    })
+  })
+
   it('keeps the MCP tool count at 63 with no todos_* tools', () => {
     const names = TODO_TOOL_DEFINITIONS.map((tool) => tool.name)
     expect(names).toHaveLength(63)

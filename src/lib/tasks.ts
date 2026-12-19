@@ -42,6 +42,8 @@ export function makeTask(
     sourceMemoId: null,
     order: Date.now(),
     commit: '',
+    branch: '',
+    worktree: '',
     machine: '',
     model: '',
     createdAt: stamp,

@@ -150,8 +150,14 @@ const hooks = ['api', 'init', 'onMenu', 'onTray', 'onBeforeQuit', 'onQuit', 'onS
 check('main.ts exports the tinyjs hooks', hooks.every((key) => key in backend))
 
 // Keep in sync with the api key diff when handlers are added or removed.
-check('api exposes every handler it used to', Object.keys(backend.api).length === 65, Object.keys(backend.api).length)
+check('api exposes every handler it used to', Object.keys(backend.api).length === 68, Object.keys(backend.api).length)
 check('seat:manifest handler exists', typeof backend.api['seat:manifest'] === 'function')
+check(
+  'worktree handlers exist',
+  ['git:worktrees', 'git:worktree:create', 'git:worktree:remove', 'git:worktree:prune'].every(
+    (name) => typeof backend.api[name] === 'function',
+  ),
+)
 
 await backend.init(app)
 check('init() completed', true)

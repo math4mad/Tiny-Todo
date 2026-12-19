@@ -11,7 +11,10 @@ import {
   type GitCommitFile,
   type GitGraph,
   type GitWorktree,
+  type GitWorktreeResult,
+  type WorktreeErrorCode,
 } from '../src/shared/git'
+import { classifyWorktreeGitError, parseWorktreeList } from '../src/shared/worktrees'
 import type { RepoRef } from '../src/shared/types'
 import {
   CODE_MAX_BYTES,
@@ -408,13 +411,55 @@ export async function gitCommitDetail(
   }
 }
 
+/** Normalize a local repository path, stripping a trailing slash. */
+function worktreeDir(repo: RepoRef, home: string): string {
+  return expandHome(String(repo?.target ?? '').trim(), home).replace(/\/+$/, '') || '/'
+}
+
+function sameWorktreePath(a: string, b: string): boolean {
+  return (a.replace(/\/+$/, '') || '/') === (b.replace(/\/+$/, '') || '/')
+}
+
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await tjs.stat(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** One `git worktree list --porcelain` call, parsed (dirty stays false). */
+async function listWorktrees(dir: string): Promise<{ code: number; err: string; trees: GitWorktree[] }> {
+  const list = await runGit(['worktree', 'list', '--porcelain'], dir)
+  if (list.code !== 0) {
+    return { code: list.code, err: firstLine(list.err) || 'git worktree list failed', trees: [] }
+  }
+  return { code: 0, err: '', trees: parseWorktreeList(list.out) }
+}
+
+function worktreeFailure(code: WorktreeErrorCode, error: string, readAt: string): GitWorktreeResult {
+  return { ok: false, code, error, worktrees: [], readAt }
+}
+
+async function worktreeSuccess(
+  dir: string,
+  home: string,
+  extra: { worktreePath?: string; branch?: string } = {},
+): Promise<GitWorktreeResult> {
+  const after = await gitWorktrees({ kind: 'local', target: dir }, home)
+  if (!after.ok) {
+    return worktreeFailure('git_failed', after.error ?? 'git worktree list failed', after.readAt)
+  }
+  return { ...after, ok: true, ...extra }
+}
+
 /**
  * Stage 37 — every working tree of a local repository, read-only.
  *
- * `git worktree list --porcelain` prints one block per tree:
- *   worktree <path> / HEAD <sha> / branch refs/heads/<name> | detached
- *   [bare] [locked [reason]] [prunable]
- * The first block is the main tree. Dirty state costs one `status` per tree.
+ * `git worktree list --porcelain` prints one block per tree; parsing lives in
+ * `src/shared/worktrees.ts` so it is unit-tested without spawning git. Dirty
+ * state costs one `status` per existing non-bare, non-prunable tree.
  */
 export async function gitWorktrees(
   repo: RepoRef,
@@ -425,64 +470,190 @@ export async function gitWorktrees(
   if (repo?.kind === 'remote' || !target) {
     return { ok: false, error: 'A remote repository has no working trees', worktrees: [], readAt }
   }
-  const dir = expandHome(target, home)
+  const dir = worktreeDir(repo, home)
   if (!(await isDir(dir))) {
     return { ok: false, error: `Not a folder: ${dir}`, worktrees: [], readAt }
   }
 
-  const list = await runGit(['worktree', 'list', '--porcelain'], dir)
-  if (list.code !== 0) {
-    return {
-      ok: false,
-      error: firstLine(list.err) || 'git worktree list failed',
-      worktrees: [],
-      readAt,
-    }
+  const listed = await listWorktrees(dir)
+  if (listed.code !== 0) {
+    return { ok: false, error: listed.err, worktrees: [], readAt }
   }
 
-  const blocks = list.out.split('\n\n')
-  const trees: GitWorktree[] = []
-  for (const block of blocks) {
-    const lines = block.split('\n').map((line) => line.trim()).filter(Boolean)
-    if (lines.length === 0) continue
-    const tree: GitWorktree = {
-      path: '',
-      head: null,
-      branch: null,
-      isMain: trees.length === 0,
-      bare: false,
-      detached: false,
-      locked: null,
-      prunable: false,
-      dirty: false,
-    }
-    for (const line of lines) {
-      if (line.startsWith('worktree ')) tree.path = line.slice('worktree '.length).trim()
-      else if (line.startsWith('HEAD ')) tree.head = line.slice('HEAD '.length).trim() || null
-      else if (line.startsWith('branch ')) {
-        tree.branch = line.slice('branch '.length).replace('refs/heads/', '').trim()
-      } else if (line === 'bare') tree.bare = true
-      else if (line === 'detached') tree.detached = true
-      else if (line.startsWith('locked')) {
-        tree.locked = line.slice('locked'.length).trim() || 'locked'
-      } else if (line.startsWith('prunable')) {
-        tree.prunable = true
-      }
-    }
-    if (!tree.path) continue
+  for (const tree of listed.trees) {
     if (!tree.bare && !tree.prunable && (await isDir(tree.path))) {
       const status = await runGit(['status', '--porcelain'], tree.path)
       tree.dirty = status.code === 0 && status.out.trim().length > 0
     }
-    trees.push(tree)
   }
 
   return {
     ok: true,
-    path: trees.find((tree) => tree.isMain)?.path ?? dir,
-    worktrees: trees,
+    path: listed.trees.find((tree) => tree.isMain)?.path ?? dir,
+    worktrees: listed.trees,
     readAt,
   }
+}
+
+/**
+ * Stage 83 — create a linked worktree. Explicit only: the caller passes a
+ * branch name (and optionally an explicit folder). An existing local branch is
+ * attached, a new branch starts at the main tree's HEAD. Refuses a branch that
+ * is already checked out or a folder that already exists; never runs with
+ * `--force`.
+ */
+export async function gitWorktreeCreate(
+  repo: RepoRef,
+  input: { branch?: string; path?: string } = {},
+  home = '',
+): Promise<GitWorktreeResult> {
+  const readAt = new Date().toISOString()
+  const target = String(repo?.target ?? '').trim()
+  if (repo?.kind === 'remote' || !target) {
+    return worktreeFailure('remote', 'A remote repository has no working trees', readAt)
+  }
+  const dir = worktreeDir(repo, home)
+  if (!(await isDir(dir))) return worktreeFailure('not_found', `Not a folder: ${dir}`, readAt)
+
+  const branch = String(input?.branch ?? '').trim()
+  if (!branch) return worktreeFailure('branch_invalid', 'Branch name is required', readAt)
+
+  const listed = await listWorktrees(dir)
+  if (listed.code !== 0) return worktreeFailure('git_failed', listed.err, readAt)
+  const mainPath = listed.trees.find((tree) => tree.isMain)?.path ?? dir
+
+  const occupied = listed.trees.find((tree) => tree.branch === branch)
+  if (occupied) {
+    return worktreeFailure(
+      'branch_checked_out',
+      `Branch ${branch} is already checked out at ${occupied.path}`,
+      readAt,
+    )
+  }
+
+  const refCheck = await runGit(['check-ref-format', '--branch', branch], mainPath)
+  if (refCheck.code !== 0) {
+    return worktreeFailure(
+      'branch_invalid',
+      firstLine(refCheck.err) || `Not a valid branch name: ${branch}`,
+      readAt,
+    )
+  }
+
+  let path = expandHome(String(input?.path ?? '').trim(), home).replace(/\/+$/, '')
+  if (!path) {
+    path = `${mainPath}-${branch.replace(/[^A-Za-z0-9._-]+/g, '-')}`
+  } else if (!path.startsWith('/')) {
+    const parent = mainPath.slice(0, mainPath.lastIndexOf('/')) || '/'
+    path = `${parent}/${path.replace(/^\.\//, '')}`
+  }
+  if (await pathExists(path)) {
+    return worktreeFailure('path_exists', `Path already exists: ${path}`, readAt)
+  }
+
+  const exists = await runGit(['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], mainPath)
+  const args =
+    exists.code === 0
+      ? ['worktree', 'add', path, branch]
+      : ['worktree', 'add', '-b', branch, path]
+  const added = await runGit(args, mainPath)
+  if (added.code !== 0) {
+    return worktreeFailure(
+      classifyWorktreeGitError(added.err),
+      firstLine(added.err) || 'git worktree add failed',
+      readAt,
+    )
+  }
+  return worktreeSuccess(mainPath, home, { worktreePath: path, branch })
+}
+
+/**
+ * Stage 83 — remove a linked worktree without touching user changes. Main,
+ * locked, prunable and dirty trees are refused with structured codes; no
+ * `--force` path exists. The branch itself is kept.
+ */
+export async function gitWorktreeRemove(
+  repo: RepoRef,
+  input: { path?: string } = {},
+  home = '',
+): Promise<GitWorktreeResult> {
+  const readAt = new Date().toISOString()
+  const target = String(repo?.target ?? '').trim()
+  if (repo?.kind === 'remote' || !target) {
+    return worktreeFailure('remote', 'A remote repository has no working trees', readAt)
+  }
+  const dir = worktreeDir(repo, home)
+  if (!(await isDir(dir))) return worktreeFailure('not_found', `Not a folder: ${dir}`, readAt)
+
+  const wanted = expandHome(String(input?.path ?? '').trim(), home).replace(/\/+$/, '')
+  if (!wanted) return worktreeFailure('not_found', 'Worktree path is required', readAt)
+
+  const listed = await listWorktrees(dir)
+  if (listed.code !== 0) return worktreeFailure('git_failed', listed.err, readAt)
+  const mainPath = listed.trees.find((tree) => tree.isMain)?.path ?? dir
+  const tree = listed.trees.find((item) => sameWorktreePath(item.path, wanted))
+  if (!tree) return worktreeFailure('not_found', `No worktree at ${wanted}`, readAt)
+  if (tree.isMain) return worktreeFailure('is_main', 'The main worktree cannot be removed', readAt)
+  if (tree.prunable) {
+    return worktreeFailure(
+      'prunable',
+      'The folder is gone; use prune to clear the stale worktree entry',
+      readAt,
+    )
+  }
+  if (tree.locked) {
+    return worktreeFailure('locked', `Worktree is locked: ${tree.locked}`, readAt)
+  }
+  if (!(await isDir(tree.path))) {
+    return worktreeFailure('prunable', `The folder is gone: ${tree.path}`, readAt)
+  }
+
+  const status = await runGit(['status', '--porcelain'], tree.path)
+  if (status.code !== 0) {
+    return worktreeFailure('git_failed', firstLine(status.err) || 'git status failed', readAt)
+  }
+  if (status.out.trim().length > 0) {
+    return worktreeFailure(
+      'dirty',
+      'The worktree has uncommitted changes; commit or discard them before removing it',
+      readAt,
+    )
+  }
+
+  const removed = await runGit(['worktree', 'remove', tree.path], mainPath)
+  if (removed.code !== 0) {
+    return worktreeFailure(
+      classifyWorktreeGitError(removed.err),
+      firstLine(removed.err) || 'git worktree remove failed',
+      readAt,
+    )
+  }
+  return worktreeSuccess(mainPath, home)
+}
+
+/** Stage 83 — clear stale metadata for worktrees whose folders are gone. */
+export async function gitWorktreePrune(repo: RepoRef, home = ''): Promise<GitWorktreeResult> {
+  const readAt = new Date().toISOString()
+  const target = String(repo?.target ?? '').trim()
+  if (repo?.kind === 'remote' || !target) {
+    return worktreeFailure('remote', 'A remote repository has no working trees', readAt)
+  }
+  const dir = worktreeDir(repo, home)
+  if (!(await isDir(dir))) return worktreeFailure('not_found', `Not a folder: ${dir}`, readAt)
+
+  const listed = await listWorktrees(dir)
+  if (listed.code !== 0) return worktreeFailure('git_failed', listed.err, readAt)
+  const mainPath = listed.trees.find((tree) => tree.isMain)?.path ?? dir
+
+  const pruned = await runGit(['worktree', 'prune'], mainPath)
+  if (pruned.code !== 0) {
+    return worktreeFailure(
+      classifyWorktreeGitError(pruned.err),
+      firstLine(pruned.err) || 'git worktree prune failed',
+      readAt,
+    )
+  }
+  return worktreeSuccess(mainPath, home)
 }
 
 /* ── Stage 42 — one file's two versions at a commit (the review diff) ─────── */

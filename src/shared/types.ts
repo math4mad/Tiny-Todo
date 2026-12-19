@@ -119,6 +119,10 @@ export interface Task {
    * finds its todo; old libraries get `''` and simply never match a commit.
    */
   commit: string
+  /** Stage 83 — git branch the work happened on, e.g. `Agent-Self-Evolve` */
+  branch: string
+  /** Stage 83 — linked worktree folder or name hint; empty = main tree / unknown */
+  worktree: string
   /** the machine that did the work, e.g. `mac-mini.local` */
   machine: string
   /** the model that did the work — a model id from the Academy, or any label */

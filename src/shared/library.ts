@@ -173,6 +173,8 @@ export function normalizeTask(raw: AnyRecord): Task {
     proposalId: nullableStr(raw.proposalId),
     order: num(raw.order),
     commit: str(raw.commit),
+    branch: str(raw.branch),
+    worktree: str(raw.worktree),
     machine: str(raw.machine),
     model: str(raw.model),
     createdAt: isoOrNow(raw.createdAt),

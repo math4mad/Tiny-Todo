@@ -110,6 +110,8 @@ export function presentTask(library: Library, task: Task) {
     checklist: task.checklist,
     repeat: task.repeat,
     commit: task.commit,
+    branch: task.branch,
+    worktree: task.worktree,
     machine: task.machine,
     model: task.model,
     memoCount: library.memos.filter((memo) => memo.taskId === task.id && !memo.deletedAt).length,

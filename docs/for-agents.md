@@ -16,7 +16,7 @@
 >   it by scanning its configured roots, so `ensure_project` is only needed when
 >   no scan root covers the folder.
 > - `create_task` / `update_task` take `project` (key or title) and
->   `commit` / `machine` / `model`, exactly as below.
+>   `commit` / `branch` / `worktree` / `machine` / `model`, exactly as below.
 >
 > The Tiny-Todo instructions below remain accurate **for this repository only**
 > (its own MCP server, `~/Library/Application Support/com.todo.desktop/mcp.json`,
@@ -185,7 +185,7 @@ Then:
 | call | use |
 |---|---|
 | `create_task` | the work itself; `project: "my-project"`, `stage: "todo"` |
-| `update_task` | move it (`stage`), annotate it (`commit`, `machine`, `model`) |
+| `update_task` | move it (`stage`), annotate it (`commit`, `branch`, `worktree`, `machine`, `model`) |
 | `complete_task` | mark it done when the work landed |
 | `list_tasks` / `get_task` | what is left, what was decided |
 | `scan_projects` | walk Settings → Project folders and adopt every `.ProjectTask/project.json` found |
@@ -201,7 +201,8 @@ Annotate as you finish — it is cheap and it is what makes the app useful:
 ```json
 {"name":"update_task","arguments":{
   "id":"task_…","stage":"done",
-  "commit":"<short sha>","machine":"<hostname>","model":"<model id>"}}
+  "commit":"<short sha>","branch":"<branch>","worktree":"<worktree folder or name>",
+  "machine":"<hostname>","model":"<model id>"}}
 ```
 
 `commit` is what the Git tab matches on: click a commit there and the to-dos
@@ -279,7 +280,7 @@ Overview tab says so — that is the same checklist as section 1, just in the UI
 [ ] Snapshot/   — screenshots (optional)
 [ ] folder is under a Settings → Project folders root (or run scan_projects)
 [ ] ensure_project {key, title, repo:{kind:"local", target:<abs path>}}
-[ ] create_task for the work; update_task with commit/machine/model when done
+[ ] create_task for the work; update_task with commit/branch/worktree/machine/model when done
 ```
 
 ## 6. TypeDoc type documentation (this repository)
@@ -800,8 +801,23 @@ Optionally put a short mission block in `Project.notes`
 - **Boundaries:** …
 
 This is a text convention with zero schema change — do not add a `Project.mission`
-field or Workspace entity. A single-task worktree hint remains a deferred P2 idea
-(no automatic worktree creation, merge or cleanup).
+field or Workspace entity.
+
+### Git worktrees (Stage 83)
+
+- The Git page lists linked worktrees and lets you explicitly create, remove and
+  prune them (desktop only, confirmation required). Removal never uses
+  `--force`, keeps the branch, and refuses dirty / locked / main trees; there is
+  **no automatic merge, push, commit or cleanup**.
+- Project scanning treats a linked worktree (`.git` file →
+  `gitdir: …/.git/worktrees/<name>`) as the main tree's working tree, not a
+  duplicate key conflict.
+- Tasks can record `branch` and `worktree` (empty = main tree / unknown) through
+  `create_task` / `update_task` or the task detail panel; `RunManifest` still
+  captures the run's actual `cwd` / branch (per-run worktrees remain M8c).
+- `.ProjectTask/board.json` is written only from the main working tree. Agents
+  working in a linked worktree should not commit their stale copy of
+  `board.json`; leave board snapshots to the main tree.
 
 ## 17. Auto run manifest & run progress self-report (Stage 80)
 

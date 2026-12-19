@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Cpu, GitBranch, Monitor, Waypoints } from 'lucide-react'
+import { Cpu, FolderOpen, GitBranch, Monitor, Waypoints } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SECTION_LABEL } from '@/lib/styles'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -66,6 +66,24 @@ export function WorkSection({
               {t('diff.open')}
             </Button>
           ) : null}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <GitBranch className="size-3.5 shrink-0 text-muted" />
+          <Input
+            value={task.branch}
+            onChange={(event) => patch({ branch: event.target.value })}
+            placeholder={t('detail.branchPlaceholder')}
+            className={field}
+          />
+        </div>
+        <div className="flex items-center gap-1.5">
+          <FolderOpen className="size-3.5 shrink-0 text-muted" />
+          <Input
+            value={task.worktree}
+            onChange={(event) => patch({ worktree: event.target.value })}
+            placeholder={t('detail.worktreePlaceholder')}
+            className={field}
+          />
         </div>
         <div className="flex items-center gap-1.5">
           <Cpu className="size-3.5 shrink-0 text-muted" />

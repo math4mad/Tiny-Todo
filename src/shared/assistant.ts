@@ -997,6 +997,8 @@ export function applyAssistantActions(
         proposalId: null,
         order: Date.parse(now) + tasks.length,
         commit: '',
+        branch: '',
+        worktree: '',
         machine: '',
         model: '',
         createdAt: now,

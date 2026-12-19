@@ -139,6 +139,49 @@ describe('planScan', () => {
     )
     expect(plan.creates.map((item) => item.id)).toEqual(['proj_fresh'])
   })
+
+  it('treats a linked worktree as the main project instead of a conflict', () => {
+    const worktree = folder({
+      path: '/Users/me/Programming/TinyJS/Tiny-Todo-Agent-self-evolve',
+      worktreeOf: '/Users/me/Programming/TinyJS/Tiny-Todo',
+      key: 'tinytodo',
+      file: { key: 'tinytodo', title: 'TinyTodo' },
+    })
+    const plan = planScan(library({ projects: [project()] }), [worktree, folder()], {
+      now: NOW,
+    })
+    expect(plan.conflicts).toEqual([])
+    expect(plan.creates).toHaveLength(0)
+    expect(plan.updates).toHaveLength(0)
+  })
+
+  it('lets the main tree win when both trees carry a changed file', () => {
+    const worktree = folder({
+      path: '/Users/me/Programming/TinyJS/Tiny-Todo-Agent-self-evolve',
+      worktreeOf: '/Users/me/Programming/TinyJS/Tiny-Todo',
+      key: 'tinytodo',
+      file: { key: 'tinytodo', title: 'From Worktree', color: '#30d158' },
+    })
+    const main = folder({ file: { key: 'tinytodo', title: 'From Main', color: '#30d158' } })
+    const plan = planScan(library({ projects: [project()] }), [worktree, main], { now: NOW })
+    expect(plan.conflicts).toEqual([])
+    expect(plan.updates).toHaveLength(1)
+    expect(plan.updates[0].patch.title).toBe('From Main')
+  })
+
+  it('maps a worktree-only scan to the main tree target', () => {
+    const worktree = folder({
+      path: '/Users/me/Programming/TinyJS/Tiny-Todo-Agent-self-evolve',
+      worktreeOf: '/Users/me/Programming/TinyJS/Tiny-Todo',
+      key: 'tinytodo',
+    })
+    const plan = planScan(library(), [worktree], { now: NOW, makeId: () => 'proj_new' })
+    expect(plan.conflicts).toEqual([])
+    expect(plan.creates[0]).toMatchObject({
+      key: 'tinytodo',
+      repo: { kind: 'local', target: '/Users/me/Programming/TinyJS/Tiny-Todo' },
+    })
+  })
 })
 
 describe('scan helpers', () => {
@@ -148,6 +191,15 @@ describe('scan helpers', () => {
       { id: 'proj_tinytodo', key: 'tinytodo', path: '/Users/me/Programming/TinyJS/Tiny-Todo' },
     ])
     expect(projectsWithoutFile(lib, [folder()])).toEqual([])
+  })
+
+  it('counts a linked worktree as covering the main tree project file', () => {
+    const lib = library({ projects: [project()] })
+    const worktree = folder({
+      path: '/Users/me/Programming/TinyJS/Tiny-Todo-Agent-self-evolve',
+      worktreeOf: '/Users/me/Programming/TinyJS/Tiny-Todo',
+    })
+    expect(projectsWithoutFile(lib, [worktree])).toEqual([])
   })
 
   it('lists only git folders as candidates', () => {

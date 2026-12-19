@@ -77,6 +77,34 @@ export interface GitWorktrees {
   readAt: string
 }
 
+/** Structured failure codes for worktree create / remove / prune (Stage 83). */
+export type WorktreeErrorCode =
+  | 'remote'
+  | 'not_found'
+  | 'branch_checked_out'
+  | 'branch_invalid'
+  | 'path_exists'
+  | 'dirty'
+  | 'is_main'
+  | 'locked'
+  | 'prunable'
+  | 'git_failed'
+
+/** Result of a worktree mutation, with the refreshed list on success. */
+export interface GitWorktreeResult {
+  ok: boolean
+  code?: WorktreeErrorCode
+  error?: string
+  /** the created worktree folder (create only) */
+  worktreePath?: string
+  /** the branch the created worktree is checked out on (create only) */
+  branch?: string
+  /** the main working tree's folder */
+  path?: string
+  worktrees: GitWorktree[]
+  readAt: string
+}
+
 /** History window per request — enough to read a project's shape, cheap to send. */
 export const MAX_COMMITS = 250
 

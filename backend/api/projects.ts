@@ -5,7 +5,16 @@ import { readProjectBoard } from '../projectBoard'
 import { planScan } from '../../src/shared/projectScan'
 import type { ScanResult } from '../../src/shared/projectScan'
 import { PROJECT_FILE, projectFileFrom } from '../../src/shared/projectFile'
-import { gitCommitDetail, gitFileDiff, gitGraph, gitWorktrees, lastCommitTimes } from '../git'
+import {
+  gitCommitDetail,
+  gitFileDiff,
+  gitGraph,
+  gitWorktreeCreate,
+  gitWorktreePrune,
+  gitWorktreeRemove,
+  gitWorktrees,
+  lastCommitTimes,
+} from '../git'
 import { projectDocs, projectImage } from '../docs'
 import { listRepoFiles, readRepoFile } from '../codeView'
 import { planProjectInit, runProjectInit } from '../projectInit'
@@ -25,6 +34,35 @@ export const projectsApi: Record<string, TinyApiHandler> = {
     const paths = await app.paths()
     const kind = repo?.kind === 'remote' ? 'remote' : 'local'
     return gitWorktrees({ kind, target: String(repo?.target ?? '') }, paths.home)
+  },
+
+  /** Stage 83 — explicit worktree create / remove / prune (never forced). */
+  'git:worktree:create': async (
+    { repo, branch, path }: { repo: RepoRef; branch?: string; path?: string },
+    app: TinyApp,
+  ) => {
+    const paths = await app.paths()
+    const kind = repo?.kind === 'remote' ? 'remote' : 'local'
+    return gitWorktreeCreate(
+      { kind, target: String(repo?.target ?? '') },
+      { branch, path },
+      paths.home,
+    )
+  },
+
+  'git:worktree:remove': async (
+    { repo, path }: { repo: RepoRef; path?: string },
+    app: TinyApp,
+  ) => {
+    const paths = await app.paths()
+    const kind = repo?.kind === 'remote' ? 'remote' : 'local'
+    return gitWorktreeRemove({ kind, target: String(repo?.target ?? '') }, { path }, paths.home)
+  },
+
+  'git:worktree:prune': async ({ repo }: { repo: RepoRef }, app: TinyApp) => {
+    const paths = await app.paths()
+    const kind = repo?.kind === 'remote' ? 'remote' : 'local'
+    return gitWorktreePrune({ kind, target: String(repo?.target ?? '') }, paths.home)
   },
 
   /** Stage 14 — one commit in full, for the right-hand pane on the Git tab. */

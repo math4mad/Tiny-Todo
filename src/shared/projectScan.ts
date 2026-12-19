@@ -27,6 +27,28 @@ export interface ScannedFolder {
   hasFile: boolean
   /** `.git` (directory or worktree file) is present */
   hasGit: boolean
+  /**
+   * Stage 83 — for a linked worktree, the main working tree's folder derived
+   * from `.git` (`gitdir: …/.git/worktrees/<name>`). Absent/null for a normal
+   * checkout or bare folder.
+   */
+  worktreeOf?: string | null
+}
+
+/** Read the `gitdir: <path>` pointer inside a linked worktree's `.git` file. */
+export function parseGitdirPointer(text: string): string | null {
+  const match = /^\s*gitdir:\s*(.+?)\s*$/m.exec(String(text ?? ''))
+  return match ? match[1].trim() : null
+}
+
+/** Main working-tree folder for a gitdir pointing at `<main>/.git/worktrees/<name>`. */
+export function linkedWorktreeMainPath(gitDir: string): string | null {
+  const normalized = String(gitDir ?? '').replace(/\\/g, '/').replace(/\/+$/, '')
+  const at = normalized.lastIndexOf('/worktrees/')
+  if (at === -1) return null
+  const common = normalized.slice(0, at)
+  if (common.endsWith('/.git')) return common.slice(0, -'/.git'.length) || '/'
+  return null
 }
 
 /** What `project:scan` returns. */
@@ -91,9 +113,13 @@ export function planScan(
     const file = folder.file
     const key = slugify(file.key) || keyFromFolder(baseName(folder.path))
     if (!key) continue
+    // Stage 83 — a linked worktree shares the main tree's `.ProjectTask` file.
+    // Treat it as that same project working tree (canonical path = main tree)
+    // instead of reporting a key conflict or creating a duplicate project.
+    const canonicalPath = folder.worktreeOf?.trim() || folder.path
 
     const owner = claimed.get(key.toLowerCase())
-    if (owner && !samePath(owner, folder.path)) {
+    if (owner && !samePath(owner, canonicalPath)) {
       plan.conflicts.push({ path: folder.path, key })
       continue
     }
@@ -101,11 +127,17 @@ export function planScan(
     const existing =
       projects.find((project) => project.key.toLowerCase() === key.toLowerCase()) ??
       projects.find(
-        (project) => project.repo?.kind === 'local' && samePath(project.repo.target, folder.path),
+        (project) => project.repo?.kind === 'local' && samePath(project.repo.target, canonicalPath),
       )
 
     if (existing) {
-      const patch = projectPatchFromFile(file, folder.path)
+      // When both trees are in this scan, the main tree's copy is the source
+      // of truth; the linked worktree only acts as a proxy if it is scanned alone.
+      if (folder.worktreeOf && folders.some((item) => samePath(item.path, folder.worktreeOf!))) {
+        claimed.set(key.toLowerCase(), canonicalPath)
+        continue
+      }
+      const patch = projectPatchFromFile(file, canonicalPath)
       if (existing.key !== key) patch.key = key
       if (file.area) {
         const area = areas.find(
@@ -117,10 +149,13 @@ export function planScan(
         // board (and schedule a save) just because the file names its area
         if (area && area.id !== existing.areaId) patch.areaId = area.id
       }
-      if (projectFileDiffers(existing, file, folder.path) || patch.key || patch.areaId) {
+      if (
+        (projectFileDiffers(existing, file, canonicalPath) || patch.key || patch.areaId) &&
+        !plan.updates.some((item) => item.id === existing.id)
+      ) {
         plan.updates.push({ id: existing.id, patch: { ...patch, updatedAt: now } })
       }
-      claimed.set(key.toLowerCase(), folder.path)
+      claimed.set(key.toLowerCase(), canonicalPath)
       continue
     }
 
@@ -134,12 +169,12 @@ export function planScan(
     const project: Project = {
       id: makeId(),
       key,
-      title: file.title ?? baseName(folder.path),
+      title: file.title ?? baseName(canonicalPath),
       notes: file.notes ?? '',
       areaId: area ? area.id : null,
       color: file.color ?? '#6d5efc',
       icon: file.icon ?? 'list',
-      repo: { kind: 'local', target: folder.path },
+      repo: { kind: 'local', target: canonicalPath },
       suspendAfterDays: file.suspendAfterDays ?? null,
       suspendedAt: null,
       suspendedBy: null,
@@ -151,7 +186,7 @@ export function planScan(
     }
     plan.creates.push(project)
     projects.push(project)
-    claimed.set(key.toLowerCase(), folder.path)
+    claimed.set(key.toLowerCase(), canonicalPath)
   }
 
   return plan
@@ -167,9 +202,13 @@ export function projectsWithoutFile(
   library: Library,
   folders: ScannedFolder[],
 ): { id: string; key: string; path: string }[] {
-  const linked = new Set(
-    folders.filter((folder) => folder.hasFile).map((folder) => folder.path.replace(/\/+$/, '')),
-  )
+  const linked = new Set<string>()
+  for (const folder of folders) {
+    if (!folder.hasFile) continue
+    linked.add(folder.path.replace(/\/+$/, ''))
+    // A linked worktree's shared project.json also covers the main tree.
+    if (folder.worktreeOf) linked.add(folder.worktreeOf.replace(/\/+$/, ''))
+  }
   return library.projects
     .filter((project) => !project.deletedAt && project.repo?.kind === 'local')
     .map((project) => ({
