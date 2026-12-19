@@ -586,3 +586,53 @@ as the thin wrapper (server lifecycle, `mcp:status` events, injection); importin
 it into vitest drags `tjs:sqlite` (`backend/db.ts`) and fails. New backend
 modules that read `app.store` should follow the same split: state in a tjs-free
 module, wiring in the service.
+
+## 12. Agent status semantics (ACP boundary)
+
+This repository does not implement the Agent Client Protocol (ACP) or an ACP
+bridge. Stage 73 keeps the agent layer pi-only: no ACP server, no custom CLI
+provider, no multi-provider adapter, and no tool-delivery bridge for external
+protocols. We borrow two status conventions from the ACP-agents analysis in
+[`Research/AgentsRoom-功能调研报告.md`](../Research/AgentsRoom-功能调研报告.md)
+(chapter 5) — nothing else.
+
+### Status comes from explicit reports, never terminal guessing
+
+- An external agent's run status must come from an explicit status/evidence
+  report: `running | ok | error | canceled` plus optional verification
+  metadata (the same shape as `AgentRun` + `record_verification`).
+- Never parse terminal output, scrollback, silence or logs to infer status.
+- No explicit report means no status and no decision item: do not invent Done
+  or needs-input from terminal behavior.
+
+### `RunStatus` stays four values
+
+- `AgentRun.status` (`RunStatus`) remains `running | ok | error | canceled`; do
+  not add a `needs-input` / `waiting` status value or an
+  `AgentRun.pendingInput` field in this iteration.
+- Waiting for human input or tool permission is not a `RunStatus` value; it is
+  a human decision item.
+
+### Waiting input / permission is a human decision item
+
+- When a future external MCP agent blocks on a human answer or tool approval,
+  it belongs in the existing **Decisions** queue (the same human inbox, not a
+  second inbox) using the human-inbox P1.5 consultation request
+  (`request_decision` / Consultation Request) as its entity. Proposal ③ defines
+  this semantic contract only; the P1.5 backlog proposal
+  `tiny-todo://projects/tinytodo/proposals/proposal_ec4a79974d68` owns the
+  structured entity and UI, and the two proposals cross-link via `sourceLinks`.
+- Resolving a waiting-input/permission item must write a new kind of
+  `ResolutionRecord` so every human decision leaves a record. The new kind's
+  name and fields are deferred to implementation (Open Questions Q1).
+- The existing pi permission gate (`SeatRunEvent.permission`) stays transient in
+  this iteration: not persisted, not in Decisions. It is registered as a
+  candidate future source for `needs-input` items.
+
+### Trigger and scope
+
+- Trigger for implementation: a real external MCP agent tracks a run through
+  Tiny-Todo and waits for a human approval/answer; implement it together with
+  P1.5 when triggered. Until then this is a registered convention only.
+- This proposal changes code/schema/MCP tools/UI **not at all**; the only
+  deliverable is this documentation section plus the alignment memos.
