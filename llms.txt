@@ -1,0 +1,108 @@
+# Tiny-Todo
+
+> Tiny-Todo is a local-first desktop to-do, kanban and project workspace (TinyJS + React 19 + TypeScript + SQLite) with Markdown memos, Proposals, Stage/Research documents and a local MCP server for AI agents. This file is the entry index for agents: read it first, then fetch only the Markdown pages relevant to the task.
+>
+> Canonical site: https://math4mad.github.io/Tiny-Todo/ · Source: https://github.com/math4mad/Tiny-Todo · Docs are mostly Chinese with English API identifiers. Site build publishes this index plus Markdown copies of README and docs/ as stable direct links.
+
+## Start here
+
+- [Agent cookbook](https://math4mad.github.io/Tiny-Todo/docs/agent-cookbook.md): task-oriented workflows and tool sequences — research → follow-up, six-step alignment write-back, run → review → Stage audit, ask-human and guardrails.
+- [Creating a project with the Tiny-Todo MCP server](https://math4mad.github.io/Tiny-Todo/docs/for-agents.md): project folder contract, `ensure_project`, conflict rules, project docs, six-step alignment contract, MCP tool policy, Stage URI contract.
+- [README](https://math4mad.github.io/Tiny-Todo/README.md): feature overview, MCP connection and tools, `tiny-todo://` links, memos, storage/sync.
+- [Routes and URIs](https://math4mad.github.io/Tiny-Todo/docs/routes.md): `tiny-todo://` URI table, hash route state, browser history and route guards.
+
+## Core concepts
+
+- **Task card**: the unit of work. Key fields: `title`, `notes` (Markdown), `checklist` (items may be `required`), `stage` (`inbox` / `todo` / `doing` / `done`), `status` (`open` / `completed` / `canceled`), `when` / `deadline` / `priority` / `repeat`, `proposalId`, `sourceTaskId` / `sourceMemoId` (research provenance), and delivery fields `commit` / `branch` / `worktree` / `stageUri` / `machine` / `model`.
+- **Review gate**: use `review: true` (only on a card with a project) to hand work in; the card stays in Doing with `reviewAt`. A human accepts (→ done, writes a `ResolutionRecord` snapshot) or returns it with `reviewNote` (required reason, fed into the next dispatch). Do not mark a handed-in card done before the human accepts; `complete_task` / `stage: done` is not a bypass. Personal Inbox cards (`projectId: null`) cannot be handed in for review.
+- **Proposal**: same-origin aggregation node (`goal`, `status`, `sourceLinks`, one-level `parentProposalId`). Cards attach through `proposalId` (one proposal per card); progress is derived from attached cards. Proposal status `done` is the human confirmation and requires every card done.
+- **Project**: stable `key` is the identity for `tiny-todo://projects/<key>/…` links. A code project folder carries `.ProjectTask/project.json` (identity + metadata) and `.ProjectTask/board.json` (portable work history, app-written — never hand-edit). `README.md`, `AGENTS.md`, `Stage/`, `Research/`, `Snapshot/` are read directly by the app.
+- **Research**: a task tagged `💻 Research` ends in a finding (pinned memo and/or `Research/<topic>.md` report). A follow-up task points back with `sourceTaskId` / `sourceMemoId`.
+- **Stage**: `Stage/StageN.md` records requirement, implementation and verification for one stage. Link it to the card through `task.stageUri` (`tiny-todo://projects/<key>/stages/<StageN.md>`).
+- **Memo**: Markdown note attached to a task (`pinned`, split editor, autosave); has its own `tiny-todo://memos/<id>` URI.
+- **Skills**: read-only catalog scanned from SKILL-ROUTE (`list_skills`, `route_skills`, `read_skill`); project attachments via `add_skill_to_project` / `remove_skill_from_project`.
+- **Storage truth**: local `todo.db` + `todo.json` are owned by the running app; UI and MCP writes go through one queue and sync per entity. Never edit `todo.db` / `todo.json` by hand while the app runs.
+
+## Documentation (site Markdown direct links)
+
+- [docs/agent-cookbook.md](https://math4mad.github.io/Tiny-Todo/docs/agent-cookbook.md) — agent workflows, tool sequences, write/read-back patterns, common errors.
+- [docs/for-agents.md](https://math4mad.github.io/Tiny-Todo/docs/for-agents.md) — create/link a project, folder contract, conflict rules, six-step alignment write-back, skills routing, MCP policy and capabilities, run manifest, plan ledger, consultations, Stage URI.
+- [docs/routes.md](https://math4mad.github.io/Tiny-Todo/docs/routes.md) — URI and hash route contract; deep links, query params, history behavior.
+- [README.md](https://math4mad.github.io/Tiny-Todo/README.md) — features, MCP tools table, links, memos, SQLite/sync, skills, links.
+
+## Reference (read only if relevant)
+
+- [docs/project-board-dataflow.md](https://math4mad.github.io/Tiny-Todo/docs/project-board-dataflow.md) — local library vs `.ProjectTask/board.json`, export/import merge rules.
+- [docs/markdown.md](https://math4mad.github.io/Tiny-Todo/docs/markdown.md) — custom Markdown renderer, supported syntax, editable preview and write-back.
+- [docs/blackboard.md](https://math4mad.github.io/Tiny-Todo/docs/blackboard.md) — shared blackboard state and coordination tasks for agents.
+- [docs/chat.md](https://math4mad.github.io/Tiny-Todo/docs/chat.md) — in-app chat and agent conversation behavior.
+- [docs/rooms.md](https://math4mad.github.io/Tiny-Todo/docs/rooms.md) — rooms feature notes.
+- [docs/provider-keys.md](https://math4mad.github.io/Tiny-Todo/docs/provider-keys.md) — model provider key storage and configuration.
+- [docs/tiny-todo-MCP-Tailscale-说明.md](https://math4mad.github.io/Tiny-Todo/docs/tiny-todo-MCP-Tailscale-%E8%AF%B4%E6%98%8E.md) — local MCP over Tailscale notes.
+- [TypeDoc API](https://math4mad.github.io/Tiny-Todo/api/index.html) — data-model types generated from `src/shared/types.ts`.
+
+## Agent workflows (summary; details in the cookbook)
+
+1. **Research → finding → follow-up**: create a `💻 Research` card in `doing` → write `Research/<topic>.md` with `关联任务：tiny-todo://projects/<key>/tasks/<taskId>` at the top → put the report URI (`tiny-todo://projects/<key>/research/<encodeURIComponent(filename)>`) in task notes → verify with `resources/read` → `complete_task` → optional memo (`create_memo { pinned: true }`) → follow-up task with `sourceTaskId` / `sourceMemoId`.
+2. **Six-step alignment write-back (stage ① `/grill-with-docs`)**: pin `GLOSSARY · …`, `ADR · …` and `Open Questions · …` memos on the stage ① card with `create_memo { pinned: true }` → `update_task { id, review: true }` → human accepts → stage ② reads `get_alignment { proposal }` and sees `ready: true` (pinned GLOSSARY with ≥1 term, pinned ADR with ≥1 decision, pinned Open Questions memo, no blocking question). See `docs/for-agents.md` §8 for exact memo formats.
+3. **Run → evidence → human review → Stage audit**: read `get_task` / `get_plan_ledger` → report progress with `report_run_progress` (`state`: `exploring | editing | testing | blocked | finishing`) → attach metadata-only evidence with `record_verification` (`commands`, `tests`, `diff`, `failures` ≤10 entries, no logs/stack traces) → hand in (`review: true`) → human accepts or returns with reason → write `Stage/StageN.md` (requirement / implementation / verification) → `update_task` with `stageUri` plus `commit` / `branch` / `worktree` / `machine` / `model`.
+4. **Ask a human / review comments**: `ask_human` with 1–4 options (`tradeoff`, `recommended`, optional `blocking`) → human answers in Decisions or `answer_consultation`; anchored review comments use `add_review_comment` and `resolve_review_comment` (requires a concrete delta: `runId` / `commit` / `evidenceAdded` / `checklistChanged` / `planStep`).
+5. **Skills**: route with `route_skills { query | task, project?, scope?, k? }` (deterministic, `k` 1–5) then read only the needed section with `read_skill { skill, section? }`.
+
+## MCP server
+
+- Localhost only; starts/stops with the app. Live URL + bearer token are in the app data folder at `mcp.json` (macOS: `~/Library/Application Support/com.todo.desktop/mcp.json`; Linux: `$XDG_DATA_HOME/com.todo.desktop/mcp.json` or `~/.local/share/com.todo.desktop/mcp.json`). Do not hardcode port `7317` — read `mcp.json`.
+- Transports: streamable HTTP `POST /mcp`; legacy HTTP+SSE (`GET /sse` + `POST /messages`). `GET /health` needs no auth; every other request needs `Authorization: Bearer <token>`.
+- First call: **`capabilities {}`** (always enabled, read-only). It returns version/schema/protocol, all 11 families with per-tool `access` (`read` / `write` / `destructive`), enabled/disabled state and reasons, description-override flags, and the long-task convention (`supported: false`). The human controls tool governance in Settings → MCP · AI agents → MCP tools; disabled tools disappear from `tools/list` and direct calls return a clear disabled error. `capabilities` is authoritative for the current machine.
+- 63 tools in 11 families (plus `capabilities`):
+  - `tasks` (10): `list_tasks`, `get_task`, `create_task`, `update_task`, `complete_task`, `move_task`, `delete_task`, `board`, `list_tags`, `delete_tag`
+  - `projects` (6): `list_projects`, `create_project`, `ensure_project`, `delete_project`, `scan_projects`, `write_project_file`
+  - `proposals` (6): `list_proposals`, `get_proposal`, `create_proposal`, `update_proposal`, `delete_proposal`, `get_alignment`
+  - `memos` (5): `list_memos`, `get_memo`, `create_memo`, `update_memo`, `delete_memo`
+  - `skills` (6): `list_skills`, `get_skill`, `route_skills`, `read_skill`, `add_skill_to_project`, `remove_skill_from_project`
+  - `links` (4): `list_links`, `add_link`, `delete_link`, `fetch_link_content`
+  - `seats` (1): `seat_send`
+  - `runs` (6): `list_runs`, `get_run`, `list_resolutions`, `report_run_progress`, `get_plan_ledger`, `record_verification`
+  - `comments` (3): `list_review_comments`, `add_review_comment`, `resolve_review_comment`
+  - `consultations` (4): `ask_human`, `list_consultations`, `get_consultation`, `answer_consultation`
+  - `blackboard` (11): `blackboard_read`, `blackboard_list`, `blackboard_write`, `blackboard_snapshot`, `blackboard_publish_task`, `blackboard_claim_task`, `blackboard_progress`, `blackboard_complete_task`, `blackboard_fail_task`, `blackboard_aggregate`, `blackboard_lifecycle`
+  - meta (1): `capabilities`
+- Write rules: pass `project` (title, key or `tiny-todo://` link) or `projectId` — `projectKey` is not a parameter; check existing cards/memos before creating (`list_tasks { status: "all" }` / `list_memos`), read back after writes, and never replay a whole write script after a timeout. Full reset/rebuild is destructive; prefer field-only updates.
+- Resources: `resources/read` supports `todo://library`, `todo://board`; project tasks `tiny-todo://projects/<key>/tasks` and `.../tasks/<taskId>` (also `todo://…`); memos `tiny-todo://memos/<memoId>` and `tiny-todo://projects/<key>/tasks/<taskId>/memos/<memoId>`; Stage notes `tiny-todo://projects/<key>/stages/<stageFile>` (Markdown); Research reports `tiny-todo://projects/<key>/research/<researchFile>` (Markdown; file name percent-encoded in links). Stage/Research reads require the project to have a local repo folder.
+
+## URIs and deep links
+
+- `tiny-todo://projects/<key>/tasks` · `.../tasks/<taskId>`
+- `tiny-todo://projects/<key>/proposals/<proposalId>` · `tiny-todo://projects/<key>/stages/<StageN.md>` · `tiny-todo://projects/<key>/research/<report.md>`
+- `tiny-todo://memos/<memoId>` · `tiny-todo://projects/<key>/tasks/<taskId>/memos/<memoId>` · `tiny-todo://skills/<skillId>`
+- Project tabs: `.../<tab>` where tab ∈ `board`, `home`, `list`, `research`, `proposals`, `chat`, `git`, `stages`, `skills`, `mcp`, `snapshots`, `code`.
+- Query params: `q`, `scope`, `date`, `status`, `tag`, `agents`, `settings`, `view=agent`.
+- Hash equivalents: `#/projects/<key>/board`, `#/projects/<key>/tasks/<id>`, `#/projects/<key>/stages/Stage84.md`, `#/memos/<id>`, etc. See `docs/routes.md`.
+- Research report links must percent-encode the file name with `encodeURIComponent(filename)` (Chinese, spaces and `#` included); the report file lives under the project's `Research/` directory and matches the URI's decoded final segment.
+
+## Guardrails
+
+- Never write secrets/tokens into tasks, notes, memos, Stage/Research files or MCP arguments.
+- Keep evidence metadata-only: command strings, exit codes, test counts, diff stats, failed-test locators (max 10), no stdout/stderr/log bodies/stack traces.
+- Do not bypass the human review gate: hand in with `review: true`; a human accepts or returns. Do not call `complete_task` / `stage: done` on a card waiting for human review.
+- Do not create duplicate stage cards or stage notes; list by proposal + title first and reuse existing ids. New Stage notes are `Stage/StageN.md` with requirement, implementation, verification.
+- Preference: update only changed fields; projectless Inbox cards cannot be handed in for review.
+- Research reports and Stage notes are project documents: keep the top of a report linking its task (`关联任务：tiny-todo://projects/<key>/tasks/<taskId>`), and report the URI back in the task notes.
+
+## Verification commands (when working on the Tiny-Todo repository itself)
+
+```sh
+npm test                                  # check:size + vitest
+npm run lint                              # oxlint
+npx tsc -b --pretty false                 # app typecheck
+npx tsc -p backend/tsconfig.json --noEmit --pretty false
+npm run smoke:backend
+npm run site:build                        # TypeDoc + site typecheck + Vite build (site/dist, gitignored)
+```
+
+## Source and canonical URLs
+
+- Repository: https://github.com/math4mad/Tiny-Todo
+- Project site: https://math4mad.github.io/Tiny-Todo/
+- This file on the site: https://math4mad.github.io/Tiny-Todo/llms.txt
+- MCP instructions and policy details: [docs/for-agents.md](https://math4mad.github.io/Tiny-Todo/docs/for-agents.md)
