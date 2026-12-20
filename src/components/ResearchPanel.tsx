@@ -12,6 +12,7 @@ import { formatDateTime } from '@/shared/dates'
 import { useT } from '@/i18n'
 import { Button } from './ui/button'
 import { ResearchFilterBar } from './research/ResearchFilterBar'
+import { ResearchDocsPanel } from './research/ResearchDocsPanel'
 import { useResearchFilters } from './research/useResearchFilters'
 import { PageShell, Panel } from './ProjectDocPanels'
 import { StagePill } from './taskRow/RowPills'
@@ -66,6 +67,8 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
           onExport={() => void exportFindings()}
         />
       ) : null}
+
+      <ResearchDocsPanel projectId={projectId} />
 
       {filtered.open.length === 0 && filtered.done.length === 0 ? (
         <Panel>

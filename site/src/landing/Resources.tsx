@@ -23,6 +23,14 @@ const RESOURCES = [
     local: true,
   },
   {
+    icon: FileText,
+    title: 'llms.txt · Agent 索引',
+    desc: '给外部 Agent 的入口：核心概念、MCP 工具、URI 与工作流；站点同时发布 README 与 docs/*.md 的 Markdown 直链，按需取页。',
+    href: './llms.txt',
+    linkLabel: '打开 llms.txt',
+    local: true,
+  },
+  {
     icon: Bot,
     title: 'MCP 与 Agent 指南',
     desc: '如何在项目里接入 Tiny-Todo MCP 服务器，以及 agent 应遵守的约定（docs/for-agents.md）。',

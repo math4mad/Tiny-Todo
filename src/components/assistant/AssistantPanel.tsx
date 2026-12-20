@@ -14,6 +14,7 @@ import {
 import type { AutopilotLive } from '@/store/uiSlice'
 import type { Project, Task } from '@/shared/types'
 import { AssistantActionList } from './AssistantActionList'
+import { AssistantHandoff } from './AssistantHandoff'
 import { AssistantMemoSave } from './AssistantMemoSave'
 import { AssistantQuickCommand } from './AssistantQuickCommand'
 import { AssistantMicButton, AssistantSpeakButton } from './AssistantVoiceControls'
@@ -312,6 +313,10 @@ export function AssistantPanel({
       ) : null}
 
       <AssistantQuickCommand />
+      <AssistantHandoff
+        selectedTaskId={context.selection?.kind === 'task' ? context.selection.id : null}
+        tasks={tasks}
+      />
 
       {/* input */}
       <div className="mt-2 flex items-center gap-1 border-t border-line/70 pt-2">

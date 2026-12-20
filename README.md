@@ -9,6 +9,7 @@ animates every state change with Motion.
 · [工作流图解（workflow.html）](https://math4mad.github.io/Tiny-Todo/workflow.html)
 · [使用教程（tutorial.html）](https://math4mad.github.io/Tiny-Todo/tutorial.html)
 · [TypeDoc API 文档](https://math4mad.github.io/Tiny-Todo/api/index.html)
+· [llms.txt（Agent 索引）](https://math4mad.github.io/Tiny-Todo/llms.txt)
 — built from `site/` and published to the `gh-pages` branch by GitHub Actions.
 
 ## Features
@@ -98,6 +99,8 @@ animates every state change with Motion.
 The backend runs a [Model Context Protocol](https://modelcontextprotocol.io) server
 on `http://127.0.0.1:7317/mcp`, bound to localhost only. It starts with the app
 and stops when the app quits.
+
+**External agents:** start with [`llms.txt`](https://math4mad.github.io/Tiny-Todo/llms.txt) (also in this repo's root) for the compact index, then read [`docs/agent-cookbook.md`](./docs/agent-cookbook.md) for task workflows and [`docs/for-agents.md`](./docs/for-agents.md) for contracts. The site publishes Markdown copies of `README.md` and top-level `docs/*.md` at `https://math4mad.github.io/Tiny-Todo/{README.md,docs/<file>.md}`; fetch only the pages you need.
 
 Open **Settings → MCP · AI agents** to turn it off, copy the endpoint or the token,
 rotate the token, or copy a ready-made client config:

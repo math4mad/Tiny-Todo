@@ -116,6 +116,23 @@ describe('todoLinks: routing', () => {
     expect(missing.actions[0].type).toBe('ui/showToast')
   })
 
+  it('opens a Research report on its project research tab', () => {
+    const { actions, dispatch } = recorder()
+    navigateTodoLink('tiny-todo://projects/tiny-todo/research/调研报告.md', ctx(dispatch))
+    expect(actions.map((action) => action.type)).toEqual([
+      'ui/setView',
+      'ui/setProjectTab',
+      'ui/focusResearch',
+    ])
+    expect(actions[1].payload).toEqual({ projectId: project.id, tab: 'research' })
+    expect(actions[2].payload).toBe('调研报告.md')
+
+    const missing = recorder()
+    navigateTodoLink('tiny-todo://projects/nope/research/调研报告.md', ctx(missing.dispatch))
+    expect(missing.actions).toHaveLength(1)
+    expect(missing.actions[0].type).toBe('ui/showToast')
+  })
+
   it('opens a task inside its project', () => {
     const { actions, dispatch } = recorder()
     expect(navigateTodoLink(taskUri(project, task.id), ctx(dispatch))).toBe(true)

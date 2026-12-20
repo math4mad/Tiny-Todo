@@ -39,10 +39,34 @@ export interface ProjectDocs {
   readme: ProjectDoc | null
   agents: ProjectDoc | null
   stages: ProjectDoc[]
+  /** Markdown reports in the project's `Research/` folder, newest first. */
+  research: ProjectDoc[]
   snapshots: ProjectSnapshot[]
   /** folders that exist, for the “missing” hints on the page */
   hasStageDir: boolean
+  hasResearchDir: boolean
   hasSnapshotDir: boolean
+}
+
+/**
+ * Find a Research report by file name (`foo.md`) or relative path
+ * (`Research/foo.md`), case-insensitively. Research URIs address files this way.
+ */
+export function matchResearchDoc(
+  research: readonly ProjectDoc[],
+  ref: string | null | undefined,
+): ProjectDoc | null {
+  const raw = String(ref ?? '').trim().replace(/\\/g, '/').replace(/^\/+/, '')
+  if (!raw) return null
+  const lower = raw.toLowerCase()
+  const bare = lower.replace(/^research\//, '')
+  return (
+    research.find((doc) => {
+      const rel = doc.rel.replace(/\\/g, '/').toLowerCase()
+      const relBare = rel.replace(/^research\//, '')
+      return doc.name.toLowerCase() === bare || rel === lower || relBare === bare
+    }) ?? null
+  )
 }
 
 /**

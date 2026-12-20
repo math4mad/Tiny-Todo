@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'llms.txt'
+      - 'README.md'
+      - 'docs/**/*.md'
       - 'src/shared/types.ts'
       - 'typedoc.json'
       - 'scripts/typedoc-register.mjs'

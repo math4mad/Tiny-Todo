@@ -8,6 +8,29 @@ import {
 } from '../src/shared/research'
 import { isResearchTag } from '../src/shared/tags'
 import type { Library, Memo, Task } from '../src/shared/types'
+import { matchResearchDoc, type ProjectDoc } from '../src/shared/docs'
+
+describe('Research report matching', () => {
+  const report = (name: string): ProjectDoc => ({
+    name,
+    rel: `Research/${name}`,
+    heading: name.replace(/\.md$/, ''),
+    text: '',
+    truncated: false,
+    bytes: 10,
+    mtime: 1,
+  })
+
+  it('matches bare names and Research/ paths case-insensitively', () => {
+    const files = [report('Tiny-Todo核心边界与插件机制调研报告.md'), report('Other.md')]
+    expect(matchResearchDoc(files, 'Tiny-Todo核心边界与插件机制调研报告.md')?.rel).toBe(
+      'Research/Tiny-Todo核心边界与插件机制调研报告.md',
+    )
+    expect(matchResearchDoc(files, 'Research/other.md')?.name).toBe('Other.md')
+    expect(matchResearchDoc(files, 'Missing.md')).toBeNull()
+    expect(matchResearchDoc(files, '')).toBeNull()
+  })
+})
 
 const researchTag = { id: 'tag_research', title: '💻 Research', preset: 'research', order: 0 }
 const featureTag = { id: 'tag_feature', title: '✨ Feature', preset: 'feature', order: 1 }

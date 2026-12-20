@@ -125,6 +125,18 @@ export function applyTodoRoute(
     return finish(true)
   }
 
+  if (route.kind === 'research') {
+    if (!route.research.trim()) {
+      dispatch(uiActions.showToast({ message: UNKNOWN_LINK(route.research || 'research') }))
+      return false
+    }
+    const projectId = project!.id
+    dispatch(uiActions.setView({ kind: 'project', id: projectId }))
+    dispatch(uiActions.setProjectTab({ projectId, tab: 'research' }))
+    dispatch(uiActions.focusResearch(route.research))
+    return finish(true)
+  }
+
   if (route.kind === 'memo') {
     const memo = memos.find((item) => item.id === route.memoId && !item.deletedAt)
     if (!memo) {

@@ -15,7 +15,13 @@ import type {
   T3ProjectSummary,
   T3ResolveTargetThreadInput,
   T3ResolveTargetThreadResult,
+  T3ThreadReadInput,
+  T3ThreadReadResult,
+  T3ThreadSendInput,
+  T3ThreadSendResult,
   T3ThreadSummary,
+  T3ThreadWaitInput,
+  T3ThreadWaitResult,
 } from './types'
 
 export interface T3TaskContext {
@@ -29,6 +35,10 @@ export type T3TaskContextProvider = (taskIds: string[]) => Promise<T3TaskContext
 export interface T3ReadService {
   listThreads(input?: T3ListThreadsInput): Promise<T3ListThreadsResult>
   resolveTargetThread(input: T3ResolveTargetThreadInput): Promise<T3ResolveTargetThreadResult>
+  /** P1-5 — confirmed handoff wrappers (whitelisted tools only). */
+  sendThread(input: T3ThreadSendInput): Promise<T3ThreadSendResult>
+  readThread(input: T3ThreadReadInput): Promise<T3ThreadReadResult>
+  waitThread(input: T3ThreadWaitInput): Promise<T3ThreadWaitResult>
 }
 
 type ConfigSource =
@@ -337,5 +347,23 @@ export function createT3ReadService(options: T3ReadServiceOptions = {}): T3ReadS
     return { ok: true, match: 'multiple', candidates, projectIds }
   }
 
-  return { listThreads, resolveTargetThread }
+  const sendThread = async (input: T3ThreadSendInput): Promise<T3ThreadSendResult> => {
+    const ready = await getClient()
+    if (!ready.ok) return ready
+    return ready.client.sendThread(input)
+  }
+
+  const readThread = async (input: T3ThreadReadInput): Promise<T3ThreadReadResult> => {
+    const ready = await getClient()
+    if (!ready.ok) return ready
+    return ready.client.readThread(input)
+  }
+
+  const waitThread = async (input: T3ThreadWaitInput): Promise<T3ThreadWaitResult> => {
+    const ready = await getClient()
+    if (!ready.ok) return ready
+    return ready.client.waitThread(input)
+  }
+
+  return { listThreads, resolveTargetThread, sendThread, readThread, waitThread }
 }

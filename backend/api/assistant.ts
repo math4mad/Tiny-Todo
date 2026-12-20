@@ -8,6 +8,14 @@ import {
   stopAssistant,
   undoAssistant,
 } from '../assistant'
+import {
+  handoffReceipt,
+  handoffTargets,
+  sendHandoff,
+  type HandoffReceiptParams,
+  type HandoffSendParams,
+  type HandoffTargetsParams,
+} from '../assistantHandoff'
 import type { AssistantAskParams } from '../assistant'
 import { assistantHotkeyStatus } from '../hotkey'
 import type { AssistantSettingsPatch } from '../../src/shared/assistantSettings'
@@ -32,4 +40,14 @@ export const assistantApi: Record<string, TinyApiHandler> = {
     setAssistantSettings(app, patch ?? {}),
 
   'assistant:hotkeyStatus': async () => assistantHotkeyStatus(),
+
+  // P1-5 — confirmed external handoff to a T3 Code session agent.
+  'assistant:handoffTargets': async (params: HandoffTargetsParams = {}, app: TinyApp) =>
+    handoffTargets(app, params ?? {}),
+
+  'assistant:handoffSend': async (params: HandoffSendParams = {}, app: TinyApp) =>
+    sendHandoff(app, params ?? {}),
+
+  'assistant:handoffReceipt': async (params: HandoffReceiptParams = {}, app: TinyApp) =>
+    handoffReceipt(app, params ?? {}),
 }

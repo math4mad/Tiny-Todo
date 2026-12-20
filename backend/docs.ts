@@ -109,8 +109,10 @@ export async function projectDocs(repo: RepoRef, home: string): Promise<ProjectD
     readme: null,
     agents: null,
     stages: [],
+    research: [],
     snapshots: [],
     hasStageDir: false,
+    hasResearchDir: false,
     hasSnapshotDir: false,
   }
   const target = repo.target.trim()
@@ -129,6 +131,7 @@ export async function projectDocs(repo: RepoRef, home: string): Promise<ProjectD
   const readmeEntry = pick('readme.md')
   const agentsEntry = pick('agents.md')
   const stageEntry = pick('stage')
+  const researchEntry = pick('research')
   const snapshotEntry = pick('snapshot')
 
   const readme = readmeEntry?.isFile ? await readDoc(dir, readmeEntry.name, readmeEntry.name) : null
@@ -145,6 +148,19 @@ export async function projectDocs(repo: RepoRef, home: string): Promise<ProjectD
     stages = docs
       .filter((doc): doc is ProjectDoc => Boolean(doc))
       .sort(stageOrder)
+  }
+
+  let research: ProjectDoc[] = []
+  if (researchEntry?.isDirectory) {
+    const files = (await listDir(`${dir}/${researchEntry.name}`))
+      .filter((entry) => entry.isFile && /\.md$/i.test(entry.name))
+      .slice(0, MAX_DOCS)
+    const docs = await Promise.all(
+      files.map((entry) => readDoc(dir, `${researchEntry.name}/${entry.name}`, entry.name)),
+    )
+    research = docs
+      .filter((doc): doc is ProjectDoc => Boolean(doc))
+      .sort((a, b) => b.mtime - a.mtime || a.name.localeCompare(b.name))
   }
 
   let snapshots: ProjectSnapshot[] = []
@@ -169,17 +185,19 @@ export async function projectDocs(repo: RepoRef, home: string): Promise<ProjectD
   }
 
   return {
-    ok: Boolean(readme || agents || stages.length || snapshots.length),
+    ok: Boolean(readme || agents || stages.length || research.length || snapshots.length),
     path: dir,
     readme,
     agents,
     stages,
+    research,
     snapshots,
     hasStageDir: Boolean(stageEntry?.isDirectory),
+    hasResearchDir: Boolean(researchEntry?.isDirectory),
     hasSnapshotDir: Boolean(snapshotEntry?.isDirectory),
-    ...(readme || agents || stages.length || snapshots.length
+    ...(readme || agents || stages.length || research.length || snapshots.length
       ? {}
-      : { error: 'No README.md, AGENTS.md, Stage/ or Snapshot/ in this folder yet.' }),
+      : { error: 'No README.md, AGENTS.md, Stage/, Research/ or Snapshot/ in this folder yet.' }),
   }
 }
 

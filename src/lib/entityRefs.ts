@@ -43,6 +43,11 @@ export function buildEntityResolver({ tasks, memos, projects }: EntityRefSources
       const name = route.stage.split('/').filter(Boolean).pop() ?? route.stage
       return { kind: 'stage', title: name }
     }
+    if (route?.kind === 'research') {
+      if (!projectByRef.has(route.project)) return null
+      const name = route.research.split('/').filter(Boolean).pop() ?? route.research
+      return { kind: 'research', title: name }
+    }
     const link = parseTodoUri(href)
     if (!link) return null
     if (link.memoId) {

@@ -10,8 +10,10 @@ export const EMPTY_DOCS: ProjectDocs = {
   readme: null,
   agents: null,
   stages: [],
+  research: [],
   snapshots: [],
   hasStageDir: false,
+  hasResearchDir: false,
   hasSnapshotDir: false,
 }
 

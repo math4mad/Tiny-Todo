@@ -109,6 +109,12 @@ tab's link button. Put that URI in a task's `stageUri` field so the card
 aggregates its commit info and its Stage audit note in one place. MCP
 `resources/read` resolves the same URI to the note's markdown text.
 
+Every `Research/*.md` report is also addressable as
+`tiny-todo://projects/<project-key>/research/<file>` (percent-encoded file
+name); copy it from the Research tab's link button or read it through MCP
+`resources/read` (markdown text). A `💻 Research` task card links its report
+from the notes, so the card and the written report share one URI.
+
 `Snapshot/` is optional. Drop `png` / `jpg` / `webp` / `gif` files in; the app
 shows them as thumbnails. Keep them under 8 MB each.
 
@@ -336,8 +342,15 @@ npm run site:preview    # preview the built site (port 4180)
   11-chapter Chinese tutorial). Both use `base: './'` so they work under the
   `/Tiny-Todo/` GitHub Pages sub-path.
 - `site/vite.config.ts` ships a small build plugin that copies `docs/api` (the
-  TypeDoc output) into `site/dist/api` and writes `.nojekyll`; there is no
-  separate docs deploy step.
+  TypeDoc output) into `site/dist/api`, copies repo-root `llms.txt`, `README.md`
+  and top-level `docs/*.md` to `site/dist/llms.txt`, `site/dist/README.md` and
+  `site/dist/docs/<file>.md` (stable Markdown direct links for agents), and
+  writes `.nojekyll`; there is no separate docs deploy step.
+- Agent entry: root [`llms.txt`](../llms.txt) is the compact index (core
+  concepts, MCP tools/resources, URI rules, workflows, guardrails) and
+  [`docs/agent-cookbook.md`](./agent-cookbook.md) holds the task-oriented
+  workflows. The workflow `paths` filter includes `llms.txt`, `README.md` and
+  `docs/**/*.md` so changes to them redeploy the site.
 - `typedoc.json` sets `navigationLinks` so the API docs link back to
   `../index.html` (项目主页) and `../tutorial.html` (使用教程).
 - Workflow: on pushes to `main` touching site/docs paths and on
@@ -537,10 +550,10 @@ Policy shape (all fields optional; normalized server-side):
 }
 ```
 
-- **Families (9):** `tasks` (includes `board`, `list_tags`, `delete_tag`),
+- **Families (11):** `tasks` (includes `board`, `list_tags`, `delete_tag`),
   `projects`, `proposals` (includes `get_alignment`), `memos`, `skills`,
-  `links`, `seats`, `runs`, `blackboard`. `capabilities` is always enabled and
-  cannot be disabled.
+  `links`, `seats`, `runs`, `comments`, `consultations`, `blackboard`.
+  `capabilities` is always enabled and cannot be disabled.
 - **Precedence:** a single-tool switch (`tools[name]`) beats the family switch
   (`families[family]`), which beats the default (on). A tool switch can
   re-enable one tool inside a disabled family.
