@@ -72,5 +72,9 @@
     "typescript-docs": "npm:typescript@6.0.3",
     "vite": "^8.4.0",
     "vitest": "^2.1.0"
+  },
+  "allowScripts": {
+    "fsevents@2.3.3": true,
+    "esbuild@0.21.5": true
   }
 }

@@ -8,6 +8,7 @@ import {
   projectTabUri,
   projectUri,
   proposalUri,
+  researchUri,
   routeBaseKey,
   routeHash,
   stageUri,
@@ -52,6 +53,7 @@ describe('uri: typed TodoRoute contract', () => {
     { kind: 'proposal', project: 'tinytodo', proposalId: 'proposal_x' },
     { kind: 'stage', project: 'tinytodo', stage: 'Stage84.md' },
     { kind: 'stage', project: 'tinytodo', stage: 'Stage/Stage84.md' },
+    { kind: 'research', project: 'tinytodo', research: '调研报告.md' },
     { kind: 'task', project: 'tinytodo', taskId: 'task_1' },
     { kind: 'task', project: null, taskId: 'task_1' },
     { kind: 'memo', memoId: 'memo_1', project: null, taskId: null },
@@ -103,6 +105,27 @@ describe('uri: typed TodoRoute contract', () => {
       kind: 'project',
       project: 'tinytodo',
       tab: 'stages',
+    })
+    expect(researchUri({ id: 'p1', key: 'tinytodo' }, '调研报告.md')).toBe(
+      'tiny-todo://projects/tinytodo/research/%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.md',
+    )
+    expect(researchUri('tinytodo', 'Research/调研报告.md')).toBe(
+      'tiny-todo://projects/tinytodo/research/%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.md',
+    )
+    expect(
+      parseTodoRoute(
+        'tiny-todo://projects/tinytodo/research/%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.md',
+      ),
+    ).toEqual({ kind: 'research', project: 'tinytodo', research: '调研报告.md' })
+    expect(parseTodoRoute('tiny-todo://projects/tinytodo/research/Research/a%20b.md')).toEqual({
+      kind: 'research',
+      project: 'tinytodo',
+      research: 'Research/a b.md',
+    })
+    expect(parseTodoRoute('tiny-todo://projects/tinytodo/research')).toEqual({
+      kind: 'project',
+      project: 'tinytodo',
+      tab: 'research',
     })
     expect(routeHash({ kind: 'project', project: 'tinytodo', tab: 'board' })).toBe(
       '#/projects/tinytodo/board',
@@ -372,6 +395,15 @@ describe('router: deriveTodoRoute', () => {
         focusedStage: 'Stage84.md',
       }),
     ).toEqual({ kind: 'stage', project: 'tinytodo', stage: 'Stage84.md' })
+    // An open Research report on the Research tab keeps its file name too.
+    expect(
+      deriveTodoRoute({
+        ...base,
+        view: { kind: 'project', id: 'p1' },
+        projectTabs: { p1: 'research' },
+        focusedResearch: '调研报告.md',
+      }),
+    ).toEqual({ kind: 'research', project: 'tinytodo', research: '调研报告.md' })
   })
 
   it('derives task first, then memo on top', () => {
@@ -587,6 +619,12 @@ describe('router: guards and overlay fallbacks', () => {
     ).toBe(true)
     expect(
       routeStillValid({ kind: 'stage', project: 'missing', stage: 'Stage84.md' }, sources),
+    ).toBe(false)
+    expect(
+      routeStillValid({ kind: 'research', project: 'tinytodo', research: '调研报告.md' }, sources),
+    ).toBe(true)
+    expect(
+      routeStillValid({ kind: 'research', project: 'missing', research: '调研报告.md' }, sources),
     ).toBe(false)
     expect(routeStillValid({ kind: 'unknown', raw: 'x' }, sources)).toBe(false)
     expect(

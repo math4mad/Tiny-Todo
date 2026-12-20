@@ -7,6 +7,7 @@
  *   tiny-todo://projects/<project-key>/<tab>                 (Stage 60)
  *   tiny-todo://projects/<project-key>/proposals/<proposal-id> (Stage 60)
  *   tiny-todo://projects/<project-key>/stages/<stage-file>  (Stage 85)
+ *   tiny-todo://projects/<project-key>/research/<report-file> (Research URI)
  *   tiny-todo://memos/<memo-id>
  *   tiny-todo://projects/<project-key>/tasks/<task-id>/memos/<memo-id>
  *   tiny-todo://skills/<skill-id>
@@ -126,6 +127,8 @@ export interface TodoRouteParams {
   tag?: string
   /** Settings section; presence means the settings dialog is open */
   settings?: string
+  /** Entry view hint, e.g. `agent` on a handoff Task URI */
+  view?: string
 }
 
 type WithParams = { params?: TodoRouteParams }
@@ -137,6 +140,7 @@ export type TodoRoute =
   | ({ kind: 'project'; project: string; tab?: TodoProjectTab } & WithParams)
   | ({ kind: 'proposal'; project: string; proposalId: string } & WithParams)
   | ({ kind: 'stage'; project: string; stage: string } & WithParams)
+  | ({ kind: 'research'; project: string; research: string } & WithParams)
   | ({ kind: 'task'; project: string | null; taskId: string } & WithParams)
   | ({ kind: 'memo'; memoId: string; project: string | null; taskId: string | null } & WithParams)
   | ({ kind: 'skill'; skillId: string } & WithParams)
@@ -163,6 +167,8 @@ function parseRouteParams(query: string): TodoRouteParams | undefined {
   if (tag) params.tag = tag
   const settings = search.get('settings')
   if (settings) params.settings = settings
+  const view = search.get('view')
+  if (view) params.view = view
   return Object.keys(params).length > 0 ? params : undefined
 }
 
@@ -180,6 +186,7 @@ export function withTodoRouteParams(
   if (params?.status && STATUS_FILTER_SET.has(params.status)) clean.status = params.status
   if (params?.tag) clean.tag = params.tag
   if (params?.settings) clean.settings = params.settings
+  if (params?.view) clean.view = params.view
   return (Object.keys(clean).length > 0 ? { ...base, params: clean } : base) as TodoRoute
 }
 
@@ -245,6 +252,9 @@ function parseTodoPath(path: string, text: string): TodoRoute | null {
     if (third === 'stages' && fourth) {
       return { kind: 'stage', project: second, stage: parts.slice(3).join('/') }
     }
+    if (third === 'research' && fourth) {
+      return { kind: 'research', project: second, research: parts.slice(3).join('/') }
+    }
     if (!third && parts.length === 2) return { kind: 'project', project: second }
     if (third && PROJECT_TAB_SET.has(third) && parts.length === 3) {
       return { kind: 'project', project: second, tab: third as TodoProjectTab }
@@ -293,7 +303,12 @@ export function parseTodoUri(input: string): TodoLink | null {
   if (route.kind === 'memo') {
     return { project: route.project, taskId: route.taskId, memoId: route.memoId, skillId: null }
   }
-  if (route.kind === 'project' || route.kind === 'proposal' || route.kind === 'stage') {
+  if (
+    route.kind === 'project' ||
+    route.kind === 'proposal' ||
+    route.kind === 'stage' ||
+    route.kind === 'research'
+  ) {
     // Legacy callers only know the resource shape: a project-scoped route
     // still names its project.
     return { project: route.project, taskId: null, memoId: null, skillId: null }
@@ -350,6 +365,24 @@ export function stageUri(
   return `${TODO_SCHEME}://projects/${encodeURIComponent(ref)}/stages/${encodeURIComponent(file)}`
 }
 
+/**
+ * Canonical URI for one `Research/*.md` report. Accepts a bare file name
+ * (`report.md`) or a project-relative path (`Research/report.md`); the
+ * canonical form always uses the file name under `/research/`.
+ */
+export function researchUri(
+  project: { id: string; key?: string | null } | string,
+  reportFile: string,
+): string {
+  const ref = typeof project === 'string' ? project : projectRef(project)
+  const file = String(reportFile ?? '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '')
+    .replace(/^Research\//i, '')
+  return `${TODO_SCHEME}://projects/${encodeURIComponent(ref)}/research/${encodeURIComponent(file)}`
+}
+
 /** Build the canonical URI for a route (unknown keeps its raw input). */
 export function buildTodoRouteUri(route: TodoRoute): string {
   const base = buildTodoRouteBaseUri(route)
@@ -361,6 +394,7 @@ export function buildTodoRouteUri(route: TodoRoute): string {
   if (route.params.status) search.set('status', route.params.status)
   if (route.params.tag) search.set('tag', route.params.tag)
   if (route.params.settings) search.set('settings', route.params.settings)
+  if (route.params.view) search.set('view', route.params.view)
   const query = search.toString()
   return query ? `${base}?${query}` : base
 }
@@ -381,6 +415,8 @@ function buildTodoRouteBaseUri(route: TodoRoute): string {
       return proposalUri(route.project, route.proposalId)
     case 'stage':
       return `${TODO_SCHEME}://projects/${encodeURIComponent(route.project)}/stages/${encodeURIComponent(route.stage)}`
+    case 'research':
+      return `${TODO_SCHEME}://projects/${encodeURIComponent(route.project)}/research/${encodeURIComponent(route.research)}`
     case 'task':
       return route.project
         ? `${TODO_SCHEME}://projects/${encodeURIComponent(route.project)}/tasks/${encodeURIComponent(route.taskId)}`

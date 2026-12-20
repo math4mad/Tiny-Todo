@@ -7,17 +7,38 @@
  * then `tools/call`. This client deliberately has no generic `callTool`: only
  * `t3_project_list` and `t3_thread_list` are reachable from it.
  */
+import { redactSecrets } from '../../src/shared/handoff'
 import type {
   T3ErrorCode,
+  T3ErrorResult,
   T3ListThreadsInput,
   T3ListThreadsResult,
   T3ProjectSummary,
+  T3SendMode,
+  T3ThreadDelivery,
+  T3ThreadReadInput,
+  T3ThreadReadItem,
+  T3ThreadReadReceipt,
+  T3ThreadReadResult,
+  T3ThreadSendInput,
+  T3ThreadSendReceipt,
+  T3ThreadSendResult,
   T3ThreadSummary,
+  T3ThreadView,
+  T3ThreadWaitInput,
+  T3ThreadWaitReceipt,
+  T3ThreadWaitResult,
 } from './types'
 
 export const T3_MCP_PROTOCOL_VERSION = '2025-06-18'
 
 const READ_ONLY_TOOLS = new Set(['t3_project_list', 't3_thread_list'])
+/** P1-5 — narrow handoff allowlist; still no generic callTool. */
+const HANDOFF_TOOLS = new Set(['t3_thread_send', 't3_thread_read', 't3_thread_wait'])
+const SEND_MODES = new Set<T3SendMode>(['auto', 'queue', 'steer', 'restart'])
+const DELIVERIES = new Set<T3ThreadDelivery>(['started', 'queued', 'steered', 'restarted'])
+export const T3_WAIT_DEFAULT_MS = 30_000
+export const T3_WAIT_MAX_MS = 45_000
 const MAX_PAGES = 20
 const PAGE_LIMIT = 100
 
@@ -51,6 +72,10 @@ export type T3ProjectsResponse = T3ProjectsResult | { ok: false; code: T3ErrorCo
 export interface T3McpClient {
   listProjects(): Promise<T3ProjectsResponse>
   listThreads(input?: T3ListThreadsInput): Promise<T3ListThreadsResult>
+  /** P1-5 — handoff write/read/wait (confirmation is enforced by the caller). */
+  sendThread(input: T3ThreadSendInput): Promise<T3ThreadSendResult>
+  readThread(input: T3ThreadReadInput): Promise<T3ThreadReadResult>
+  waitThread(input: T3ThreadWaitInput): Promise<T3ThreadWaitResult>
 }
 
 type RpcResponse = {
@@ -81,6 +106,19 @@ function optionalString(value: unknown): string | undefined {
 
 function optionalNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+function redactValue<T>(value: T, clean: (text: string) => string): T {
+  if (typeof value === 'string') return clean(value) as T
+  if (Array.isArray(value)) return value.map((item) => redactValue(item, clean)) as T
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      out[key] = /token|authorization|secret/i.test(key) ? '[redacted]' : redactValue(item, clean)
+    }
+    return out as T
+  }
+  return value
 }
 
 function parseSseOrJson(body: string, contentType: string, status: number): RpcResponse | undefined {
@@ -200,7 +238,9 @@ export function createT3McpClient(options: T3McpClientOptions): T3McpClient {
   const timeoutMs = options.timeoutMs ?? 8_000
   const protocolVersion = options.protocolVersion ?? T3_MCP_PROTOCOL_VERSION
   const endpoint = options.endpoint
+  const rawToken = options.token.replace(/^Bearer\s+/i, '')
   const token = options.token.startsWith('Bearer ') ? options.token : `Bearer ${options.token}`
+  const safeMessage = (message: string): string => redactSecrets(message, [options.token, rawToken])
   let nextId = 1
   let sessionId: string | undefined
   let initialized = false
@@ -234,9 +274,11 @@ export function createT3McpClient(options: T3McpClientOptions): T3McpClient {
         const message = error instanceof Error ? error.message : String(error)
         throw new T3McpFailure(
           'unreachable',
-          controller.signal.aborted
-            ? `T3 MCP request timed out after ${timeoutMs}ms`
-            : `T3 MCP unreachable: ${message}`,
+          safeMessage(
+            controller.signal.aborted
+              ? `T3 MCP request timed out after ${timeoutMs}ms`
+              : `T3 MCP unreachable: ${message}`,
+          ),
         )
       }
       const nextSession = response.headers.get('mcp-session-id')
@@ -246,7 +288,7 @@ export function createT3McpClient(options: T3McpClientOptions): T3McpClient {
         text = await response.text()
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        throw new T3McpFailure('unreachable', `T3 MCP response failed: ${message}`)
+        throw new T3McpFailure('unreachable', safeMessage(`T3 MCP response failed: ${message}`))
       }
       return { response, text }
     } finally {
@@ -258,14 +300,14 @@ export function createT3McpClient(options: T3McpClientOptions): T3McpClient {
     const id = nextId++
     const { response, text } = await post({ jsonrpc: '2.0', id, method, params })
     if (response.status === 401 || response.status === 403) {
-      const detail = text.trim().slice(0, 200)
+      const detail = safeMessage(text.trim().slice(0, 200))
       throw new T3McpFailure(
         'auth',
         `T3 MCP authentication failed (${response.status})${detail ? `: ${detail}` : ''}`,
       )
     }
     if (!response.ok) {
-      const detail = text.trim().slice(0, 200)
+      const detail = safeMessage(text.trim().slice(0, 200))
       throw new T3McpFailure(
         'unreachable',
         `T3 MCP ${method} failed (${response.status})${detail ? `: ${detail}` : ''}`,
@@ -274,7 +316,9 @@ export function createT3McpClient(options: T3McpClientOptions): T3McpClient {
     const parsed = parseSseOrJson(text, response.headers.get('content-type') ?? '', response.status)
     if (!parsed) return undefined
     if (parsed.error) {
-      const message = stringField(parsed.error.message, `T3 MCP ${method} returned an error`)
+      const message = safeMessage(
+        stringField(parsed.error.message, `T3 MCP ${method} returned an error`),
+      )
       throw new T3McpFailure(classifyToolText(message), message)
     }
     return parsed.result
@@ -296,21 +340,32 @@ export function createT3McpClient(options: T3McpClientOptions): T3McpClient {
     initialized = true
   }
 
-  const callReadOnly = async (tool: string, args: Record<string, unknown>): Promise<unknown> => {
-    if (!READ_ONLY_TOOLS.has(tool)) {
-      throw new T3McpFailure('unreachable', `T3 tool ${tool} is not read-only`)
-    }
+  const callAllowed = async (tool: string, args: Record<string, unknown>): Promise<unknown> => {
     await connect()
     const result = await request('tools/call', { name: tool, arguments: args })
     return decodeToolResult(result)
   }
 
-  const failure = (error: unknown): { ok: false; code: T3ErrorCode; message: string } => {
+  const callReadOnly = async (tool: string, args: Record<string, unknown>): Promise<unknown> => {
+    if (!READ_ONLY_TOOLS.has(tool)) {
+      throw new T3McpFailure('unreachable', `T3 tool ${tool} is not read-only`)
+    }
+    return callAllowed(tool, args)
+  }
+
+  const callHandoff = async (tool: string, args: Record<string, unknown>): Promise<unknown> => {
+    if (!HANDOFF_TOOLS.has(tool)) {
+      throw new T3McpFailure('unreachable', `T3 tool ${tool} is not a handoff tool`)
+    }
+    return callAllowed(tool, args)
+  }
+
+  const failure = (error: unknown): T3ErrorResult => {
     if (error instanceof T3McpFailure) {
-      return { ok: false, code: error.code, message: error.message }
+      return { ok: false, code: error.code, message: safeMessage(error.message) }
     }
     const message = error instanceof Error ? error.message : String(error)
-    return { ok: false, code: 'unreachable', message: `T3 MCP failed: ${message}` }
+    return { ok: false, code: 'unreachable', message: safeMessage(`T3 MCP failed: ${message}`) }
   }
 
   const listProjects = async (): Promise<T3ProjectsResponse> => {
@@ -339,7 +394,7 @@ export function createT3McpClient(options: T3McpClientOptions): T3McpClient {
       }
       return { ok: true, projects, nextCursor: cursor }
     } catch (error) {
-      return failure(error) as { ok: false; code: T3ErrorCode; message: string }
+      return failure(error) as T3ProjectsResponse
     }
   }
 
@@ -391,5 +446,186 @@ export function createT3McpClient(options: T3McpClientOptions): T3McpClient {
     }
   }
 
-  return { listProjects, listThreads }
+  const mapDelivery = (result: Record<string, unknown>, mode: T3SendMode): T3ThreadDelivery => {
+    const raw = stringField(result.delivery)
+    if (DELIVERIES.has(raw as T3ThreadDelivery)) return raw as T3ThreadDelivery
+    if (typeof result.queued === 'boolean' && result.queued) return 'queued'
+    if (typeof result.steered === 'boolean' && result.steered) return 'steered'
+    if (typeof result.started === 'boolean' && result.started) return 'started'
+    if (mode === 'queue') return 'queued'
+    if (mode === 'steer') return 'steered'
+    if (mode === 'restart') return 'restarted'
+    return 'started'
+  }
+
+  const sendThread = async (input: T3ThreadSendInput): Promise<T3ThreadSendResult> => {
+    try {
+      const threadId = typeof input?.threadId === 'string' ? input.threadId.trim() : ''
+      const message = typeof input?.message === 'string' ? input.message.trim() : ''
+      if (!threadId) {
+        return { ok: false, code: 'invalid', message: 'threadId is required' }
+      }
+      if (!message) {
+        return { ok: false, code: 'invalid', message: 'message is required' }
+      }
+      const mode = input.mode ?? 'auto'
+      if (!SEND_MODES.has(mode)) {
+        return { ok: false, code: 'invalid', message: `Unknown send mode: ${String(mode)}` }
+      }
+      const args: Record<string, unknown> = { threadId, message, mode }
+      if (input.environmentId?.trim()) args.environmentId = input.environmentId.trim()
+      if (typeof input.freshContext === 'boolean') args.freshContext = input.freshContext
+      if (input.outputSchema !== undefined) args.outputSchema = input.outputSchema
+      if (input.clientRequestId?.trim()) args.clientRequestId = input.clientRequestId.trim()
+      const raw = asRecord(await callHandoff('t3_thread_send', args))
+      if (!raw) {
+        throw new T3McpFailure('unreachable', 'T3 thread send response was malformed')
+      }
+      const receipt: T3ThreadSendReceipt = {
+        threadId: optionalString(raw.threadId) ?? threadId,
+        delivery: mapDelivery(raw, mode),
+      }
+      const link = optionalString(raw.link)
+      if (link) receipt.link = link
+      const messageId = optionalString(raw.messageId)
+      if (messageId) receipt.messageId = messageId
+      const runId = optionalString(raw.runId)
+      if (runId) receipt.runId = runId
+      const taskId = optionalString(raw.taskId)
+      if (taskId) receipt.taskId = taskId
+      const status = optionalString(raw.status)
+      if (status) receipt.status = status
+      return { ok: true, ...receipt }
+    } catch (error) {
+      return failure(error)
+    }
+  }
+
+  const mapReadItem = (raw: unknown): T3ThreadReadItem | null => {
+    const record = asRecord(raw)
+    if (!record) return null
+    const textValue =
+      typeof record.text === 'string'
+        ? record.text
+        : typeof record.content === 'string'
+          ? record.content
+          : undefined
+    const item: T3ThreadReadItem = {}
+    const id = optionalString(record.id) ?? optionalString(record.itemId) ?? optionalString(record.messageId)
+    if (id) item.id = id
+    const kind = optionalString(record.kind) ?? optionalString(record.type)
+    if (kind) item.kind = kind
+    const role = optionalString(record.role)
+    if (role) item.role = role
+    if (textValue !== undefined) item.text = safeMessage(textValue.slice(0, 4000))
+    const position = optionalNumber(record.position) ?? optionalNumber(record.index) ?? optionalNumber(record.seq)
+    if (position !== undefined) item.position = position
+    const at = optionalString(record.at) ?? optionalString(record.createdAt) ?? optionalString(record.timestamp)
+    if (at) item.at = at
+    return Object.keys(item).length > 0 ? item : null
+  }
+
+  const readThread = async (input: T3ThreadReadInput): Promise<T3ThreadReadResult> => {
+    try {
+      const threadId = typeof input?.threadId === 'string' ? input.threadId.trim() : ''
+      if (!threadId) {
+        return { ok: false, code: 'invalid', message: 'threadId is required' }
+      }
+      const view: T3ThreadView = input.view === 'activity' ? 'activity' : 'messages'
+      const args: Record<string, unknown> = { threadId, view }
+      if (input.environmentId?.trim()) args.environmentId = input.environmentId.trim()
+      if (typeof input.beforePosition === 'number' && Number.isFinite(input.beforePosition)) {
+        args.beforePosition = input.beforePosition
+      }
+      if (typeof input.afterPosition === 'number' && Number.isFinite(input.afterPosition)) {
+        args.afterPosition = input.afterPosition
+      }
+      if (input.itemId?.trim()) args.itemId = input.itemId.trim()
+      if (typeof input.textOffset === 'number' && Number.isFinite(input.textOffset)) {
+        args.textOffset = input.textOffset
+      }
+      if (typeof input.limit === 'number' && Number.isFinite(input.limit)) {
+        args.limit = Math.max(1, Math.min(PAGE_LIMIT, Math.round(input.limit)))
+      }
+      const raw = asRecord(await callHandoff('t3_thread_read', args))
+      if (!raw) {
+        throw new T3McpFailure('unreachable', 'T3 thread read response was malformed')
+      }
+      const rawItems = Array.isArray(raw.items)
+        ? raw.items
+        : Array.isArray(raw.messages)
+          ? raw.messages
+          : Array.isArray(raw.activity)
+            ? raw.activity
+            : []
+      const items = rawItems.map(mapReadItem).filter((item): item is T3ThreadReadItem => Boolean(item))
+      const receipt: T3ThreadReadReceipt = {
+        threadId: optionalString(raw.threadId) ?? threadId,
+        view,
+        items,
+      }
+      const link = optionalString(raw.link)
+      if (link) receipt.link = link
+      const nextPosition = optionalNumber(raw.nextPosition)
+      if (nextPosition !== undefined) receipt.nextPosition = nextPosition
+      const earlierPosition = optionalNumber(raw.earlierPosition) ?? optionalNumber(raw.beforePosition)
+      if (earlierPosition !== undefined) receipt.earlierPosition = earlierPosition
+      const nextTextOffset = optionalNumber(raw.nextTextOffset)
+      if (nextTextOffset !== undefined) receipt.nextTextOffset = nextTextOffset
+      const total = optionalNumber(raw.total)
+      if (total !== undefined) receipt.total = total
+      return { ok: true, ...receipt }
+    } catch (error) {
+      return failure(error)
+    }
+  }
+
+  const waitThread = async (input: T3ThreadWaitInput): Promise<T3ThreadWaitResult> => {
+    try {
+      const threadId = typeof input?.threadId === 'string' ? input.threadId.trim() : ''
+      if (!threadId) {
+        return { ok: false, code: 'invalid', message: 'threadId is required' }
+      }
+      const requested =
+        typeof input.timeoutMs === 'number' && Number.isFinite(input.timeoutMs) && input.timeoutMs > 0
+          ? Math.round(input.timeoutMs)
+          : T3_WAIT_DEFAULT_MS
+      const timeoutMs = Math.max(1, Math.min(T3_WAIT_MAX_MS, requested))
+      const args: Record<string, unknown> = { threadId, timeoutMs }
+      if (input.environmentId?.trim()) args.environmentId = input.environmentId.trim()
+      if (input.runId?.trim()) args.runId = input.runId.trim()
+      if (typeof input.untilDelegatedWorkSettled === 'boolean') {
+        args.untilDelegatedWorkSettled = input.untilDelegatedWorkSettled
+      }
+      if (typeof input.untilOutput === 'boolean') args.untilOutput = input.untilOutput
+      const raw = asRecord(await callHandoff('t3_thread_wait', args))
+      if (!raw) {
+        throw new T3McpFailure('unreachable', 'T3 thread wait response was malformed')
+      }
+      const timedOut =
+        typeof raw.timedOut === 'boolean'
+          ? raw.timedOut
+          : raw.status === 'timed_out' || raw.status === 'timeout'
+      const receipt: T3ThreadWaitReceipt = {
+        threadId: optionalString(raw.threadId) ?? threadId,
+        timedOut,
+      }
+      const runId = optionalString(raw.runId) ?? optionalString(input.runId)
+      if (runId) receipt.runId = runId
+      const status = optionalString(raw.status)
+      if (status) receipt.status = status
+      const link = optionalString(raw.link)
+      if (link) receipt.link = link
+      if (raw.next !== undefined) receipt.next = redactValue(raw.next, (value) => safeMessage(value))
+      if (raw.resultRun !== undefined) {
+        receipt.resultRun = redactValue(raw.resultRun, (value) => safeMessage(value))
+      }
+      if (raw.output !== undefined) receipt.output = redactValue(raw.output, (value) => safeMessage(value))
+      return { ok: true, ...receipt }
+    } catch (error) {
+      return failure(error)
+    }
+  }
+
+  return { listProjects, listThreads, sendThread, readThread, waitThread }
 }

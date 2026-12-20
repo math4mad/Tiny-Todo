@@ -19,7 +19,7 @@
 import { createId, type Library, type RepoRef } from '../src/shared/types'
 import { buildHealth } from '../src/shared/health'
 import { parseTodoRoute, parseTodoUri, projectRef } from '../src/shared/uri'
-import { matchStageDoc } from '../src/shared/docs'
+import { matchResearchDoc, matchStageDoc } from '../src/shared/docs'
 import { isKnownRepo } from './projectAccess'
 import { apiTokenMatches, isLoopbackHost } from './apiAuth'
 import {
@@ -196,6 +196,13 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
               description: 'Markdown text of a Stage/*.md file addressed by project key and file name.',
               mimeType: 'text/markdown',
             },
+            {
+              uriTemplate: 'tiny-todo://projects/{projectKey}/research/{researchFile}',
+              name: 'Research report',
+              title: 'One Research/ report',
+              description: 'Markdown text of a Research/*.md file addressed by project key and file name.',
+              mimeType: 'text/markdown',
+            },
           ],
         })
       case 'resources/read': {
@@ -254,6 +261,45 @@ export function createMcpServer(options: McpOptions): { start(): Promise<McpServ
               jsonrpc: '2.0',
               id,
               error: { code: -32602, message: `No stage ${route.stage} in ${projectRef(project)}` },
+            }
+          }
+          options.onActivity?.({ tool: 'resources/read', at: nowIso() })
+          return respond({
+            contents: [{ uri, mimeType: 'text/markdown', text: doc.text }],
+          })
+        }
+
+        // Research/*.md reports are addressable resources too.
+        if (route?.kind === 'research') {
+          const project = findProject(library, route.project)
+          if (!project) {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: `No project with key ${route.project}` },
+            }
+          }
+          if (!project.repo || project.repo.kind !== 'local') {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: `Project ${projectRef(project)} has no local folder with Research/ reports` },
+            }
+          }
+          if (!options.project?.docs) {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: 'Research documents are not available in this runtime' },
+            }
+          }
+          const docs = await options.project.docs(project.repo)
+          const doc = matchResearchDoc(docs.research, route.research)
+          if (!doc) {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: `No research report ${route.research} in ${projectRef(project)}` },
             }
           }
           options.onActivity?.({ tool: 'resources/read', at: nowIso() })

@@ -54,6 +54,10 @@ export interface RouteSource {
   focusedProposalId: string | null
   /** Stage 85 — Stage doc open on the project's stages tab */
   focusedStage?: string | null
+  /** Research URI — report open on the project's research tab */
+  focusedResearch?: string | null
+  /** P1-5 — Task URI opened with `?view=agent` keeps the hint in the URL */
+  agentView?: boolean
   /** false = task dialog is closed even if a task id is still selected */
   detailOpen: boolean
   searchQuery: string
@@ -75,6 +79,7 @@ export function routeParamsFromSource(source: RouteSource): TodoRouteParams | un
   if (filter.status !== 'any') params.status = filter.status
   if (filter.tagId) params.tag = filter.tagId
   if (source.settingsOpen) params.settings = source.settingsSection ?? 'appearance'
+  if (source.agentView) params.view = 'agent'
   return Object.keys(params).length > 0 ? params : undefined
 }
 
@@ -177,6 +182,10 @@ function deriveBaseRoute(source: RouteSource): TodoRoute {
     if (project && tab === 'stages' && source.focusedStage) {
       return { kind: 'stage', project: ref, stage: source.focusedStage }
     }
+    // A Research/ report open on the Research tab keeps its file name too.
+    if (project && tab === 'research' && source.focusedResearch) {
+      return { kind: 'research', project: ref, research: source.focusedResearch }
+    }
     return { kind: 'project', project: ref, tab }
   }
   if (view.kind === 'area' && view.id) return { kind: 'area', id: view.id }
@@ -257,6 +266,8 @@ export function routeStillValid(route: TodoRoute, sources: RouteGuardSources): b
     }
     case 'stage':
       return Boolean(projectByRef(sources.projects, route.project)) && route.stage.trim().length > 0
+    case 'research':
+      return Boolean(projectByRef(sources.projects, route.project)) && route.research.trim().length > 0
     case 'unknown':
       return false
     default:

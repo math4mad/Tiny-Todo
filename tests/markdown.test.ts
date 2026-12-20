@@ -77,6 +77,15 @@ describe('entity references show their names', () => {
     expect(html).toContain(`href="${href}"`)
   })
 
+  it('renders a Research URI as a chip labelled with the report file name', () => {
+    const href = 'tiny-todo://projects/tinytodo/research/Research%20A.md'
+    const html = markdown.render(`报告 ${href}`, { resolveRef: resolver() })
+    expect(html).toContain('md-ref md-ref-research')
+    expect(html).toContain('Research%20A.md')
+    expect(html).not.toContain(`>${href}<`)
+    expect(html).toContain(`href="${href}"`)
+  })
+
   it('degrades an unknown bare ID to a dead chip that still routes', () => {
     const html = markdown.render('看 task_deadbeef99 吧', {
       resolveRef: resolver(),

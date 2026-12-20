@@ -14,6 +14,7 @@
 | 项目指定 tab | `tiny-todo://projects/<key>/<tab>`，tab ∈ `board/home/list/research/proposals/chat/git/stages/skills/mcp/snapshots/code` | 项目视图 + `setProjectTab` |
 | 提案 | `tiny-todo://projects/<key>/proposals/<proposal-id>` | 项目 `proposals` tab + `focusProposal`（滚动 + 高亮） |
 | Stage 文档 | `tiny-todo://projects/<key>/stages/<StageN.md>` | 项目 `stages` tab + `focusStage`（打开对应 Stage 对话框，可带 `Stage/StageN.md` 相对路径） |
+| 调研报告 | `tiny-todo://projects/<key>/research/<report.md>` | 项目 `research` tab + `focusResearch`（打开对应调研报告对话框，可带 `Research/<report.md>` 相对路径；文件名按 URI 编码） |
 | 任务 | `tiny-todo://projects/<key>/tasks/<task-id>` 或 `tiny-todo://tasks/<task-id>` | 项目背景 + 选中任务 + 打开右侧详情 sheet |
 | 备忘录 | `tiny-todo://memos/<memo-id>`（可带 `projects/<key>/tasks/<task-id>/memos/<id>` 上下文） | 关联任务背景 + 打开 memo |
 | 技能 | `tiny-todo://skills/<skill-id>` | skills 视图 + 选中技能 |
@@ -48,6 +49,7 @@
 | `date` / `status` / `tag` | `ui.filter` | `any` 省略；过滤只在实际生效时有值 |
 | `agents` | `ui.agentsTab` | 仅 `agents` 视图；`providers` 省略 |
 | `settings` | `ui.settingsOpen` + `ui.settingsSection` | 值 = 分区 id（默认 `appearance`）；存在即打开设置弹窗 |
+| `view` | `ui.agentView` | P1-5：`view=agent` 由 handoff Task URI 携带；打开后保持任务详情并保留在路由 / 刷新 / Back 中 |
 
 - **Push / Replace 策略**（`routeChangeMode(prev, next)`）：
   - 页面路径 / 项目 tab / 打开 TaskDetail sheet 或 Memo / 打开或关闭 Settings → **push**（写入浏览器历史）；

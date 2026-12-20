@@ -118,6 +118,10 @@ export interface UiState {
   focusedProposalId: string | null
   /** Stage 85 — stage note deep link: file name/rel path of the open Stage doc */
   focusedStage: string | null
+  /** Research URI deep link: file name of the open Research report */
+  focusedResearch: string | null
+  /** P1-5 — a Task URI opened with `?view=agent` keeps the query in the URL */
+  agentView: boolean
   searchQuery: string
   paletteOpen: boolean
   settingsOpen: boolean
@@ -251,6 +255,8 @@ const initialState: UiState = {
   memoId: null,
   focusedProposalId: null,
   focusedStage: null,
+  focusedResearch: null,
+  agentView: false,
   searchQuery: '',
   paletteOpen: false,
   settingsOpen: false,
@@ -299,6 +305,8 @@ const uiSlice = createSlice({
       state.memoId = null
       state.focusedProposalId = null
       state.focusedStage = null
+      state.focusedResearch = null
+      state.agentView = false
       // Leaving the page must also dismiss the to-do detail: it used to stay
       // open (detailOpen) after switching sidebar sections.
       state.detailOpen = false
@@ -333,6 +341,7 @@ const uiSlice = createSlice({
     },
     selectTask(state, action: PayloadAction<string | null>) {
       state.selectedTaskId = action.payload
+      state.agentView = false
       // Picking a to-do leaves whatever commit was open: the pane shows one
       // thing, and the to-do is the more specific answer.
       state.selectedCommit = null
@@ -390,6 +399,7 @@ const uiSlice = createSlice({
       state.filter = { scope, date, status, tagId: params.tag ?? null }
       state.settingsOpen = Boolean(params.settings)
       state.settingsSection = params.settings ?? null
+      state.agentView = params.view === 'agent'
     },
     setTheme(state, action: PayloadAction<ThemeMode>) {
       state.theme = action.payload
@@ -414,6 +424,8 @@ const uiSlice = createSlice({
       state.projectTabs[action.payload.projectId] = action.payload.tab
       if (action.payload.tab !== 'proposals') state.focusedProposalId = null
       state.focusedStage = null
+      state.focusedResearch = null
+      state.agentView = false
       // A project page's tabs are pages too: leaving one dismisses the to-do
       // detail and the commit pane, exactly like `setView` does for the
       // sidebar. Otherwise a to-do opened on Board leaked onto the Git tab.
@@ -428,6 +440,10 @@ const uiSlice = createSlice({
     /** Stage 85 — one Stage/ note to open from a stage URI. */
     focusStage(state, action: PayloadAction<string | null>) {
       state.focusedStage = action.payload
+    },
+    /** Research URI — one Research/ report to open from the Research tab. */
+    focusResearch(state, action: PayloadAction<string | null>) {
+      state.focusedResearch = action.payload
     },
     /** P1-6 — 三类通知的独立开关；关掉的类别不再弹桌面通知。 */
     setNotificationKind(state, action: PayloadAction<{ kind: NotificationKind; on: boolean }>) {

@@ -43,6 +43,7 @@ const ACTION_LABELS: Record<string, MessageKey> = {
   'assistant.create_memo': 'settings.auditActionAssistantCreateMemo',
   'assistant.open_uri': 'settings.auditActionAssistantOpenUri',
   'assistant.undo': 'settings.auditActionAssistantUndo',
+  'assistant.handoff_send': 'settings.auditActionAssistantHandoffSend',
 }
 
 const SOURCE_LABELS: Record<string, MessageKey> = {
